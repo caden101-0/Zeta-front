@@ -1058,6 +1058,22 @@ function findFirePos(reg, e) {              // somewhere close by, in range of e
   if (!best) { const wp = navWaypoint(reg.x, reg.z, e.x, e.z, d.veh), tx = wp ? wp[0] : e.x, tz = wp ? wp[1] : e.z, L = Math.hypot(tx - reg.x, tz - reg.z) || 1, st = Math.min(14, L); best = [reg.x + (tx - reg.x) / L * st, reg.z + (tz - reg.z) / L * st]; }
   return best;
 }
+function seekCover(reg) {   // a squad taking fire out in the open runs to nearby cover, then carries on with what it was doing
+  const d = reg.def; if (d.veh || d.melee || d.fly || reg.fort || reg.postTo || reg.follow || simT < (reg.coverCd || 0)) return false;
+  reg.coverCd = simT + 2;
+  let have = 0; for (const s of reg.alive) if (s.cov) have++; if (have * 2 >= reg.alive.length) return false;
+  const e = nearestReg(reg, d.range * 1.4); if (!e) return false;
+  const de = Math.hypot(e.x - reg.x, e.z - reg.z), spots = coverSpots({ x: reg.x, z: reg.z, facing: Math.atan2(e.x - reg.x, e.z - reg.z) }, 22);
+  let best = null, bs = -1e9;
+  for (const p of spots) {
+    let n = 0; for (const q of spots) if ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < 36) n++;
+    const ep = Math.hypot(e.x - p[0], e.z - p[1]); if (n < 2 || ep < 14 || (de <= d.range && ep > d.range)) continue;   // never run into their arms or out of shooting range
+    const score = Math.min(n, reg.alive.length) * 5 - Math.hypot(p[0] - reg.x, p[1] - reg.z) - Math.max(0, de - ep) * 0.6;
+    if (score > bs) { bs = score; best = p; }
+  }
+  if (!best || Math.hypot(best[0] - reg.x, best[1] - reg.z) < 3) return false;
+  reg.repo = { x: best[0], z: best[1], until: simT + 7 }; reg.coverCd = simT + 12; return true;
+}
 function tactics(reg, dt) {
   if (reg.struct) return;
   if (reg.charge > simT) return;                 // a squad with no clear shot walks to a place where it has one
@@ -1078,6 +1094,7 @@ function tactics(reg, dt) {
     }
     return;
   }
+  if (reg.supp > 2 && seekCover(reg)) { reg.blkT = 0; return; }
   if (seen > 0 || !blk) { reg.blkT = 0; return; }
   reg.blkT = (reg.blkT || 0) + 0.5;
   if (reg.blkT < (reg.posted ? 3 : 1.2) || simT < (reg.repoCd || 0)) return;
@@ -2144,11 +2161,11 @@ function tutStep(dt) {
 
 // ---------------------------------------------------------------- formation
 function postedIndex(reg) { const q = reg.fort; let k = 0; for (const r of regs) { if (r === reg) break; if (!r.gone && r.fort === q && r.posted) k++; } return k; }
-function coverSpots(reg) {   // places close by where a rifleman can crouch behind something solid, away from the threat
+function coverSpots(reg, R = 17) {   // places close by where a rifleman can crouch behind something solid, away from the threat
   const f = reg.facing, fx = Math.sin(f), fz = Math.cos(f), out = [];
   for (const o of OBS) {
     if (!o.solid || o.cliff || o.tree || o.water || o.h - H(o.x, o.z) < 0.8) continue;
-    if ((o.x - reg.x) ** 2 + (o.z - reg.z) ** 2 > 17 * 17) continue;
+    if ((o.x - reg.x) ** 2 + (o.z - reg.z) ** 2 > R * R) continue;
     const x = o.x - fx * (o.r + 1.2), z = o.z - fz * (o.r + 1.2);
     let ok = true;
     for (const q of OBS) { if (q.solid && !q.water && Math.hypot(q.x - x, q.z - z) < q.r + 0.7 && q.h - H(q.x, q.z) > 0.5) { ok = false; break; } }
