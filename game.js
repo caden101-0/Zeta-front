@@ -1176,6 +1176,64 @@ function buildTerrain() {
     q.slots = [...arcSlots(cx, cz, 3.6, a0, a1, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a1 - 0.2, 6)];
     for (let i = 0; i < 7; i++) { const a = a0 - 0.2 + i * 0.4; rock(cx + Math.cos(a) * 5.4, cz + Math.sin(a) * 5.4, 1.5, true); } decal(cx, cz, 18, 18, 0x5a5444, 0.8); return q;
   };
+  function desertBuild() {   // red rock mesas, an adobe village, a crashed ship, market stalls, crates and dry walls
+    MAP.boxes = [];
+    const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+    const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 5) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
+    const block = (x, y, z, w, h, d, col, ry) => { const m = part(T, w, h, d, mat(col), x, y, z); if (ry) m.rotation.y = ry; return m; };
+    const fill = (x, z, w, d, h) => {   // block out a rectangle: stops walking, shots, sight and the camera
+      const nx = Math.ceil(w / 3.5), nz = Math.ceil(d / 3.5), r = Math.max(w / nx, d / nz) * 0.64;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { addObs(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h, true); OBS[OBS.length - 1].tall = true; }
+      MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h]);
+    };
+    const mesa = (x, z, w, d) => {   // stacked layers of red rock
+      const h = 6 + tr() * 6, cols = [0xb0643c, 0xc4774a, 0x9c5434]; let y = 0;
+      for (let i = 0; i < 4; i++) { const k = 1 - i * 0.12, hh = h / 4; block(x + (tr() - 0.5) * 1.5, y + hh / 2, z + (tr() - 0.5) * 1.5, w * k, hh, d * k, cols[i % 3], (tr() - 0.5) * 0.12); y += hh; }
+      fill(x, z, w, d, h); for (let i = 0; i < 6; i++) { const a = tr() * 6.3, px = x + Math.cos(a) * (w / 2 + 2), pz = z + Math.sin(a) * (d / 2 + 2); if (clear(px, pz, 1.5)) rock(px, pz, 1 + tr() * 1.2); }
+    };
+    const adobe = (x, z) => {   // flat-roofed mud-brick house
+      const w = 7 + tr() * 3, d = 6 + tr() * 3, h = 3.4 + (tr() < 0.35 ? 2.6 : 0), col = [0xd8b47c, 0xc99e68, 0xe2c694][Math.floor(tr() * 3)];
+      block(x, h / 2, z, w, h, d, col); block(x, h + 0.25, z, w + 0.3, 0.5, d + 0.3, 0xb08a58);
+      for (const sz of [-1, 1]) { block(x - w / 4, 1.1, z + sz * (d / 2 + 0.05), 1.3, 2.2, 0.12, 0x5a3c24); block(x + w / 4, 2, z + sz * (d / 2 + 0.05), 1.1, 1, 0.12, 0x33241a); }
+      for (let u = -w / 2 + 0.8; u < w / 2; u += 1.6) for (const sz of [-1, 1]) block(x + u, h - 0.45, z + sz * (d / 2 + 0.25), 0.25, 0.25, 0.6, 0x6e4a2a);   // roof beams
+      if (tr() < 0.4) { const m = new THREE.Mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.28, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(col)); m.position.set(x, h + 0.4, z); T.add(m); }
+      fill(x, z, w, d, h);
+    };
+    const stall = (x, z) => {
+      const c = [0xb03a2e, 0x2e6e8a, 0xd0a030, 0x4a7a40][Math.floor(tr() * 4)];
+      for (const u of [-1.6, 1.6]) for (const v of [-1.1, 1.1]) block(x + u, 1.3, z + v, 0.15, 2.6, 0.15, 0x6e4a2a);
+      for (let i = 0; i < 5; i++) block(x - 1.4 + i * 0.7, 2.65, z, 0.7, 0.1, 2.7, i % 2 ? 0xe8dcc0 : c);
+      block(x, 0.6, z + 0.9, 3.2, 1.2, 0.7, 0x8a6236); for (let i = 0; i < 4; i++) block(x - 1.1 + i * 0.75, 1.36, z + 0.9, 0.45, 0.35, 0.45, i % 2 ? 0xc8702a : 0x6a8a30);
+      for (const u of [-1, 0, 1]) addObs(x + u * 1.2, z + 0.9, 0.75, 1.3, true);
+    };
+    const crates = (x, z) => {
+      for (const [u, y, v, s] of [[0, 0.65, 0, 1.3], [1.35, 0.55, 0.3, 1.1], [0.2, 1.75, 0.1, 0.9], [-1.3, 0.5, -0.4, 1]]) { const m = block(x + u, y, z + v, s, s, s, 0x8a6a3a, (tr() - 0.5) * 0.5); block(x + u, y, z + v, s * 1.04, 0.14, s * 1.04, 0x5e4424, m.rotation.y); }
+      for (const u of [-1.2, 0, 1.3]) addObs(x + u, z, 0.75, 1.5, true);
+    };
+    const dryWall = (x, z, a) => { const c = Math.cos(a), s = -Math.sin(a); for (let u = -3; u <= 3; u += 1) { const h = 1.2 + tr() * 0.5; block(x + c * u, h / 2, z + s * u, 1.05, h, 0.6, tr() < 0.5 ? 0xc99e68 : 0xb89060, a); addObs(x + c * u, z + s * u, 0.6, 1.4, true); } };
+    const wreckShip = (x, z) => {   // a downed dropship broken in two
+      const piece = (px, pz, len, a, tilt) => { const c = Math.cos(a), s = -Math.sin(a), m = block(px, 1.7, pz, len, 3.4, 4.4, 0x5c6258, a); m.rotation.z = tilt; block(px, 3.6, pz, len * 0.6, 0.7, 2.6, 0x474c44, a); for (const v of [-1, 1]) { const w = block(px - s * v * 4.2, 1, pz + c * v * 4.2, len * 0.45, 0.25, 4, 0x4e544b, a); w.rotation.x = v * 0.18; }
+        for (let u = -len / 2 + 1.5; u <= len / 2 - 1.5; u += 3) { addObs(px + c * u, pz + s * u, 2.4, 3.6, true); OBS[OBS.length - 1].tall = true; } };
+      piece(x - 5, z, 9, 0.35, 0.08); piece(x + 7, z - 3, 7, -0.5, -0.12);
+      for (let i = 0; i < 16; i++) { const s = 0.4 + tr(), px = x + (tr() - 0.5) * 26, pz = z + (tr() - 0.5) * 18; block(px, s * 0.2, pz, s * 1.4, s * 0.4, s, 0x3e433c, tr() * 3); }
+      decal(x, z, 34, 24, 0x3a2a1e, 0.85);
+    };
+    for (const [x, z, w, d] of [[-34, -82, 22, 14], [30, 88, 24, 16], [46, -92, 18, 18], [-40, 92, 16, 14], [-6, -108, 26, 16], [4, 116, 22, 14], [100, -100, 20, 20], [108, 96, 24, 18], [-96, -96, 22, 22], [-100, 92, 20, 20], [20, -66, 11, 9], [-22, 66, 10, 10]]) mesa(x, z, w, d);
+    wreckShip(26, -28);
+    // the village, on the far side of the field from the wreck, with a lane through the middle
+    for (const [x, z] of [[-34, 12], [-18, 13], [6, 14], [22, 11], [40, 14], [-30, 30], [8, 30], [26, 32], [44, 30], [-14, 52], [10, 50], [30, 52], [52, 6], [-48, 52]]) { const px = x + (tr() - 0.5) * 3, pz = z + (tr() - 0.5) * 3; if (clear(px, pz, 6.5)) adobe(px, pz); }
+    for (const [x, z] of [[-24, 0], [-2, -3], [18, 3], [36, -2], [-8, 24]]) if (clear(x, z, 3.5)) stall(x, z);
+    for (let i = 0, made = 0; i < 1500 && made < 70; i++) {
+      const x = -68 + tr() * 176, z = (tr() - 0.5) * 170, k = tr(); if (!clear(x, z, 4.5)) continue; made++;
+      if (k < 0.35) dryWall(x, z, Math.PI / 2 + (tr() - 0.5) * 1.2); else if (k < 0.6) crates(x, z); else { rock(x, z, 2 + tr() * 1.6); rock(x + 2.8, z + 1.5, 1 + tr()); }
+    }
+    let p = 0;
+    for (const bx of [-28, 6, 46]) for (const bz of [-46, -8, 42]) {
+      const d = bx <= 0 ? 1 : -1; if (!clear(bx, bz, 4)) continue;
+      const q = post('Dry wall ' + (++p), bx, bz, 7); q.dir = d; q.slots = [...lineSlots(bx - d * 0.3, bz - 3.5, bz + 3.5, 6), ...lineSlots(bx - d * 1.9, bz - 3.5, bz + 3.5, 6)];
+      dryWall(bx + d * 1.4, bz, Math.PI / 2);
+    }
+  }
   function forestBuild() {   // thick woods: fallen logs, mossy boulders, stumps and a few hunting cabins along the trails
     const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
     const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 5) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
@@ -1333,6 +1391,8 @@ function buildTerrain() {
     cityBuild();
   } else if (MAP.theme === 'forest') {
     forestBuild();
+  } else if (MAP.theme === 'desert') {
+    desertBuild();
   } else if (TH) {
     // a grid of spots across the middle ground, each given one feature from the theme's kit, with room to walk between them
     const cover = (name, cx, cz, build) => { const d = cx <= 0 ? 1 : -1, q = post(name, cx, cz, 8), a0 = d > 0 ? -1.0 : Math.PI - 1.0; q.dir = d; q.slots = [...arcSlots(cx, cz, 3.6, a0, a0 + 2, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a0 + 1.8, 6)]; build(a0); decal(cx, cz, 17, 17, TH.dirt[0], 0.75); };
