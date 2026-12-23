@@ -637,15 +637,31 @@ function animHuman(s, dt, aimOn) {
   let lowTh = still ? 0.95 : 0.7, q = s.rl, th = lerp(lerp(lowTh, 1.0, q), -(s.pitch + (s.aimPit || 0)), k * (1 - q)) + sway, ph2 = lerp(-0.6, -0.45, k) + Math.sin(simT * 2.1 + s.id) * 0.008 * (1 + mf);
   let wx = c.chestW * lerp(0.44, 0.46, k), wy = lerp(still ? 0.3 : 0.36, c.torsoH * 0.86, k) - q * 0.08 + Math.sin(2 * s.ph) * 0.025 * mf * (1 - k * 0.7), wz = c.chestD / 2 + lerp(0.2, 0.18, k) - s.rec * 0.07 + Math.cos(s.ph) * 0.015 * mf;
   { const sp = s.stp || 0; if (sp > 0.01) { th = lerp(th, -1.4 - (s.aimPit || 0) * 0.4, sp); wy = lerp(wy, c.torsoH + 0.5, sp); wz = lerp(wz, 0.28, sp); wx = lerp(wx, 0.08, sp); } }   // prone: rifle out in front of the head
+  const pist = s.wpn === 'pistol'; if (pist) { const flat0 = 1 - (s.stp || 0); wx = lerp(wx, 0.1, k * flat0); wz += 0.2 * flat0; wy += 0.04 * k; }
+  if (s.drawT > 0) { s.drawT = Math.max(0, s.drawT - dt * 4); th += 0.9 * s.drawT; wy -= 0.22 * s.drawT; }
+  const rp = s.reloadT > 0 && s.rlDur > 0 ? clamp(1 - s.reloadT / s.rlDur, 0, 1) : -1;
+  if (rp >= 0) { const bump = v => Math.max(0, 1 - Math.abs(rp - v) / 0.06); wy += 0.04 * bump(0.68) - 0.02 * bump(0.27); th += -0.12 * bump(0.88); wz -= 0.05 * bump(0.88); }
   const flat = s.stp || 0, tw = lerp(0.15, 0.45, k) * (1 - flat); ph2 *= 1 - flat;   // body turns side-on behind the gun
   r.torso.rotation.y += tw; if (r.shield) { r.shield.rotation.order = 'YXZ'; r.shield.rotation.set(-th, -ph2, 0); }
-  r.wp.position.set(wx, wy, wz); r.wp.rotation.set(th, ph2, 0); r.wp.scale.z = r.wp.scale.x * 0.85;
-  const gR = r.gripR || [0, -0.14, 0.08], gr0 = r.gripL || [0, -0.04, 0.36], gL = [gr0[0], gr0[1], Math.min(gr0[2], 0.22)], tap = Math.sin(simT * 11 + s.id) * 0.03;
+  r.wp.position.set(wx, wy, wz); r.wp.rotation.set(th, ph2, -0.55 * q * (1 - flat)); r.wp.scale.z = r.wp.scale.x * 0.85;
+  const gR = pist ? [0, -0.14, 0.05] : r.gripR || [0, -0.14, 0.08], gr0 = pist ? [-0.03, -0.17, 0.09] : r.gripL || [0, -0.04, 0.36], gL = [gr0[0], gr0[1], Math.min(gr0[2], 0.22)], tap = Math.sin(simT * 11 + s.id) * 0.03;
   const hand = (g) => { const cy = Math.cos(ph2), sy = Math.sin(ph2), x1 = g[0] * cy + g[2] * sy, z1 = -g[0] * sy + g[2] * cy, ct = Math.cos(th), st = Math.sin(th); return [wx + x1, wy + g[1] * ct - z1 * st, wz + g[1] * st + z1 * ct]; };
-  const sx = c.chestW / 2 + 0.07, sy2 = c.torsoH - 0.08, hr = hand(gR), mag = [gL[0], gL[1] - 0.2 + tap, gL[2] - 0.2], hl = hand([lerp(gL[0], mag[0], q), lerp(gL[1], mag[1], q), lerp(gL[2], mag[2], q)]);
+  const sx = c.chestW / 2 + 0.07, sy2 = c.torsoH - 0.08, hr = hand(gR); let off = [gL[0], gL[1] - 0.2 * q + tap * q, gL[2] - 0.2 * q];
+  if (rp >= 0) {   // off hand: to the magazine well, down to the belt for a fresh one, seat it, rack, back to the grip
+    const well = pist ? [0, -0.32, 0.05] : [0, -0.22, 0.18], belt = [-0.18, -0.55, -0.08], rack = pist ? [0, 0.12, 0.08] : [0, 0.14, 0.14];
+    const keys = [[0, gL], [0.18, well], [0.28, well], [0.46, belt], [0.54, belt], [0.68, well], [0.76, well], [0.88, rack], [1, gL]];
+    let i = 1; while (i < keys.length - 1 && rp > keys[i][0]) i++; const A = keys[i - 1], B2 = keys[i], u = clamp((rp - A[0]) / (B2[0] - A[0]), 0, 1), e = u * u * (3 - 2 * u);
+    off = [lerp(A[1][0], B2[1][0], e), lerp(A[1][1], B2[1][1], e), lerp(A[1][2], B2[1][2], e)];
+  }
+  if (mine) {   // a magazine you can see: pulled out in the off hand, a fresh one brought back up
+    if (!r.magM) { r.magM = part(r.wp, 0.07, 0.18, 0.09, mat(0x252b2c), 0, 0, 0); r.magM.visible = false; const lit = part(r.magM, 0.074, 0.02, 0.094, glow(0x48e0d0), 0, 0.05, 0); lit.castShadow = false; }
+    r.magM.visible = rp >= 0.2 && rp <= 0.74 && !(s.wpn === 'rl'); if (r.magM.visible) r.magM.position.set(off[0], off[1] + 0.07, off[2]);
+    if (rp >= 0) { const was = s.rpWas === undefined ? 0 : s.rpWas; if (was < 0.22 && rp >= 0.22) snd('click', s.x, s.z); if (was < 0.68 && rp >= 0.68) snd('clack', s.x, s.z); if (was < 0.88 && rp >= 0.88) snd('click', s.x, s.z); } s.rpWas = rp < 0 ? 0 : rp;
+  }
+  const hl = hand(off);
   const ar = arm2(r.rU, r.rL, sx, sy2, 0, hr[0], hr[1], hr[2], c.upArm, c.foreArm), lx = -(sx - 0.1), al = arm2(r.lU, r.lL, lx, sy2, 0.14, hl[0], hl[1], hl[2], c.upArm, c.foreArm);
   r.lU.position.set(lx, sy2, 0.14);   // off-side shoulder rolls forward to reach the handguard
-  const lw = 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q);   // sprinting: the off hand lets go of the gun and pumps
+  const lw = 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q) * (rp < 0 ? 1 : 0);   // sprinting: the off hand lets go of the gun and pumps
   r.rU.rotation.set(ar[0], 0, ar[1]); r.rL.rotation.set(ar[2], 0, ar[3]);
   r.lU.rotation.set(lerp(-0.5 + sw * 1.4, al[0], lw), 0, lerp(0.1, al[1], lw)); r.lL.rotation.set(lerp(-1.2, al[2], lw), 0, lerp(0, al[3], lw));
   const c0 = (s.reg.posted || s.cov || s.reg.digging) ? 1 : 0, lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
@@ -2100,7 +2116,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
     if (tg !== s.aimTg) { s.aimTg = tg; s.aimT = Math.min(s.aimT, d.aim * 0.4); s.shots = 0; }
     if (tg && ddT <= d.range) s.aimT += dt * (s.moving ? 0.35 : 1); else s.aimT = Math.max(0, s.aimT - dt * 2);
   }
-  if (man) { if (VW.rl) { VW.rl = false; s.reloadT = d.reload; s.mag = d.mag; } if ((VW.fire || VW.tfire) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
+  if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
   else if (tg && !reg.routing && s.cd <= 0 && s.reloadT <= 0 && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
     if (d.melee && dd < d.melee.r) { s.cd = d.melee.cd; s.swing = 1; s.swAlt = -(s.swAlt || 1); s.swHit = tg; s.swTg = tg; s.lunge = 0.28; }
@@ -2209,7 +2225,7 @@ function musicTick() {   // a slow, low pad that changes chord every few seconds
 }
 function snd(kind, x, z, vol) {
   const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return;
-  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
+  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
   if (SND.last[kind] && now - SND.last[kind] < gap) return; if (SND.live > 22) return;
   const dist = x === undefined ? 0 : Math.hypot(x - cam.x, z - cam.z), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
   SND.last[kind] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
@@ -2218,6 +2234,9 @@ function snd(kind, x, z, vol) {
   const tone = (type, f0, f1, dur, g0, delay) => { const t = now + (delay || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); };
   switch (kind) {
     case 'rifle': nz(0.09, 'bandpass', 2400, 900, 0.5, 0.8); tone('square', 180, 60, 0.06, 0.12); tone('sine', 120, 45, 0.1, 0.35); nz(0.22, 'lowpass', 900, 200, 0.14); break;
+    case 'pistol': nz(0.07, 'bandpass', 2000, 800, 0.55, 0.9); tone('square', 320, 90, 0.05, 0.14); tone('sine', 160, 70, 0.07, 0.2); break;
+    case 'click': nz(0.03, 'highpass', 3200, 2400, 0.3); tone('square', 1400, 900, 0.025, 0.06); break;
+    case 'clack': nz(0.05, 'bandpass', 1500, 700, 0.45, 1.5); tone('square', 420, 200, 0.04, 0.1); break;
     case 'step': nz(0.07, 'lowpass', 420, 120, 0.3); tone('sine', 85, 45, 0.07, 0.18); break;
     case 'hit': tone('square', 900, 500, 0.035, 0.09); nz(0.04, 'highpass', 2600, 2000, 0.16); break;
     case 'hurt': nz(0.14, 'bandpass', 700, 200, 0.6, 1.2); tone('sine', 140, 60, 0.14, 0.3); break;
@@ -2439,7 +2458,7 @@ function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can
 }
 function shoot(s, tg, dd) {
   s.reg.fireT = simT;
-  if (s.def.mag && --s.mag <= 0) { s.mag = s.def.mag; s.reloadT = s.def.reload * (0.9 + rnd() * 0.2); s.shots = 0; }   // empty: reload (Covenant: vent the plasma)
+  if (s.def.mag && --s.mag <= 0) { s.mag = s.def.mag; s.reloadT = s.rlDur = s.def.reload * (0.9 + rnd() * 0.2); s.shots = 0; }   // empty: reload (Covenant: vent the plasma)
   if (s.rig && s.rig.muzzle) { s.rig.muzzle.scale.setScalar(0.8 + rnd() * 1.1); s.rig.muzzle.rotation.z = rnd() * 3; }
   const d = s.def, k = PK[d.proj]; s.rec = 1; s.mz = 0.11; flashAt(s);
   if (d.burst) {   // short bursts, then a pause; same overall rate of fire
@@ -3289,14 +3308,19 @@ function applyArmor(sol, a) {
 const WPN = {
   br: { n: 'Battle rifle', rank: 0, d: 'Burst fire, good at mid range', bar: [3, 3, 4], mz: 1.05 },
   dmr: { n: 'Marksman rifle', rank: 2, d: 'Scope, hard single shots', bar: [4, 5, 2], mz: 1.5, dmg: 3.2, range: 1.35, cd: 0.6, burst: 0, mag: 12, reload: 1.7, kick: 0.6, spread: 0.4, recoil: 0.018, snd: 'sniper' },
+  pistol: { n: 'Sidearm', rank: 0, d: 'Quick to draw, quick to reload, short range', bar: [2, 2, 5], mz: 0.5, dmg: 0.9, range: 0.65, cd: 0.28, burst: 0, mag: 12, reload: 1.1, kick: 0.25, spread: 1.1, recoil: 0.012, snd: 'pistol' },
   rl: { n: 'Rocket launcher', rank: 4, d: 'Blows up vehicles and groups', bar: [5, 4, 1], mz: 0.95, dmg: 11, range: 1.1, cd: 1.6, burst: 0, mag: 2, reload: 3.4, kick: 1.6, spread: 1, recoil: 0.07, proj: 'rocket', splash: 5 },
   mg: { n: 'Machine gun', rank: 7, d: 'Holds back a rush', bar: [3, 2, 5], mz: 1.3, dmg: 0.85, range: 0.9, cd: 0.11, burst: 0, mag: 90, reload: 3.6, kick: 0.12, spread: 2, recoil: 0.004 }
 };
-const WSLOT = { p: ['Primary', ['br', 'dmr']], h: ['Heavy', ['none', 'rl', 'mg']] };
-const loadPick = () => Object.assign({ p: 'br', h: 'none' }, camp.load);
+const WSLOT = { p: ['Primary', ['br', 'dmr']], s: ['Secondary', ['pistol']], h: ['Heavy', ['none', 'rl', 'mg']] };
+const loadPick = () => Object.assign({ p: 'br', s: 'pistol', h: 'none' }, camp.load);
 function gunModel(k) {
   const G = new THREE.Group(), DK = mat(0x15191a), MT = mat(0x3a403a), OD = mat(0x4b5238), P = (w, h, d, m, x, y, z) => part(G, w, h, d, m, x, y, z);
-  if (k === 'dmr') {
+  if (k === 'pistol') {
+    P(0.1, 0.11, 0.42, MT, 0, 0.02, 0.2); P(0.085, 0.05, 0.36, OD, 0, -0.06, 0.19); P(0.05, 0.05, 0.08, DK, 0, 0.02, 0.45); P(0.102, 0.02, 0.2, glow(0x48e0d0), 0, 0.03, 0.22);
+    P(0.025, 0.035, 0.03, DK, 0, 0.095, 0.37); P(0.06, 0.035, 0.035, DK, 0, 0.095, 0.03); for (let i = 0; i < 3; i++) P(0.106, 0.09, 0.014, DK, 0, 0.02, 0.03 + i * 0.03);
+    const gr = P(0.08, 0.22, 0.11, DK, 0, -0.15, 0.06); gr.rotation.x = 0.25; P(0.03, 0.015, 0.11, DK, 0, -0.14, 0.17); P(0.03, 0.07, 0.015, DK, 0, -0.11, 0.22); P(0.09, 0.025, 0.12, MT, 0, -0.27, 0.03);
+  } else if (k === 'dmr') {
     P(0.1, 0.14, 0.8, MT, 0, 0, 0.2); P(0.045, 0.045, 0.75, DK, 0, 0.015, 0.98); P(0.09, 0.09, 0.14, DK, 0, 0.015, 1.34); P(0.1, 0.1, 0.34, OD, 0, -0.01, 0.55);
     P(0.09, 0.09, 0.46, DK, 0, 0.19, 0.22); P(0.12, 0.12, 0.08, DK, 0, 0.19, 0.47); P(0.08, 0.08, 0.02, glow(0x6ab4ff), 0, 0.19, 0.52); P(0.03, 0.08, 0.04, DK, 0, 0.11, 0.1); P(0.03, 0.08, 0.04, DK, 0, 0.11, 0.34);
     P(0.07, 0.2, 0.11, DK, 0, -0.16, 0.18); P(0.09, 0.14, 0.32, OD, 0, -0.03, -0.36); P(0.1, 0.22, 0.05, DK, 0, -0.04, -0.54);
@@ -3314,7 +3338,7 @@ function gunModel(k) {
 }
 function equip(s, k) {   // swap the model in his hands and the numbers behind it; each gun keeps its own ammo
   const rig = s.rig, w = WPN[k], B = s.wBase;
-  if (s.wpn) s.wAmmo[s.wpn] = [s.mag, s.reloadT || 0];
+  if (s.wpn) s.wAmmo[s.wpn] = [s.mag, s.reloadT || 0, s.rlDur || 0];
   for (const o of rig.wp.children) if (o !== rig.muzzle) o.visible = false;
   if (k === 'br') { for (const o of s.wBR) o.visible = true; }
   else { let m = s.wMod[k]; if (!m) { m = s.wMod[k] = gunModel(k); shade(m, true); rig.wp.add(m); } m.visible = true; }
@@ -3322,7 +3346,7 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   const d = s.def; Object.assign(d, B);
   if (k !== 'br') { d.dmg = +(B.dmg * w.dmg).toFixed(2); d.range = Math.round(B.range * w.range); d.cd = w.cd; d.burst = w.burst; d.mag = modLv('mag') ? Math.ceil(w.mag * 1.5) : w.mag; d.reload = +(w.reload * B.reload / 1.6).toFixed(2); d.kick = w.kick; d.spread = B.spread * w.spread; if (w.proj) d.proj = w.proj; if (w.splash) d.splash = w.splash; }
   d.recoil = w.recoil || 0; d.snd = w.snd || '';
-  const a = s.wAmmo[k] || [d.mag, 0]; s.mag = a[0]; s.reloadT = a[1]; s.shots = 0;
+  const a = s.wAmmo[k] || [d.mag, 0, 0]; s.mag = a[0]; s.reloadT = a[1]; s.rlDur = a[2]; s.shots = 0;
   const b = $('fpSwap'); if (b) b.textContent = w.n.split(' ')[0].toUpperCase();
 }
 function setupLoadout(s) {
@@ -3330,9 +3354,8 @@ function setupLoadout(s) {
   s.wBR = s.rig.wp.children.filter(o => o !== s.rig.muzzle); s.wMod = {}; s.wAmmo = {}; s.wpn = null; equip(s, loadPick().p);
 }
 function swapWeapon() {
-  const s = cmdrSoldier(); if (!s || !s.wBase) return; const l = loadPick();
-  if (l.h === 'none') { say('No heavy weapon in your loadout'); return; }
-  equip(s, s.wpn === l.p ? l.h : l.p); s.cd = Math.max(s.cd || 0, 0.5); say(WPN[s.wpn].n);
+  const s = cmdrSoldier(); if (!s || !s.wBase) return; const l = loadPick(), ring = [l.p, l.s, l.h].filter(k => k && k !== 'none');
+  equip(s, ring[(ring.indexOf(s.wpn) + 1) % ring.length]); s.cd = Math.max(s.cd || 0, s.wpn === l.s ? 0.25 : 0.5); s.drawT = 1; say(WPN[s.wpn].n); snd('clack');
 }
 function loadShow() {
   let el = $('loadout'); if (!el) { el = document.createElement('div'); el.id = 'loadout'; el.style.cssText = 'position:fixed;inset:0;z-index:9100;background:#0a0f18f5;color:#e6f4ff;overflow:auto;font:14px system-ui,sans-serif;padding:14px'; document.body.appendChild(el); }
@@ -3341,7 +3364,7 @@ function loadShow() {
     Object.keys(WSLOT).map(sl => '<div style="opacity:.7;margin:12px 0 6px">' + WSLOT[sl][0] + ' weapon</div>' + WSLOT[sl][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = rk >= w.rank && wpnHas(k), on = l[sl] === k;
       return '<button data-ws="' + sl + '" data-wk="' + k + '"' + (open ? '' : ' disabled') + ' style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;border-radius:8px;font:14px system-ui;color:#e6f4ff;background:#111a2b;opacity:' + (open ? 1 : 0.5) + ';border:' + (on ? '2px solid #4aa8ff' : '1px solid #24324f') + '"><b>' + w.n + '</b>' + (open ? '' : rk >= w.rank ? ' &#128274; Buy at a port' : ' &#128274; ' + CRANK[w.rank][0]) + '<br><span style="opacity:.7">' + w.d + '</span>' +
         (on && w.bar ? ['Power', 'Range', 'Speed'].map((n, i) => '<div style="display:flex;align-items:center;gap:8px"><span style="width:48px;opacity:.7;font-size:12px">' + n + '</span><div style="flex:1;height:5px;background:#24324f;border-radius:3px"><div style="height:5px;width:' + w.bar[i] * 20 + '%;background:#4aa8ff;border-radius:3px"></div></div></div>').join('') : '') + '</button>'; }).join('')).join('') +
-    '<div style="opacity:.7;font-size:12px;margin-top:8px">In third person, swap with SWAP, holding X, or the T key.</div></div>';
+    '<div style="opacity:.7;font-size:12px;margin-top:8px">In third person, swap with SWAP, holding X, or the T key. Reload with X, R, or by tapping the ammo counter.</div></div>';
   el.style.display = 'block'; $('ldX').onclick = () => { el.style.display = 'none'; };
   el.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { camp.load = loadPick(); camp.load[b.dataset.ws] = b.dataset.wk; campSave(); loadShow(); });
 }
@@ -5119,7 +5142,7 @@ function gearOwn() {   // anything already equipped before the shop existed stay
   if (!camp.own) { camp.own = {}; const l = loadPick(), a = armorPick(); camp.own['w_' + l.p] = 1; camp.own['w_' + l.h] = 1; for (const k in a) camp.own['a_' + k + a[k]] = 1; }
   return camp.own;
 }
-const wpnHas = k => k === 'br' || k === 'none' || !!gearOwn()['w_' + k], armHas = (k, i) => !ARM_C[k][i] || !!gearOwn()['a_' + k + i];
+const wpnHas = k => k === 'br' || k === 'pistol' || k === 'none' || !!gearOwn()['w_' + k], armHas = (k, i) => !ARM_C[k][i] || !!gearOwn()['a_' + k + i];
 // ---- trade: every port has its own prices; buy low, fly, sell high
 const GOODS = [['food', 'Food', 30], ['fuel', 'Fuel', 50], ['med', 'Medical supplies', 70], ['ore', 'Titanium', 90], ['tech', 'Salvaged alien tech', 130]];
 const HOLD_C = [300, 450, 600], holdMax = () => 10 + 5 * modLv('hold'), holdUsed = () => GOODS.reduce((s, [k]) => s + ((camp.cargo && camp.cargo[k]) || 0), 0);
@@ -5313,7 +5336,7 @@ function aimCast(o, d, maxD, side, reg, spotted) {   // first thing the ray touc
 }
 function aimShot(s) {
   const d = s.def; s.reg.fireT = simT;
-  if (d.mag && --s.mag <= 0) { s.mag = d.mag; s.reloadT = d.reload * (0.9 + rnd() * 0.2); s.shots = 0; }
+  if (d.mag && --s.mag <= 0) { s.mag = d.mag; s.reloadT = s.rlDur = d.reload * (0.9 + rnd() * 0.2); s.shots = 0; }
   if (s.rig && s.rig.muzzle) { s.rig.muzzle.scale.setScalar(0.8 + rnd() * 1.1); s.rig.muzzle.rotation.z = rnd() * 3; }
   s.rec = 1; s.mz = 0.11; s.aimT = d.aim * 3;
   if (d.burst) { s.shots++; if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4) * (0.85 + rnd() * 0.3); } else s.cd = d.cd * 0.4; } else s.cd = d.cd * (0.85 + rnd() * 0.3);
@@ -5346,7 +5369,23 @@ function xhBuild() {
   const S = { dot: '<i class="d"></i>', cross: '<i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="d"></i>', circle: '<i class="r"></i><i class="d"></i>', bracket: '<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="d"></i>', scope: '<i class="sr"></i><i class="sh"></i><i class="sv"></i><i class="d"></i>' };
   el.innerHTML = S[xhStyle] + '<b class="hm"><i></i><i></i><i></i><i></i></b>'; const b = $('xhBtn'); if (b) b.textContent = 'Crosshair: ' + XHN[xhStyle];
 }
+function gunHud(on) {
+  let am = $('ammo');
+  if (!am) {
+    am = document.createElement('button'); am.id = 'ammo'; am.style.cssText = 'display:none;position:fixed;left:calc(50% + 46px);top:calc(50% + 26px);z-index:7;font:700 14px system-ui;color:#fff;background:#0b122099;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;touch-action:none;text-align:left'; document.body.appendChild(am);
+    am.addEventListener('pointerdown', e => { VW.rl = true; e.stopPropagation(); e.preventDefault(); });
+    const bar = document.createElement('div'); bar.id = 'rlBar'; bar.style.cssText = 'display:none;position:fixed;left:calc(50% - 60px);top:calc(50% + 62px);width:120px;z-index:6;pointer-events:none;text-align:center;font:700 10px system-ui;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000';
+    bar.innerHTML = 'RELOADING<div style="height:6px;margin-top:3px;background:#0b1220cc;border:1px solid #ffffff66;border-radius:4px;overflow:hidden"><div id="rlFill" style="height:100%;width:0;background:#48e0d0"></div></div>'; document.body.appendChild(bar);
+  }
+  const s = on && cmdrSoldier(), show = !!(s && s.wpn && !s.onVeh && !s.gat), rl = show && s.reloadT > 0;
+  am.style.display = show ? 'block' : 'none'; $('rlBar').style.display = rl ? 'block' : 'none';
+  if (!show) return;
+  const t = WPN[s.wpn].n + '  ' + (rl ? '--' : s.mag) + ' / ' + s.def.mag; if (am.textContent !== t) am.textContent = t;
+  am.style.color = !rl && s.mag <= s.def.mag * 0.25 ? '#ffb04a' : '#fff';
+  if (rl) $('rlFill').style.width = Math.round(clamp(1 - s.reloadT / (s.rlDur || s.def.reload), 0, 1) * 100) + '%';
+}
 function aimUI(on) {
+  gunHud(on);
   let b = $('fpAim');
   if (!b) {
     const mk = (id, txt, css) => { const e = document.createElement('button'); e.id = id; e.textContent = txt; e.style.cssText = 'display:none;position:fixed;border-radius:50%;color:#fff;font:700 13px system-ui;z-index:7;touch-action:none;' + css; document.body.appendChild(e); return e; };
@@ -6452,6 +6491,7 @@ window.addEventListener('keydown', e => {
   else if (VW.man && k === 'n') { if (!e.repeat) meleeStrike(); }
   else if (VW.man && k === 'm') { if (!e.repeat) boardPress(); }
   else if (VW.man && k === 't') { if (!e.repeat) swapWeapon(); }
+  else if (VW.man && k === 'r') { VW.rl = true; }
   else if (VW.man && k === 'c') { if (!e.repeat) stanceBtn(true); }
   else if (k === 'f') toggleForm(); else if (k === 'g') abilityBtn(); else if (k === 'h') stopSel();
   else if (k === 'z') armShip('strike'); else if (k === 'x') armShip('pod'); else if (k === 'c') armShip('supply'); else if (k === 'v') armShip('patrol');
