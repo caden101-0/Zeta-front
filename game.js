@@ -1825,7 +1825,7 @@ function initBattle() {
   omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
-  mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
+  rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
   const sup = soloRun ? LO.sup.filter(x => x !== 'pod' && x !== 'strike') : tut ? ['pod'] : isSkirm() ? LO.sup.filter(x => x !== 'pod') : LO.mission === 'clash' && fleetRes === 'lose' ? LO.sup.filter(x => x !== 'strike') : LO.sup;
   for (const n of ['strike', 'pod', 'supply', 'patrol']) { const b = $('s_' + n); if (b) b.style.display = sup.includes(n) ? '' : 'none'; }
   { const t0 = $('s_pod').firstChild; if (t0) t0.nodeValue = tut ? 'Pelican Drop' : LO.mission === 'clash' ? 'Reinforce' : 'Drop Pods'; }
@@ -1859,6 +1859,61 @@ function tutSetup() {
 function markRegs(list) {
   return list.map(() => { const m = new THREE.Mesh(geo(1.6, 1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); m.rotation.x = 0.6; battle.add(m); return m; });
 }
+// ---- wave battles on Reach: both armies are the real numbers from the map; about 30 a side fight at once and the rest drop in
+let rw = null; const RWCAP = 30;
+const rwAlive = side => regs.reduce((n, r) => n + (r.side === side && !r.gone && !r.routing && !r.struct && !r.rebel && !r.def.veh ? r.alive.length : 0), 0);
+const rwLeft = side => (side === 'U' ? rw.u : rw.c) + rw.pend[side];   // still to come
+function rwSquad(side, x, z, n) {
+  if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return r; }
+  const e = n >= 5 ? 1 + (rnd() < 0.35 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
+  return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant Lance' }), [].concat(Array(Math.min(e, n)).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt')));
+}
+function rwStart(u, c, spots) {   // the first wave is already on the field
+  rw = { u, c, u0: u, c0: c, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 } };
+  for (let i = 0; i < 6 && rw.u > 0 && rwAlive('U') <= RWCAP - 4; i++) { const n = Math.min(5, rw.u, RWCAP - rwAlive('U')); rw.u -= n; rwSquad('U', -38, -48 + i * 19, n); }
+  for (let i = 0; i < spots.length && rw.c > 0 && rwAlive('C') < RWCAP; i++) { const n = Math.min(6, rw.c, RWCAP - rwAlive('C')); rw.c -= n; rwSquad('C', spots[i][0], spots[i][1], n); }
+}
+function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
+  const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct), ux = mine.length ? mine.reduce((a, r) => a + r.x, 0) / mine.length : -50, uz = mine.length ? mine.reduce((a, r) => a + r.z, 0) / mine.length : 0;
+  let x = clamp(side === 'U' ? ux - 20 : ux + 58 + rnd() * 18, -HALF + 12, HALF - 12), z = clamp(uz + (rnd() - 0.5) * (side === 'U' ? 44 : 70), -HALF + 12, HALF - 12);
+  if (!navReady) buildNav(); if (nblocked(navI, x, z)) { const q = nearestFree(navI, x, z); if (q >= 0) { x = (q % NN) * NC + NC / 2 - HALF; z = ((q / NN) | 0) * NC + NC / 2 - HALF; } }
+  return [x, z];
+}
+function rwLand(side, x, z, n) {
+  if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n);
+  if (side === 'U') { r.role = 'follow'; r.roleT = 0; } else r.ai.alert = true;
+  buildCards();
+}
+function rwDrop(side, n) {   // drop pods and dropships take turns
+  const [x, z] = rwSpot(side), pods = rw.way[side]++ % 2 === 0, U = side === 'U'; rw.pend[side] += n;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: U ? 0x4fd0ff : 0xd07cff, transparent: true, opacity: 0.9 }));
+  ring.position.set(x, H(x, z) + 0.3, z); battle.add(ring); fxs.push({ m: ring, t: 0, life: 3, r: 0, upd: f => { f.m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(f.t * 6)); } });
+  if (pods) {
+    for (let k = 0; k < Math.min(4, n); k++) { const px = x + (k % 2 - 0.5) * 6, pz = z + ((k >> 1) - 0.5) * 6, fall = 2 + k * 0.18, y0 = H(px, pz);
+      const pod = new THREE.Mesh(geo(1.6, 3.2, 1.6), new THREE.MeshBasicMaterial({ color: U ? 0x9aa7ad : 0x9a5cff })); pod.position.set(px, y0 + 90, pz); battle.add(pod);
+      fxs.push({ m: pod, t: 0, life: fall, r: 0, upd: (f, u) => { f.m.position.y = y0 + 1.6 + 90 * (1 - u * u); f.m.material.opacity = 1; } });
+      timers.push({ t: fall, fn: () => explode(px, pz, 3, U ? 0xffd080 : 0xb080ff) }); }
+    timers.push({ t: 2.7, fn: () => rwLand(side, x, z, n) });
+  } else {
+    const g = U ? buildPelican() : buildPhantom(), from = U ? -HALF - 45 : HALF + 45; g.scale.setScalar(U ? 0.8 : 0.75); shade(g, true); g.position.set(from, 40, z); battle.add(g);
+    fxs.push({ m: g, t: 0, life: 6, r: 0, shared: true, upd: f => { const t = f.t, inn = clamp(t / 2.6, 0, 1), out = clamp((t - 3.8) / 2.2, 0, 1), e = 1 - (1 - inn) * (1 - inn), px = from + (x - from) * e + (from - x) * out * out;
+      g.position.set(px, H(x, z) + 24 - 15 * e + 20 * out, z); g.rotation.y = Math.atan2((out > 0 ? from - x : x - from), 0); } });
+    timers.push({ t: 3.3, fn: () => rwLand(side, x, z, n) });
+  }
+}
+function rwStep(dt) {
+  if (!rw || over) return; rw.t -= dt; if (rw.t > 0) return; rw.t = 3.5;
+  if (rw.c > 0 && rwAlive('C') + rw.pend.C <= RWCAP - 6) { const n = Math.min(6, rw.c); rw.c -= n; rwDrop('C', n); }
+  if (rw.u > 0 && rwAlive('U') + rw.pend.U <= RWCAP - 5) { const n = Math.min(5, rw.u); rw.u -= n; rwDrop('U', n); }
+  const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct);   // the lances left on the field come looking for you
+  if (mine.length) for (const r of regs) if (r.side === 'C' && !r.rebel && !r.gone && !r.struct) r.ai.alert = true;
+}
+function rwSettle(win) {   // what's left of both armies goes back onto the Reach map
+  const id = camp.site.area, left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
+  const c = win ? 0 : left('C', r => r.side === 'C' && !r.rebel && !r.struct && !r.def.veh), u = left('U', r => r.rwAlly);
+  const lostC = Math.max(0, rw.c0 - c), lostU = Math.max(0, rw.u0 - u); rw = null;
+  rHurt(id, 'C', win ? 1e6 : lostC); rHurt(id, 'U', lostU);
+}
 function misSetup() {
   const mk = (key, x, z, n, o) => makeReg(key, x, z, n || o ? Object.assign({}, DEFS[key], n ? { n, mLoss: 130 / n } : {}, o || {}) : undefined);
   if (mis.type === 'clash') {   // the simple mode: a few squads each side, no base, no buildings
@@ -1870,10 +1925,11 @@ function misSetup() {
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
-    if (!adm.on && camp.site && camp.site.kind === 'reach') for (let i = 0; i < camp.site.an; i++) team('marine', Array(4).fill('marine'), 'Allied Marines', -38, -36 + i * 24);
+    const waves = !adm.on && camp.site && camp.site.kind === 'reach';
+    if (waves) rwStart(camp.site.u, camp.site.c, spots);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Allied militia', -38, z);
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
-    else for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
+    else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
     for (const [x, z] of (foeR || (adm.on && !adm.reb) || (!adm.on && camp.site && camp.site.kind === 'reach') ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
   } else deploySquads();
@@ -3687,7 +3743,8 @@ function checkEnd() {
   const u = regs.some(r => r.side === 'U' && !r.ally && !r.gone && !r.routing && !(r.cmdr && r.cmDown)), c = regs.some(r => r.side === 'C' && !r.rebel && !r.gone && !r.routing);
   if (tut) { if (!tut.marks.every(deadReg) && (u || tut.left > 0)) return; }
   let mw = false;
-  if (mis) { const ad = mis.type === 'rescue' && mis.allies.every(deadReg), dn = mis.type === 'rescue' || mis.type === 'clash' ? !c : mis.marks.every(deadReg); if (!dn && !ad && u) return; mw = dn && !ad; }
+  const uw = u || (!!rw && rwLeft('U') > 0), cw = c || (!!rw && rwLeft('C') > 0);
+  if (mis) { const ad = mis.type === 'rescue' && mis.allies.every(deadReg), dn = mis.type === 'rescue' || mis.type === 'clash' ? !cw : mis.marks.every(deadReg); if (!dn && !ad && uw) return; mw = dn && !ad; }
   const cpDown = !!(base && base.cp.bld && base.cp.bld.dead);
   const skWin = !!(base && base.skirm && aipCovDown());
   if (!mis && !tut && u && !skWin && (base && base.skirm ? true : (c || (base && !base.wavesDone))) && !cpDown) return;
@@ -5342,7 +5399,7 @@ function step(dt) {
   for (const r of regs) for (const s of r.soldiers) updateSoldier(s, dt);
   autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
-  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
+  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
 }
 function updatePosts() {
   for (const q of POSTS) {
@@ -5570,7 +5627,7 @@ if (mmC && mmC.addEventListener) mmC.addEventListener('pointerdown', e => { cons
 let hudT = 0;
 function hudTick(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.2;
-  $('nu').textContent = 'UNSC ' + army.U.filter(q => !q.reg.struct).length; baseHud(); $('nc').textContent = (!adm.on && camp.site && camp.site.foe === 'R' ? 'REBELS ' : 'COV ') + army.C.filter(q => !q.reg.rebel).length;
+  $('nu').textContent = 'UNSC ' + army.U.filter(q => !q.reg.struct).length + (rw ? ' (+' + rwLeft('U') + ')' : ''); baseHud(); $('nc').textContent = (!adm.on && camp.site && camp.site.foe === 'R' ? 'REBELS ' : 'COV ') + army.C.filter(q => !q.reg.rebel).length; if (rw) $('nc').textContent += ' (+' + rwLeft('C') + ')';
   for (const r of regs) {
     if (!r.card) continue;
     const el = r.card, n = r.soldiers.filter(s => !s.dead).length;
@@ -7060,11 +7117,11 @@ function reachCheck() { const sh = rTotals().share; if (sh >= 0.9) reachLeave(tr
 function reachBattle(id) {
   const c = rForce(id, 'C'), u = rForce(id, 'U'); if (c < 1) return;
   if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
-  camp.site = { kind: 'reach', area: id, id: 'reach_' + id, n: RAB[id].n, title: (u > 0 ? RAB[id].n + ' HELD' : RAB[id].n + ' CLEARED'), tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
+  camp.site = { kind: 'reach', u: Math.round(u), c: Math.round(c), area: id, id: 'reach_' + id, n: RAB[id].n, title: (u > 0 ? RAB[id].n + ' HELD' : RAB[id].n + ' CLEARED'), tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
   camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function reachEnd(st, win) {
-  const id = st.area; if (win) { rHurt(id, 'C', 80); rHurt(id, 'U', Math.round(rForce(id, 'U') * 0.15)); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } rSettle(id); }
+  const id = st.area; if (rw) rwSettle(win); if (win) { if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
 }
 function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
   const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
@@ -7658,7 +7715,7 @@ let retreatT = 0;
 $('bRetreat').onclick = () => {
   const b = $('bRetreat');
   if (b.textContent === 'Retreat') { b.textContent = 'Sure?'; retreatT = setTimeout(() => { b.textContent = 'Retreat'; }, 2500); }
-  else { clearTimeout(retreatT); b.textContent = 'Retreat'; showHub(); }
+  else { clearTimeout(retreatT); b.textContent = 'Retreat'; if (rw && camp.site && camp.site.kind === 'reach') { rwSettle(false); campSave(); } showHub(); }
 };
 
 // ---------------------------------------------------------------- input: pointer
