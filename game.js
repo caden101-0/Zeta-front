@@ -539,6 +539,21 @@ function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed aro
   part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
   part(wr, w * 0.98, 0.075, w * 0.3, D, 0, -0.035, w * 0.48); part(wr, w * 0.34, 0.05, w * 0.7, m, -sd * w * 0.55, 0.01, w * 0.1); part(wr, w * 1.08, 0.05, w * 0.3, D, 0, -0.01, -w * 0.62);
 }
+function zealotHelm(hd, bm, A2) {   // ornate officer's helmet: hooded brow, tall blade crest, two long swept-back wings, cheek plates, gold edging
+  const G = mat(0xd9a93a), bit = (w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(hd, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
+  dome(hd, bm, 0.16, 0.13, 0.23, 0.33, 0.02);
+  bit(0.27, 0.06, 0.12, bm, 0, 0.345, 0.25, 0.28); bit(0.28, 0.018, 0.03, G, 0, 0.318, 0.31, 0.28);              // brow hood and its gold lip
+  bit(0.05, 0.07, 0.2, bm, 0, 0.385, 0.27, 0.45); bit(0.018, 0.02, 0.2, G, 0, 0.425, 0.27, 0.45);                  // beak over the brow
+  bit(0.19, 0.022, 0.015, glow(0xffd070), 0, 0.29, 0.285);                                                           // visor slit
+  bit(0.045, 0.1, 0.42, A2, 0, 0.49, -0.04, 0.3); bit(0.02, 0.028, 0.44, G, 0, 0.545, -0.045, 0.3);               // centre crest, rising toward the back
+  for (const sd of [-1, 1]) {
+    bit(0.035, 0.09, 0.36, bm, sd * 0.17, 0.41, -0.12, 0.42, -sd * 0.3); bit(0.04, 0.022, 0.38, G, sd * 0.17, 0.462, -0.12, 0.42, -sd * 0.3);    // swept wings
+    bit(0.025, 0.055, 0.22, A2, sd * 0.245, 0.56, -0.35, 0.55, -sd * 0.34); bit(0.028, 0.018, 0.23, G, sd * 0.245, 0.59, -0.35, 0.55, -sd * 0.34);  // wing tips
+    bit(0.035, 0.15, 0.19, bm, sd * 0.14, 0.23, 0.11, -0.25, 0, sd * 0.1); bit(0.04, 0.02, 0.2, G, sd * 0.147, 0.16, 0.13, -0.25, 0, sd * 0.1);    // cheek plates
+    bit(0.04, 0.07, 0.07, A2, sd * 0.155, 0.31, 0.05);
+  }
+  bit(0.2, 0.14, 0.05, A2, 0, 0.25, -0.15, -0.3);   // neck guard
+}
 function humanoid(c) {
   const g = new THREE.Group(), bm = bmat(c.armor), A2 = mat(c.armor2), UN = mat(c.under), PT = mat(c.pants), BT = mat(c.boot), SK = mat(c.skin);
   const rig = { c };
@@ -548,8 +563,9 @@ function humanoid(c) {
     const th = grp(hips, sd * c.hipW, -0.05, 0), sh = grp(th, 0, -c.thigh, 0);
     if (c.fine) {
       const w = c.legW, AH = c.hock || 0.09;
-      tube(th, w * 0.7, w * 0.54, c.thigh, PT, 0); tube(th, w * 0.78, w * 0.66, c.thigh * 0.55, A2, -c.thigh * 0.16, 0.008);
-      tube(sh, w * 0.54, w * 0.4, c.shin - AH, PT, 0); tube(sh, w * 0.66, w * 0.5, (c.shin - AH) * 0.6, A2, -(c.shin - AH) * 0.22, 0.012);
+      if (c.vee) { tube(th, w * 0.98, w * 0.56, c.thigh, PT, 0); tube(th, w * 1.04, w * 0.76, c.thigh * 0.55, A2, -c.thigh * 0.12, 0.012); }   // big thighs tapering to the knee
+      else { tube(th, w * 0.7, w * 0.54, c.thigh, PT, 0); tube(th, w * 0.78, w * 0.66, c.thigh * 0.55, A2, -c.thigh * 0.16, 0.008); }
+      tube(sh, w * (c.vee ? 0.66 : 0.54), w * (c.vee ? 0.46 : 0.4), c.shin - AH, PT, 0); tube(sh, w * (c.vee ? 0.8 : 0.66), w * 0.5, (c.shin - AH) * 0.6, A2, -(c.shin - AH) * (c.vee ? 0.1 : 0.22), 0.012);
       ball(sh, w * 0.5, A2, -0.005, 0.95, 1.2, 0.7, 0, w * 0.34);   // curved knee cap
     } else {
       part(th, c.legW, c.thigh, c.legW, PT, 0, -c.thigh / 2, 0);
@@ -578,9 +594,15 @@ function humanoid(c) {
   }
   const to = grp(hips, 0, 0.08, 0); rig.torso = to;
   const body = part(to, c.chestW, c.torsoH, c.chestD, bm, 0, c.torsoH / 2, 0);
-  part(to, c.chestW * 1.04, 0.07, c.chestD * 1.1, UN, 0, 0.14, 0); part(to, 0.1, 0.075, 0.03, A2, 0, 0.14, c.chestD * 0.56);   // belt and buckle
+  if (c.vee && body.geometry && body.geometry.clone && THREE.CylinderGeometry) {   // broad rounded chest over a narrow, segmented waist
+    const W = c.chestW, ch = c.torsoH * 0.6;
+    body.geometry = new THREE.CylinderGeometry(W * 0.5, W * 0.31, ch, 10, 1); body.scale.z = c.chestD / W * 1.25; body.position.y = c.torsoH - ch / 2;
+    tube(to, W * 0.29, W * 0.25, c.torsoH * 0.44, UN, c.torsoH * 0.46);
+    for (let k = 0; k < 2; k++) part(to, W * (0.27 + k * 0.05), 0.085, 0.06, A2, 0, 0.21 + k * 0.11, W * 0.27);
+  }
+  part(to, c.chestW * 1.04 * (c.vee ? c.vee + 0.08 : 1), 0.07, c.chestD * 1.1, UN, 0, 0.14, 0); part(to, 0.1, 0.075, 0.03, A2, 0, 0.14, c.chestD * 0.56);   // belt and buckle
   part(to, 0.14, 0.08, 0.14, SK, 0, c.torsoH + 0.01, 0);   // neck
-  part(to, c.chestW * 0.9, 0.12, c.chestD * 1.05, A2, 0, 0.04, 0);
+  part(to, c.chestW * (c.vee ? c.vee + 0.02 : 0.9), 0.12, c.chestD * 1.05, A2, 0, 0.04, 0);
   part(to, c.chestW * 0.55, c.torsoH * 0.4, 0.06, A2, 0, c.torsoH * 0.62, c.chestD / 2 + 0.02);
   const hd = grp(to, 0, c.torsoH + 0.04, 0); rig.head = hd;
   part(hd, 0.1, 0.1, 0.1, SK, 0, 0.03, 0);
@@ -674,18 +696,17 @@ const BUILD = {
       part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), -0.1, 0.78, -0.22); part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), 0.1, 0.78, -0.22);        // tank caps
       part(to, 0.5, 0.05, 0.34, mat(0x5a3a1a), 0, 0.1, 0); for (const x of [-0.17, 0, 0.17]) part(to, 0.08, 0.1, 0.07, mat(0x3a3a3a), x, 0.06, 0.18); // belt and pouches
       } }); },
-  elite() { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.0, thigh: 0.5, shin: 0.66, legW: 0.13, hipW: 0.1, chestW: 0.46, chestD: 0.26, torsoH: 0.7, armW: 0.1, upArm: 0.32, foreArm: 0.3, hunch: 0.1, stride: 1.2,
+  elite() { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
     armor: 0x4a74e0, armor2: 0x324ea0, under: 0x1e2a4a, pants: 0x2a3050, boot: 0x2a3f70, skin: 0x4a4f66, glove: 0x2a3f70,
     weapon(wp, rig) { rig.gripR = [0, -0.16, 0.0]; rig.gripL = [0, -0.08, 0.36]; part(wp, 0.14, 0.2, 0.6, mat(0x2c3350), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), -0.08, 0.04, 0.22); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), 0.08, 0.04, 0.22);
       rig.muzzle = part(wp, 0.12, 0.12, 0.12, glow(0xbfeaff), 0, 0, 0.55); },
-    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); part(hd, 0.26, 0.07, 0.3, bm, 0, 0.33, 0.05); dome(hd, bm, 0.14, 0.12, 0.2, 0.35, 0.03); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.39, 0.73, 0); dome(q, bm, 0.17, 0.12, 0.18, 0, 0); }
-      for (const x of [-0.08, 0.08]) { part(hd, 0.04, 0.04, 0.14, SK, x, 0.28, 0.3); part(hd, 0.04, 0.04, 0.12, SK, x * 0.7, 0.21, 0.28); }
-      part(to, 0.28, 0.2, 0.3, A2, -0.38, 0.64, 0); part(to, 0.28, 0.2, 0.3, A2, 0.38, 0.64, 0); part(to, 0.36, 0.42, 0.1, A2, 0, 0.36, -0.2);
+    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
+      for (const x of [-1, 1]) { const u = part(hd, 0.045, 0.045, 0.17, SK, x * 0.085, 0.19, 0.31); u.rotation.set(0.35, x * 0.35, 0); const l = part(hd, 0.035, 0.035, 0.13, SK, x * 0.05, 0.13, 0.29); l.rotation.set(0.6, x * 0.2, 0); for (const t of [u, l]) part(t, 0.02, 0.06, 0.02, mat(0xe8e2d0), 0, -0.035, 0.05); }
+      part(to, 0.3, 0.17, 0.34, A2, -0.47, 0.72, 0); part(to, 0.3, 0.17, 0.34, A2, 0.47, 0.72, 0); part(to, 0.44, 0.44, 0.1, A2, 0, 0.42, -0.23); for (const x of [-0.15, 0.15]) { const p = part(to, 0.27, 0.19, 0.08, bm, x, 0.57, 0.22); p.rotation.y = x * 1.6; }
       rig.blade = part(rig.rL, 0.05, 1.0, 0.09, glow(0x9ff6ff), 0, -0.9, 0); rig.blade.visible = false; rig.hilt = part(rig.rL, 0.09, 0.2, 0.09, A2, 0, -0.34, 0); rig.hilt.visible = false;
-      part(hd, 0.05, 0.1, 0.34, bm, 0, 0.42, 0.04); part(hd, 0.18, 0.06, 0.1, A2, 0, 0.18, 0.3);                                       // helmet crest, jaw guard
-      for (const x of [-0.46, 0.46]) { part(to, 0.06, 0.2, 0.06, A2, x, 0.82, 0); part(to, 0.1, 0.1, 0.1, glow(0x7fd0ff), x, 0.7, 0.14); }   // shoulder spikes and lights
-      part(to, 0.4, 0.08, 0.32, mat(0x20284a), 0, 0.05, 0); part(to, 0.12, 0.1, 0.06, glow(0x7fd0ff), 0, 0.05, 0.17);                    // belt with shield emitter
-      part(to, 0.42, 0.14, 0.05, A2, 0, 0.5, 0.15); part(to, 0.1, 0.05, 0.06, glow(0x7fd0ff), 0, 0.5, 0.19); } }); },
+      for (const x of [-0.6, 0.6]) { part(to, 0.07, 0.22, 0.07, A2, x, 0.9, 0); part(to, 0.1, 0.1, 0.1, glow(0x7fd0ff), x, 0.76, 0.17); }   // shoulder spikes and lights
+      part(to, 0.44, 0.09, 0.36, mat(0x20284a), 0, 0.05, 0); part(to, 0.12, 0.1, 0.06, glow(0x7fd0ff), 0, 0.05, 0.19);                    // belt with shield emitter
+      part(to, 0.1, 0.06, 0.06, glow(0x7fd0ff), 0, 0.66, 0.24); hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3); } }); },
   mongoose() {   // UNSC Mongoose: light four-wheel ATV, driver up front, rider on a swivel mount behind
     const g = new THREE.Group(), bm = bmat(0x5a6a3a), D = mat(0x222222), G2 = mat(0x4a5a2e), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
@@ -856,7 +877,7 @@ function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wr
   for (const sd of [-1, 1]) {
     const L = sd < 0, h = L ? r.lH : r.rH, up = L ? r.lU : r.rU, lo = L ? r.lL : r.rL;
     const arm = up.quaternion.clone().multiply(lo.quaternion).invert(), want = arm.multiply(r.wp.quaternion);
-    if (L && s.swing > 0) { h.rotation.set(0, 0, 0); continue; }
+    if (L && (s.swing > 0 || (c.oneHand && !(s.reloadT > 0)))) { h.rotation.set(0, 0, 0); continue; }
     h.quaternion.copy(want);
   }
 }
@@ -919,9 +940,10 @@ function animHuman(s, dt, aimOn) {
   if (s.drawT > 0) { s.drawT = Math.max(0, s.drawT - dt * 4); th += 0.9 * s.drawT; wy -= 0.22 * s.drawT; }
   const rp = s.reloadT > 0 && s.rlDur > 0 ? clamp(1 - s.reloadT / s.rlDur, 0, 1) : -1;
   if (rp >= 0) { const bump = v => Math.max(0, 1 - Math.abs(rp - v) / 0.06); wy += 0.04 * bump(0.68) - 0.02 * bump(0.27); th += -0.12 * bump(0.88); wz -= 0.05 * bump(0.88); }
-  const flat = s.stp || 0, tw = lerp(0.15, 0.45, k) * (1 - flat); ph2 *= 1 - flat;   // body turns side-on behind the gun
+  const one = c.oneHand && rp < 0; if (one) { wx = c.chestW * lerp(0.62, 0.55, k); wy = lerp(0.14, c.torsoH * 0.56, k) - q * 0.06 + Math.sin(2 * s.ph) * 0.02 * mf; wz = lerp(0.26, 0.5, k) - s.rec * 0.08; th = lerp(0.3, th, k); }
+  const flat = s.stp || 0, tw = lerp(0.15, 0.45, k) * (one ? 0.45 : 1) * (1 - flat); ph2 *= 1 - flat;   // body turns side-on behind the gun
   r.torso.rotation.y += tw; if (r.shield) { r.shield.rotation.order = 'YXZ'; r.shield.rotation.set(-th, -ph2, 0); }
-  r.wp.position.set(wx, wy, wz); r.wp.rotation.set(th, ph2, -0.55 * q * (1 - flat)); r.wp.scale.z = r.wp.scale.x * 0.85;
+  r.wp.position.set(wx, wy, wz); r.wp.rotation.set(th, ph2, -0.55 * q * (1 - flat)); r.wp.scale.z = r.wp.scale.x * 0.85; if (c.oneHand) r.wp.scale.set(1.3, 1.3, 1.1);
   const gR = pist ? [0, -0.14, 0.05] : r.gripR || [0, -0.14, 0.08], gr0 = pist ? [-0.03, -0.17, 0.09] : r.gripL || [0, -0.04, 0.36], gL = [gr0[0], gr0[1], Math.min(gr0[2], 0.22)], tap = Math.sin(simT * 11 + s.id) * 0.03;
   const hand = (g) => { const cy = Math.cos(ph2), sy = Math.sin(ph2), x1 = g[0] * cy + g[2] * sy, z1 = -g[0] * sy + g[2] * cy, ct = Math.cos(th), st = Math.sin(th); return [wx + x1, wy + g[1] * ct - z1 * st, wz + g[1] * st + z1 * ct]; };
   const sx = c.chestW / 2 + 0.07, sy2 = c.torsoH - 0.08, hr = hand(gR); let off = [gL[0], gL[1] - 0.2 * q + tap * q, gL[2] - 0.2 * q];
@@ -939,9 +961,9 @@ function animHuman(s, dt, aimOn) {
   const hl = hand(off);
   const ar = arm2(r.rU, r.rL, sx, sy2, 0, hr[0], hr[1], hr[2], c.upArm, c.foreArm), lx = -(sx - 0.1), al = arm2(r.lU, r.lL, lx, sy2, 0.14, hl[0], hl[1], hl[2], c.upArm, c.foreArm);
   r.lU.position.set(lx, sy2, 0.14);   // off-side shoulder rolls forward to reach the handguard
-  const lw = 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q) * (rp < 0 ? 1 : 0);   // sprinting: the off hand lets go of the gun and pumps
+  const lw = one ? 0 : 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q) * (rp < 0 ? 1 : 0);   // sprinting: the off hand lets go of the gun and pumps
   r.rU.rotation.set(ar[0], 0, ar[1]); r.rL.rotation.set(ar[2], 0, ar[3]);
-  r.lU.rotation.set(lerp(-0.5 + sw * 1.4, al[0], lw), 0, lerp(0.1, al[1], lw)); r.lL.rotation.set(lerp(-1.2, al[2], lw), 0, lerp(0, al[3], lw));
+  r.lU.rotation.set(lerp(one ? -0.12 + sw * 0.8 : -0.5 + sw * 1.4, al[0], lw), 0, lerp(one ? -0.34 : 0.1, al[1], lw)); r.lL.rotation.set(lerp(one ? -0.55 : -1.2, al[2], lw), 0, lerp(0, al[3], lw));
   const c0 = (s.reg.posted || s.cov || s.reg.digging) ? 1 : 0, lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
   if (c0 && !s.pc0 && mf > 0.35) s.dive = 1; s.pc0 = c0;   // arrived at cover at a run: dive in
   s.cr += (c0 - s.cr) * Math.min(1, dt * (c0 ? 8 : 4.5));
