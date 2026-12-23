@@ -94,7 +94,7 @@ const MOODS = {
   desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95 },
   snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0 },
   forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12 },
-  city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xff9a62, si: 1.35, dir: [-70, 30, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.66, ex: 1.18 }
+  city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xffa066, si: 1.85, dir: [-70, 34, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.55, ex: 1.18 }
 };
 const clockHour = () => adm.on ? (adm.hour === undefined ? 12 : adm.hour) : (((camp.t || 0) / DAY) * 24 + 8) % 24;   // a campaign starts at 08:00
 const clockDay = () => 1 + Math.floor((((camp.t || 0) / DAY) * 24 + 8) / 24);
@@ -115,7 +115,36 @@ function setMood(name) {
   if (scene.background && scene.background.dispose) scene.background.dispose(); scene.background = new THREE.CanvasTexture(c);
 }
 const LAMPS = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(l); return { l, t: 0, life: 1, p: 0 }; });
+// cheap light you can see: soft additive glows on the ground and in the air (the real lights barely show on big flat ground)
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; if (!c.getContext || !THREE.Sprite) return null; const g = c.getContext('2d'); if (!g.createRadialGradient) return null;
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const GLOWS = [], PGLOW = []; let glowG = null, sunDisc = null;
+function glowMesh(flat) {
+  const o = { map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
+  const m = flat ? new THREE.Mesh(glowG || (glowG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial(Object.assign(o, { polygonOffset: true, polygonOffsetFactor: -3 }))) : new THREE.Sprite(new THREE.SpriteMaterial(o));
+  m.visible = false; m.renderOrder = 3; scene.add(m); return m;
+}
+function glowAt(flat, x, y, z, col, size, life, op) {   // oldest slot is reused, so the cost stays fixed however big the fight
+  if (!glowTex) return; const pool = GLOWS;
+  let g = null; for (const q of pool) if (q.flat === flat && !q.m.visible) { g = q; break; }
+  if (!g) { let n = 0; for (const q of pool) if (q.flat === flat) n++; if (n < (flat ? 20 : 14)) pool.push(g = { flat, m: glowMesh(flat) }); else for (const q of pool) if (q.flat === flat && (!g || q.t / q.life > g.t / g.life)) g = q; }
+  g.t = 0; g.life = life; g.op = op; g.m.visible = true; g.m.position.set(x, y, z); g.m.scale.set(size, flat ? 1 : size, size); g.m.material.color.setHex(col); g.m.material.opacity = op;
+}
+function glowTick(dt) {
+  for (const g of GLOWS) if (g.m.visible) { g.t += dt; if (g.t >= g.life) g.m.visible = false; else g.m.material.opacity = g.op * (1 - g.t / g.life); }
+  if (!glowTex) return; let n = 0;
+  for (const p of projs) {   // plasma and rockets light the ground as they pass
+    if (n >= 24 || p.wait > 0 || !p.mesh || !p.mesh.visible || !(p.kind === 'plasma' || p.kind === 'rocket' || p.kind === 'mortar' || p.kind === 'flame')) continue;
+    const q = p.mesh.position; if (Math.hypot(q.x - cam.x, q.z - cam.z) > 80) continue;
+    const m = PGLOW[n] || (PGLOW[n] = glowMesh(true)); n++; const gy = H(q.x, q.z), h = clamp(1 - (q.y - gy) / 7, 0, 1);
+    m.visible = true; m.position.set(q.x, gy + 0.14, q.z); const sz = p.kind === 'mortar' ? 6 : 3.6; m.scale.set(sz, 1, sz); m.material.color.setHex(p.col); m.material.opacity = 0.5 * h;
+  }
+  for (; n < PGLOW.length; n++) PGLOW[n].visible = false;
+}
 function lamp(x, y, z, col, power, dist, life) {   // takes the dimmest light; small flashes never steal from a big blast
+  const gy = H(x, z), big = power >= 3 && dist > 20;
+  glowAt(true, x, gy + 0.13, z, col, big ? dist * 0.7 : dist * 0.55, big ? life * 1.4 : life * 1.3, big ? 0.85 : 0.55);
+  glowAt(false, x, y, z, col, big ? dist * 0.28 : 0.9 + power * 0.35, life, big ? 0.7 : 0.65);
   let best = null; for (const s of LAMPS) if (!best || s.l.intensity < best.l.intensity) best = s;
   if (!best.l.color || !best.l.color.setHex || best.l.intensity > power) return;
   best.l.color.setHex(col); best.l.position.set(x, y, z); best.l.distance = dist; best.l.intensity = best.p = power; best.t = 0; best.life = life;
@@ -2983,7 +3012,7 @@ function explode(x, z, r, col) {
   }
 }
 function updateFx(dt) {
-  lampTick(dt);
+  lampTick(dt); glowTick(dt);
   for (let i = fxs.length - 1; i >= 0; i--) {
     const f = fxs[i]; f.t += dt; const u = f.t / f.life;
     if (u >= 1) { battle.remove(f.m); if (!f.shared) f.m.material.dispose(); fxs.splice(i, 1); continue; }
@@ -5559,7 +5588,17 @@ function updateContactMarks() {
 }
 function visuals() {
   updateRange();
-  sun.target.position.set(cam.x, H(cam.x, cam.z), cam.z); sun.position.set(cam.x + SUNV.x, H(cam.x, cam.z) + SUNV.y, cam.z + SUNV.z);
+  {   // shadows cover a smaller area ahead of you in third person, so they come out sharper
+    const tp = VW.man, half = tp ? 40 : 70, sc = sun.shadow.camera; let sx = cam.x, sz = cam.z;
+    if (tp) { sx += Math.sin(VW.hd || 0) * 18; sz += Math.cos(VW.hd || 0) * 18; }
+    if (sc && sc.right !== half && sc.updateProjectionMatrix) { sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
+    sun.target.position.set(sx, H(sx, sz), sz); sun.position.set(sx + SUNV.x, H(sx, sz) + SUNV.y, sz + SUNV.z);
+  }
+  if (glowTex) {
+    if (!sunDisc) { sunDisc = glowMesh(false); sunDisc.renderOrder = -1; }
+    sunDisc.visible = !!VW.man && sun.intensity > 0.5;
+    if (sunDisc.visible) { const l = Math.hypot(SUNV.x, SUNV.y, SUNV.z) || 1; sunDisc.position.set(camera.position.x + SUNV.x / l * 480, camera.position.y + SUNV.y / l * 480, camera.position.z + SUNV.z / l * 480); sunDisc.scale.set(110, 110, 1); sunDisc.material.color.copy(sun.color); sunDisc.material.opacity = 0.95; }
+  }
   for (const q of POSTS) {
     q.ring.material.color.setHex(q.occ === 'both' ? 0xffb347 : q.occ === 'U' ? 0x6bff9a : q.occ === 'C' ? 0xb04cff : 0xffffff); q.ring.material.opacity = q.occ ? 0.6 : 0.3;
   }
