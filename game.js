@@ -355,6 +355,14 @@ function lodSoldier(s, near) {
   s.rig.head.scale.setScalar(near ? 1 : 1.22); if (s.rig.wp) s.rig.wp.scale.setScalar(near ? 1 : 1.18);
 }
 // jointed humanoid: hips > torso > head / shoulders > elbows ; hips > thighs > knees
+const BALLS = {};
+function ball(g, r, m, y) {   // rounds off a joint so no gap opens when it bends
+  const o = new THREE.Mesh(BALLS[r] || (BALLS[r] = new THREE.SphereGeometry(r, 8, 6)), m); o.position.set(0, y || 0, 0); g.add(o); return o;
+}
+function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed around a grip
+  part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
+  part(wr, w * 0.98, 0.075, w * 0.3, D, 0, -0.035, w * 0.48); part(wr, w * 0.34, 0.05, w * 0.7, m, -sd * w * 0.55, 0.01, w * 0.1); part(wr, w * 1.08, 0.05, w * 0.3, D, 0, -0.01, -w * 0.62);
+}
 function humanoid(c) {
   const g = new THREE.Group(), bm = bmat(c.armor), A2 = mat(c.armor2), UN = mat(c.under), PT = mat(c.pants), BT = mat(c.boot), SK = mat(c.skin);
   const rig = { c };
@@ -366,9 +374,16 @@ function humanoid(c) {
     part(th, c.legW * 1.25, c.thigh * 0.45, c.legW * 1.25, A2, 0, -c.thigh * 0.35, 0.01);
     part(sh, c.legW * 0.9, c.shin, c.legW * 0.9, PT, 0, -c.shin / 2, 0);
     part(sh, c.legW * 1.2, c.shin * 0.4, c.legW * 1.2, A2, 0, -c.shin * 0.35, 0.02);
-    part(sh, c.legW * 1.1, 0.09, c.legW * 2.1, BT, 0, -c.shin + 0.03, c.legW * 0.5);
+    if (c.fine) {   // boot on its own ankle joint, so the foot can stay flat and roll off the toe
+      const an = grp(sh, 0, -c.shin + 0.09, 0); rig[sd < 0 ? 'lF' : 'rF'] = an;
+      ball(th, c.legW * 0.66, UN, 0); ball(sh, c.legW * 0.62, UN, 0); ball(an, c.legW * 0.52, UN, 0);
+      part(an, c.legW * 1.15, 0.11, c.legW * 1.45, BT, 0, -0.045, c.legW * 0.2); part(an, c.legW * 1.08, 0.075, c.legW * 0.75, A2, 0, -0.06, c.legW * 1.25);   // boot and toe cap
+      part(an, c.legW * 1.2, 0.035, c.legW * 2.35, UN, 0, -0.105, c.legW * 0.55); part(an, c.legW * 1.28, 0.08, c.legW * 1.15, A2, 0, 0.02, 0);             // sole and ankle cuff
+    } else {
+      part(sh, c.legW * 1.1, 0.09, c.legW * 2.1, BT, 0, -c.shin + 0.03, c.legW * 0.5);
+      part(sh, c.legW * 1.15, 0.04, c.legW * 2.3, UN, 0, -c.shin + 0.0, c.legW * 0.5);   // boot sole
+    }
     part(sh, c.legW * 1.25, 0.13, c.legW * 1.35, A2, 0, -0.02, c.legW * 0.55);   // knee pad
-    part(sh, c.legW * 1.15, 0.04, c.legW * 2.3, UN, 0, -c.shin + 0.0, c.legW * 0.5);   // boot sole
     rig[sd < 0 ? 'lT' : 'rT'] = th; rig[sd < 0 ? 'lS' : 'rS'] = sh;
   }
   const to = grp(hips, 0, 0.08, 0); rig.torso = to;
@@ -386,7 +401,10 @@ function humanoid(c) {
     part(up, c.armW * 2.2, 0.07, c.armW * 2.2, A2, sd * 0.015, 0.1, 0);   // shoulder cap
     part(lo, c.armW * 1.15, 0.1, c.armW * 1.15, A2, 0, -c.foreArm * 0.55, 0);   // forearm bracer
     part(lo, c.armW * 0.9, c.foreArm, c.armW * 0.9, UN, 0, -c.foreArm / 2, 0);
-    part(lo, 0.09, 0.09, 0.09, mat(c.glove || 0x222222), 0, -c.foreArm, 0);
+    if (c.fine) {
+      const wr = grp(lo, 0, -c.foreArm, 0); rig[sd < 0 ? 'lH' : 'rH'] = wr; hand(wr, sd, c.armW, mat(c.glove || 0x222222), UN);
+      ball(up, c.armW * 0.95, UN, 0); ball(lo, c.armW * 0.72, UN, 0); ball(wr, c.armW * 0.46, UN, 0);
+    } else part(lo, 0.09, 0.09, 0.09, mat(c.glove || 0x222222), 0, -c.foreArm, 0);
     rig[sd < 0 ? 'lU' : 'rU'] = up; rig[sd < 0 ? 'lL' : 'rL'] = lo;
   }
   rig.wp = grp(to, c.chestW * 0.46, c.torsoH * 0.58, c.chestD / 2 + 0.18);
@@ -408,7 +426,7 @@ const BUILD = {
       for (const x of [-0.12, 0, 0.12]) part(to, 0.09, 0.12, 0.07, mat(0x2b2a1e), x, 0.28, 0.17);                                  // chest ammo pouches
       part(to, 0.07, 0.09, 0.07, mat(0x33401f), 0.27, 0.06, 0.05); part(hd, 0.3, 0.03, 0.12, mat(0x1d2a16), 0, 0.37, 0.12);         // belt grenade, helmet brim
       part(hd, 0.06, 0.06, 0.04, mat(0x91b05a), -0.1, 0.34, 0.02); part(hd, 0.06, 0.06, 0.04, mat(0x91b05a), 0.1, 0.34, 0.02); } }); },
-  spartan() { return humanoid({ legLen: 0.95, thigh: 0.48, shin: 0.47, legW: 0.19, hipW: 0.15, chestW: 0.62, chestD: 0.34, torsoH: 0.66, armW: 0.13, upArm: 0.32, foreArm: 0.3, hunch: 0.03,
+  spartan() { return humanoid({ fine: true, legLen: 0.95, thigh: 0.48, shin: 0.47, legW: 0.19, hipW: 0.15, chestW: 0.62, chestD: 0.34, torsoH: 0.66, armW: 0.13, upArm: 0.32, foreArm: 0.3, hunch: 0.03,
     armor: 0x46753a, armor2: 0x2c4a26, under: 0x1a1a1a, pants: 0x1f2a1b, boot: 0x1a2616, skin: 0x1a1a1a, glove: 0x24391f,
     weapon(wp, rig) { part(wp, 0.1, 0.15, 0.85, mat(0x2a2f2a), 0, 0, 0.25); part(wp, 0.05, 0.05, 0.4, mat(0x111111), 0, 0.02, 0.8); part(wp, 0.09, 0.18, 0.28, mat(0x2a2f2a), 0, -0.02, -0.25);
       part(wp, 0.06, 0.08, 0.2, mat(0x111111), 0, 0.12, 0.3); rig.muzzle = part(wp, 0.12, 0.12, 0.14, glow(0xffe08a), 0, 0.02, 1.05);
@@ -587,13 +605,57 @@ function arm2(up, lo, sx, sy, sz, tx, ty, tz, L1, L2) {   // two-bone arm: put t
 }
 // each species moves its own way; this is layered on top of the shared walk and aim
 const CADENCE = { spartan: 0.85, marine: 1.15, elite: 0.78, grunt: 1.55, jackal: 1.05 };
+// Feet: on the ground a foot travels backwards exactly as fast as the body moves forward, so it never slides.
+function footPath(u, run, cyc) {
+  const beta = lerp(0.6, 0.34, run), half = beta * cyc / 2; u -= Math.floor(u);
+  if (u < beta) { const q = u / beta; return { z: half - 2 * half * q, y: 0, a: q > 0.75 ? (q - 0.75) * 2.0 : q < 0.15 ? (q / 0.15 - 1) * 0.3 : 0 }; }   // heel strike, flat, roll onto the toe
+  const t = (u - beta) / (1 - beta), e = t * t * (3 - 2 * t), up = Math.sin(Math.PI * Math.min(1, t * (1 + 0.25 * run)));
+  return { z: -half + 2 * half * e - Math.sin(Math.PI * t) * 0.18 * run * (1 - t), y: lerp(0.15, 0.46, run) * (t < 0.5 ? Math.max(up, Math.sin(Math.PI * t)) : Math.sin(Math.PI * t)), a: lerp(0.5, -0.3, e) + run * 0.5 * Math.sin(Math.PI * t) };
+}
+function solveLeg(th, sh, c, hipY, z, y) {   // thigh and knee angles that put the ankle at (z, y)
+  const a = c.thigh, b = c.shin - 0.09, dy = Math.max(0.15, hipY - 0.105 - y), d = clamp(Math.hypot(dy, z), Math.abs(a - b) + 0.02, a + b - 0.002), lean = Math.atan2(z, dy);
+  const hip = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), knee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+  th.rotation.x = -(lean + hip); sh.rotation.x = knee;
+}
+function fineLegs(s, r, c, mf, run, dt, aim) {
+  const u = s.ph / (2 * Math.PI), cyc = lerp(2.0, 3.2, run) * c.legLen / 0.95, cr = s.stc || 0;
+  const yaw = s.g.rotation.y; let turn = s.yaw0 === undefined ? 0 : angDiff(s.yaw0, yaw); s.yaw0 = yaw;
+  s.trn = (s.trn || 0) + (clamp(dt > 0 ? Math.abs(turn) / dt / 2.5 : 0, 0, 1) - (s.trn || 0)) * Math.min(1, dt * 8);
+  const step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
+  const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf;   // walking rises over the planted leg; running sinks into it
+  const drop = 0.035 + 0.035 * aim * (1 - mf) + 0.05 * mf + 0.07 * run * mf + 0.34 * cr + bob - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
+  r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05;
+  const sway = Math.sin(s.ph) * 0.045 * mf * (1 - run) + Math.sin(simT * 0.6 + s.id) * 0.012 * (1 - mf); r.hips.position.x = sway;
+  for (const sd of [-1, 1]) {
+    const L = sd < 0, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS, f = footPath(u + (L ? 0.5 : 0), run, cyc);
+    const idleZ = (L ? 0.17 : -0.15) * (0.45 + 0.55 * Math.max(aim, cr)), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
+    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * mf * (1 - 0.6 * cr) + tl;
+    solveLeg(th, sh, c, hipY, z, y);
+    th.rotation.z = sd * (0.075 + 0.05 * cr) * (1 - mf * 0.8) - sway * 0.6;   // feet apart when standing, narrow when moving
+    (L ? r.lF : r.rF).userData.a = f.a * mf + tl * 1.5;
+  }
+}
+function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wrapped round the gun
+  const lie = s.stp || 0;
+  for (const sd of [-1, 1]) {
+    const L = sd < 0, an = L ? r.lF : r.rF, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS;
+    an.rotation.x = lerp(clamp(-(th.rotation.x + sh.rotation.x) + (an.userData.a || 0), -1.1, 1.0), 0.9, lie); an.rotation.z = -th.rotation.z * (1 - lie);
+  }
+  if (!r.wp.quaternion || !r.wp.quaternion.clone) return;
+  for (const sd of [-1, 1]) {
+    const L = sd < 0, h = L ? r.lH : r.rH, up = L ? r.lU : r.rU, lo = L ? r.lL : r.rL;
+    const arm = up.quaternion.clone().multiply(lo.quaternion).invert(), want = arm.multiply(r.wp.quaternion);
+    if (L && s.swing > 0) { h.rotation.set(0, 0, 0); continue; }
+    h.quaternion.copy(want);
+  }
+}
 function gait(s, r, mf, run, dt) {
   const sp = r.sp, up = (1 - (s.stp || 0)) * (1 - (s.cr || 0)); if (!sp || up <= 0.01) { if (sp === 'grunt') r.wp.visible = true; return; }
   const m = mf * up, sn = Math.sin(s.ph), sc = r.c.legLen / 0.9, fighting = s.tgt && !s.tgt.dead;
   const legs = (th, kn) => { r.lT.rotation.x += th; r.rT.rotation.x += th; r.lS.rotation.x += kn; r.rS.rotation.x += kn; };
   const lean = a => { r.torso.rotation.x += a; r.wp.rotation.x -= a; };
   if (sp === 'spartan') {   // heavy and steady: upright chest, little sway, each step lands with weight
-    r.hips.rotation.z *= 0.35; r.hips.rotation.y *= 0.5; lean(-0.07 * m); r.hips.position.y -= 0.08 * Math.pow(Math.abs(Math.cos(s.ph)), 4) * m;
+    r.hips.rotation.z *= 0.35; r.hips.rotation.y *= 0.5; lean(-0.07 * m); if (!r.c.fine) r.hips.position.y -= 0.08 * Math.pow(Math.abs(Math.cos(s.ph)), 4) * m;
   } else if (sp === 'marine') {   // tight crouched jog
     r.hips.position.y -= 0.12 * m; legs(-0.3 * m, 0.6 * m); lean(0.24 * m); r.head.rotation.x -= 0.18 * m;
   } else if (sp === 'elite') {   // long prowling stride, digitigrade knees, roars now and then
@@ -616,18 +678,20 @@ function animHuman(s, dt, aimOn) {
   let legDir = 0, stepSign = 1;
   if (mine && raw > 0.4) { legDir = angDiff(s.ang, Math.atan2(s.vx, s.vz)); if (Math.abs(legDir) > 1.9) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
   const step0 = Math.floor(s.ph / Math.PI);
-  s.ph += v * stepSign * dt * Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1);
+  s.run = (s.run || 0) + (clamp((v - 2.5) / 3.5, 0, 1) - (s.run || 0)) * Math.min(1, dt * 6);
+  s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / (lerp(2.0, 3.2, s.run) * c.legLen / 0.95) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
   if (mine && mf > 0.5 && Math.floor(s.ph / Math.PI) !== step0) snd('step', s.x, s.z, VW.st ? 0.35 : 0.8);   // one step per ~2 leg-lengths travelled, so feet match the speed
   s.rl += ((s.reloadT > 0 ? 1 : 0) - s.rl) * Math.min(1, dt * 9); if (s.flinch > 0) s.flinch = Math.max(0, s.flinch - dt * 3.2);
   s.aim += ((aimOn && s.reloadT <= 0 ? 1 : 0) - s.aim) * Math.min(1, dt * 8);
-  const run = clamp((v - 2.5) / 3.5, 0, 1);       // 0 = walking, 1 = running flat out
+  const run = c.fine ? s.run : clamp((v - 2.5) / 3.5, 0, 1);       // 0 = walking, 1 = running flat out
   const a = s.aim, sn = Math.sin(s.ph), amp = (0.34 + run * 0.5) * mf;
   r.lT.rotation.x = -sn * amp; r.rT.rotation.x = sn * amp;
   r.lS.rotation.x = (Math.max(0, sn) * 1.1 + 0.12) * amp; r.rS.rotation.x = (Math.max(0, -sn) * 1.1 + 0.12) * amp;
   r.hips.position.y = r.baseY - (0.025 + 0.04 * run) * mf * (1 - Math.cos(2 * s.ph)) * 0.5 - 0.03 * run * mf + Math.sin(simT * 2 + s.id) * 0.004;   // weight dips on each step
   r.hips.rotation.z = sn * 0.07 * mf; r.hips.rotation.y = -sn * 0.12 * mf * (1 - a * 0.6);                                                      // hip sway and twist
   r.torso.rotation.x = c.hunch + mf * (0.06 + 0.2 * run) - s.rec * 0.05;                                                                        // lean into a run
-  r.torso.rotation.y = (sn * 0.12 * mf) * (1 - a);
+  r.torso.rotation.y = (sn * (c.fine ? 0.18 : 0.12) * mf) * (1 - a);
+  if (c.fine) { fineLegs(s, r, c, mf, run, dt, a); r.torso.rotation.x += Math.sin(2 * s.ph) * 0.025 * mf + Math.sin(simT * 1.7 + s.id) * 0.012 * (1 - mf); r.torso.rotation.y += Math.sin(simT * 0.6 + s.id) * 0.02 * (1 - mf) * (1 - a); }
   const sw = sn * (0.3 + 0.25 * run) * mf;
   // weapon: low-ready when walking, raised to the shoulder and pitched at the target when aiming; hands follow the gun
   const tgt = s.tgt && !s.tgt.dead ? s.tgt : null, ap = tgt ? clamp(s.aimT / Math.max(s.def.aim, 0.05), 0, 1) : 0, k = a * (0.55 + 0.45 * ap);
@@ -731,14 +795,15 @@ function animHuman(s, dt, aimOn) {
   if (s.reg.cmdr) {   // your Spartan's stance: crouch bends both knees, prone lies flat with the rifle out front
     const tc = VW.man && VW.st === 1 ? 1 : 0, tp = VW.man && VW.st === 2 ? 1 : 0; s.stc = (s.stc || 0) + (tc - (s.stc || 0)) * Math.min(1, dt * 7); s.stp = (s.stp || 0) + (tp - (s.stp || 0)) * Math.min(1, dt * 5);
     const kc = s.stc, kp = s.stp, sc2 = c.legLen / 0.9;
-    if (kc > 0.01) { r.hips.position.y -= 0.36 * sc2 * kc; r.lT.rotation.x = lerp(r.lT.rotation.x, -1.15 + sn * 0.25 * mf, kc); r.rT.rotation.x = lerp(r.rT.rotation.x, -1.0 - sn * 0.25 * mf, kc); r.lS.rotation.x = lerp(r.lS.rotation.x, 1.45, kc); r.rS.rotation.x = lerp(r.rS.rotation.x, 1.55, kc); r.torso.rotation.x += 0.22 * kc; }
+    if (kc > 0.01 && c.fine) r.torso.rotation.x += 0.22 * kc; else if (kc > 0.01) { r.hips.position.y -= 0.36 * sc2 * kc; r.lT.rotation.x = lerp(r.lT.rotation.x, -1.15 + sn * 0.25 * mf, kc); r.rT.rotation.x = lerp(r.rT.rotation.x, -1.0 - sn * 0.25 * mf, kc); r.lS.rotation.x = lerp(r.lS.rotation.x, 1.45, kc); r.rS.rotation.x = lerp(r.rS.rotation.x, 1.55, kc); r.torso.rotation.x += 0.22 * kc; }
     if (kp > 0.01) {
       r.hips.position.y = lerp(r.hips.position.y, r.baseY, kp); r.hips.rotation.z *= 1 - kp; r.hips.rotation.y *= 1 - kp;
       r.lT.rotation.x = lerp(r.lT.rotation.x, 0.05 + sn * 0.3 * mf, kp); r.rT.rotation.x = lerp(r.rT.rotation.x, 0.05 - sn * 0.3 * mf, kp); r.lT.rotation.z = lerp(r.lT.rotation.z, -0.12, kp); r.rT.rotation.z = lerp(r.rT.rotation.z, 0.12, kp);
       r.lS.rotation.x = lerp(r.lS.rotation.x, 0.12 + Math.max(0, sn) * 0.5 * mf, kp); r.rS.rotation.x = lerp(r.rS.rotation.x, 0.12 + Math.max(0, -sn) * 0.5 * mf, kp);
       r.torso.rotation.x = lerp(r.torso.rotation.x, -0.3, kp); r.torso.rotation.y *= 1 - kp; r.head.rotation.x += -0.95 * kp;
-    } else { r.lT.rotation.z = 0; r.rT.rotation.z = 0; }
+    } else if (!c.fine) { r.lT.rotation.z = 0; r.rT.rotation.z = 0; }
   }
+  if (c.fine) fineFinish(s, r, c);
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 9);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
 }
@@ -762,7 +827,7 @@ function deathPose(s) {
   if (s.def.veh) { if (r.gunner) r.gunner.visible = false; return; }
   r.lU.rotation.set(-0.3 + rnd() * 1.2, 0, 0.9 + rnd() * 0.5); r.rU.rotation.set(-0.3 + rnd() * 1.2, 0, -(0.9 + rnd() * 0.5));
   r.lT.rotation.set(-0.2 + rnd() * 0.5, 0, 0.18); r.rT.rotation.set(0.1 + rnd() * 0.5, 0, -0.18); r.lS.rotation.x = 0.5; r.rS.rotation.x = 0.2;
-  r.torso.rotation.set(0, 0, 0); r.wp.rotation.x = 1.0; if (r.blade) r.blade.visible = false; r.hips.position.y = r.baseY;
+  r.torso.rotation.set(0, 0, 0); if (r.lF) { r.lF.rotation.set(0.4, 0, 0); r.rF.rotation.set(0.2, 0, 0); r.lH.rotation.set(0.3, 0, 0); r.rH.rotation.set(0.3, 0, 0); } r.wp.rotation.x = 1.0; if (r.blade) r.blade.visible = false; r.hips.position.y = r.baseY;
 }
 
 // ---------------------------------------------------------------- terrain: props, cover, defensive positions
