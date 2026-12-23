@@ -4950,7 +4950,7 @@ function updateBars() {
   const k = clamp(cam.dist / 60, 0.8, 2.4), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), col = new THREE.Color(); let nb = 0, nh = 0, ns = 0;
   const put = (m, i, x, y, z, w, h, c) => { hbD.position.set(x, y, z); hbD.rotation.set(-cam.pitch, cam.yaw, 0); hbD.scale.set(w, h, 1); hbD.updateMatrix(); m.setMatrixAt(i, hbD.matrix); col.setHex(c); m.setColorAt(i, col); };
   for (const arr of [army.U, army.C]) for (const q of arr) {
-    if (q.dead || !q.g.visible || nb >= HB_MAX - 1 || ns >= HB_MAX - 1) continue;
+    if (q.dead || !q.g.visible || nb >= HB_MAX - 1 || ns >= HB_MAX - 1 || (VW.man && q.reg.cmdr)) continue;   // your own bars are on screen instead
     const d = q.def, w = (d.veh ? 3.4 : 1.4 * (d.scale || 1)) * k, y = H(q.x, q.z) + (d.veh ? 3.6 : 2.5 * (d.scale || 1)) + 0.15 * k, f = clamp(q.hp / d.hp, 0, 1);
     put(hbM.bg, nb++, q.x, y, q.z, w + 0.12 * k, 0.26 * k, 0x0b0f12);
     const fw = Math.max(0.001, w * f), off = -(w - fw) / 2;
@@ -5499,7 +5499,20 @@ function gunHud(on) {
   am.style.color = !rl && s.mag <= s.def.mag * 0.25 ? '#ffb04a' : '#fff';
   if (rl) $('rlFill').style.width = Math.round(clamp(1 - s.reloadT / (s.rlDur || s.def.reload), 0, 1) * 100) + '%';
 }
+function vitalsHud(on) {   // your shield and health, big and on screen; gold shows extra overshield
+  let el = $('vit');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'vit'; el.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:96px;width:min(320px,62vw);z-index:6;pointer-events:none;font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000';
+    const bar = (id, h, col) => '<div style="position:relative;height:' + h + 'px;margin-top:3px;background:#0b1220cc;border:1px solid #ffffff77;border-radius:5px;overflow:hidden"><div id="' + id + '" style="height:100%;background:' + col + '"></div>';
+    el.innerHTML = bar('vSh', 12, '#4fd0ff') + '<div id="vOs" style="position:absolute;left:0;top:0;bottom:0;background:#ffd25a"></div></div>' + bar('vHp', 9, '#6bff9a') + '</div><div id="vTx" style="text-align:center;margin-top:2px"></div>'; document.body.appendChild(el);
+  }
+  const s = on && cmdrSoldier(); el.style.display = s ? 'block' : 'none'; if (!s) return;
+  const sh = clamp(s.sh / (s.maxSh || 1), 0, 1), os = clamp((s.sh - s.maxSh) / (s.maxSh * 0.6 || 1), 0, 1), hp = clamp(s.hp / s.def.hp, 0, 1);
+  $('vSh').style.width = sh * 100 + '%'; $('vOs').style.width = os * 100 + '%'; $('vHp').style.width = hp * 100 + '%'; $('vHp').style.background = hp < 0.35 ? '#ff5a7a' : hp < 0.65 ? '#ffb347' : '#6bff9a';
+  const t = 'SHIELD ' + Math.ceil(Math.max(0, s.sh)) + '  \u00b7  HEALTH ' + Math.ceil(Math.max(0, s.hp)) + (adm.on && adm.god ? '  \u00b7  GOD MODE ON' : ''); if ($('vTx').textContent !== t) $('vTx').textContent = t;
+}
 function aimUI(on) {
+  vitalsHud(on);
   gunHud(on);
   let b = $('fpAim');
   if (!b) {
