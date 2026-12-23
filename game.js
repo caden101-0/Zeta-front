@@ -3995,7 +3995,7 @@ function pmDraw() {
     body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
-    body = box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
+    body = (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
   } else {
     const i = rankIx(), next = CRANK[i + 1];
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
@@ -5923,6 +5923,7 @@ function campLaunch() {
   window.addEventListener('message', done); document.body.appendChild(fr);
 }
 function spaceFight(site) {   // intercepting a commander's ship is fought in space, in Void Line
+  if (fleeing()) { galTip('No weapons on this transport. Get to a UNSC port.'); return; }
   galHide(); const fr = document.createElement('iframe'), f = camp.f;
   fr.src = 'void.html?mission=' + clamp(site.tier - 1, 0, 4) + '&sp=1&foe=' + site.foe + '&map=' + ['field', 'wreck', 'orbit', 'open'][[...String(site.id)].reduce((t, c) => t + c.charCodeAt(0), 0) % 4] + '&' + Object.keys(f).map(k => k + '=' + f[k]).join('&');
   fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#080c18';
@@ -5932,11 +5933,11 @@ function spaceFight(site) {   // intercepting a commander's ship is fought in sp
 function spaceFightEnd(site, win) {
   const t = site.tier, cr = win ? 150 + 90 * t : 40, xp = win ? 120 + 60 * t : 30, lv0 = campLvl();
   camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">' + site.n + ' DEFEATED' : '<b style="color:#ff5a7a">Defeated by ' + site.n) + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : '');
-  camp.site = site; warSiteEnd(win); campSave(); galShow();
+  camp.site = site; warSiteEnd(win); if (!win) capture(); campSave(); galShow();
 }
 function spaceEnd(win) {
   const p = campP, cr = win ? 80 + 50 * p : 25, xp = win ? 60 + 30 * p : 15, lv0 = campLvl();
-  camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); campSave(); galShow();
+  camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); if (!win) capture(); campSave(); galShow();
 }
 function campEnd(win) {
   if (adm.on) { admEnd(win); return; }
@@ -5954,10 +5955,11 @@ function campEnd(win) {
     const k = PFREE[q0], fu = k && FUP.find(x => x[0] === k); if (k && camp.f[k] < fu[3]) { camp.f[k]++; freeF = fu[1]; }
   }
   for (const r of regs) if (r.ri !== undefined && r.side === 'U') { (camp.vet = camp.vet || [])[r.ri] = r.gone ? 0 : (r.vet || 0); }
+  const taken = win ? '' : capture();
   campSave();
   $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? ((camp.site && camp.site.title) || (camp.site ? camp.site.n : PLANETS[p].n) + ' LIBERATED').toUpperCase() + (soloRun ? ' - ALONE' : '') : 'DEFEAT') + '</h1>' +
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP &nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span></p>' +
-    (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
+    (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
     (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' skill points. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
     (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
@@ -6477,7 +6479,7 @@ function talkShow(p, extra, offer) {
     }
   });
 }
-function startFight(site) { camp.tg = null; camp.site = site; campP = site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); galHide(); startMission2(); }
+function startFight(site) { if (fleeing()) { galTip('No weapons on this transport. Get to a UNSC port.'); return; } camp.tg = null; camp.site = site; campP = site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); galHide(); startMission2(); }
 // ---------------------------------------------------------------- distress signals: a world calls for help, you have a few days to get there
 const sosDays = () => Math.max(0, Math.ceil((camp.sos.until - camp.t) / DAY));
 function sosTick() {
@@ -6599,6 +6601,32 @@ function warSiteBattle(n) {   // fight for a world the war has put in play
   const tier = n.tier !== undefined ? n.tier : Math.max(0, Math.min(5, Math.round((n.x - 700) / 500)));
   const S = warInit().siege[n.id]; startFight({ kind: 'node', id: n.id, n: n.n, tier, foe: S && S.f === 'C' ? 'C' : gOwn(n) === 'R' ? 'R' : 'C' });
 }
+// ---- defeat: taken prisoner, then a slow, unarmed transport back to a UNSC port
+const ESC_SPD = 0.6;
+const fleeing = () => !!camp.escape, galSpd = () => GSPD * (fleeing() ? ESC_SPD : 1);
+function capture() {
+  if (adm.on || fleeing()) return '';
+  const lost = Math.round(camp.cr * 0.3); camp.cr -= lost; camp.roster = []; camp.vet = []; camp.tg = null; camp.escape = { held: true, lost };
+  return 'You were taken prisoner. Your troops are lost, along with ' + lost + ' credits.';
+}
+function escapeStart() {   // break out: you appear beside an enemy world, a fair flight from the nearest UNSC port
+  const U = WN.filter(n => gOwn(n) === 'U'), C = WN.filter(n => gOwn(n) === 'C'), near = n => U.reduce((m, u) => Math.min(m, Math.hypot(u.x - n.x, u.y - n.y)), 1e9);
+  const from = U.length && C.sort((a, b) => Math.abs(near(a) - 650) - Math.abs(near(b) - 650))[0];
+  if (from) { const u = U.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0], d = Math.hypot(u.x - from.x, u.y - from.y) || 1, off = gRad(from) + 60;
+    camp.gx = Math.round(from.x + (u.x - from.x) / d * off); camp.gy = Math.round(from.y + (u.y - from.y) / d * off); camp.hd = Math.atan2(u.y - from.y, u.x - from.x); (camp.disc = camp.disc || {})[u.id] = 1; camp.disc[from.id] = 1; camp.trail = [[camp.gx, camp.gy]];
+    camp.escape.to = u.id; camp.escape.from = from.n; }
+  camp.escape.held = false; campSave();
+}
+function captiveShow() {
+  let el = $('captive'); if (!el) { el = document.createElement('div'); el.id = 'captive'; el.style.cssText = 'position:fixed;inset:0;z-index:9300;background:#0b0710f2;color:#e6f4ff;font:15px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center'; document.body.appendChild(el); }
+  el.innerHTML = '<div style="max-width:440px"><h2 style="margin:0 0 8px;color:#ff5a7a">Taken prisoner</h2><p>The enemy holds you in a cell. Your troops are gone, and ' + camp.escape.lost + ' credits with them.</p><p style="opacity:.8">Days later a guard gets careless. There is an old transport in the hangar: slow, and it has no weapons.</p><button id="capGo" style="font:inherit;color:#fff;background:#1d4a44;border:1px solid #6bff9a;border-radius:8px;padding:12px 26px;min-height:48px">Escape</button></div>';
+  el.style.display = 'flex'; gal.pause = true;
+  $('capGo').onclick = () => { el.style.display = 'none'; escapeStart(); const u = WNB[camp.escape.to]; gal.pause = false; gal.follow = true; gal.cx = camp.gx; gal.cy = camp.gy; gDiscover(); gFogBuild(); galTip('You broke out. Fly this transport to a UNSC port' + (u ? '. The closest is ' + u.n + '.' : '.'), 8); galHud(); galDraw(); };
+}
+function rescued(n) {
+  camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+  camp.msg = 'You made it to ' + n.n + '. Command gives you back your cruiser and one Marine squad.'; galTip(camp.msg, 6); campSave();
+}
 function warSiteEnd(win) {
   const w = warInit(), st = camp.site, n = WNB[st.id], S = w.siege[n.id];
   if (st.kind === 'sos') { sosEnd(st, win); return; }
@@ -6634,7 +6662,7 @@ function gCounts() {
 function gCard(html) { const el = $('galcard'); if (!el) return; if (html && el.style.display === 'block' && el._h === html) return; el._h = html; el.style.display = html ? 'block' : 'none'; el.innerHTML = html || ''; const x = el.querySelector('.gcx'); if (x) x.onclick = () => { gal.sel = null; gCard(''); }; }
 function gSelCard() {
   const s = gal.sel; if (!s) return gCard('');
-  const days = (d => Math.max(0.1, d / GSPD / 20).toFixed(1));
+  const days = (d => Math.max(0.1, d / galSpd() / 20).toFixed(1));
   if (s.npc) { const p = s.npc, pos = gNpcPos(p, gal.t); gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[p.f] + ';font-size:16px">' + p.n + '</b><br><span style="opacity:.8">' + p.t + ' &middot; ' + GNAME[p.f] + ' &middot; ' + p.ship + '</span><br><span style="font-size:13px">Objective: ' + p.obj + '</span><br><span style="font-size:13px;color:#ffd9a0">' + (() => { const s = warInit().npc[p.id]; return !s.goal ? 'Holding near home.' : (warInit().siege[s.goal] && warInit().siege[s.goal].by === p.id ? 'Besieging ' : 'Heading to ') + WNB[s.goal].n + '.'; })() + '</span><br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(pos[0] - camp.gx, pos[1] - camp.gy)) + ' days away</span><div style="display:flex;gap:8px;margin-top:8px"><button class="gb on" id="npcGo">' + (npcDist(p) < 230 ? 'Talk' : 'Fly to meet') + '</button></div>'); const go = $('npcGo'); if (go) go.onclick = () => { if (npcDist(p) < 230) talkShow(p); else npcMeet(p); }; return; }
   const n = s.node, ow = gOwn(n), tier = n.tier;
   const S = warInit().siege[n.id], sg = S ? '<br><span style="font-size:13px;color:#ff8a8a">Under siege by the ' + GNAME[S.f] + ': falls in ' + Math.max(0.1, (S.need - S.t) / DAY).toFixed(1) + ' days</span>' : '';
@@ -6880,9 +6908,9 @@ function m3Render() {
     if (!s) { s = M3.ships[p.id] = m3Ship(p.f, ({ vance: 120, vakar: 130, murai: 110, kesa: 90, okoro: 75, singh: 85, kane: 70, doyle: 65 })[p.id] || 80); S.add(s); }
     const q = gNpcPos(p, t), snap = !s.visible; s.visible = true; m3Move(s, q[0], q[1], q[2], dt, snap);
   }
-  const f = camp.f || {}, key = [f.f3, f.ds, f.cv].map(v => v ? 1 : 0).join('');
-  if (M3.meKey !== key) { if (M3.me) for (const s of [M3.me, ...M3.esc]) { S.remove(s); if (s.userData.trail) S.remove(s.userData.trail.m); } M3.meKey = key; const me = M3.me = m3Ship('U', 110), ring = m3Spr(0x6bff9a, 200, 0.2); ring.position.y = -20; me.add(ring);
-    M3.esc = []; [f.f3 ? 55 : 0, f.ds ? 72 : 0, f.cv ? 150 : 0].filter(Boolean).forEach(L => { const e = m3Ship('U', L); M3.esc.push(e); S.add(e); }); S.add(me); }
+  const f = camp.f || {}, key = [f.f3, f.ds, f.cv].map(v => v ? 1 : 0).join('') + (fleeing() ? 'e' : '');
+  if (M3.meKey !== key) { if (M3.me) for (const s of [M3.me, ...M3.esc]) { S.remove(s); if (s.userData.trail) S.remove(s.userData.trail.m); } M3.meKey = key; const me = M3.me = m3Ship('U', fleeing() ? 45 : 110), ring = m3Spr(0x6bff9a, 200, 0.2); ring.position.y = -20; me.add(ring);
+    M3.esc = []; (fleeing() ? [] : [f.f3 ? 55 : 0, f.ds ? 72 : 0, f.cv ? 150 : 0]).filter(Boolean).forEach(L => { const e = m3Ship('U', L); M3.esc.push(e); S.add(e); }); S.add(me); }
   const hd = camp.hd || 0; m3Move(M3.me, camp.gx, camp.gy, hd, dt);
   const mu = M3.me.userData; M3.esc.forEach((e, i) => { const back = 90 + i * 55, side = (i % 2 ? 1 : -1) * (70 + i * 18); m3Move(e, mu.x - Math.cos(mu.hd) * back - Math.sin(mu.hd) * side, mu.y - Math.sin(mu.hd) * back + Math.cos(mu.hd) * side, mu.hd, dt); });
   for (const s of [M3.me, ...M3.esc, ...Object.values(M3.ships)]) { const moving = s === M3.me || M3.esc.includes(s) ? camp.mv : 1; for (const [sp, base] of s.userData.eng || []) { const z = base * (moving ? 1.25 + Math.random() * 0.25 : 0.6); sp.scale.set(z, z, 1); } }
@@ -6903,7 +6931,7 @@ function galOverlay3(c) {   // rings, routes and names drawn on top of the 3D pi
   c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 4;
   c.font = '600 13px system-ui'; for (const n of WN) { if (!camp.disc[n.id] || (n.k === 's' && z < 0.45)) continue; const p = gScr(n.x, n.y + gRad(n) * (n.k === 'p' ? 1.12 : 1.5)); if (!on(p[0], p[1])) continue; c.fillStyle = GCOL[gOwn(n)]; c.fillText((n.tier !== undefined && camp.lib[n.tier] ? '\u2713 ' : '') + n.n, p[0], p[1] + 16); }
   if (z >= 0.5) { c.font = '600 11px system-ui'; for (const p of NPCS) { if (!warSeen(p)) continue; const q = gNpcPos(p, t), s = gScr(q[0], q[1], 30); if (!on(s[0], s[1])) continue; c.fillStyle = GCOL[p.f]; c.fillText(p.ship, s[0], s[1] + 36); } }
-  { const s = gScr(camp.gx, camp.gy, 60); c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText('UNSC Halcyon Dawn (you)', s[0], s[1] - 20 * Math.max(z, 0.6) - 6); }
+  { const s = gScr(camp.gx, camp.gy, 60); c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText(fleeing() ? 'Old transport (you)' : 'UNSC Halcyon Dawn (you)', s[0], s[1] - 20 * Math.max(z, 0.6) - 6); }
   { const m = jobMark(); if (m) { const R = 13 + 2 * Math.sin(t * 4), p = gScr(m[0], m[1], 40), x = p[0], y = p[1] - 70; c.shadowBlur = 0; c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2800'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * 0.6283, rr = i % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); } }
   c.shadowBlur = 0;
 }
@@ -6944,7 +6972,7 @@ function galShow() {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { gal.ptr.delete(e.pointerId); });
     cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); galZoom(gal.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); gal.follow = false; }, { passive: false });
   }
-  warInit(); camp.site = null; el.style.display = 'block'; gal.on = true; warOverlay(); gDiscover(); gFogBuild(); gal.cx = camp.gx; gal.cy = camp.gy; gal.follow = true; gal.sel = null; gCard('');
+  warInit(); camp.site = null; el.style.display = 'block'; gal.on = true; if (camp.escape && camp.escape.held) captiveShow(); warOverlay(); gDiscover(); gFogBuild(); gal.cx = camp.gx; gal.cy = camp.gy; gal.follow = true; gal.sel = null; gCard('');
   if (camp.msg) { galTip(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, ''), 6); camp.msg = ''; }
   else if (!camp.intro) { camp.intro = 1; galTip('The Covenant have broken through the Outer Colonies. Earth is behind you. Command has given you the cruiser Halcyon Dawn. Explore, liberate the colonies and push them back.', 9); }
   document.body.classList.add('hub'); gal.last = performance.now(); galHud(); galDraw();
@@ -6970,6 +6998,7 @@ function galClick(sx, sy) {
 function galArrive(n) {
   camp.tab = ''; camp.here = n.id;   // a fresh port visit opens on its first tab
   const ow = gOwn(n), S = warInit().siege[n.id];
+  if (fleeing()) { if (ow !== 'U') { galTip('No weapons on this transport. Get to a UNSC port.'); return; } rescued(n); }
   if (camp.sos && camp.sos.id === n.id) { sosCard(n); return; }
   if ((S && S.f === 'C') || ow === 'R' || (ow === 'C' && (n.tier === undefined ? n.f !== 'C' : !!warInit().own[n.id])) || (camp.job && camp.job.id === n.id && ow === 'C' && n.tier === undefined)) { warCard(n); return; }
   if (n.tier !== undefined && ow !== 'R') { camp.sel = n.tier; galHide(); campShow(); return; }
@@ -6982,9 +7011,9 @@ function galTick(dt) {
   if ((gal.saveT = (gal.saveT || 0) + dt) > 10) { gal.saveT = 0; campSave(); }
   jobTick(); sosTick();
   const tg = camp.tg;
-  if (tg && tg.npc) { const p = NPCB[tg.npc], s = warInit().npc[tg.npc]; if (s.down > 0) { camp.tg = null; galTip(p.ship + ' has left the area.'); return; } tg.x = s.x; tg.y = s.y; if (npcDist(p) < 160) { camp.tg = null; camp.mv = 0; talkShow(p); return; } }
+  if (tg && tg.npc) { const p = NPCB[tg.npc], s = warInit().npc[tg.npc]; if (s.down > 0) { camp.tg = null; galTip(p.ship + ' has left the area.'); return; } tg.x = s.x; tg.y = s.y; if (npcDist(p) < 160) { camp.tg = null; camp.mv = 0; if (fleeing()) { galTip('You keep your distance in this transport.'); return; } talkShow(p); return; } }
   if (tg) {
-    const dx = tg.x - camp.gx, dz = tg.y - camp.gy, d = Math.hypot(dx, dz), want = Math.min(GSPD, Math.max(GSPD * 0.3, d * 0.8)); gal.v = want < (gal.v || 0) ? want : Math.min(want, (gal.v || 0) + GSPD * 0.7 * dt); const st = gal.v * dt; camp.hd = Math.atan2(dz, dx); camp.mv = 1;
+    const dx = tg.x - camp.gx, dz = tg.y - camp.gy, d = Math.hypot(dx, dz), V = galSpd(), want = Math.min(V, Math.max(V * 0.3, d * 0.8)); gal.v = want < (gal.v || 0) ? want : Math.min(want, (gal.v || 0) + V * 0.7 * dt); const st = gal.v * dt; camp.hd = Math.atan2(dz, dx); camp.mv = 1;
     const stopD = tg.node ? gRad(tg.node) + 34 : 0;
     if (d <= stopD + st) { if (!tg.node) { camp.gx = tg.x; camp.gy = tg.y; } camp.tg = null; camp.mv = 0; campSave(); if (tg.node) galArrive(tg.node); }
     else { camp.gx += dx / d * st; camp.gy += dz / d * st; if (Math.random() < 0.7) gal.wake.push([camp.gx - Math.cos(camp.hd) * 40, camp.gy - Math.sin(camp.hd) * 40, 1]); }
@@ -7032,7 +7061,7 @@ function galDraw() {
   { const m = jobMark(); if (m) { const R = (13 + 2 * Math.sin(t * 4)) / z, x = m[0], y = m[1] - 62 / z - 12; c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2800'; c.lineWidth = 1.5 / z; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * 0.6283, rr = i % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); } }
   const tg = camp.tg; if (tg) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([8 / z, 8 / z]); c.lineWidth = 2 / z; c.beginPath(); c.moveTo(camp.gx, camp.gy); c.lineTo(tg.x, tg.y); c.stroke(); c.setLineDash([]); c.beginPath(); c.arc(tg.x, tg.y, (6 + Math.sin(t * 6)) / z, 0, 7); c.stroke(); }
   for (const w of gal.wake) { c.fillStyle = 'rgba(130,200,255,' + (w[2] * 0.35) + ')'; c.beginPath(); c.arc(w[0], w[1], 5 * w[2] + 1, 0, 7); c.fill(); }
-  { const hd = camp.hd || 0, f = camp.f || {}, esc = [f.f3 ? 0.5 : 0, f.ds ? 0.62 : 0, f.cv ? 0.9 : 0].filter(Boolean), L = Math.max(96, 70 / Math.max(z, 0.45)) * (1 + 0.08 * esc.length), mv = camp.mv;
+  { const hd = camp.hd || 0, f = camp.f || {}, esc = fleeing() ? [] : [f.f3 ? 0.5 : 0, f.ds ? 0.62 : 0, f.cv ? 0.9 : 0].filter(Boolean), L = Math.max(96, 70 / Math.max(z, 0.45)) * (1 + 0.08 * esc.length) * (fleeing() ? 0.45 : 1), mv = camp.mv;
     c.save(); c.translate(camp.gx, camp.gy); c.rotate(hd);
     const gl = c.createRadialGradient(0, 0, 4, 0, 0, L * 0.9); gl.addColorStop(0, 'rgba(107,255,154,.25)'); gl.addColorStop(1, 'rgba(107,255,154,0)'); c.fillStyle = gl; c.beginPath(); c.arc(0, 0, L * 0.9, 0, 7); c.fill();
     gShip(c, L, mv, t);
@@ -7042,7 +7071,7 @@ function galDraw() {
   c.font = '600 13px system-ui'; c.textAlign = 'center';
   for (const n of WN) { if (!camp.disc[n.id]) continue; const sx = (n.x - gal.cx) * z + W / 2, sy = (n.y - gal.cy) * z + H / 2; if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue; if (n.k === 's' && z < 0.45) continue; const ow = gOwn(n); c.fillStyle = GCOL[ow]; c.globalAlpha = 0.95; c.fillText((n.tier !== undefined && camp.lib[n.tier] ? '\u2713 ' : '') + n.n, sx, sy + n.r * z * (n.k === 'p' ? 1.35 : 1.6) + 16); c.globalAlpha = 1; }
   if (z >= 0.5) { c.font = '600 11px system-ui'; for (const p of NPCS) { if (!warSeen(p)) continue; const q = gNpcPos(p, t), sx = (q[0] - gal.cx) * z + W / 2, sy = (q[1] - gal.cy) * z + H / 2; if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue; c.fillStyle = GCOL[p.f]; c.globalAlpha = 0.85; c.fillText(p.ship, sx, sy + 30); c.globalAlpha = 1; } }
-  { const sx = (camp.gx - gal.cx) * z + W / 2, sy = (camp.gy - gal.cy) * z + H / 2; c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText('UNSC Halcyon Dawn (you)', sx, sy - 46 * Math.max(z, 0.6) - 10); }
+  { const sx = (camp.gx - gal.cx) * z + W / 2, sy = (camp.gy - gal.cy) * z + H / 2; c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText(fleeing() ? 'Old transport (you)' : 'UNSC Halcyon Dawn (you)', sx, sy - 46 * Math.max(z, 0.6) - 10); }
 }
 // ---------------------------------------------------------------- main menu: the first screen, leads to the map
 
