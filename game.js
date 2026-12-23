@@ -917,18 +917,54 @@ function humanoid(c) {
   return { g, body, rig };
 }
 const BUILD = {
-  marine() { return humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.15, hipW: 0.12, chestW: 0.5, chestD: 0.28, torsoH: 0.58, armW: 0.1, upArm: 0.3, foreArm: 0.28, hunch: 0.05,
-    armor: 0x6d9448, armor2: 0x4a6636, under: 0x2b3a22, pants: 0x3b4a2b, boot: 0x1c1c1c, skin: 0xc9a37a, glove: 0x1c1c1c,
-    weapon(wp, rig) { part(wp, 0.09, 0.13, 0.7, mat(0x222222), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.35, mat(0x111111), 0, 0.02, 0.65); part(wp, 0.08, 0.17, 0.25, mat(0x3a3328), 0, -0.02, -0.2);
-      part(wp, 0.06, 0.2, 0.1, mat(0x111111), 0, -0.15, 0.1); part(wp, 0.05, 0.06, 0.14, mat(0x111111), 0, 0.1, 0.25);
-      rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.9); },
-    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.2, 0.22, 0.2, SK, 0, 0.17, 0.02); part(hd, 0.27, 0.09, 0.3, mat(0x46602f), 0, 0.24, 0); dome(hd, mat(0x55753a), 0.17, 0.15, 0.19, 0.27, 0); part(hd, 0.29, 0.05, 0.32, mat(0x1d2a16), 0, 0.2, 0);
-      part(hd, 0.22, 0.07, 0.05, mat(0x20303a), 0, 0.22, 0.12); part(to, 0.34, 0.36, 0.14, A2, 0, 0.34, -0.22);
-      part(to, 0.12, 0.1, 0.08, A2, -0.18, 0.12, 0.16); part(to, 0.12, 0.1, 0.08, A2, 0.18, 0.12, 0.16);
-      part(to, 0.3, 0.12, 0.34, mat(0x5b5a3a), 0, 0.62, -0.26); part(to, 0.03, 0.55, 0.03, mat(0x111111), 0.14, 0.82, -0.3);        // bedroll and radio antenna
-      for (const x of [-0.12, 0, 0.12]) part(to, 0.09, 0.12, 0.07, mat(0x2b2a1e), x, 0.28, 0.17);                                  // chest ammo pouches
-      part(to, 0.07, 0.09, 0.07, mat(0x33401f), 0.27, 0.06, 0.05); part(hd, 0.3, 0.03, 0.12, mat(0x1d2a16), 0, 0.37, 0.12);         // belt grenade, helmet brim
-      part(hd, 0.06, 0.06, 0.04, mat(0x91b05a), -0.1, 0.34, 0.02); part(hd, 0.06, 0.06, 0.04, mat(0x91b05a), 0.1, 0.34, 0.02); } }); },
+  marine() {
+  const AR = 0x66744a, AR2 = 0x4b5735, UN = 0x2e3228, PT = 0x525a3e;
+  const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.16, hipW: 0.125, chestW: 0.52, chestD: 0.29, torsoH: 0.58, armW: 0.105, upArm: 0.3, foreArm: 0.28, hunch: 0.05,
+    armor: PT, armor2: AR2, under: UN, pants: PT, boot: 0x23201c, skin: 0xbd8e68, glove: 0x25231f,
+    weapon(wp, rig) { const D = mat(0x1d1f20), M = mat(0x454a45);
+      part(wp, 0.085, 0.13, 0.42, M, 0, 0, 0.12); part(wp, 0.1, 0.1, 0.28, D, 0, -0.005, 0.46); part(wp, 0.035, 0.035, 0.3, D, 0, 0.015, 0.72); part(wp, 0.055, 0.055, 0.07, D, 0, 0.015, 0.88);
+      part(wp, 0.07, 0.15, 0.24, M, 0, -0.025, -0.2); part(wp, 0.08, 0.17, 0.04, D, 0, -0.03, -0.33); part(wp, 0.06, 0.2, 0.09, D, 0, -0.15, 0.17); part(wp, 0.05, 0.13, 0.06, D, 0, -0.12, -0.02);
+      part(wp, 0.05, 0.03, 0.3, D, 0, 0.08, 0.14); part(wp, 0.055, 0.07, 0.16, D, 0, 0.13, 0.15); part(wp, 0.04, 0.045, 0.02, glow(0x6ab4ff), 0, 0.13, 0.235); part(wp, 0.025, 0.07, 0.025, D, 0, 0.09, 0.58);
+      rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.96); },
+    extra(rig, to, hd, bm, A2, SK) {
+      const G = mat(AR), G2 = mat(AR2), U = mat(UN), D = mat(0x1d1f20), W = mat(0x7a6c48), W2 = mat(0x5e5236), HI = mat(0x8a9862), LIP = mat(0x8d5f4a), HAIR = mat(0x3a2a1c);
+      // ---- head: face with brow, eyes, nose, mouth and jaw
+      ball(hd, 0.105, SK, 0.17, 1, 1.14, 1, 0, 0.015); part(hd, 0.13, 0.07, 0.1, SK, 0, 0.095, 0.05);
+      for (const s of [-1, 1]) { part(hd, 0.045, 0.02, 0.012, mat(0xe8e2d8), s * 0.042, 0.19, 0.117); part(hd, 0.018, 0.02, 0.012, mat(0x2a1c12), s * 0.04, 0.19, 0.124); part(hd, 0.06, 0.016, 0.02, HAIR, s * 0.043, 0.215, 0.116); part(hd, 0.025, 0.05, 0.035, SK, s * 0.108, 0.17, 0.0); }
+      part(hd, 0.03, 0.065, 0.035, SK, 0, 0.162, 0.125); part(hd, 0.06, 0.014, 0.012, LIP, 0, 0.11, 0.106);
+      // ---- helmet: rounded shell, brim, ear guards, chin strap, goggles up, headset mic
+      dome(hd, G, 0.155, 0.15, 0.17, 0.235, -0.005); part(hd, 0.3, 0.028, 0.325, G2, 0, 0.238, -0.005); part(hd, 0.19, 0.028, 0.07, G2, 0, 0.245, 0.17);
+      for (const s of [-1, 1]) { part(hd, 0.05, 0.12, 0.17, G, s * 0.135, 0.2, -0.035); part(hd, 0.03, 0.07, 0.07, D, s * 0.163, 0.19, -0.01); part(hd, 0.016, 0.14, 0.022, U, s * 0.104, 0.12, 0.05); part(hd, 0.022, 0.018, 0.07, G2, s * 0.155, 0.3, 0.0); }
+      part(hd, 0.26, 0.12, 0.05, G, 0, 0.19, -0.165); part(hd, 0.2, 0.05, 0.06, G2, 0, 0.11, -0.15); part(hd, 0.07, 0.02, 0.05, U, 0, 0.058, 0.08);
+      part(hd, 0.27, 0.035, 0.34, D, 0, 0.272, -0.005); for (const s of [-1, 1]) { part(hd, 0.085, 0.052, 0.03, D, s * 0.055, 0.29, 0.155); part(hd, 0.062, 0.032, 0.012, glow(0x7fc4d8), s * 0.055, 0.29, 0.174); }
+      part(hd, 0.05, 0.05, 0.045, G2, 0, 0.345, 0.13); part(hd, 0.012, 0.012, 0.09, D, -0.13, 0.12, 0.09); part(hd, 0.03, 0.025, 0.03, D, -0.085, 0.11, 0.135);
+      // ---- torso: rounded jacket, plate carrier front and back, straps, pouches
+      for (const s of [-1, 1]) { part(to, 0.1, 0.05, 0.36, G, s * 0.15, 0.6, -0.005); part(to, 0.085, 0.2, 0.04, G, s * 0.15, 0.52, 0.168); part(to, 0.025, 0.045, 0.02, D, s * 0.15, 0.49, 0.195); part(to, 0.06, 0.24, 0.24, G2, s * 0.262, 0.3, 0); }
+      part(to, 0.4, 0.22, 0.075, G, 0, 0.42, 0.158); part(to, 0.3, 0.06, 0.08, G, 0, 0.55, 0.14); part(to, 0.34, 0.012, 0.082, G2, 0, 0.44, 0.162); part(to, 0.09, 0.035, 0.02, HI, 0.1, 0.49, 0.2); part(to, 0.07, 0.07, 0.02, D, -0.11, 0.47, 0.198);
+      part(to, 0.38, 0.14, 0.07, G2, 0, 0.245, 0.153);
+      for (const x of [-0.12, 0, 0.12]) { part(to, 0.095, 0.13, 0.065, W, x, 0.245, 0.2); part(to, 0.102, 0.035, 0.075, W2, x, 0.315, 0.202); part(to, 0.02, 0.03, 0.01, D, x, 0.3, 0.243); }
+      part(to, 0.13, 0.06, 0.1, U, 0, 0.625, 0.03); part(to, 0.2, 0.08, 0.05, G2, 0, 0.625, -0.11);
+      part(to, 0.42, 0.34, 0.07, G, 0, 0.4, -0.16);
+      part(to, 0.34, 0.32, 0.15, G2, 0, 0.36, -0.27); part(to, 0.24, 0.15, 0.06, G, 0, 0.3, -0.365); part(to, 0.36, 0.11, 0.17, W2, 0, 0.575, -0.27); for (const s of [-1, 1]) { part(to, 0.03, 0.13, 0.185, D, s * 0.11, 0.575, -0.27); part(to, 0.07, 0.18, 0.11, W, s * 0.21, 0.3, -0.26); }
+      part(to, 0.1, 0.14, 0.07, D, -0.25, 0.42, 0.1); part(to, 0.014, 0.4, 0.014, D, -0.27, 0.68, 0.08);
+      // ---- belt and hips
+      for (const x of [-0.17, 0.17]) part(to, 0.1, 0.1, 0.08, W2, x, 0.1, 0.155); part(to, 0.09, 0.12, 0.1, W, -0.27, 0.07, -0.02); ball(to, 0.045, G2, 0.08, 1, 1.25, 1, 0.27, 0.11); part(to, 0.2, 0.1, 0.08, W2, 0, 0.09, -0.17);
+      // ---- limbs
+      for (const s of [-1, 1]) {
+        const T = s < 0 ? rig.lT : rig.rT, S = s < 0 ? rig.lS : rig.rS, Up = s < 0 ? rig.lU : rig.rU, Lo = s < 0 ? rig.lL : rig.rL;
+        ball(Up, 0.105, G, 0.02, 1.15, 0.85, 1.2, s * 0.035); part(Up, 0.03, 0.09, 0.17, G, s * 0.135, -0.04, 0); part(Up, 0.012, 0.035, 0.09, HI, s * 0.153, -0.025, 0);
+        part(Up, 0.135, 0.03, 0.135, G2, 0, -0.16, 0); ball(Lo, 0.068, G2, -0.015, 1, 1, 0.9, 0, -0.035);
+        part(Lo, 0.13, 0.15, 0.06, G, 0, -0.15, 0.055);
+        part(T, 0.05, 0.17, 0.15, W2, s * 0.105, -0.24, 0); part(T, 0.058, 0.035, 0.16, G2, s * 0.106, -0.15, 0);
+        ball(S, 0.085, G, -0.02, 1, 1.15, 0.65, 0, 0.075); part(S, 0.19, 0.022, 0.19, D, 0, -0.035, 0); part(S, 0.11, 0.2, 0.05, G2, 0, -0.2, 0.065);
+        part(S, 0.175, 0.05, 0.19, U, 0, -0.33, 0); part(S, 0.165, 0.11, 0.17, mat(0x2b2620), 0, -0.4, 0.005);
+      }
+      part(rig.rT, 0.07, 0.16, 0.11, D, 0.13, -0.14, 0.01); part(rig.rT, 0.05, 0.07, 0.05, D, 0.135, -0.05, 0.02); part(rig.rT, 0.2, 0.028, 0.19, U, 0.005, -0.18, 0);
+    } });
+  // shape the trunk: broad chest tapering to the waist in place of a plain box
+  if (b.body.geometry && THREE.CylinderGeometry) { b.body.geometry = new THREE.CylinderGeometry(0.28, 0.215, 0.58, 12, 1); b.body.scale.z = 0.62; }
+  return b;
+  },
   spartan() { return humanoid({ fine: true, legLen: 0.95, thigh: 0.48, shin: 0.47, legW: 0.19, hipW: 0.15, chestW: 0.62, chestD: 0.34, torsoH: 0.66, armW: 0.13, upArm: 0.32, foreArm: 0.3, hunch: 0.03,
     armor: 0x46753a, armor2: 0x2c4a26, under: 0x1a1a1a, pants: 0x1f2a1b, boot: 0x1a2616, skin: 0x1a1a1a, glove: 0x24391f,
     weapon(wp, rig) { part(wp, 0.1, 0.15, 0.85, mat(0x2a2f2a), 0, 0, 0.25); part(wp, 0.05, 0.05, 0.4, mat(0x111111), 0, 0.02, 0.8); part(wp, 0.09, 0.18, 0.28, mat(0x2a2f2a), 0, -0.02, -0.25);
@@ -1368,17 +1404,29 @@ function deathPose(s) {
 }
 
 // ---------------------------------------------------------------- terrain: props, cover, defensive positions
-BUILD.odst = function () {   // a Marine body recoloured to dark steel
-  const b = BUILD.marine(), tone = new Map();
+BUILD.odst = function () {   // the Marine's kit in matte black, sealed helmet with a wide visor, heavier plate
+  const b = BUILD.marine(), tone = new Map(), r = b.rig;
+  if (r.head.children) for (const o of r.head.children.slice()) r.head.remove(o);
   b.g.traverse(o => {
-    if (!o.isMesh || !o.material || !o.material.color || !o.material.clone) return;
-    const c = o.material.color;
-    if (c.g > c.r * 1.05 && c.g > c.b * 1.15) {
-      let m = tone.get(o.material);
-      if (!m) { m = o.material.clone(); const l = (c.r + c.g + c.b) / 3; m.color.setRGB(l * 0.7, l * 0.78, l * 0.95); tone.set(o.material, m); }
-      o.material = m;
-    }
+    if (!o.isMesh || !o.material || !o.material.color || !o.material.clone || o.material.type === 'MeshBasicMaterial') return;
+    let m = tone.get(o.material);
+    if (!m) { const c = o.material.color, l = (c.r + c.g + c.b) / 3; m = o.material.clone(); m.color.setRGB(l * 0.42 + 0.035, l * 0.46 + 0.04, l * 0.54 + 0.05); tone.set(o.material, m); }
+    o.material = m;
   });
+  const hd = r.head, to = r.torso, A = mat(0x2a2f36), B = mat(0x3c434d), D = mat(0x111316), V = glow(0x4f8fb8), V2 = glow(0xa8dcf0), RED = mat(0xa8322c);
+  // helmet
+  ball(hd, 0.13, A, 0.19, 1.08, 1.1, 1.14, 0, -0.01); dome(hd, B, 0.15, 0.13, 0.165, 0.245, -0.015);
+  part(hd, 0.25, 0.1, 0.05, D, 0, 0.195, 0.125); part(hd, 0.21, 0.072, 0.025, V, 0, 0.198, 0.152); part(hd, 0.08, 0.014, 0.01, V2, -0.05, 0.22, 0.167);   // visor and its glint
+  part(hd, 0.26, 0.028, 0.09, B, 0, 0.262, 0.12); part(hd, 0.19, 0.085, 0.08, B, 0, 0.102, 0.11); part(hd, 0.08, 0.05, 0.03, D, 0, 0.096, 0.158);   // brow, chin guard, breather
+  for (const s of [-1, 1]) { part(hd, 0.05, 0.11, 0.13, B, s * 0.138, 0.17, 0.01); part(hd, 0.02, 0.05, 0.05, D, s * 0.168, 0.16, 0.01); part(hd, 0.03, 0.05, 0.03, D, s * 0.045, 0.092, 0.165); part(hd, 0.035, 0.09, 0.12, A, s * 0.12, 0.11, 0.07); }
+  part(hd, 0.035, 0.03, 0.26, D, 0, 0.372, -0.02); part(hd, 0.012, 0.1, 0.012, D, -0.16, 0.27, -0.03); part(hd, 0.2, 0.07, 0.08, A, 0, 0.12, -0.12);
+  // heavier plate on the chest, shoulders, arms and shins
+  part(to, 0.36, 0.17, 0.05, B, 0, 0.475, 0.2); part(to, 0.012, 0.15, 0.052, D, 0, 0.475, 0.203); part(to, 0.3, 0.1, 0.05, A, 0, 0.6, 0.15); part(to, 0.2, 0.05, 0.3, A, 0, 0.66, -0.02); part(to, 0.06, 0.03, 0.012, RED, 0.11, 0.51, 0.229);
+  for (const s of [-1, 1]) {
+    const U = s < 0 ? r.lU : r.rU, L = s < 0 ? r.lL : r.rL, S = s < 0 ? r.lS : r.rS, T = s < 0 ? r.lT : r.rT;
+    ball(U, 0.125, B, 0.035, 1.15, 0.8, 1.25, s * 0.045); part(U, 0.035, 0.11, 0.2, A, s * 0.165, -0.03, 0); part(U, 0.014, 0.03, 0.14, RED, s * 0.188, -0.01, 0);
+    part(L, 0.145, 0.17, 0.08, B, 0, -0.15, 0.05); part(S, 0.14, 0.22, 0.055, B, 0, -0.19, 0.082); part(T, 0.14, 0.2, 0.05, B, 0, -0.22, 0.092);
+  }
   return b;
 };
 BUILD.rebel = function () {   // a Marine body recoloured to dusty tan and brown rags
@@ -2097,7 +2145,7 @@ BUILD.jackal = () => {   // thin bird-like skirmisher; the energy shield sits on
 for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal']) { const f = BUILD[k]; BUILD[k] = a => { const b = f(a); b.rig.sp = k; return b; }; }
 BUILD.flamer = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.24, 0.5, 0.2, mat(0xb03a1a), 0, 0.36, -0.38); part(r.torso, 0.1, 0.1, 0.1, mat(0x555555), 0, 0.66, -0.38); part(r.wp, 0.08, 0.08, 0.5, mat(0x555555), 0, -0.02, 0.9); part(r.wp, 0.05, 0.05, 0.16, glow(0xff8a2a), 0, -0.02, 1.2); part(r.head, 0.29, 0.05, 0.32, mat(0xb03a1a), 0, 0.3, 0); return b; };
 BUILD.sniper = () => { const b = BUILD.marine(), r = b.rig; part(r.wp, 0.04, 0.04, 0.95, mat(0x111111), 0, 0.02, 1.2); part(r.wp, 0.07, 0.07, 0.34, mat(0x222222), 0, 0.12, 0.35); part(r.torso, 0.4, 0.05, 0.3, mat(0x2a3320), 0, 0.64, -0.1); part(r.head, 0.3, 0.05, 0.34, mat(0x1d2a16), 0, 0.4, 0); return b; };
-BUILD.medic = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.36, 0.38, 0.14, mat(0xeeeeee), 0, 0.38, -0.34); part(r.torso, 0.2, 0.06, 0.02, mat(0xcc2222), 0, 0.38, -0.42); part(r.torso, 0.06, 0.2, 0.02, mat(0xcc2222), 0, 0.38, -0.42); part(r.head, 0.29, 0.06, 0.32, mat(0xeeeeee), 0, 0.28, 0); part(r.torso, 0.5, 0.05, 0.3, mat(0xeeeeee), 0, 0.6, 0.03); return b; };
+BUILD.medic = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.36, 0.38, 0.14, mat(0xeeeeee), 0, 0.38, -0.4); part(r.torso, 0.2, 0.06, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.torso, 0.06, 0.2, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.head, 0.29, 0.06, 0.32, mat(0xeeeeee), 0, 0.28, 0); part(r.torso, 0.5, 0.05, 0.3, mat(0xeeeeee), 0, 0.6, 0.03); return b; };
 function tintBlue(reg) {   // allied forces get blue armour so they are not mistaken for your own squads
   for (const s of reg.soldiers) {
     if (!s.g || !s.g.traverse) continue;
