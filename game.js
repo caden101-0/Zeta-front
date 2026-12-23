@@ -96,6 +96,15 @@ const MOODS = {
   forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12 },
   city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xff9a62, si: 1.35, dir: [-70, 30, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.66, ex: 1.18 }
 };
+const clockHour = () => adm.on ? (adm.hour === undefined ? 12 : adm.hour) : (((camp.t || 0) / DAY) * 24 + 8) % 24;   // a campaign starts at 08:00
+const clockDay = () => 1 + Math.floor((((camp.t || 0) / DAY) * 24 + 8) / 24);
+const clockText = () => { const h = clockHour(); return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 6) * 10).padStart(2, '0'); };
+function applyTime(h) {   // over the battlefield's own mood: night is blue and dim (still readable), dawn and dusk are orange
+  if (!sun.color || !hemi.color || !scene.fog.color) return;
+  const day = Math.max(0, Math.min(1, Math.min(h - 5, 19.5 - h) / 2)), edge = Math.max(0, 1 - Math.min(Math.abs(h - 6.2), Math.abs(h - 18.3)) / 1.5), N = 1 - day;
+  sun.color.lerp(new THREE.Color(0xff8a48), edge * 0.6); sun.color.lerp(new THREE.Color(0x8aa6e8), N * 0.9); sun.intensity *= 1 - 0.6 * N; hemi.color.lerp(new THREE.Color(0x5a74b8), N * 0.8); hemi.intensity *= 1 - 0.15 * N; scene.fog.color.lerp(new THREE.Color(0x121a30), N * 0.85);
+  const c = scene.background && scene.background.image; if (c && c.getContext) { const x = c.getContext('2d'); x.fillStyle = 'rgba(255,128,64,' + edge * 0.35 + ')'; x.fillRect(0, 140, 4, 116); x.fillStyle = 'rgba(8,14,34,' + N * 0.85 + ')'; x.fillRect(0, 0, 4, 256); scene.background.needsUpdate = true; }
+}
 function setMood(name) {
   const m = MOODS[name] || MOODS.day;
   if (!sun.color || !hemi.color || !hemi.groundColor) return;
@@ -3992,7 +4001,7 @@ function pmDraw() {
     body = '<div class="two"><div class="col">' + list + '</div>' + box(right) + '</div>';
   } else if (tab === 'inv') {
     const guns = Object.keys(WPN).filter(canUse).map(k => WPN[k].n), cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
-    body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
+    body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Ships &middot; room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
     body = (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
@@ -4000,7 +4009,7 @@ function pmDraw() {
     const i = rankIx(), next = CRANK[i + 1];
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
   }
-  el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
+  el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits \u00b7 Day ' + clockDay() + ' ' + clockText() + '</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
     '<div class="tabs">' + [['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pm.tab = b.dataset.tab; pmDraw(); });
   el.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); });
@@ -5793,13 +5802,37 @@ function rankShow() {
 const FUP = [['sh', 'Fleet shields', 150, 3], ['gn', 'Fleet guns', 150, 3], ['ft', 'Fighter wings', 200, 3], ['f3', 'Third frigate', 500, 1], ['ds', 'Destroyer', 400, 1], ['cv', 'Carrier', 700, 1]];
 const PUNLOCK = ['medics', 'snipers', 'spartan', 'flame', 'marines'], PFREE = ['sh', 'gn', 'ft', 'f3', 'ds'];
 let soloRun = false;
-const campNew = () => ({ solo: false, mode: 'clash', msg: '', done: 0, cr: 100, xp: 0, roster: ['marines'], lib: PLANETS.map(() => false), f: { sh: 0, gn: 0, ft: 0, f3: 0, ds: 0, cv: 0 }, sel: 0 });
+const campNew = () => ({ solo: false, mode: 'clash', msg: '', done: 0, cr: 2000, ships: [{ k: 'pelican', pilot: true }], cruiser: false, xp: 0, roster: ['marines'], lib: PLANETS.map(() => false), f: { sh: 0, gn: 0, ft: 0, f3: 0, ds: 0, cv: 0 }, sel: 0 });
 let camp = campNew(), campP = 0;
-try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
+try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
 const campSave = () => { try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
-const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => 4 + campLvl() + camp.done + skv('recruit');
-const vetRank = v => VET.filter(t => (v || 0) >= t).length, campDay = () => 1 + Math.floor((camp.t || 0) / 20);
+const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit');
+// ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
+const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
+const BIG = [['f3', 'Frigate', 5000, 6], ['ds', 'Destroyer', 12000, 10], ['cv', 'Carrier', 30000, 16]], PILOT_C = 100;
+const myShips = () => camp.ships || (camp.ships = [{ k: 'pelican', pilot: true }]);
+const flying = k => myShips().filter(s => s.k === k && s.pilot).length;
+const fleetSeats = () => flying('pelican') * CSHIP.pelican.seats + BIG.reduce((t, b) => t + (camp.f[b[0]] ? b[3] : 0), 0);
+const smallFleet = () => !camp.cruiser && !BIG.some(b => camp.f[b[0]]);   // nothing bigger than a Pelican yet
+const flagName = () => smallFleet() ? 'Your Pelican' : camp.cruiser ? 'UNSC Halcyon Dawn (you)' : 'Your flagship';
+const spaceF = () => Object.assign({}, camp.f, { ft: Math.min(3, (camp.f.ft || 0) + flying('fighter')) });   // your fighters join space battles as fighter wings
+function fleetText() { const sh = myShips().map(s => CSHIP[s.k].n + (s.pilot ? '' : ' (no pilot)')).concat(BIG.filter(b => camp.f[b[0]]).map(b => b[1])); return (camp.cruiser ? ['Halcyon Dawn'] : []).concat(sh).join('<br>'); }
+function shipTabHtml(pr) {
+  const row = (t, s, b) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:min(520px,100%);background:#111a2b;border:1px solid #2b3a5a;border-radius:8px;padding:8px 10px"><div><b>' + t + '</b><div style="font-size:12px;opacity:.7">' + s + '</div></div>' + b + '</div>';
+  const btn = (attr, cost, label) => '<button ' + attr + (camp.cr < cost ? ' disabled' : '') + '>' + label + ' ' + cost + '</button>';
+  const mine = myShips().map((s, i) => row(CSHIP[s.k].n, s.pilot ? (s.k === 'pelican' ? 'Pilot aboard, carries 2 squads' : 'Pilot aboard, fights in space') : 'Needs a pilot', s.pilot ? '' : btn('data-pilot="' + i + '"', pr(PILOT_C), 'Hire pilot')));
+  const buy = Object.keys(CSHIP).map(k => { const q = CSHIP[k], n = myShips().filter(s => s.k === k).length; return row(q.n, k === 'pelican' ? 'Carries 2 squads' : 'Space fights only', n >= q.max ? '<span>Max</span>' : btn('data-ship="' + k + '"', pr(q.c), 'Buy')); })
+    .concat(BIG.map(([k, n, c, seats]) => row(n, 'Carries ' + seats + ' squads', camp.f[k] ? '<span>Owned</span>' : !fupOpen(k) ? '<span style="font-size:12px;opacity:.7">&#128274; ' + CRANK[FUP_RANK[k]][0] + '</span>' : btn('data-big="' + k + '"', pr(c), 'Buy'))));
+  return '<div class="row"><b>Your ships &middot; room for ' + campSlots() + ' squads</b></div>' + mine.join('') + '<div class="row"><b>Shipyard</b></div>' + buy.join('') + '<div class="row"><b>Fleet upgrades</b></div>';
+}
+function shipWire(el, pr, redo) {
+  const pay = c => { if (camp.cr < c) return false; camp.cr -= c; return true; };
+  el.querySelectorAll('[data-pilot]').forEach(b => b.onclick = () => { if (pay(pr(PILOT_C))) { myShips()[+b.dataset.pilot].pilot = true; campSave(); redo(); } });
+  el.querySelectorAll('[data-ship]').forEach(b => b.onclick = () => { const k = b.dataset.ship; if (myShips().filter(s => s.k === k).length < CSHIP[k].max && pay(pr(CSHIP[k].c))) { myShips().push({ k, pilot: false }); campSave(); redo(); } });
+  el.querySelectorAll('[data-big]').forEach(b => b.onclick = () => { const q = BIG.find(x => x[0] === b.dataset.big); if (!camp.f[q[0]] && fupOpen(q[0]) && pay(pr(q[2]))) { camp.f[q[0]] = 1; campSave(); redo(); } });
+}
+const vetRank = v => VET.filter(t => (v || 0) >= t).length, campDay = () => clockDay();
 function recStock(key) {   // each world keeps its own troop reserve and prices; it slowly refills every 4 days
   const ep = Math.floor((campDay() - 1) / 4); camp.res = camp.res || {}; let st = camp.res[key];
   let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 2147483647; const r = () => (h = (h * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) r();
@@ -5902,7 +5935,7 @@ function campShow(stn) {
     '<div style="text-align:center;max-width:560px"><b>' + PLANETS[sel].n + '</b><br>' + PLANETS[sel].d + '<br><span style="opacity:.8">Covenant strength ' + str + '%</span></div>' +
     '<div class="row">' + Object.keys(MD).map(k => '<button data-mode="' + k + '"' + (md === k ? ' class="on"' : '') + '>' + MD[k][0] + '</button>').join('') + '</div><div style="font-size:13px;opacity:.85;text-align:center;max-width:520px">' + MD[md][1] + '</div>' + (md === 'space' ? '' : '<div class="row"><button data-solo="1"' + (camp.solo ? ' class="on"' : '') + '>Go alone: ' + (camp.solo ? 'ON' : 'off') + '</button></div>' + (camp.solo ? '<div style="font-size:13px;color:#ffb347;text-align:center;max-width:520px">Just you, one Spartan. The Covenant are much stronger, there are no reinforcements or orbital strike, and nobody can revive you. Pays 3x.</div>' : '')) +
     (done ? '<div style="color:#6bff9a">All planets liberated. You can replay any planet.</div>' : '') +
-    '<button class="on" id="cLaunch" style="min-width:220px">' + (md === 'space' ? 'Fleet battle at ' : md === 'invasion' ? (camp.lib[sel] ? 'Replay invasion of ' : 'Invade ') : (camp.lib[sel] ? 'Replay ' : 'Liberate ')) + PLANETS[sel].n + '</button>') : tab === 'troops' ? '<div class="row"><b>Your army (' + camp.roster.length + '/' + campSlots() + ')</b></div><div class="row">' + camp.roster.map((id, i) => '<button data-sell="' + i + '">' + SQ[id].n + ' ' + '\u25b2'.repeat(vetRank((camp.vet || [])[i])) + ' &times;</button>').join('') + '</div><div style="font-size:12px;opacity:.7">Tap a squad to sell it back for half price. Army size grows with your captain level and liberated planets. Squads rank up as they fight.</div>' + '<div class="row"><b>Recruiters' + (stn ? ' at ' + stn.n : '') + '</b></div>' + (stn || camp.lib[camp.sel] ? (() => { const st = recStock(stn ? stn.n : 'P' + camp.sel); return '<div style="font-size:12px;opacity:.7">This world\'s reserve. Some refill every 4 days.</div><div class="row">' + Object.keys(st.max).map(k => { const cost = pr(Math.round(SQ[k].c * st.mul[k])), n = st.left[k]; return '<button data-buy="' + k + '"' + (!n || camp.roster.length >= campSlots() || camp.cr < cost ? ' disabled' : '') + '>' + SQ[k].n + ' ' + cost + ' &middot; ' + n + ' of ' + st.max[k] + '</button>'; }).join('') + '</div>'; })() : '<div style="font-size:13px;opacity:.8">No recruiters here: this world is still held by the Covenant.</div>') : tab === 'ship' ? '<div class="row"><b>Your fleet</b></div><div class="row">' + FUP.map(([k, n, c, mx]) => { const l = camp.f[k], cost = pr(Math.round(c * (1 + l * 0.5))); if (!fupOpen(k)) return '<button disabled>' + n + ' &#128274; ' + CRANK[FUP_RANK[k]][0] + '</button>'; return '<button data-up="' + k + '"' + (l >= mx || camp.cr < cost ? ' disabled' : '') + '>' + n + (l >= mx ? ' (max)' : ' ' + cost + (mx > 1 ? ' \u00b7 lv ' + l : '')) + '</button>'; }).join('') + '</div>' : tab === 'trade' ? tradeHtml() : shopHtml(tab, pr)) +
+    '<button class="on" id="cLaunch" style="min-width:220px">' + (md === 'space' ? 'Fleet battle at ' : md === 'invasion' ? (camp.lib[sel] ? 'Replay invasion of ' : 'Invade ') : (camp.lib[sel] ? 'Replay ' : 'Liberate ')) + PLANETS[sel].n + '</button>') : tab === 'troops' ? '<div class="row"><b>Your army (' + camp.roster.length + '/' + campSlots() + ')</b></div><div class="row">' + camp.roster.map((id, i) => '<button data-sell="' + i + '">' + SQ[id].n + ' ' + '\u25b2'.repeat(vetRank((camp.vet || [])[i])) + ' &times;</button>').join('') + '</div><div style="font-size:12px;opacity:.7">Tap a squad to sell it back for half price. Army size grows with your captain level and liberated planets. Squads rank up as they fight.</div>' + '<div class="row"><b>Recruiters' + (stn ? ' at ' + stn.n : '') + '</b></div>' + (stn || camp.lib[camp.sel] ? (() => { const st = recStock(stn ? stn.n : 'P' + camp.sel); return '<div style="font-size:12px;opacity:.7">This world\'s reserve. Some refill every 4 days.</div><div class="row">' + Object.keys(st.max).map(k => { const cost = pr(Math.round(SQ[k].c * st.mul[k])), n = st.left[k]; return '<button data-buy="' + k + '"' + (!n || camp.roster.length >= campSlots() || camp.cr < cost ? ' disabled' : '') + '>' + SQ[k].n + ' ' + cost + ' &middot; ' + n + ' of ' + st.max[k] + '</button>'; }).join('') + '</div>'; })() : '<div style="font-size:13px;opacity:.8">No recruiters here: this world is still held by the Covenant.</div>') : tab === 'ship' ? shipTabHtml(pr) + '<div class="row">' + FUP.filter(u => !BIG.some(b => b[0] === u[0])).map(([k, n, c, mx]) => { const l = camp.f[k], cost = pr(Math.round(c * (1 + l * 0.5))); if (!fupOpen(k)) return '<button disabled>' + n + ' &#128274; ' + CRANK[FUP_RANK[k]][0] + '</button>'; return '<button data-up="' + k + '"' + (l >= mx || camp.cr < cost ? ' disabled' : '') + '>' + n + (l >= mx ? ' (max)' : ' ' + cost + (mx > 1 ? ' \u00b7 lv ' + l : '')) + '</button>'; }).join('') + '</div>' : tab === 'trade' ? tradeHtml() : shopHtml(tab, pr)) +
     '<div class="row"><button id="cExit">Back</button><button id="cWipe">New campaign</button></div>';
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { camp.tab = b.dataset.tab; campSave(); campShow(stn); }); shopWire(el, pr, () => campShow(stn));
   if (!stn) el.querySelectorAll('[data-solo]').forEach(b => b.onclick = () => { camp.solo = !camp.solo; campSave(); campShow(); });
@@ -5910,13 +5943,14 @@ function campShow(stn) {
   el.querySelectorAll('[data-p]').forEach(g => g.onclick = () => { const i = +g.dataset.p; if (i <= camp.done) { camp.sel = i; campShow(); } });
   el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const q = SQ[b.dataset.buy]; const st = recStock(stn ? stn.n : 'P' + camp.sel), cost = pr(Math.round(q.c * st.mul[b.dataset.buy])); if (st.left[b.dataset.buy] > 0 && camp.cr >= cost && camp.roster.length < campSlots()) { st.left[b.dataset.buy]--; camp.cr -= cost; camp.roster.push(b.dataset.buy); (camp.vet = camp.vet || []).length = camp.roster.length - 1; camp.vet.push(0); campSave(); campShow(stn); } });
   el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (camp.roster.length > 1) { const id = camp.roster.splice(+b.dataset.sell, 1)[0]; if (camp.vet) camp.vet.splice(+b.dataset.sell, 1); camp.cr += Math.floor(SQ[id].c / 2); campSave(); campShow(stn); } });
+  shipWire(el, pr, () => campShow(stn));
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const [k, , c, mx] = FUP.find(u => u[0] === b.dataset.up), cost = pr(Math.round(c * (1 + camp.f[k] * 0.5))); if (fupOpen(k) && camp.f[k] < mx && camp.cr >= cost) { camp.cr -= cost; camp.f[k]++; campSave(); campShow(stn); } });
   let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); campSave(); campShow(); };
   $('cExit').onclick = () => { el.style.display = 'none'; galShow(); };
   if (!stn && $('cLaunch')) $('cLaunch').onclick = () => { el.style.display = 'none'; soloRun = !!camp.solo && md !== 'space'; if (md === 'invasion') { campP = camp.sel; fleetRes = 'inv'; startMission2(); } else campLaunch(); };
 }
 function campLaunch() {
-  campP = camp.sel; const fr = document.createElement('iframe'), f = camp.f, spO = camp.mode === 'space';
+  campP = camp.sel; const fr = document.createElement('iframe'), f = spaceF(), spO = camp.mode === 'space';
   fr.src = 'void.html?mission=' + campP + (spO ? '&sp=1' : '') + '&' + Object.keys(f).map(k => k + '=' + f[k]).join('&');
   fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#080c18';
   const done = ev => { const d = ev.data; if (!d || !d.zetaFleet || ev.source !== fr.contentWindow) return; window.removeEventListener('message', done); fr.remove(); if (d.zetaFleet === 'quit') { galShow(); return; } if (spO) { spaceEnd(d.zetaFleet === 'win'); return; } fleetRes = d.zetaFleet === 'win' ? 'win' : 'lose'; startMission2(); };
@@ -5924,7 +5958,7 @@ function campLaunch() {
 }
 function spaceFight(site) {   // intercepting a commander's ship is fought in space, in Void Line
   if (fleeing()) { galTip('No weapons on this transport. Get to a UNSC port.'); return; }
-  galHide(); const fr = document.createElement('iframe'), f = camp.f;
+  galHide(); const fr = document.createElement('iframe'), f = spaceF();
   fr.src = 'void.html?mission=' + clamp(site.tier - 1, 0, 4) + '&sp=1&foe=' + site.foe + '&map=' + ['field', 'wreck', 'orbit', 'open'][[...String(site.id)].reduce((t, c) => t + c.charCodeAt(0), 0) % 4] + '&' + Object.keys(f).map(k => k + '=' + f[k]).join('&');
   fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#080c18';
   const done = ev => { const d = ev.data; if (!d || !d.zetaFleet || ev.source !== fr.contentWindow) return; window.removeEventListener('message', done); fr.remove(); if (d.zetaFleet === 'quit') { galShow(); return; } spaceFightEnd(site, d.zetaFleet === 'win'); };
@@ -5950,6 +5984,7 @@ function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) yo
 }
 function campEnd(win) {
   if (adm.on) { admEnd(win); return; }
+  camp.t = (camp.t || 0) + DAY / 12;   // a battle takes a couple of hours
   const p = campP, items = []; let bonus = 0;
   if (objs) for (const b of objs.bonus) { const ok = win && bonusState(b, win) === true; items.push([b.t, ok]); if (ok) bonus += 100; }
   const kills = stats.C, fl = win && fleetRes === 'win' ? 100 : 0;
@@ -6647,7 +6682,8 @@ function captiveShow() {
 }
 function rescued(n) {
   camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
-  camp.msg = 'You made it to ' + n.n + '. Command gives you back your cruiser and one Marine squad.'; galTip(camp.msg, 6); campSave();
+  if (!flying('pelican')) myShips().push({ k: 'pelican', pilot: true });
+  camp.msg = 'You made it to ' + n.n + '. Command gets your ships back to you, with one Marine squad.'; galTip(camp.msg, 6); campSave();
 }
 function warSiteEnd(win) {
   const w = warInit(), st = camp.site, n = WNB[st.id], S = w.siege[n.id];
@@ -6763,6 +6799,10 @@ function m3Aim(s, dt, clock) {   // turrets watch the nearest enemy ship, otherw
     let want = best ? Math.atan2(best.position.x - s.position.x, best.position.z - s.position.z) - s.rotation.y : Math.sin(clock * 0.4 + t.ph) * 0.7;
     if (t.under) want = -want; const d = Math.atan2(Math.sin(want - t.h.rotation.y), Math.cos(want - t.h.rotation.y)); t.h.rotation.y += Math.max(-1.6 * dt, Math.min(1.6 * dt, d));
   }
+}
+function m3Pelican() {   // the map marker while a Pelican is all you fly: the real Pelican model on a small ship's mount
+  const g = m3Ship('U', 60), b = g.userData.b; for (const o of b.children) if (o.isMesh) o.visible = false;
+  const p = buildPelican(); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(75 / len); } b.add(p); return g;
 }
 function m3Ship(f, L) {   // our own ship shapes; nose points +z; the inner group banks
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.userData.b = b; g.userData.f = f; g.userData.tail = -L * (f === 'C' ? 0.52 : 0.4); g.userData.wid = L * (f === 'C' ? 0.11 : 0.13); g.userData.trailCol = new THREE.Color(f === 'C' ? 0xb04cff : f === 'R' ? 0xff8020 : 0x3a90ff); const mt = c => M3.tex['m' + c] || (M3.tex['m' + c] = m3Mat({ color: c, emissive: c, emissiveIntensity: 0.16 })), lit = c => M3.tex['l' + c] || (M3.tex['l' + c] = new THREE.MeshBasicMaterial({ color: c }));
@@ -6930,8 +6970,8 @@ function m3Render() {
     if (!s) { s = M3.ships[p.id] = m3Ship(p.f, ({ vance: 120, vakar: 130, murai: 110, kesa: 90, okoro: 75, singh: 85, kane: 70, doyle: 65 })[p.id] || 80); S.add(s); }
     const q = gNpcPos(p, t), snap = !s.visible; s.visible = true; m3Move(s, q[0], q[1], q[2], dt, snap);
   }
-  const f = camp.f || {}, key = [f.f3, f.ds, f.cv].map(v => v ? 1 : 0).join('') + (fleeing() ? 'e' : '');
-  if (M3.meKey !== key) { if (M3.me) for (const s of [M3.me, ...M3.esc]) { S.remove(s); if (s.userData.trail) S.remove(s.userData.trail.m); } M3.meKey = key; const me = M3.me = m3Ship('U', fleeing() ? 45 : 110), ring = m3Spr(0x6bff9a, 200, 0.2); ring.position.y = -20; me.add(ring);
+  const f = camp.f || {}, key = [f.f3, f.ds, f.cv].map(v => v ? 1 : 0).join('') + (fleeing() ? 'e' : '') + (smallFleet() ? 'p' : '');
+  if (M3.meKey !== key) { if (M3.me) for (const s of [M3.me, ...M3.esc]) { S.remove(s); if (s.userData.trail) S.remove(s.userData.trail.m); } M3.meKey = key; const me = M3.me = smallFleet() && !fleeing() ? m3Pelican() : m3Ship('U', fleeing() ? 45 : 110), ring = m3Spr(0x6bff9a, 200, 0.2); ring.position.y = -20; me.add(ring);
     M3.esc = []; (fleeing() ? [] : [f.f3 ? 55 : 0, f.ds ? 72 : 0, f.cv ? 150 : 0]).filter(Boolean).forEach(L => { const e = m3Ship('U', L); M3.esc.push(e); S.add(e); }); S.add(me); }
   const hd = camp.hd || 0; m3Move(M3.me, camp.gx, camp.gy, hd, dt);
   const mu = M3.me.userData; M3.esc.forEach((e, i) => { const back = 90 + i * 55, side = (i % 2 ? 1 : -1) * (70 + i * 18); m3Move(e, mu.x - Math.cos(mu.hd) * back - Math.sin(mu.hd) * side, mu.y - Math.sin(mu.hd) * back + Math.cos(mu.hd) * side, mu.hd, dt); });
@@ -6954,7 +6994,7 @@ function galOverlay3(c) {   // rings, routes and names drawn on top of the 3D pi
   c.font = '600 13px system-ui'; for (const n of WN) { if (!camp.disc[n.id] || (n.k === 's' && z < 0.45)) continue; const p = gScr(n.x, n.y + gRad(n) * (n.k === 'p' ? 1.12 : 1.5)); if (!on(p[0], p[1])) continue; c.fillStyle = GCOL[gOwn(n)]; c.fillText((n.tier !== undefined && camp.lib[n.tier] ? '\u2713 ' : '') + n.n, p[0], p[1] + 16); }
   if (z >= 0.5) { c.font = '600 11px system-ui'; for (const p of NPCS) { if (!warSeen(p)) continue; const q = gNpcPos(p, t), s = gScr(q[0], q[1], 30); if (!on(s[0], s[1])) continue; c.fillStyle = GCOL[p.f]; c.fillText(p.ship, s[0], s[1] + 36); c.fillText(garrison(CTIER[p.id] || 0, p.f) + ' troops', s[0], s[1] + 50); } }
   if (z >= 0.3) { c.font = '700 11px system-ui'; for (const n of WN) { if (!camp.disc[n.id] || (n.k === 's' && z < 0.45)) continue; const k = nodeTroops(n); if (!k) continue; const s = gScr(n.x, n.y + gRad(n) * (n.k === 'p' ? 1.12 : 1.5)); if (!on(s[0], s[1])) continue; c.fillStyle = GCOL[gOwn(n)]; c.fillText(k + ' troops', s[0], s[1] + 31); } }
-  { const s = gScr(camp.gx, camp.gy, 60); c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText(fleeing() ? 'Old transport (you)' : 'UNSC Halcyon Dawn (you) \u00b7 ' + myTroops() + ' troops', s[0], s[1] - 20 * Math.max(z, 0.6) - 6); }
+  { const s = gScr(camp.gx, camp.gy, 60); c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText((fleeing() ? 'Old transport (you)' : flagName()) + ' \u00b7 ' + myTroops() + ' troops', s[0], s[1] - 20 * Math.max(z, 0.6) - 6); }
   { const m = jobMark(); if (m) { const R = 13 + 2 * Math.sin(t * 4), p = gScr(m[0], m[1], 40), x = p[0], y = p[1] - 70; c.shadowBlur = 0; c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2800'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * 0.6283, rr = i % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); } }
   c.shadowBlur = 0;
 }
@@ -6997,7 +7037,7 @@ function galShow() {
   }
   warInit(); camp.site = null; el.style.display = 'block'; gal.on = true; if (camp.escape && camp.escape.held) captiveShow(); warOverlay(); gDiscover(); gFogBuild(); gal.cx = camp.gx; gal.cy = camp.gy; gal.follow = true; gal.sel = null; gCard('');
   if (camp.msg) { galTip(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, ''), 6); camp.msg = ''; }
-  else if (!camp.intro) { camp.intro = 1; galTip('The Covenant have broken through the Outer Colonies. Earth is behind you. Command has given you the cruiser Halcyon Dawn. Explore, liberate the colonies and push them back.', 9); }
+  else if (!camp.intro) { camp.intro = 1; galTip('The Covenant have broken through the Outer Colonies. Earth is behind you. ' + (camp.cruiser ? 'Command has given you the cruiser Halcyon Dawn.' : 'Command has given you a Pelican and a Marine squad.') + ' Explore, liberate the colonies and push them back.', 9); }
   document.body.classList.add('hub'); gal.last = performance.now(); galHud(); galDraw();
   if (!gal.raf) gal.raf = requestAnimationFrame(galLoop);
 }
@@ -7005,7 +7045,7 @@ function galZoom(nz, sx, sy) { const mn = Math.min(gal.W / GW, gal.H / GH), z0 =
 function galHide() { gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
 function galHud() {
   if (!$('gal')) return;
-  $('galinfo').innerHTML = (fleeing() && !camp.escape.held ? '<span style="color:#ff8a8a">Patrols catch you in ' + escLeft().toFixed(1) + ' days</span> &middot; ' : '') + rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + campDay() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
+  $('galinfo').innerHTML = (fleeing() && !camp.escape.held ? '<span style="color:#ff8a8a">Patrols catch you in ' + escLeft().toFixed(1) + ' days</span> &middot; ' : '') + rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + clockDay() + ' &middot; ' + clockText() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
   { const f = skFree(), b = $('gsk'); b.textContent = 'Skills' + (f > 0 ? ' (' + f + ')' : ''); b.classList.toggle('on', f > 0); }
   const o = gCounts(), cn = $('galcnt'), html = ['U', 'C', 'R', 'N'].map(f => '<span style="color:' + GCOL[f] + '"><b>' + GNAME[f] + '</b> ' + o[f][0] + ' planets &middot; ' + o[f][1] + ' stations</span>').join('') + jobLine() + sosLine();
   if (cn._h !== html) { cn.innerHTML = html; cn._h = html; }
@@ -7094,7 +7134,7 @@ function galDraw() {
   c.font = '600 13px system-ui'; c.textAlign = 'center';
   for (const n of WN) { if (!camp.disc[n.id]) continue; const sx = (n.x - gal.cx) * z + W / 2, sy = (n.y - gal.cy) * z + H / 2; if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue; if (n.k === 's' && z < 0.45) continue; const ow = gOwn(n); c.fillStyle = GCOL[ow]; c.globalAlpha = 0.95; c.fillText((n.tier !== undefined && camp.lib[n.tier] ? '\u2713 ' : '') + n.n, sx, sy + n.r * z * (n.k === 'p' ? 1.35 : 1.6) + 16); c.globalAlpha = 1; }
   if (z >= 0.5) { c.font = '600 11px system-ui'; for (const p of NPCS) { if (!warSeen(p)) continue; const q = gNpcPos(p, t), sx = (q[0] - gal.cx) * z + W / 2, sy = (q[1] - gal.cy) * z + H / 2; if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue; c.fillStyle = GCOL[p.f]; c.globalAlpha = 0.85; c.fillText(p.ship, sx, sy + 30); c.globalAlpha = 1; } }
-  { const sx = (camp.gx - gal.cx) * z + W / 2, sy = (camp.gy - gal.cy) * z + H / 2; c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText(fleeing() ? 'Old transport (you)' : 'UNSC Halcyon Dawn (you)', sx, sy - 46 * Math.max(z, 0.6) - 10); }
+  { const sx = (camp.gx - gal.cx) * z + W / 2, sy = (camp.gy - gal.cy) * z + H / 2; c.font = '700 13px system-ui'; c.fillStyle = '#6bff9a'; c.fillText(fleeing() ? 'Old transport (you)' : flagName(), sx, sy - 46 * Math.max(z, 0.6) - 10); }
 }
 // ---------------------------------------------------------------- main menu: the first screen, leads to the map
 
@@ -7118,11 +7158,13 @@ function admDraw() {
     (adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
+    '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just you)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
     (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
     '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">Start battle</button><button id="admX">Close</button></div>';
   const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], adm[k] + d)); };
+  el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
   el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { adm.mode = b.dataset.mode; admDraw(); });
   el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.sp.split(':'); adm[k] = k === 'sz' ? +v : v; admDraw(); });
@@ -7263,7 +7305,7 @@ function cineStep(rdt) {
 }
 function startMission2() {
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? genMap(camp.site.id) : (mm && mm.map) || 'valley'); }
-  initBattle(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
+  applyTime(clockHour()); initBattle(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
   started = true; paused = false; refreshButtons(); if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack';
