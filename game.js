@@ -255,6 +255,66 @@ function cityStreets(T) {
   emit(chips[0], new THREE.MeshLambertMaterial({ color: 0x8f8a80, side: THREE.DoubleSide })); emit(chips[1], new THREE.MeshLambertMaterial({ color: 0x8a4f3c, side: THREE.DoubleSide }));
   return true;
 }
+// ---------------------------------------------------------------- city buildings: painted facades with shopfronts, blown-out floors, roof clutter
+let CBLD = null;
+function cityBld() {
+  if (CBLD) return CBLD;
+  const glass = (g, r, x, y, w, h) => { const q = g.createLinearGradient(x, y, x + w * 0.4, y + h), k = r();
+    if (k < 0.14) { g.fillStyle = '#0b0b0d'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(160,190,200,0.55)'; for (let i = 0; i < 4; i++) { g.beginPath(); const sx = x + r() * w; g.moveTo(sx, r() < 0.5 ? y : y + h); g.lineTo(sx + 6 + r() * 12, y + r() * h); g.lineTo(sx - 4 - r() * 10, y + r() * h); g.fill(); } return; }   // smashed
+    if (k < 0.2) { g.fillStyle = '#6d5236'; g.fillRect(x, y, w, h); g.strokeStyle = '#3f2e1c'; g.lineWidth = 3; for (let i = 6; i < h; i += 14) { g.beginPath(); g.moveTo(x, y + i + r() * 5); g.lineTo(x + w, y + i - r() * 5); g.stroke(); } return; }   // boarded
+    if (k < 0.26) { q.addColorStop(0, '#ffd88a'); q.addColorStop(1, '#a8702c'); } else { q.addColorStop(0, '#8fb0c8'); q.addColorStop(0.45, '#3d566e'); q.addColorStop(1, '#1d2836'); }
+    g.fillStyle = q; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w * 0.45, y); g.lineTo(x + w * 0.65, y); g.lineTo(x + w * 0.2, y + h); g.fill(); };
+  const wall = style => canvasTex(512, 512, (g, r) => {
+    g.fillStyle = '#e8e5de'; g.fillRect(0, 0, 512, 512); speckle(g, r, 512, 512, 7000, 140, 255, 0.35);
+    if (style === 1) { g.fillStyle = 'rgba(90,60,45,0.28)'; for (let y = 0; y < 512; y += 12) { g.fillRect(0, y, 512, 2); for (let x = (y / 12 % 2) * 13; x < 512; x += 26) g.fillRect(x, y, 2, 12); } }   // brick
+    for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const X = cx * 128, Y = cy * 128;
+      if (style === 2) { g.fillStyle = '#44484e'; g.fillRect(X, Y + 30, 128, 74); for (let i = 0; i < 2; i++) glass(g, r, X + 4 + i * 62, Y + 34, 58, 66); g.fillStyle = 'rgba(70,66,60,0.5)'; g.fillRect(X, Y + 104, 128, 5); continue; }   // office bands
+      g.fillStyle = '#55524c'; g.fillRect(X + 30, Y + 24, 68, 82); glass(g, r, X + 35, Y + 29, 58, 72); g.fillStyle = '#d4d0c6'; g.fillRect(X + 62, Y + 29, 4, 72); g.fillRect(X + 35, Y + 58, 58, 4);
+      g.fillStyle = '#f6f3ea'; g.fillRect(X + 24, Y + 106, 80, 9); g.fillStyle = 'rgba(40,34,28,0.35)'; g.fillRect(X + 24, Y + 115, 80, 4);
+      if (r() < 0.35) { const q = g.createLinearGradient(0, Y + 115, 0, Y + 128); q.addColorStop(0, 'rgba(60,50,40,0.35)'); q.addColorStop(1, 'rgba(60,50,40,0)'); g.fillStyle = q; g.fillRect(X + 34 + r() * 30, Y + 115, 20 + r() * 30, 13); }
+      if (r() < 0.1) { const q = g.createRadialGradient(X + 64, Y + 24, 4, X + 64, Y + 14, 56); q.addColorStop(0, 'rgba(10,8,6,0.85)'); q.addColorStop(1, 'rgba(10,8,6,0)'); g.fillStyle = q; g.fillRect(X, Y - 20, 128, 90); } }   // soot from a fire inside
+    g.fillStyle = 'rgba(60,54,46,0.5)'; for (let y = 124; y < 512; y += 128) g.fillRect(0, y, 512, 4);
+    cracks(g, r, 512, 512, 14, 'rgba(50,44,38,0.55)'); }, true);
+  const walls = [wall(0), wall(1), wall(2)]; if (!walls[0]) return null;
+  const shop = canvasTex(512, 128, (g, r) => { g.fillStyle = '#a49e94'; g.fillRect(0, 0, 512, 128); speckle(g, r, 512, 128, 2500, 60, 200, 0.35);
+    for (let k = 0; k < 4; k++) { const X = k * 128, sign = ['#8a3a32', '#2f5a6e', '#b7892a', '#3c5a40'][k]; g.fillStyle = sign; g.fillRect(X + 8, 8, 112, 22); g.fillStyle = 'rgba(255,245,220,0.8)'; for (let c = 0; c < 7; c++) g.fillRect(X + 22 + c * 12, 14, 7, 10);
+      if (k === 1) { g.fillStyle = '#7d8084'; g.fillRect(X + 10, 34, 108, 88); g.fillStyle = 'rgba(40,40,44,0.6)'; for (let y = 38; y < 122; y += 7) g.fillRect(X + 10, y, 108, 2); }   // shutter down
+      else { g.fillStyle = '#2b2925'; g.fillRect(X + 10, 34, 70, 80); glass(g, r, X + 14, 38, 62, 72); g.fillStyle = '#3a2c20'; g.fillRect(X + 86, 34, 32, 94); g.fillStyle = '#141210'; g.fillRect(X + 90, 40, 24, 88); g.fillStyle = '#caa54a'; g.fillRect(X + 92, 82, 4, 8); } }
+    g.fillStyle = 'rgba(30,26,22,0.45)'; g.fillRect(0, 122, 512, 6); }, true);
+  const hole = canvasTex(256, 256, (g, r) => { const jag = (rad, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i <= 22; i++) { const a = i / 22 * 6.283, q = rad * (0.68 + r() * 0.32); g.lineTo(128 + Math.cos(a) * q * 1.05, 128 + Math.sin(a) * q); } g.fill(); };
+    jag(126, 'rgba(30,22,16,0.55)'); jag(108, '#8d877c'); jag(94, '#17120f'); g.fillStyle = '#6b655c'; g.fillRect(52, 122, 150, 12); g.fillStyle = '#3a342d'; g.fillRect(52, 134, 150, 5);
+    g.strokeStyle = '#7a4a30'; g.lineWidth = 3; for (let i = 0; i < 9; i++) { const x = 55 + r() * 140; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + r() * 30 - 15, 150, x + r() * 40 - 20, 165 + r() * 35); g.stroke(); }
+    cracks(g, r, 256, 256, 12, 'rgba(20,14,10,0.6)'); }, false);
+  const mats = {};
+  return (CBLD = { walls, shop, hole, mat: (map, col, o) => mats[map.uuid + col] || (mats[map.uuid + col] = new THREE.MeshLambertMaterial(Object.assign({ map, color: col }, o))) });
+}
+function facade(T, x, z, w, d, h, col) {
+  if (!THREE.BufferGeometry || !THREE.Float32BufferAttribute) return false;
+  const B = cityBld(); if (!B) return false;
+  let n = (Math.abs(x * 131 + z * 17) | 0) % 2147483646 + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; r(); r();
+  const style = r() * 3 | 0, tint = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.3).getHex(), hw = w / 2, hd = d / 2;
+  const sides = [[-hw, hd, hw, hd], [hw, hd, hw, -hd], [hw, -hd, -hw, -hd], [-hw, -hd, -hw, hd]];   // corners of each wall, outside facing
+  const skin = (y0, y1, map, color, uw, vh, out) => { const p = [], uv = []; let u0 = (r() * 4 | 0) / 4;
+    for (const [ax, az, bx, bz] of sides) { const L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.round(L / (uw / 4))) / 4, nx = -(bz - az) / L * out, nz = (bx - ax) / L * out, P = [[ax, y0, az, u0, 0], [bx, y0, bz, u0 + k, 0], [bx, y1, bz, u0 + k, (y1 - y0) / vh], [ax, y1, az, u0, (y1 - y0) / vh]];
+      for (const i of [0, 1, 2, 0, 2, 3]) { p.push(P[i][0] - nx, P[i][1], P[i][2] - nz); uv.push(P[i][3], P[i][4]); } u0 += k; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    const o = new THREE.Mesh(g, B.mat(map, color)); o.position.set(x, 0, z); o.receiveShadow = true; T.add(o); return o; };
+  const box = (bw, bh, bd, c, px, py, pz, ry) => { const m = part(T, bw, bh, bd, mat(c), px, py, pz); if (ry) m.rotation.y = ry; return m; };
+  skin(-1.4, 0, B.shop, 0x6a655e, 10.8, 2.6, 0); skin(0, 2.6, B.shop, 0xffffff, 10.8, 2.6, 0);
+  skin(2.6, h, B.walls[style], tint, 10.8, 9.6, 0);
+  for (const [bx, bz, bw, bd] of [[0, hd + 0.08, w + 0.4, 0.24], [0, -hd - 0.08, w + 0.4, 0.24], [hw + 0.08, 0, 0.24, d], [-hw - 0.08, 0, 0.24, d]]) { box(bw, 0.55, bd, 0x8c877e, x + bx, h + 0.65, z + bz); box(bw, 0.2, bd + 0.02, 0x6f6a62, x + bx, 2.65, z + bz); }   // parapet and the ledge over the shops
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.42, h, 0.42, 0x9a948a, x + sx * hw, h / 2, z + sz * hd);   // corner piers
+  for (let i = 0; i < 2; i++) { const ux = x + (r() - 0.5) * (w - 4), uz = z + (r() - 0.5) * (d - 4); box(1.7, 0.9, 1.2, 0xb4b6b4, ux, h + 0.85, uz); box(0.8, 0.08, 0.8, 0x34373a, ux, h + 1.34, uz); }   // air units
+  if (r() < 0.5) { const ux = x + (r() - 0.5) * (w - 3), uz = z + (r() - 0.5) * (d - 3); box(0.1, 3.4, 0.1, 0x3a3d40, ux, h + 2.1, uz); box(1.2, 0.08, 0.08, 0x3a3d40, ux, h + 3.2, uz); }
+  const holes = r() < 0.3 ? 0 : r() < 0.7 ? 1 : 2;
+  for (let i = 0; i < holes; i++) {   // shell damage: a torn opening with floor and rebar showing, rubble spilled underneath
+    const [ax, az, bx, bz] = sides[r() * 4 | 0], L = Math.hypot(bx - ax, bz - az), t = 0.22 + r() * 0.56, sz = Math.min(2.4 + r() * 2.6, h - 2), px = ax + (bx - ax) * t, pz = az + (bz - az) * t, nx = -(bz - az) / L, nz = (bx - ax) / L;
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(sz * 1.15, sz), B.mat(B.hole, 0xffffff, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    o.position.set(x + px + nx * 0.05, 2.4 + r() * Math.max(0.1, h - sz - 2.4) + sz / 2, z + pz + nz * 0.05); o.rotation.y = Math.atan2(nx, nz); o.userData.decal = true; T.add(o);
+    for (let k = 0; k < 7; k++) { const q = 0.25 + r() * 0.6, m = box(q * 1.5, q * 0.5, q, r() < 0.5 ? 0x8a857c : 0x8a5a46, x + px + nx * (0.4 + r() * 1.1) + (r() - 0.5) * sz * (nz ? 1 : 0.3), q * 0.2, z + pz + nz * (0.4 + r() * 1.1) + (r() - 0.5) * sz * (nx ? 1 : 0.3), r() * 3); m.rotation.z = (r() - 0.5) * 0.5; }
+  }
+  return true;
+}
 function buildGround() {   // (FLATC, when set, is picked up by H)
   const g = new THREE.PlaneGeometry(HALF * 3, HALF * 3, 240, 240);
   g.rotateX(-Math.PI / 2);
@@ -1510,12 +1570,22 @@ function buildTerrain() {
   const wreck = (x, z, ang) => { const m = part(T, 4.2, 1.5, 2.2, mat(0x3c3f3a), x, 0.75, z); m.rotation.y = ang; const t = part(T, 1.8, 0.7, 1.6, mat(0x2f322e), x, 1.7, z); t.rotation.y = ang + 0.3; addObs(x, z, 2.1, 1.8, true); };
   const lineSlots = (x, z1, z2, n) => Array.from({ length: n }, (_, i) => [x, z1 + (z2 - z1) * i / Math.max(1, n - 1)]);
   const arcSlots = (cx, cz, R, a0, a1, n) => Array.from({ length: n }, (_, i) => { const a = a0 + (a1 - a0) * i / Math.max(1, n - 1); return [cx + Math.cos(a) * R, cz + Math.sin(a) * R]; });
+  const ruinSkin = (x1, z1, x2, z2, h) => {   // city ruins: painted brick on both faces and a broken top edge
+    const B = MAP.theme === 'city' && THREE.BufferGeometry && cityBld(); if (!B) return;
+    const L = Math.hypot(x2 - x1, z2 - z1), ang = -Math.atan2(z2 - z1, x2 - x1), dx = (x2 - x1) / L, dz = (z2 - z1) / L;
+    let n = (Math.abs(x1 * 71 + z1 * 29 + x2 * 13) | 0) % 2147483646 + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; r(); r();
+    if (h > 2) for (const sg of [1, -1]) { const g = new THREE.PlaneGeometry(L, h), a = g.attributes && g.attributes.uv; if (!a) return; const u0 = (r() * 4 | 0) / 4, k = Math.max(1, Math.round(L / 2.7)) / 4;
+      for (let i = 0; i < a.count; i++) a.setXY(i, u0 + a.getX(i) * k, a.getY(i) * h / 11.2);
+      const o = new THREE.Mesh(g, B.mat(B.walls[1], 0xc9a08a)); o.position.set((x1 + x2) / 2 - dz * 0.32 * sg, h / 2, (z1 + z2) / 2 + dx * 0.32 * sg); o.rotation.y = sg > 0 ? ang : ang + Math.PI; o.receiveShadow = true; T.add(o); }
+    for (let t = 0.3 + r(); t < L - 0.3; t += 0.7 + r() * 1.1) { const q = 0.25 + r() * (h > 2 ? 0.9 : 0.3); part(T, 0.4 + r() * 0.6, q, 0.55, mat(r() < 0.5 ? 0x8a5a46 : 0x8d877c), x1 + dx * t, h + q / 2 - 0.02, z1 + dz * t).rotation.y = ang; }
+  };
   const house = (name, cx, cz, face) => {   // ruined building: tall back and side walls, a low front wall to fire over, 6-wide gaps as doors
+    const put = (a, b, c, d, h) => { wall(a, b, c, d, h); ruinSkin(a, b, c, d, h); };
     const hw = 9, hd = 7, TH = 2.8, LW = 1.2, x0 = cx - hw, x1 = cx + hw, q = post(name, cx, cz, 11); q.dir = face;
-    for (const sz of [-1, 1]) { const z = cz + sz * hd; wall(x0, z, cx - 3, z, TH); wall(cx + 3, z, x1, z, TH); }
+    for (const sz of [-1, 1]) { const z = cz + sz * hd; put(x0, z, cx - 3, z, TH); put(cx + 3, z, x1, z, TH); }
     const xb = face >= 0 ? x0 : x1, xf = face > 0 ? x1 : face < 0 ? x0 : null;
-    if (face) { wall(xb, cz - hd, xb, cz - 3, TH); wall(xb, cz + 3, xb, cz + hd, TH); }
-    for (const xx of face ? [xf] : [x0, x1]) { wall(xx, cz - hd, xx, cz - 3, LW); wall(xx, cz + 3, xx, cz + hd, LW); }
+    if (face) { put(xb, cz - hd, xb, cz - 3, TH); put(xb, cz + 3, xb, cz + hd, TH); }
+    for (const xx of face ? [xf] : [x0, x1]) { put(xx, cz - hd, xx, cz - 3, LW); put(xx, cz + 3, xx, cz + hd, LW); }
     q.slots = face ? [...lineSlots(xf - face * 1.6, cz - 5.5, cz + 5.5, 6), ...lineSlots(xf - face * 3.4, cz - 5.5, cz + 5.5, 6)] : [...lineSlots(x0 + 1.6, cz - 5.5, cz + 5.5, 6), ...lineSlots(x1 - 1.6, cz - 5.5, cz + 5.5, 6)];
     decal(cx, cz, 22, 18, 0x6a6760, 0.85); return q;
   };
@@ -1697,12 +1767,15 @@ function buildTerrain() {
     }
     const tower = (x, z, w, d) => {
       const h = 5 + Math.floor(tr() * 4) * 2.4, col = [0x8f8a82, 0xa0937f, 0x77787e, 0x9c7a6a, 0x84887f][Math.floor(tr() * 5)];
-      block(x, z, w, d, h, col); block(x, z, w + 0.5, d + 0.5, 0.4, 0x5c5a56).position.y = h + 0.2;
+      const core = block(x, z, w, d, h, col); block(x, z, w + 0.5, d + 0.5, 0.4, 0x5c5a56).position.y = h + 0.2; if (cityBld()) core.visible = false;
+      if (facade(T, x, z, w, d, h, col)) { for (let y = 2.6; y < h - 0.8; y += 2.4) { for (let u = -w / 2 + 1.7; u <= w / 2 - 1.6; u += 2.7) { tr(); tr(); } for (let u = -d / 2 + 1.7; u <= d / 2 - 1.6; u += 2.7) { tr(); tr(); } } }   // textured walls (the random draws are kept so the streets lay out as before)
+      else {
       for (let y = 2.6; y < h - 0.8; y += 2.4) {   // rows of windows on all four sides
         for (let u = -w / 2 + 1.7; u <= w / 2 - 1.6; u += 2.7) for (const sz of [-1, 1]) block(x + u, z + sz * (d / 2 + 0.04), 1.3, 0.12, 1.3, tr() < 0.12 ? 0x141416 : 0x2e3d4e).position.y = y;
         for (let u = -d / 2 + 1.7; u <= d / 2 - 1.6; u += 2.7) for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.04), z + u, 0.12, 1.3, 1.3, tr() < 0.12 ? 0x141416 : 0x2e3d4e).position.y = y;
       }
       for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.06), z, 0.14, 2.2, 1.6, 0x26211d).position.y = 1.1;
+      }
       for (let i = 0; i < 5; i++) { const s = 0.8 + tr() * 2; block(x + (tr() - 0.5) * (w - 3), z + (tr() - 0.5) * (d - 3), s, s, s * (0.5 + tr()), tr() < 0.5 ? col : 0x55524e, tr() * 3).position.y = h + 0.6; }
       const nx = Math.ceil(w / 4), nz = Math.ceil(d / 4), r = Math.max(w / nx, d / nz) * 0.64;
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { solid(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h); OBS[OBS.length - 1].tall = true; }
