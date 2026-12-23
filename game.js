@@ -4240,12 +4240,23 @@ function pmOpen(from) {
   }
   pm = { from, tab: (pm && pm.tab) || 'squads', pick: pm && pm.pick }; el.style.display = 'block'; pmDraw();
 }
+function pmBattleBar(el) {   // speed, retreat and ship calls live here when you're on a controller
+  if (!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean))) return;
+  const d = document.createElement('div'); d.className = 'w'; d.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px';
+  const add = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => fn(b); d.appendChild(b); };
+  for (const v of SPEEDS) add(v + 'x speed', () => { speed = v; refreshButtons(); });
+  add('Retreat', b => { const r = $('bRetreat'); r.click(); if (r.textContent === 'Sure?') b.textContent = 'Sure?'; else el.style.display = 'none'; });
+  for (const [id, n] of [['s_strike', 'Orbital strike'], ['s_pod', 'Reinforce'], ['s_supply', 'Supply drop'], ['s_patrol', 'Pelican patrol']]) add(n, () => { pmClose(true); $(id).click(); });
+  add(VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden', b => { VW.allBtns = !VW.allBtns; b.textContent = VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden'; });
+  el.insertBefore(d, el.firstChild);
+}
 function pmClose(resume) {
   const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return;
   if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
   if (pm.from !== 'gal') refreshButtons();
 }
-function pmDraw() {
+function pmDraw() { pmBody(); if (pm.from === 'battle') pmBattleBar($('pmenu')); }
+function pmBody() {
   const el = $('pmenu'), tab = pm.tab, box = h => '<div class="box">' + h + '</div>';
   const roster = camp.roster || [], types = [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
   let body = '';
@@ -8255,6 +8266,60 @@ function wheelShow(on) {
   }
   if (wheelEl) { wheelEl.style.display = on ? 'block' : 'none'; if (on) for (let i = 0; i < 6; i++) { const e = wheelEl.children[i]; e.style.background = i === wheelPick ? '#4cc9ff' : 'rgba(8,24,34,.9)'; e.style.color = i === wheelPick ? '#06202c' : '#fff'; } }
 }
+// ---------------------------------------------------------------- controller in the top-down view: crosshair, tap A to pick, hold A to sweep, X to order
+const PT = { a: null, b: null, ring: null, hov: null, r: 0 };
+function ptRing(key, col) {
+  let m = PT[key]; if (!m || m.parent !== battle) { m = PT[key] = new THREE.Group();
+    const edge = new THREE.Mesh(new THREE.RingGeometry(key === 'ring' ? 0.975 : 0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthTest: false }));
+    const fill = new THREE.Mesh(new THREE.RingGeometry(0.001, key === 'ring' ? 0.975 : 0.9, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: key === 'ring' ? 0.16 : 0, depthTest: false, depthWrite: false }));
+    edge.renderOrder = fill.renderOrder = 7; m.add(edge, fill); battle.add(m); }
+  return m;
+}
+const ptMine = () => regs.filter(r => r.side === 'U' && !r.gone && !r.ally && !r.struct && !r.routing);
+function ptUnder(p) {   // your squad under the crosshair
+  let best = null, bd = 3 + cam.dist * 0.035; for (const r of ptMine()) for (const q of r.alive) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = r; } } return best;
+}
+function ptOrder(p) {   // X: attack what's there, or go there (posts, walls and Warthogs still work)
+  if (deploy || armedShip || patrolMode || armedDig || armedFollow || armedBoard || armed || (base && base.armed)) { tapWorld(p); return; }
+  if (!sel.length) { say('Select a squad first (A)'); return; }
+  const fr = ptUnder(p); if (fr && fr.key !== 'troop') moveSel(p.x, p.z); else tapWorld(p);
+  ringFx(p.x, p.z, 2.6, 0.7, nearestSoldier(army.C.filter(q => visAt(q.x, q.z) && q.reg.spotU), p, 4) ? 0xff5a5a : 0x6bff9a);
+}
+function padTop(dt, gp, b, edge, ret) {
+  if (!started || over || paused) { PT.a = PT.b = null; return; }
+  if (edge(0)) PT.a = 0;
+  if (PT.a !== null) {
+    if (b(0)) { PT.a += dt; if (PT.a > 0.25 && ret && !deploy) {
+        PT.r = Math.min(55, 5 + (PT.a - 0.25) * 24); const hit = ptMine().filter(r => r.alive.some(q => Math.hypot(q.x - ret.x, q.z - ret.z) < PT.r));
+        if (hit.length !== sel.length || hit.some(r => !sel.includes(r))) select(hit); } }
+    else { if (PT.a <= 0.25 && ret) { if (deploy || armedShip || patrolMode || armedDig || armedFollow || armedBoard || armed || (base && base.armed)) tapWorld(ret); else { const r = ptUnder(ret); select(r ? [r] : []); } } PT.a = null; }
+  }
+  if (edge(1)) PT.b = 0;
+  if (PT.b !== null) {
+    if (b(1)) { if (PT.b >= 0) { PT.b += dt; if (PT.b > 0.35) { stopSel(); say(sel.length ? 'Stopped' : 'Nothing selected'); PT.b = -1; } } }
+    else { if (PT.b >= 0) { if (armedFollow || armedDig || armed || armedShip) { armedFollow = false; armedDig = 0; armed = false; armedShip = null; digA = null; $('hint').textContent = ''; refreshButtons(); } else select([]); } PT.b = null; }
+  }
+  if (edge(2) && ret) ptOrder(ret);
+  if (edge(7)) { const rs = sel.filter(r => r.def.ab && r.abCd <= 0); if (rs.length) for (const r of rs) useAbility(r, ret); else say('No ability ready'); }
+}
+function padHud(gp) {   // a clean screen for the controller: what's selected, what's under the crosshair, and the buttons
+  const top = !!gp && !VW.man && VW.v !== 'fp' && started && !over && !paused;
+  if (document.body.classList) document.body.classList.toggle('padtop', top && !deploy && !base && !VW.allBtns);
+  if (battle) {
+    const ret = top ? ground(window.innerWidth / 2, window.innerHeight / 2) : null;
+    if (top && ret && PT.a !== null && PT.a > 0.25 && !deploy) { const m = ptRing('ring', 0x3ee0c0); m.visible = true; m.position.set(ret.x, H(ret.x, ret.z) + 0.5, ret.z); m.scale.set(PT.r, 1, PT.r); } else if (PT.ring) PT.ring.visible = false;
+    const h = ret ? ptUnder(ret) : null; if (h && PT.a === null) { const m = ptRing('hov', 0xffffff); m.visible = true; m.position.set(h.x, H(h.x, h.z) + 0.5, h.z); const r = 2 + Math.sqrt(h.alive.length) * 1.3; m.scale.set(r, 1, r); } else if (PT.hov) PT.hov.visible = false;
+    PT.under = h;
+  }
+  let el = $('padbar');
+  if (!el) { if (!top || !document.head) return; el = document.createElement('div'); el.id = 'padbar'; el.style.cssText = 'position:fixed;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;z-index:6;font:600 13px system-ui;color:#fff';
+    el.innerHTML = '<div id="padSel" style="background:#0a1220d9;border-radius:10px;padding:8px 12px"></div><div id="padKeys" style="background:#0a1220d9;border-radius:10px;padding:8px 12px;text-align:right"></div>'; document.body.appendChild(el); }
+  el.style.display = top ? 'flex' : 'none'; if (!top) return;
+  const names = [...new Set(sel.map(r => r.def.name))], n = sel.reduce((t, r) => t + r.alive.length, 0);
+  const a = sel.length ? sel.length + (sel.length === 1 ? ' squad' : ' squads') + ' \u00b7 ' + n + (n === 1 ? ' soldier' : ' soldiers') + ' \u00b7 ' + names.slice(0, 2).join(', ') + (names.length > 2 ? '\u2026' : '') : 'Nothing selected';
+  const k = deploy ? 'A pick / place \u00b7 X place' : 'A select (hold: sweep) \u00b7 X move / attack \u00b7 B clear (hold: stop)<br><span style="opacity:.7">LT orders \u00b7 RT ability \u00b7 LB RB squads \u00b7 Y spread \u00b7 Menu pause</span>';
+  if (el._a !== a) $('padSel').textContent = el._a = a; if (el._k !== k) $('padKeys').innerHTML = el._k = k;
+}
 function padWheel(gp) {   // true while the wheel is open
   const lt = !!(gp && !VW.man && !paused && !over && gp.buttons[6] && gp.buttons[6].value > 0.4);
   if (lt) { if (!wheelOn) { wheelOn = true; wheelPick = -1; } const x = gp.axes[2], y = gp.axes[3]; if (Math.hypot(x, y) > 0.5) wheelPick = Math.round(Math.atan2(x, -y) / (Math.PI / 3) + 6) % 6; wheelShow(true); return true; }
@@ -8281,12 +8346,11 @@ function pollPad(dt) {
     if (!wheel) { cam.yaw -= dz(gp.axes[2]) * 1.8 * dt; cam.dist = clamp(cam.dist + dz(gp.axes[3]) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
-    if (!VW.man) { if (gp.buttons[7]) cam.dist = clamp(cam.dist - gp.buttons[7].value * 40 * dt, 22, 130); }
     if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { { const x = b(2); if (x && VW.xT === undefined) VW.xT = 0; if (x && VW.xT >= 0) { VW.xT += dt; if (VW.xT > 0.35) { swapWeapon(); VW.xT = -1; } } if (!x) { if (VW.xT >= 0) VW.rl = true; VW.xT = undefined; } } if (edge(3)) meleeStrike(); }
     const ret = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2);
-    if (edge(0) && !(VW.man && boardPress())) { if (ret && !VW.man && (armedFollow || armedDig)) tapWorld(ret); else if (ret) { const en = nearestSoldier(army.C, ret, 5); if (en && sel.length) for (const r of sel) r.order = { type: 'attack', target: en.reg }; else if (sel.length) moveSel(ret.x, ret.z); } }
-    if (!VW.man && edge(1)) { if (armedFollow || armedDig) { armedFollow = false; armedDig = 0; digA = null; $('hint').textContent = ''; refreshButtons(); } else stopSel(); }
-    if (!VW.man) { if (edge(2)) { const rs = sel.filter(r => r.def.ab && r.abCd <= 0); for (const r of rs) useAbility(r, ret); }
+    if (!VW.man) padTop(dt, gp, b, edge, ret);
+    if (VW.man && edge(0) && !boardPress()) { if (ret && !VW.man && (armedFollow || armedDig)) tapWorld(ret); else if (ret) { const en = nearestSoldier(army.C, ret, 5); if (en && sel.length) for (const r of sel) r.order = { type: 'attack', target: en.reg }; else if (sel.length) moveSel(ret.x, ret.z); } }
+    if (!VW.man) {
     if (edge(3)) toggleForm(); }
     const U = regs.filter(r => r.side === 'U' && !r.gone && !r.routing);
     const cyc = dir => { if (!U.length) return; const i = sel.length ? U.indexOf(sel[0]) : -1; select([U[(i + dir + U.length) % U.length]]); };
@@ -8306,6 +8370,7 @@ function pollPad(dt) {
     }
   }
   if (mx || mz) moveCamInput(mx, mz, dt);
+  padHud(gp0);
 }
 
 // ---------------------------------------------------------------- main loop
