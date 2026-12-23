@@ -802,6 +802,15 @@ function arm2(up, lo, sx, sy, sz, tx, ty, tz, L1, L2) {   // two-bone arm: put t
 }
 // each species moves its own way; this is layered on top of the shared walk and aim
 const CADENCE = { spartan: 0.85, marine: 1.15, elite: 0.78, grunt: 1.55, jackal: 1.05 };
+// leg style per species: cyc = stride length (under 1 = quicker, shorter steps), lift = how high the feet come, bob = rise and fall, low = crouch while moving, splay = feet kept apart
+const GAIT = {
+  marine:  { cyc: 0.92, lift: 0.9,  bob: 0.8, low: 0.05, splay: 0 },      // tight, low tactical jog
+  spartan: { cyc: 1.0,  lift: 0.85, bob: 0.7, low: 0,    splay: 0.02 },   // planted and heavy
+  elite:   { cyc: 1.0,  lift: 1.35, bob: 0.5, low: 0.09, splay: 0.04 },   // long, smooth prowl
+  grunt:   { cyc: 0.68, lift: 0.7,  bob: 1.9, low: 0,    splay: 0.16 },   // short, wide, bouncy scurry
+  jackal:  { cyc: 0.82, lift: 1.55, bob: 2.3, low: 0.1,  splay: 0 }       // high-stepping, bird-like hop
+};
+const gaitOf = r => GAIT[r.sp] || GAIT.spartan;
 // Feet: on the ground a foot travels backwards exactly as fast as the body moves forward, so it never slides.
 function footPath(u, run, cyc) {
   const beta = lerp(0.6, 0.34, run), half = beta * cyc / 2; u -= Math.floor(u);
@@ -820,20 +829,20 @@ function solveLeg(th, sh, c, hipY, z, y) {   // thigh and knee angles that put t
   th.rotation.x = -(lean + hip); sh.rotation.x = knee;
 }
 function fineLegs(s, r, c, mf, run, dt, aim) {
-  const u = s.ph / (2 * Math.PI), cyc = cycLen(c, run), cr = s.stc || 0, size = c.legLen / 0.95;
+  const G = gaitOf(r), u = s.ph / (2 * Math.PI), cyc = cycLen(c, run) * G.cyc, cr = s.stc || 0, size = c.legLen / 0.95;
   const yaw = s.g.rotation.y; let turn = s.yaw0 === undefined ? 0 : angDiff(s.yaw0, yaw); s.yaw0 = yaw;
   s.trn = (s.trn || 0) + (clamp(dt > 0 ? Math.abs(turn) / dt / 2.5 : 0, 0, 1) - (s.trn || 0)) * Math.min(1, dt * 8);
   const step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
-  const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf;   // walking rises over the planted leg; running sinks into it
-  const drop = (c.drop || 0) + 0.035 + 0.035 * aim * (1 - mf) + 0.05 * mf + 0.07 * run * mf + 0.34 * cr + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
+  const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf * G.bob;   // walking rises over the planted leg; running sinks into it
+  const drop = (c.drop || 0) + 0.035 + 0.035 * aim * (1 - mf) + (0.05 + G.low) * mf + 0.07 * run * mf + 0.34 * cr + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
   r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05;
   const sway = Math.sin(s.ph) * 0.045 * mf * (1 - run) + Math.sin(simT * 0.6 + s.id) * 0.012 * (1 - mf); r.hips.position.x = sway;
   for (const sd of [-1, 1]) {
     const L = sd < 0, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS, f = footPath(u + (L ? 0.5 : 0), run, cyc);
     const idleZ = (L ? 0.17 : -0.15) * size * (0.45 + 0.55 * Math.max(aim, cr)), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
-    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * size * (c.liftK || 1) * mf * (1 - 0.6 * cr) + tl;
+    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * size * (c.liftK || 1) * G.lift * mf * (1 - 0.6 * cr) + tl;
     solveLeg(th, sh, c, hipY, z, y);
-    th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr) * (1 - mf * 0.8) - sway * 0.6;   // feet apart when standing, narrow when moving
+    th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr) * (1 - mf * 0.8) + sd * G.splay * mf - sway * 0.6;   // feet apart when standing, narrow when moving
     (L ? r.lF : r.rF).userData.a = (f.a * mf + tl * 1.5) * (c.hock ? 0.45 : 1);
   }
 }
@@ -884,7 +893,7 @@ function animHuman(s, dt, aimOn) {
     if (s.back) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
   const step0 = Math.floor(s.ph / Math.PI);
   s.run = (s.run || 0) + (clamp((v - 2.5) / 3.5, 0, 1) - (s.run || 0)) * Math.min(1, dt * 6);
-  s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / cycLen(c, s.run) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
+  s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / (cycLen(c, s.run) * gaitOf(r).cyc) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
   if (mine && mf > 0.5 && Math.floor(s.ph / Math.PI) !== step0) snd('step', s.x, s.z, VW.st ? 0.35 : 0.8);   // one step per ~2 leg-lengths travelled, so feet match the speed
   s.rl += ((s.reloadT > 0 ? 1 : 0) - s.rl) * Math.min(1, dt * 9); if (s.flinch > 0) s.flinch = Math.max(0, s.flinch - dt * 3.2);
   s.aim += ((aimOn && s.reloadT <= 0 ? 1 : 0) - s.aim) * Math.min(1, dt * 8);
@@ -1239,6 +1248,12 @@ function findFirePos(reg, e) {              // somewhere close by, in range of e
     if (sc < bs) { bs = sc; best = [x, z]; }
   }
   if (!best) { const wp = navWaypoint(reg.x, reg.z, e.x, e.z, d.veh), tx = wp ? wp[0] : e.x, tz = wp ? wp[1] : e.z, L = Math.hypot(tx - reg.x, tz - reg.z) || 1, st = Math.min(14, L); best = [reg.x + (tx - reg.x) / L * st, reg.z + (tz - reg.z) / L * st]; }
+  return best;
+}
+function coverNear(x, z, e, n) {   // the best huddle of solid cover around a point, facing the threat
+  const spots = coverSpots({ x, z, facing: Math.atan2(e.x - x, e.z - z) }, 13); let best = null, bs = -1e9;
+  for (const p of spots) { if (Math.hypot(e.x - p[0], e.z - p[1]) < 14) continue; let m = 0; for (const q of spots) if ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < 36) m++;
+    const sc = Math.min(m, n) * 5 - Math.hypot(p[0] - x, p[1] - z); if (m >= 2 && sc > bs) { bs = sc; best = p; } }
   return best;
 }
 function seekCover(reg) {   // a squad taking fire out in the open runs to nearby cover, then carries on with what it was doing
@@ -2775,7 +2790,8 @@ function updateSoldier(s, dt) {
   else {   // AI on foot: a short reaction beat, speed up, ease into the stop; each soldier a touch faster or slower than the next
     const u = (s.id * 0.618) % 1, go = dist > stopD + 0.3 || (s.ws > 0.1 && dist > stopD);
     if (!go) s.wait = 0.04 + u * 0.3; else if (s.wait > 0) s.wait -= dt * (reg.routing ? 4 : 1);
-    const goal = go && !(s.wait > 0) ? Math.min(sp * (0.92 + u * 0.16), 1.1 + (dist - stopD) * 3.2) : 0;
+    const since = reg.boundT === undefined ? 99 : simT - reg.boundT, hold = !reg.routing && since < 6 && reg.soldiers.indexOf(s) % 2 === 1;   // the second half of a bounding squad
+    const goal = go && !(s.wait > 0) && !(hold && since < 1.5) ? Math.min(sp * (0.92 + u * 0.16) * (hold && dist > 3 ? 1.3 : 1), 1.1 + (dist - stopD) * 3.2) : 0;
     s.ws = (s.ws || 0) + clamp(goal - (s.ws || 0), -20 * dt, 11 * dt);
     if (dist > stopD && s.ws > 0.05) { const st = Math.min(s.ws * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); }
   }
@@ -3845,8 +3861,10 @@ function aiTick(dt) {
         bd = dq; bp = q;
       }
       if (bp) { mx = bp.x + (rnd() - 0.5) * 3; mz = bp.z + (rnd() - 0.5) * 3; }
+      else if (!d.veh && !d.melee && e.reg) { const c = coverNear(mx, mz, e, reg.alive.length); if (c && Math.hypot(c[0] - e.x, c[1] - e.z) < realDist - 3) { mx = c[0]; mz = c[1]; } }   // cover to cover
+      if (!d.veh && !d.melee && e.reg && realDist < d.range * 1.8) reg.boundT = simT;   // under the guns: move by halves
       reg.order = { type: 'move', x: mx, z: mz };
-      a.until = simT + Math.hypot(mx - reg.x, mz - reg.z) / d.spd + 2.2 + rnd() * 1.2;
+      a.until = simT + Math.hypot(mx - reg.x, mz - reg.z) / d.spd + (reg.boundT === simT ? 3.4 : 2.2) + rnd() * 1.2;
     } else { reg.order = null; a.until = simT + 1; }
   }
 }
