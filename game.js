@@ -1512,7 +1512,84 @@ function ragStep(s, dt) {
   ragPose(s); s.x = R.P[0].x; s.z = R.P[0].z;
   const G = R.gun; if (G && !G.down) { G.vy -= 17 * dt; G.o.position.x += G.vx * dt; G.o.position.y += G.vy * dt; G.o.position.z += G.vz * dt; G.o.rotation.x += G.sp * dt; G.o.rotation.z += G.sp * 0.6 * dt; const fl = H(G.o.position.x, G.o.position.z) + 0.07; if (G.o.position.y <= fl) { G.o.position.y = fl; G.down = true; G.o.rotation.set(0, G.o.rotation.y, 1.57); } }
   s.fall = Math.min(0.99, R.t / 2);
-  if ((R.t > 0.8 && R.calm > 0.3 && (!G || G.down)) || R.t > 4) { s.fall = 1; s.rag = null; if (s.g.traverse) s.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+  if ((R.t > 0.8 && R.calm > 0.3 && (!G || G.down)) || R.t > 4) { bloodSplat(R.P[1].x, R.P[1].z, bloodOf(s), 0.55 * R.K + rnd() * 0.35); s.fall = 1; s.rag = null; if (s.g.traverse) s.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+}
+// ---------------------------------------------------------------- wounds: blood, and limbs that come off (never the player's)
+const LIMBS = [], DECALS = [], BM = {};
+const bloodOf = s => BLOOD[s.def.key] || (s.reg.side === 'U' || s.reg.rebel ? 0xd8382c : 0x8a5cff);
+const bloodDark = c => { const k = new THREE.Color(c); if (k.multiplyScalar) k.multiplyScalar(0.55); return k; };
+const bloodMat = c => BM[c] || (BM[c] = new THREE.MeshBasicMaterial({ color: bloodDark(c) }));
+function bloodSpray(x, y, z, col, n, dx, dz, power) {
+  if (fxs.length > 170) return; const m = bloodMat(col);
+  for (let i = 0; i < n; i++) { const o = new THREE.Mesh(boxG, m); o.position.set(x, y, z); battle.add(o); const sz = 0.03 + Math.random() * 0.05; o.scale.set(sz, sz, sz);
+    const vx = dx * power * (0.4 + Math.random()) + (Math.random() - 0.5) * 2.4, vz = dz * power * (0.4 + Math.random()) + (Math.random() - 0.5) * 2.4; let vy = 0.6 + Math.random() * 2.8, last = 0;
+    fxs.push({ m: o, t: 0, life: 0.4 + Math.random() * 0.3, r: 0, shared: true, upd: f => { const d = f.t - last; last = f.t; vy -= 14 * d; const p = f.m.position, fl = H(p.x, p.z) + 0.04; if (p.y > fl) { p.x += vx * d; p.y = Math.max(fl, p.y + vy * d); p.z += vz * d; } else f.m.scale.set(sz * 2.4, 0.01, sz * 2.4); } }); }
+}
+let splatG = null;
+function bloodSplat(x, z, col, size) {   // a stain that stays on the ground; the oldest are reused
+  if (!THREE.CircleGeometry || !battle) return;
+  if (!splatG) { splatG = new THREE.CircleGeometry(1, 14); const P = splatG.attributes && splatG.attributes.position; if (P && P.setXY) for (let i = 1; i < P.count; i++) { const k = 0.55 + Math.random() * 0.65; P.setXY(i, P.getX(i) * k, P.getY(i) * k); } if (splatG.rotateX) splatG.rotateX(-Math.PI / 2); }
+  let d = DECALS.length >= 110 ? DECALS.shift() : null;
+  if (!d) d = new THREE.Mesh(splatG, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  d.material.color.set(bloodDark(col)); d.position.set(x, H(x, z) + 0.035 + Math.random() * 0.01, z); d.rotation.y = Math.random() * 6.3; d.scale.set(size, 1, size); battle.add(d); DECALS.push(d);
+}
+function toss(o, vx, vy, vz, bleed) {   // lift a part off a body into the world and let it fall
+  if (!o || !o.clone || !o.matrixWorld || !o.updateMatrixWorld || !o.matrixWorld.decompose) return null;
+  o.updateMatrixWorld(true); const c = o.clone(true); o.matrixWorld.decompose(c.position, c.quaternion, c.scale); c.visible = true;
+  if (c.traverse) c.traverse(q => { if (q.material && q.material.isShaderMaterial) q.visible = false; });
+  battle.add(c); if (LIMBS.length >= 40) { const old = LIMBS.shift(); battle.remove(old.o); }
+  LIMBS.push({ o: c, vx, vy, vz, sx: (rnd() - 0.5) * 12, sz: (rnd() - 0.5) * 12, down: false, bleed, t: 0 }); return c;
+}
+function limbStep(dt) {
+  for (const L of LIMBS) { if (L.down) continue; const p = L.o.position; L.t += dt; L.vy -= 17 * dt; p.x += L.vx * dt; p.y += L.vy * dt; p.z += L.vz * dt; L.o.rotation.x += L.sx * dt; L.o.rotation.z += L.sz * dt;
+    const fl = H(p.x, p.z) + 0.12;
+    if (p.y <= fl) { p.y = fl; if (L.vy < -3) { L.vy *= -0.28; L.vx *= 0.5; L.vz *= 0.5; L.sx *= 0.4; L.sz *= 0.4; if (L.bleed) bloodSplat(p.x, p.z, L.bleed, 0.25); } else { L.down = true; L.o.rotation.set(0, L.o.rotation.y, 1.57); if (L.bleed) bloodSplat(p.x, p.z, L.bleed, 0.35); } } }
+}
+const sided = d => !d.veh && !d.struct;
+function loseLimb(s, kind, side, dx, dz) {   // kind 'arm' or 'leg', side -1 left, 1 right
+  const r = s.rig; if (!r || s.reg.cmdr || !sided(s.def) || !r.lU || !r.lT) return false;
+  const lost = s.lost || (s.lost = {}), key = (side < 0 ? 'l' : 'r') + (kind === 'arm' ? 'U' : 'T'), J = r[key];
+  if (!J || lost[key]) return false;
+  const col = bloodOf(s), K = s.def.scale || 1;
+  const piece = toss(J, dx * (2 + rnd() * 2) + (rnd() - 0.5) * 2, 3 + rnd() * 2.5, dz * (2 + rnd() * 2) + (rnd() - 0.5) * 2, col);
+  lost[key] = true; J.visible = false;
+  const host = J.parent; if (host && host.add) { const stump = new THREE.Mesh(sphereG, bloodMat(col)); stump.position.copy(J.position); stump.scale.setScalar(kind === 'arm' ? 0.085 : 0.11); host.add(stump); }
+  if (piece || host) { const y = H(s.x, s.z) + (s.elv || 0) + (kind === 'arm' ? 1.35 : 0.8) * K; bloodSpray(s.x, y, s.z, col, 16, dx, dz, 2.6); bloodSplat(s.x + dx * 0.5, s.z + dz * 0.5, col, 0.6); }
+  if (!s.dead) maim(s, kind);
+  return true;
+}
+function maim(s, kind) {   // living with it: a pistol in the hand that is left, or down on the ground
+  const r = s.rig, lost = s.lost, arms = (lost.lU ? 1 : 0) + (lost.rU ? 1 : 0), human = s.reg.side === 'U' || s.reg.rebel;
+  if (kind === 'leg') { s.crawl = true; s.def = Object.assign({}, s.def, { spd: s.def.spd * 0.24, dodge: 0, melee: null, rush: false, ab: null }); s.diveIn = s.diveT = s.getUp = 0; }
+  const d = s.def, side = lost.lU ? 'r' : 'l', hand = r[side + 'L'];
+  s.def = Object.assign({}, d, human ? { dmg: d.dmg * 0.6, range: Math.min(d.range, 20), cd: 0.55, burst: 0, mag: 12, reload: 2.2, spread: (d.spread || 0.03) * 1.3, proj: 'bullet', pcol: undefined, burn: 0, heal: 0, splash: 0, melee: null, shield: 0 }
+    : { spread: (d.spread || 0.03) * 2.2, cd: d.cd * 1.35, range: Math.min(d.range, 22), melee: null, shield: 0, ab: null });
+  if (s.def.mag) s.mag = Math.min(s.mag || s.def.mag, s.def.mag); s.shE = 0; s.swordOn = false; s.swing = 0; if (r.blade) r.blade.visible = false; if (r.shield) r.shield.visible = false;
+  if (r.wp && r.wp.visible !== false) { if (arms === 1) toss(r.wp, (rnd() - 0.5) * 3, 2, (rnd() - 0.5) * 3); r.wp.visible = false; }
+  if (s.side1) { if (s.side1.parent) s.side1.parent.remove(s.side1); s.side1 = null; }
+  if (arms < 2 && hand) { const g = new THREE.Group(), M = mat(human ? 0x23262a : 0x5a3f8a), y = -(r.c && r.c.foreArm || 0.26); const slide = new THREE.Mesh(geo(0.06, 0.24, 0.085), M), grip = new THREE.Mesh(geo(0.05, 0.07, 0.14), M); slide.position.set(0, y - 0.11, 0.035); grip.position.set(0, y - 0.03, -0.015); g.add(slide, grip); hand.add(g); s.side1 = g; }
+  else if (arms >= 2) s.def = Object.assign({}, s.def, { range: 0.01, dmg: 0, cd: 99 });
+}
+function woundPose(s) {   // applied over the usual animation
+  const r = s.rig, lost = s.lost; if (!lost) return;
+  const arm = lost.lU ? r.rU : r.lU, fore = lost.lU ? r.rL : r.lL;
+  if (s.crawl) {   // face down, dragging along on an elbow
+    const t = Math.sin((s.ph || 0) * 1.4) * (s.moving ? 1 : 0);
+    s.g.rotation.order = 'YXZ'; s.g.rotation.x = 1.42; s.g.rotation.z = t * 0.12; s.g.position.y = H(s.x, s.z) + (s.elv || 0) + 0.22 * (s.def.scale || 1); s.stp = 1;
+    r.hips.position.y = r.baseY; r.torso.rotation.set(-0.12, 0, 0); r.head.rotation.set(-0.9, 0, 0);
+    r.lT.rotation.set(0.1 + t * 0.35, 0, -0.14); r.rT.rotation.set(0.1 - t * 0.35, 0, 0.14); r.lS.rotation.x = 0.35; r.rS.rotation.x = 0.35;
+    if (s.side1) { arm.rotation.set(-2.85 + t * 0.2, 0, 0); fore.rotation.x = -0.2; }
+  } else if ((lost.lU || lost.rU) && s.side1 && arm) { if (s.aim > 0.3 || s.aimT > 0 || s.rec > 0.1) { arm.rotation.set(-1.45 - (s.rec || 0) * 0.3, 0, 0); fore.rotation.set(-0.08, 0, 0); } else { arm.rotation.set(-0.15, 0, 0); fore.rotation.set(-0.3, 0, 0); } }
+}
+function woundHit(s, amt, fx, fz) {   // blood where a round gets through, and now and then a limb
+  if (s.def.veh || s.def.struct || (VW.man && s.reg.cmdr)) { s.limbZone = null; return; }
+  const K = s.def.scale || 1, l = Math.hypot(s.x - fx, s.z - fz) || 1, dx = (s.x - fx) / l, dz = (s.z - fz) / l, col = bloodOf(s), y = H(s.x, s.z) + (s.elv || 0) + (s.crawl ? 0.3 : (s.hitY || 0.6) * 1.8 * K);
+  bloodSpray(s.x - dx * 0.2, y, s.z - dz * 0.2, col, Math.min(10, 3 + (amt / 4 | 0)), dx, dz, 2);
+  if (rnd() < 0.3) bloodSplat(s.x + dx * (0.4 + rnd()), s.z + dz * (0.4 + rnd()), col, 0.18 + rnd() * 0.3);
+  const z = s.limbZone, frac = amt / (s.def.hp || 40), side = s.limbSide || (rnd() < 0.5 ? -1 : 1); s.limbZone = null; s.limbSide = 0;
+  if (s.reg.cmdr) return;
+  if ((z === 'arm' || z === 'leg') && rnd() < Math.min(0.7, 0.1 + frac * 1.4)) loseLimb(s, z, side, dx, dz);
+  else if (!z && frac > 0.45 && rnd() < 0.5) loseLimb(s, rnd() < 0.5 ? 'arm' : 'leg', side, dx, dz);   // blasts and blades
 }
 function deathBlend(s, f) {   // limbs go slack over the first part of the fall; the body is shoved away from the shot
   const d = s.dp; if (!d) return; const u = clamp(f / 0.6, 0, 1), e = u * u * (3 - 2 * u);
@@ -2521,7 +2598,7 @@ let LO = { squads: ['a', 'b', 'h'], sup: ['strike', 'pod'], mission: 'clash' };
 function initBattle() {
   deployClear(); raid = null; raidHud(''); intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
-  battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k];
+  battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
   omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
@@ -3354,6 +3431,7 @@ function updateSoldier(s, dt) {
   }
   const ddT = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 1e9;
   if (d.veh) animVeh(s, dt, tg); else if (!s.off) animHuman(s, dt, (man && (VW.aim || VW.fire || VW.tfire || simT - reg.fireT < 1.5)) || (tg && !reg.routing && ddT <= d.range * 1.1) || (reg.posted && !reg.routing && (simT - reg.fireT < 3 || simT - (reg.alertT || -99) < 1.5)));   // a posted squad keeps the gun up only while it is shooting, then relaxes behind cover and scans
+  if (s.lost) woundPose(s);
   if (reg.crush && reg.boost > 0 && moving) {
     for (const e of enemiesOf(reg.side, reg)) {
       if (!s.crushed || s.crushed.has(e)) continue;
@@ -3397,7 +3475,7 @@ function hurt(s, amt, fx, fz, by) {
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
-  if (amt > 0) { s.hp -= amt; if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
+  if (amt > 0) { s.hp -= amt; woundHit(s, amt, fx, fz); if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
 function creditKill(r, v) {   // squads earn ranks from kills: +6% damage and 5% less damage taken per rank
@@ -3615,8 +3693,8 @@ function hitZone(e, ox, oy, oz, ex, ey, ez, r) {
   const d = e.def, foot = H(e.x, e.z) + (e.elv || 0) + (d.fly ? 5 : 0), tall = d.veh || d.struct ? d.hh : d.hh * (1 - 0.38 * (e.stc || 0)) * (1 - 0.74 * (e.stp || 0)), top = d.fly ? foot + d.hh - 5 : H(e.x, e.z) + (e.elv || 0) + tall;
   const y0 = oy + ey * t0, y1 = oy + ey * t1; if (Math.max(y0, y1) < foot - 0.05 || Math.min(y0, y1) > top + 0.05) return null;
   const tm = clamp(A > 1e-8 ? -(fx * ex + fz * ez) / A : 0.5, t0, t1), y = clamp(oy + ey * tm, foot, top), f = (y - foot) / Math.max(0.1, top - foot);
-  const lat = A > 1e-8 ? (fx * ez - fz * ex) / Math.sqrt(A) : 0;   // how far off the centre line the round passes
-  return { t: t0, f, lat, z: d.veh || d.struct ? 'body' : f > 0.8 ? 'head' : f > 0.42 && Math.abs(lat) > r * 0.5 ? 'arm' : f < 0.42 ? 'leg' : 'body' };
+  const lat = A > 1e-8 ? (fx * ez - fz * ex) / Math.sqrt(A) : 0, q = A > 1e-8 ? (fx * ex + fz * ez) / A : 0, sd = (fx - q * ex) * Math.cos(e.ang || 0) - (fz - q * ez) * Math.sin(e.ang || 0) < 0 ? -1 : 1;   // how far off the centre line the round passes
+  return { t: t0, f, lat, sd, z: d.veh || d.struct ? 'body' : f > 0.8 ? 'head' : f > 0.42 && Math.abs(lat) > r * 0.5 ? 'arm' : f < 0.42 && Math.abs(lat) > r * 0.12 ? 'leg' : 'body' };
 }
 // ---------------------------------------------------------------- energy shields: a skin that flares where it is hit
 const SHG = {};
@@ -3682,7 +3760,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -6229,7 +6307,7 @@ function step(dt) {
   for (const r of regs) for (const s of r.soldiers) updateSoldier(s, dt);
   autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
-  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
+  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
 }
 function updatePosts() {
   for (const q of POSTS) {
