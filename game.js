@@ -1614,7 +1614,7 @@ function makeReg(key, x, z, dOver, roles) {
   }
   reg.alive = reg.soldiers.slice();
   layout(reg);
-  for (const s of reg.alive) { s.x = s.slotX; s.z = s.slotZ; }
+  for (const s of reg.alive) { s.x = s.slotX; s.z = s.slotZ; s.g.position.set(s.x, H(s.x, s.z) + (s.def.fly ? 9 : 0), s.z); s.g.rotation.y = reg.facing; }
   // banner
   const bn = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 6), mat(0xdddddd)); pole.position.y = 4; bn.add(pole);
@@ -1882,6 +1882,7 @@ function misSetup() {
 let deploy = null;
 const depSquads = () => regs.filter(r => r.side === 'U' && !r.struct && !r.bgun && !r.gone && !r.ally && !(mis && mis.allies.includes(r)));
 function depPlace(r, x, z) {   // move a whole squad and stand its soldiers in formation there
+  if (!r.def.veh && !r.def.fly) { if (!navReady) buildNav(); if (nblocked(navI, x, z)) { const c = nearestFree(navI, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } } }
   r.x = x; r.z = z; r.order = null; r.q = []; layout(r);
   for (const s of r.alive) {
     let px = r.alive.length > 1 ? s.slotX : x, pz = r.alive.length > 1 ? s.slotZ : z;
@@ -1909,6 +1910,7 @@ function deployBegin() {
   const ux = rs.reduce((a, r) => a + r.x, 0) / rs.length, uz = rs.reduce((a, r) => a + r.z, 0) / rs.length;
   const east = foes.filter(r => r.x > ux), ex0 = east.length ? Math.min(...east.map(r => r.x)) : HALF;
   const mine = { x0: clamp(Math.min(ux - 24, ...rs.map(r => r.x - 4)), -HALF + 4, HALF - 20), x1: clamp(Math.min(ux + 36, ex0 - 30), ux + 8, HALF - 4), z0: clamp(Math.min(uz - 46, ...rs.map(r => r.z - 6)), -HALF + 4, HALF - 4), z1: clamp(Math.max(uz + 46, ...rs.map(r => r.z + 6)), -HALF + 4, HALF - 4) };
+  for (const r of regs) if (!r.struct && !r.gone) depPlace(r, r.x, r.z);
   setView('top');
   deploy = { zone: mine, pick: rs[0], meshes: [depZone(mine, 0x4fd0ff)], home: rs.map(r => [r, r.x, r.z, r.facing, !!r.wide]), view: { x: ux + 24, z: uz } };
   if (foes.length) deploy.meshes.push(depZone({ x0: Math.min(...foes.map(r => r.x)) - 8, x1: Math.min(HALF - 2, Math.max(...foes.map(r => r.x)) + 8), z0: Math.max(-HALF + 2, Math.min(...foes.map(r => r.z)) - 10), z1: Math.min(HALF - 2, Math.max(...foes.map(r => r.z)) + 10) }, 0xff5a7a));
@@ -2212,6 +2214,11 @@ function layout(reg) {
     }
     for (let i = 0; i < n; i++) { const c = reg.cv[i]; if (c) { al[i].slotX = c[0]; al[i].slotZ = c[1]; al[i].cov = true; } }
   } else reg.cv = null;
+  openSlots(reg);
+}
+function openSlots(reg) {   // a place in the formation that lands inside a building or rock is pulled back toward the squad's centre
+  if (!navReady) buildNav(); if (nblocked(navI, reg.x, reg.z)) return;
+  for (const q of reg.alive) { if (q.cov) continue; if (!nblocked(navI, q.slotX, q.slotZ) && !(q.pk < 1)) continue; let k = nblocked(navI, q.slotX, q.slotZ) ? 0.6 : 1; while (k < 1 && k > 0 && nblocked(navI, reg.x + (q.slotX - reg.x) * k, reg.z + (q.slotZ - reg.z) * k)) k -= 0.3; k = Math.max(0, k); q.pk = k = q.pk === undefined ? k : q.pk + clamp(k - q.pk, -0.06, 0.015); q.slotX = reg.x + (q.slotX - reg.x) * k; q.slotZ = reg.z + (q.slotZ - reg.z) * k; }
 }
 function turnToward(a, b, m) {
   let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -2493,6 +2500,7 @@ function updateSoldier(s, dt) {
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
   else if (d.rush && s.rushT && !s.rushT.dead) { const ex = s.rushT.x - s.x, ez = s.rushT.z - s.z, el = Math.hypot(ex, ez); if (el > d.range * 0.7) { tx = s.rushT.x - ex / el * d.range * 0.6; tz = s.rushT.z - ez / el * d.range * 0.6; sp = d.spd * 1.15 * reg.boostMul; stopD = 0.6; } }
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
+  if (!d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
