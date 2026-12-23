@@ -1809,7 +1809,7 @@ function renderArmory() {
 const adm = { on: false, god: false, frz: false, map: 'plains', tier: 0, cov: 4, wr: 1, reb: true, solo: false, us: ['marines', 'marines', 'medics', 'snipers', 'spartan'], snap: null };   // admin test mode
 let LO = { squads: ['a', 'b', 'h'], sup: ['strike', 'pod'], mission: 'clash' };
 function initBattle() {
-  deployClear(); intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
+  deployClear(); raid = null; raidHud(''); intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k];
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
@@ -1859,6 +1859,7 @@ function misSetup() {
     { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0]; for (const o of applyArmor(s0, armorPick())) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
+    if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Allied militia', -38, z);
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
@@ -2378,6 +2379,7 @@ function meleeStrike() {
   snd('die', s.x, s.z, 0.25); if (!best) return;
   const dx = best.x - s.x, dz = best.z - s.z, l = Math.hypot(dx, dz) || 1;
   if (!best.def.veh) { if (l > 1.6) { s.x += dx / l * (l - 1.6); s.z += dz / l * (l - 1.6); } best.ddx = dx / l * 14; best.ddz = dz / l * 14; best.dodgeT = 0.18; best.cd = Math.max(best.cd, 1.4); }
+  if (raidQuiet() && !best.def.veh) { const gd = raid.guards.find(q => q.r === best.reg); if (gd) { gd.taken = true; puff(best.x, best.z); best.sh = 0; best.hp = 0; kill(best); say('Silent takedown'); return; } }
   puff(best.x, best.z); hurt(best, best.def.veh ? 14 : 70, s.x, s.z, s);
 }
 function boardTarget() {
@@ -2483,7 +2485,8 @@ function updateSoldier(s, dt) {
   let tg = s.tgt; if (tg && (tg.dead || tg.reg.gone)) tg = s.tgt = null;
   const man = !!(reg.cmdr && VW.man && !reg.routing); if (man) tg = s.tgt = null;
   if ((reg.board && reg.board.st === 'hack') || reg.jam > 0) tg = s.tgt = null;
-  if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !reg.routing && (reg.charge > simT || nr < 5.5); }
+  if (raid && !raid.alarm) { tg = s.tgt = null; s.rushT = null; }
+  if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
   let tx = s.slotX, tz = s.slotZ, sp = d.spd * 1.3 * reg.boostMul, stopD = 0.25;
   if (reg.jam > 0) sp = 0;
   if (reg.routing) sp = d.spd * 1.2;
@@ -2569,6 +2572,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
 }
 function hurt(s, amt, fx, fz, by) {
   if (s.dead || s.onVeh === 'ride') return;
+  if (raid && s.reg === raid.core) return;
   if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
   if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; }   // veterans hit harder
   if (s.reg.rank && !s.reg.struct) amt *= 1 - 0.05 * s.reg.rank;   // ...and take less
@@ -3474,7 +3478,7 @@ function idleTick(reg, a) {   // Covenant who haven't found you: some stand guar
 }
 let clashT = 0;
 function clashDir(dt) {   // the Covenant come at you in a steady stream, one squad after another, aimed at your nearest squad
-  if (!mis || mis.type !== 'clash') return; clashT += dt; if (clashT < 2) return; clashT = 0;
+  if (!mis || mis.type !== 'clash' || raid) return; clashT += dt; if (clashT < 2) return; clashT = 0;
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.ally), cov = regs.filter(r => r.side === 'C' && !r.rebel && !r.gone && !r.struct);
   if (!mine.length || !cov.length) return;
   const cx = cov.reduce((a, r) => a + r.x, 0) / cov.length, cz = cov.reduce((a, r) => a + r.z, 0) / cov.length;
@@ -3557,8 +3561,108 @@ function aiTick(dt) {
     } else { reg.order = null; a.until = simT + 1; }
   }
 }
+// ---------------------------------------------------------------- outpost raid (admin for now): sneak in, stay unseen, plant a charge on the core
+let raid = null;
+const raidQuiet = () => !!raid && !raid.alarm;
+function raidSetup() {
+  let ox = 45, oz = 0, bad = 1e9;   // build where the ground is clearest
+  for (let x = 30; x <= 65; x += 7) for (let z = -35; z <= 35; z += 7) { let n = Math.abs(x - 48) * 0.05 + Math.abs(z) * 0.05; for (const o of OBS) if (o.solid && (o.x - x) ** 2 + (o.z - z) ** 2 < 22 * 22) n += o.water ? 5 : 1; if (n < bad) { bad = n; ox = x; oz = z; } }
+  raid = { x: ox, z: oz, alarm: false, sus: 0, plant: 0, fuse: -1, done: 0, guards: [], core: null, t0: 0 };
+  raid.core = mkStruct('cvpost', ox, oz);
+  for (const s of [-1, 1]) raid.guards.push({ r: mkStruct('cvturret', ox + s * 11, oz + s * 11), turret: true });
+  for (const [ax, az, bx, bz] of [[-17, -17, -4, -17], [4, -17, 17, -17], [-17, 17, -4, 17], [4, 17, 17, 17], [-17, -13, -17, -4], [-17, 4, -17, 13], [17, -13, 17, -4], [17, 4, 17, 13]]) makeBarrier(ox + ax, oz + az, ox + bx, oz + bz);
+  const guard = (key, x, z, face, route) => {
+    const r = makeReg(key, clamp(ox + x, -HALF + 4, HALF - 4), clamp(oz + z, -HALF + 4, HALF - 4), Object.assign({}, DEFS[key], { n: 1, mLoss: 130, name: route ? 'Patrol' : 'Sentry' }));
+    r.ai.cmd = true; r.facing = face; if (r.soldiers[0]) r.soldiers[0].ang = face;
+    raid.guards.push({ r, face, route: route && route.map(p => [clamp(ox + p[0], -HALF + 4, HALF - 4), clamp(oz + p[1], -HALF + 4, HALF - 4)]), i: 0, wait: 2 + raid.guards.length % 4 });
+  };
+  const W = -Math.PI / 2, E = Math.PI / 2, N = Math.PI, S = 0, more = Math.min(3, Math.floor(adm.tier / 1.5));
+  guard('grunt', -20, 0, W); guard('grunt', 0, -20, N); guard('grunt', 0, 20, S); guard('grunt', 20, 0, E);
+  guard('elite', -4, 7, S); guard('elite', 4, -7, N);
+  guard('grunt', -27, -20, W, [[-27, -20], [-27, 20]]); guard('grunt', 24, 26, S, [[24, 26], [-22, 26]]); guard('grunt', 26, -26, N, [[-20, -26], [26, -26]]);
+  for (let i = 0; i < more; i++) guard(i % 2 ? 'elite' : 'grunt', [-10, 10, 10][i], [-9, 9, -9][i], W, [[-10, -9], [10, -9], [10, 9], [-10, 9]]);
+}
+function raidBegin() {   // straight into third person at your sneak-in point, squads with you
+  const side = adm.from || 'w', d = 68, sx = clamp(raid.x + (side === 'w' ? -d : 0), -HALF + 6, HALF - 6), sz = clamp(raid.z + (side === 'n' ? -d : side === 's' ? d : 0), -HALF + 6, HALF - 6);
+  const face = Math.atan2(raid.x - sx, raid.z - sz), fx = Math.sin(face), fz = Math.cos(face); let k = 0;
+  for (const r of depSquads()) { const i = r.cmdr ? 0 : ++k; r.facing = face; depPlace(r, clamp(sx - fx * 7 * (i ? 1 : 0) + fz * (i ? (i % 2 ? 6 : -6) : 0), -HALF + 4, HALF - 4), clamp(sz - fz * 7 * (i ? 1 : 0) - fx * (i ? (i % 2 ? 6 : -6) : 0), -HALF + 4, HALF - 4)); }
+  cam.x = sx; cam.z = sz; { const ob = $('obj'); if (ob) ob.style.display = 'none'; } raid.t0 = simT + 0.01; paused = false;
+  if (cmdrSoldier()) { setView('fp'); VW.hd = face; }
+  updateDetection(); updateVision(); refreshButtons(); raidHud('UNSEEN \u00b7 get to the outpost core');
+}
+function raidHud(t, col) {
+  let el = $('raidHud');
+  if (!el) { if (!t) return; el = document.createElement('div'); el.id = 'raidHud'; el.style.cssText = 'position:fixed;left:50%;top:146px;transform:translateX(-50%);z-index:8;pointer-events:none;font:700 15px system-ui,sans-serif;background:#0b1220cc;border:2px solid;border-radius:10px;padding:6px 14px;white-space:nowrap'; document.body.appendChild(el); }
+  el.style.display = t && !over ? 'block' : 'none'; if (t) { el.textContent = t; el.style.color = el.style.borderColor = col || '#9fe0ff'; }
+}
+function raidAlarm(why) {
+  if (!raid || raid.alarm) return; raid.alarm = true; say('ALARM! ' + why);
+  const seen = depSquads();
+  for (const g of raid.guards) { const r = g.r; if (r.gone) continue; r.ai.alert = true; r.look = null; if (!g.turret) { r.ai.cmd = false; r.order = null; r.ai.t = rnd() * 0.5; } }
+  for (const u of seen) CKNOW.set(u, { x: u.x, z: u.z, t: simT });
+  snd('die', raid.x, raid.z, 0.5);
+}
+function raidStep(dt) {
+  if (!raid || over) return;
+  const sp = cmdrSoldier(), core = raid.core;
+  if (!raid.alarm) {
+    for (const u of depSquads()) if (u.fireT > raid.t0) { raidAlarm('Gunfire heard'); break; }
+    let worst = 0;
+    for (const g of raid.guards) {
+      const r = g.r, q = r.alive[0];
+      if (!q || r.gone) { if (!g.taken) { raidAlarm('A guard went down loudly'); } continue; }
+      if (q.lastHit > raid.t0) { raidAlarm('A guard was hit'); continue; }
+      if (g.turret) continue;
+      if (g.route) {   // walk the loop, pausing at each end to look around
+        const p = g.route[g.i];
+        if (g.wait > 0) { g.wait -= dt; r.order = null; r.look = g.face + Math.sin(simT * 0.8 + g.i) * 0.9; }
+        else if (Math.hypot(r.x - p[0], r.z - p[1]) < 3) { g.i = (g.i + 1) % g.route.length; g.wait = 3; const n = g.route[g.i]; g.face = Math.atan2(n[0] - r.x, n[1] - r.z); }
+        else if (!r.order) r.order = { type: 'move', x: p[0], z: p[1] };
+      } else r.look = g.face + Math.sin(simT * 0.35 + g.face) * 0.7;
+      let see = 0;
+      for (const u of depSquads()) for (const t of u.alive) {
+        const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz); if (d > 26) continue;
+        const low = u.cmdr && VW.man ? (VW.st === 2 ? 0.35 : VW.st === 1 ? 0.6 : 1) : 1, range = 24 * low * (u.conceal ? 0.55 : 1), near = 3.2 * (low < 1 ? 0.6 : 1);
+        const front = Math.abs(angDiff(q.ang, Math.atan2(dx, dz))) < 1.15;
+        if (!(d < near || (front && d < range && losClear(q.x, q.z, t.x, t.z)))) continue;
+        see = Math.max(see, d < near ? 2 : 0.45 + 1.4 * (1 - d / range));
+      }
+      g.sus = clamp((g.sus || 0) + (see ? see : -0.5) * dt, 0, 1.2);
+      worst = Math.max(worst, g.sus / 1.2);
+      if (g.sus >= 1.2) raidAlarm('You were spotted');
+    }
+    raid.sus = worst;
+  }
+  if (raid.fuse < 0 && sp && !core.gone) {
+    const near = Math.hypot(sp.x - core.x, sp.z - core.z) < 6.5 && !sp.onVeh;
+    raid.plant = clamp(raid.plant + (near ? dt / 3 : -dt), 0, 1);
+    if (raid.plant >= 1) { raid.fuse = 8; say('Charge set. Get clear!'); }
+  } else if (raid.fuse > 0) {
+    raid.fuse -= dt;
+    if (raid.fuse <= 0) {
+      raid.fuse = 0; raid.done = simT + 2.5; raidAlarm('The core is gone');
+      explode(core.x, core.z, 9, 0xb070ff); explode(core.x + 3, core.z - 2, 6, 0xffa040);
+      for (const sd of ['U', 'C']) for (const s of army[sd].slice()) if (!s.dead && s.reg !== core && Math.hypot(s.x - core.x, s.z - core.z) < 12) hurt(s, 220, core.x, core.z);
+      for (const s of core.alive.slice()) { s.hp = 0; kill(s); }
+    }
+  }
+  const dist = sp ? Math.round(Math.hypot(sp.x - core.x, sp.z - core.z)) : 0;
+  if (raid.fuse > 0) raidHud('CHARGE SET \u00b7 ' + Math.ceil(raid.fuse) + 's \u00b7 get clear', '#ffb040');
+  else if (raid.fuse === 0) raidHud('OUTPOST DESTROYED', '#6bff9a');
+  else if (raid.plant > 0) raidHud('PLANTING ' + Math.round(raid.plant * 100) + '% \u00b7 stay close', '#ffb040');
+  else if (raid.alarm) raidHud('ALARM \u00b7 plant the charge \u00b7 ' + dist + 'm', '#ff5a7a');
+  else if (raid.sus > 0.05) raidHud('BEING SEEN ' + Math.round(raid.sus * 100) + '%', '#ffd24a');
+  else raidHud('UNSEEN \u00b7 core ' + dist + 'm');
+}
+function raidEnd() {
+  if (raid.done && simT >= raid.done) return 1;
+  const cm = VW.cmdr, up = depSquads().some(r => !r.routing && !(r.cmdr && r.cmDown));
+  if (!raid.done && (!up || !cm || cm.gone)) return -1;   // only your Spartan can plant the charge
+  return 0;
+}
 function checkEnd() {
   if (over) return;
+  if (raid) { const e = raidEnd(); if (e) { over = true; raidHud(''); admEnd(e > 0); } return; }
   const u = regs.some(r => r.side === 'U' && !r.ally && !r.gone && !r.routing && !(r.cmdr && r.cmDown)), c = regs.some(r => r.side === 'C' && !r.rebel && !r.gone && !r.routing);
   if (tut) { if (!tut.marks.every(deadReg) && (u || tut.left > 0)) return; }
   let mw = false;
@@ -5141,9 +5245,9 @@ function step(dt) {
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
   for (const r of regs) updateReg(r, dt);
   for (const r of regs) for (const s of r.soldiers) updateSoldier(s, dt);
-  autoT -= dt; if (autoSp && autoT <= 0) { autoT = 0.5; autoSpecials(); }
+  autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
-  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
+  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
 }
 function updatePosts() {
   for (const q of POSTS) {
@@ -6776,8 +6880,8 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<div class="row">' + [['ground', 'Ground battle'], ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
-    (adm.mode === 'space' ? admSpaceHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ['raid', 'Outpost raid'], ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    (adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just your Spartan)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
@@ -6798,6 +6902,14 @@ function admDraw() {
   $('admX').onclick = () => { el.style.display = 'none'; menuShow(); };
   $('admGo').onclick = admStart;
 }
+function admRaidHtml() {
+  const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+  return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Sneak in unseen. Melee takes a guard down quietly. Stand by the core to plant the charge, then get clear. Your squads hold fire until the alarm.</div>' +
+    '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<h3>SNEAK IN FROM</h3>' + row('from', 'w', [['w', 'West'], ['n', 'North'], ['s', 'South']]) + '<h3>SQUADS WITH YOU</h3>' + row('rsq', '1', [['0', 'Just me'], ['1', 'One'], ['2', 'Two']]) +
+    '<h3>GUARDS (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div>' +
+    '<div class="row">' + '<button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
+}
 function admSpaceHtml() {
   const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   return '<h3>SPACE MAP</h3>' + row('smap', 'field', [['open', 'Open space'], ['field', 'Asteroid field'], ['wreck', 'Wreck field'], ['orbit', 'Low orbit']]) +
@@ -6814,7 +6926,8 @@ function admSpace() {   // a Void Line fight that reports back to admin and leav
 function admStart() {
   if (adm.mode === 'space') { admSpace(); return; }
   $('admin').style.display = 'none'; if (!adm.on) adm.snap = JSON.stringify(camp);
-  adm.on = true; camp.roster = adm.solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = adm.solo; soloRun = adm.solo;
+  const rd = adm.mode === 'raid', solo = rd ? adm.rsq === '0' : adm.solo;
+  adm.on = true; camp.roster = rd ? (adm.rsq === '2' ? ['marines', 'marines'] : ['marines']) : solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = solo; soloRun = solo;
   fleetRes = null; fleetSkip = true; LO.mission = 'clash'; campP = adm.tier; galHide(); const mm = $('mmenu'); if (mm) mm.style.display = 'none';
   startMission2(); if (intro) introEnd(); admUI();   // admin battles skip the drop-in
 }
@@ -6824,7 +6937,7 @@ function admEnd(win) {
 }
 function admBack() {
   started = false; paused = true; over = false; armed = false; armedShip = null; $('ov').style.display = 'none'; document.body.classList.add('hub');
-  adm.on = false; fleetSkip = false; soloRun = false; fleetRes = null;
+  adm.on = false; raid = null; raidHud(''); fleetSkip = false; soloRun = false; fleetRes = null;
   if (adm.snap) { camp = Object.assign(campNew(), JSON.parse(adm.snap)); adm.snap = null; }
   admUI(); admShow();
 }
@@ -6916,7 +7029,7 @@ function startMission2() {
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? genMap(camp.site.id) : (mm && mm.map) || 'valley'); }
   initBattle(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
-  started = true; paused = false; refreshButtons(); if (!flyover) deployBegin();
+  started = true; paused = false; refreshButtons(); if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack';
   setTimeout(() => { if (!armedShip && !armed) $('hint').style.opacity = 0; }, 9000);
 }
