@@ -189,6 +189,72 @@ const GRAIN = (() => { const c = document.createElement('canvas'); c.width = c.h
   for (let i = 0; i < 5200; i++) { const v = 150 + Math.floor(Math.random() * 105); g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.5)'; const x = Math.random() * 256, y = Math.random() * 256; g.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 3); }
   for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(90,90,90,' + (0.1 + Math.random() * 0.12) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 0, 6.3); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
+// ---------------------------------------------------------------- city streets: worn asphalt with lane paint, kerbed pavements, crossings, scorch marks and loose debris
+let CSTREET = null;
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext && c.getContext('2d'); if (!g || !g.createRadialGradient) return null;
+  let n = 11; draw(g, () => (n = (n * 16807) % 2147483647) / 2147483647);
+  const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function speckle(g, r, w, h, n, lo, hi, a) { for (let i = 0; i < n; i++) { const v = lo + (r() * (hi - lo) | 0); g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + a + ')'; g.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r() * 2.5); } }
+function cracks(g, r, w, h, n, col) { g.strokeStyle = col; for (let i = 0; i < n; i++) { let x = r() * w, y = r() * h, a = r() * 6.3; g.lineWidth = 0.6 + r() * 1.4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += (r() - 0.5) * 1.5; x += Math.cos(a) * 11; y += Math.sin(a) * 11; g.lineTo(x, y); } g.stroke(); } }
+const asphalt = (g, r, w, h) => { g.fillStyle = '#55555a'; g.fillRect(0, 0, w, h); speckle(g, r, w, h, w * h / 14, 45, 135, 0.45);
+  for (let i = 0; i < 9; i++) { g.fillStyle = r() < 0.5 ? 'rgba(30,30,34,0.35)' : 'rgba(120,115,108,0.18)'; g.fillRect(r() * w, r() * h, 30 + r() * 90, 18 + r() * 50); } };
+function cityTex() {
+  if (CSTREET) return CSTREET;
+  const road = canvasTex(1024, 704, (g, r) => { const W = 1024, H2 = 704; asphalt(g, r, W, H2);
+    for (const y of [180, 524]) { g.fillStyle = 'rgba(20,20,22,0.22)'; g.fillRect(0, y - 62, W, 26); g.fillRect(0, y + 36, W, 26); }   // tyre tracks
+    cracks(g, r, W, H2, 46, 'rgba(18,18,20,0.75)');
+    g.fillStyle = 'rgba(214,176,70,0.85)'; g.fillRect(0, 338, W, 9); g.fillRect(0, 357, W, 9); g.fillStyle = 'rgba(225,222,212,0.8)'; g.fillRect(0, 30, W, 10); g.fillRect(0, 664, W, 10);
+    for (const y of [186, 514]) for (let x = 40; x < W; x += 256) g.fillRect(x, y, 120, 9);
+    speckle(g, r, W, H2, 5000, 70, 100, 0.7); }, true);   // paint worn away in flecks
+  if (!road) return null;
+  const cross = canvasTex(704, 704, (g, r) => { asphalt(g, r, 704, 704); cracks(g, r, 704, 704, 30, 'rgba(18,18,20,0.75)'); g.fillStyle = 'rgba(225,222,212,0.72)';
+    for (let k = 70; k < 620; k += 70) { g.fillRect(k, 14, 36, 86); g.fillRect(k, 604, 36, 86); g.fillRect(14, k, 86, 36); g.fillRect(604, k, 86, 36); }
+    g.fillStyle = '#333338'; g.beginPath(); g.arc(430, 300, 34, 0, 6.3); g.fill(); g.strokeStyle = '#77736c'; g.lineWidth = 5; g.stroke(); speckle(g, r, 704, 704, 3000, 70, 100, 0.7); }, false);
+  const walk = canvasTex(256, 128, (g, r) => { g.fillStyle = '#a7a299'; g.fillRect(0, 0, 256, 128); speckle(g, r, 256, 128, 2600, 90, 200, 0.4); g.fillStyle = 'rgba(60,56,52,0.7)'; for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 3, 128); g.fillRect(0, 62, 256, 3); cracks(g, r, 256, 128, 6, 'rgba(60,56,52,0.6)'); g.fillStyle = '#cbc6bb'; g.fillRect(0, 0, 256, 8); }, true);
+  const pave = canvasTex(512, 512, (g, r) => { g.fillStyle = '#cfcbc4'; g.fillRect(0, 0, 512, 512); speckle(g, r, 512, 512, 9000, 110, 240, 0.4);
+    for (let x = 0; x < 512; x += 128) for (let y = 0; y < 512; y += 128) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '40,36,32' : '255,250,240') + ',' + r() * 0.14 + ')'; g.fillRect(x, y, 128, 128); }
+    g.fillStyle = 'rgba(80,74,66,0.6)'; for (let k = 0; k < 512; k += 128) { g.fillRect(k, 0, 4, 512); g.fillRect(0, k, 512, 4); } cracks(g, r, 512, 512, 26, 'rgba(70,64,56,0.65)'); }, true);
+  const scorch = canvasTex(256, 256, (g, r) => { const q = g.createRadialGradient(128, 128, 6, 128, 128, 126); q.addColorStop(0, 'rgba(8,6,5,0.92)'); q.addColorStop(0.4, 'rgba(24,18,14,0.7)'); q.addColorStop(1, 'rgba(30,22,16,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = 'rgba(14,10,8,0.55)'; for (let i = 0; i < 26; i++) { const a = r() * 6.3, l = 50 + r() * 74; g.lineWidth = 1 + r() * 4; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * l, 128 + Math.sin(a) * l); g.stroke(); } speckle(g, r, 256, 256, 500, 60, 130, 0.25); }, false);
+  return (CSTREET = { road, cross, walk, pave, scorch });
+}
+function cityStreets(T) {
+  if (!THREE.BufferGeometry || !THREE.Float32BufferAttribute) return false;
+  const X = cityTex(); if (!X) return false;
+  let n = 5; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const bag = () => ({ p: [], u: [] });
+  const quad = (b, x0, z0, x1, z1, lift, uv) => { const P = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => [x, H(x, z) + lift, z, ...uv(x, z)]); for (const k of [0, 1, 2, 0, 2, 3]) { b.p.push(P[k][0], P[k][1], P[k][2]); b.u.push(P[k][3], P[k][4]); } };
+  const strip = (b, x0, z0, x1, z1, lift, uv) => { const nx = Math.max(1, Math.ceil((x1 - x0) / 4)), nz = Math.max(1, Math.ceil((z1 - z0) / 4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) quad(b, x0 + (x1 - x0) * i / nx, z0 + (z1 - z0) * j / nz, x0 + (x1 - x0) * (i + 1) / nx, z0 + (z1 - z0) * (j + 1) / nz, lift, uv); };
+  const emit = (b, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.userData.decal = true; o.userData.baked = true; o.receiveShadow = true; T.add(o); };
+  const mt = (map, o) => new THREE.MeshLambertMaterial(Object.assign({ map, polygonOffset: true, polygonOffsetFactor: -3 }, o));
+  const ZS = [-96, -64, -32, 0, 32, 64, 96], XS = [-68, -34, 0, 36, 72, 108], road = bag(), cross = bag(), walk = bag(), mark = bag();
+  const gaps = (list, a, b, half) => { const out = []; let p = a; for (const c of list) { if (c - half > p) out.push([p, c - half]); p = c + half; } if (b > p) out.push([p, b]); return out; };
+  for (const z of ZS) {
+    for (const [a, b] of gaps(XS, -123, 127, 5.5)) strip(road, a, z - 5.5, b, z + 5.5, 0.07, (x, zz) => [x / 16, (zz - z + 5.5) / 11]);
+    for (const [a, b] of gaps(XS, -123, 127, 5.5)) { strip(walk, a, z - 7.7, b, z - 5.5, 0.12, (x, zz) => [x / 4.4, (z - 5.5 - zz) / -2.2 + 1]); strip(walk, a, z + 5.5, b, z + 7.7, 0.12, (x, zz) => [x / 4.4, 1 - (zz - z - 5.5) / 2.2]); }
+    for (const x of XS) strip(cross, x - 5.5, z - 5.5, x + 5.5, z + 5.5, 0.09, (xx, zz) => [(xx - x + 5.5) / 11, (zz - z + 5.5) / 11]);
+  }
+  for (const x of XS) for (const [a, b] of gaps(ZS, -116, 116, 5.5)) {
+    strip(road, x - 5.5, a, x + 5.5, b, 0.075, (xx, z) => [z / 16, (xx - x + 5.5) / 11]);
+    const c = a + 2.2 > b ? b : a + 2.2, d = Math.max(c, b - 2.2);   // leave the corners to the cross street's pavement
+    if (d > c) { strip(walk, x - 7.7, c, x - 5.5, d, 0.12, (xx, z) => [z / 4.4, (xx - x + 7.7) / 2.2]); strip(walk, x + 5.5, c, x + 7.7, d, 0.12, (xx, z) => [z / 4.4, 1 - (xx - x - 5.5) / 2.2]); }
+  }
+  for (let i = 0; i < 90; i++) {   // shell hits and burn marks, mostly out on the streets
+    const on = r(), x = on < 0.35 ? XS[r() * XS.length | 0] + (r() - 0.5) * 9 : -110 + r() * 225, z = on >= 0.35 && on < 0.75 ? ZS[r() * ZS.length | 0] + (r() - 0.5) * 9 : -105 + r() * 210, s = 1.2 + r() * r() * 4;
+    quad(mark, x - s, z - s, x + s, z + s, 0.14 + (i % 5) * 0.004, (xx, zz) => [(xx - x + s) / (2 * s), (zz - z + s) / (2 * s)]);
+  }
+  emit(road, mt(X.road)); emit(cross, mt(X.cross)); emit(walk, mt(X.walk, { polygonOffsetFactor: -4 })); emit(mark, mt(X.scorch, { transparent: true, depthWrite: false, polygonOffsetFactor: -6 }));
+  const chips = [bag(), bag()];   // loose chunks of concrete and brick
+  for (let i = 0; i < 1500; i++) {
+    const near = r() < 0.6, cx = near ? XS[r() * XS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4) : -115 + r() * 235, cz = near ? -108 + r() * 216 : ZS[r() * ZS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4), s = 0.07 + r() * r() * 0.34, y = H(cx, cz) + 0.1;
+    const v = [0, 1, 2].map(k => { const a = k * 2.1 + r(); return [cx + Math.cos(a) * s, y, cz + Math.sin(a) * s]; }), top = [cx + (r() - 0.5) * s, y + s * (0.5 + r() * 0.6), cz + (r() - 0.5) * s], b = chips[r() < 0.75 ? 0 : 1];
+    for (let k = 0; k < 3; k++) for (const q of [v[(k + 1) % 3], v[k], top]) { b.p.push(q[0], q[1], q[2]); b.u.push(0, 0); }
+  }
+  emit(chips[0], new THREE.MeshLambertMaterial({ color: 0x8f8a80, side: THREE.DoubleSide })); emit(chips[1], new THREE.MeshLambertMaterial({ color: 0x8a4f3c, side: THREE.DoubleSide }));
+  return true;
+}
 function buildGround() {   // (FLATC, when set, is picked up by H)
   const g = new THREE.PlaneGeometry(HALF * 3, HALF * 3, 240, 240);
   g.rotateX(-Math.PI / 2);
@@ -211,7 +277,7 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
       if (MAP.theme === 'desert') { r = 0.66 + n * 0.09; gg = 0.5 + n * 0.08; b = 0.3 + n * 0.05; }
       else if (MAP.theme === 'forest') { const trail = forestTrail(x, z) < 4.5; r = (trail ? 0.42 : 0.2) + n * 0.07; gg = (trail ? 0.32 : 0.3) + n * 0.09; b = (trail ? 0.2 : 0.14) + n * 0.04; }
       else if (MAP.theme === 'snow') { r = 0.8 + n * 0.07; gg = 0.84 + n * 0.07; b = 0.9 + n * 0.06; }
-      else { const road = Math.abs(((x + 300) % 32) - 16) > 12.5 || Math.abs(((z + 396) % 36) - 18) > 15; r = (road ? 0.22 : 0.42) + n * 0.05; gg = r; b = r + 0.015; }
+      else { const d = clamp((Math.sin(x * 0.09 + z * 0.05) * Math.sin(z * 0.11 - x * 0.03) + Math.sin(x * 0.23) * Math.sin(z * 0.19) * 0.5 - 0.15) * 1.3, 0, 1); r = 0.43 + n * 0.05 - d * 0.04; gg = r - d * 0.04; b = r + 0.01 - d * 0.11; }   // paving, with dirt blown over it in drifts
       if (rock > 0 && MAP.theme !== 'city') { const k = rock * 0.45; r += (0.42 - r) * k; gg += (0.36 - gg) * k; b += (0.32 - b) * k; }
     }
     c.setRGB(r, gg, b);
@@ -219,7 +285,7 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals();
   if (groundMesh) { scene.remove(groundMesh); if (groundMesh.geometry && groundMesh.geometry.dispose) groundMesh.geometry.dispose(); }
-  { if (GRAIN) GRAIN.repeat.set(HALF * 3 / 9, HALF * 3 / 9); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(GRAIN ? { vertexColors: true, map: GRAIN } : { vertexColors: true })); gm.receiveShadow = true; scene.add(gm); groundMesh = gm; }
+  { const slab = MAP.theme === 'city' && cityTex(), map = slab ? slab.pave : GRAIN, tile = slab ? 8 : 9; if (map) map.repeat.set(HALF * 3 / tile, HALF * 3 / tile); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true })); gm.receiveShadow = true; scene.add(gm); groundMesh = gm; }
 }
 
 function resize() {
@@ -1625,8 +1691,10 @@ function buildTerrain() {
       try { const q = geom.attributes.position, h0 = H(x, z); for (let i = 0; i < q.count; i++) q.setY(i, H(x + q.getX(i), z + q.getZ(i)) - h0 + lift); } catch (e) {}
       const m = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ color: col, polygonOffset: true, polygonOffsetFactor: -3 })); m.position.set(x, 0, z); m.userData.decal = true; T.add(m);
     };
+    if (!cityStreets(T)) {   // no canvas (tests): the plain roads
     for (const z of [-96, -64, -32, 0, 32, 64, 96]) { road(2, z, 250, 11, 0x3b3c3f, 0.07); for (let x = -115; x < 122; x += 9) road(x, z, 3.5, 0.3, 0xc9b96a, 0.11); }
     for (const x of [-68, -34, 0, 36, 72, 108]) road(x, 0, 11, 232, 0x404144, 0.085);
+    }
     const tower = (x, z, w, d) => {
       const h = 5 + Math.floor(tr() * 4) * 2.4, col = [0x8f8a82, 0xa0937f, 0x77787e, 0x9c7a6a, 0x84887f][Math.floor(tr() * 5)];
       block(x, z, w, d, h, col); block(x, z, w + 0.5, d + 0.5, 0.4, 0x5c5a56).position.y = h + 0.2;
@@ -1813,7 +1881,7 @@ function buildTerrain() {
   const NR = MAP.sc.rub, rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), rockM, NR);
   for (let i = 0; i < NR; i++) { const sc = 0.5 + tr() * 1.2, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.1 + H(bx, bz), bz); dm.scale.setScalar(sc); dm.updateMatrix(); rub.setMatrixAt(i, dm.matrix); }
   T.add(rub);
-  T.children.forEach(o => { if (!o.isInstancedMesh) o.position.y += H(o.position.x, o.position.z); });
+  T.children.forEach(o => { if (!o.isInstancedMesh && !(o.userData && o.userData.baked)) o.position.y += H(o.position.x, o.position.z); });
   if (MAP.water) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.8, depthWrite: false })); wm.position.y = MAP.water; wm.renderOrder = 1; T.add(wm); wm.userData.water = true; }
   { const kp = new Set(POSTS.map(q => q.ring)); mergeStatic(T, kp); }
   shade(T, true); T.traverse(o => { if (o.geometry && o.geometry.type === 'CircleGeometry') o.castShadow = false; if (o.userData && o.userData.water) { o.castShadow = false; o.receiveShadow = false; } });
