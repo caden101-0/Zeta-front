@@ -7086,6 +7086,55 @@ const rHt = (x, z) => {   // hills and ridged mountains toward the edges, flat g
   let flat = 1; for (const a of RA) flat = Math.min(flat, Math.max(0, (Math.hypot(x - a[2], z - a[3]) - 24) / 18));
   const riv = Math.abs(z - rRiver(x)); if (riv < 9) return Math.min(h * flat, -2.6 + 3.4 * Math.pow(riv / 9, 2)); return h * flat;
 };
+// ---- the war you can see: marching columns, firefights, dropships, the cruiser's guns (all looks only; the numbers live in rStep)
+const rRoadPt = (p, q, t) => { const a = RAB[p], b = RAB[q], L = Math.hypot(b.x - a.x, b.z - a.z), w = Math.sin(t * Math.PI * 2) * 6 * Math.sin(t * Math.PI); return [a.x + (b.x - a.x) * t - (b.z - a.z) / L * w, a.z + (b.z - a.z) * t + (b.x - a.x) / L * w]; };
+function rRoute(from, to) {   // shortest way by road, as [road start, road end, travelled backwards, length]
+  const seen = { [from]: [] }, q = [from];
+  while (q.length) { const at = q.shift(); if (at === to) return seen[at]; for (const [a, b] of RROADS) { const n = a === at ? b : b === at ? a : null; if (n && !seen[n]) { seen[n] = seen[at].concat([[a, b, b === at, Math.hypot(RAB[b].x - RAB[a].x, RAB[b].z - RAB[a].z)]]); q.push(n); } } }
+  return null;
+}
+function rAlong(from, to, k) {   // where a column that is k of the way there stands on the road
+  const r = rRoute(from, to); if (!r || !r.length) return null; let d = k * r.reduce((n, l) => n + l[3], 0), i = 0; while (i < r.length - 1 && d > r[i][3]) d -= r[i++][3];
+  const [a, b, back, len] = r[i], u = clamp(d / len, 0, 1); return rRoadPt(a, b, back ? 1 - u : u);
+}
+const rSpot = a => a[0] === 'city' ? [-44, 6] : [0, a[0] === 'ridge' ? -31 : 31];
+function rWarBuild(S) {
+  const M = c => new THREE.MeshLambertMaterial({ color: c }), B = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: o != null, opacity: o == null ? 1 : o, depthWrite: o == null });
+  const bx = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 8, 6), mesh = (g, m, par) => { const o = new THREE.Mesh(g, m); par.add(o); return o; };
+  const uBody = M(0x4b6b3a), uHead = M(0x2e3f26), cBody = M(0x7a4aa8), cHead = M(0xe0a040), uShot = B(0xffe27a), cShot = B(0x7affd8), W = { fights: {}, dust: {}, ships: [], beam: null };
+  for (const a of RA) { const g = new THREE.Group(); g.visible = false; S.add(g); const spot = rSpot(a), f = { g, x: a[2] + spot[0], z: a[3] + spot[1],   // open ground beside the place
+      men: [], shots: [], smoke: [], boom: [] };
+    for (let i = 0; i < 14; i++) { const cov = i >= 7, k = i % 7, man = new THREE.Group(), body = mesh(bx, cov ? cBody : uBody, man), head = mesh(bx, cov ? cHead : uHead, man); body.scale.set(0.9, 1.6, 0.7); body.position.y = 0.8; head.scale.set(0.65, 0.6, 0.65); head.position.y = 1.95;
+      const x = f.x + (cov ? 1 : -1) * (9 + (k % 3) * 2.2), z = f.z + (k - 3) * 2.3; man.position.set(x, Math.max(0, rHt(x, z)), z); man.scale.setScalar(1.15); g.add(man); f.men.push(man); }
+    for (let i = 0; i < 12; i++) { const o = mesh(bx, i % 2 ? cShot : uShot, g); o.scale.set(2.2, 0.22, 0.22); f.shots.push(o); }
+    for (let i = 0; i < 9; i++) f.smoke.push(mesh(ball, B(0x2a2a30, 0.5), g));
+    for (let i = 0; i < 2; i++) f.boom.push(mesh(ball, B(0xff9a3a, 0.8), g));
+    W.fights[a[0]] = f; }
+  for (const b of RB_) W.dust[b[0]] = [0, 1, 2, 3, 4].map(() => { const o = mesh(ball, B(0xc8b890, 0.4), S); o.visible = false; return o; });
+  for (let i = 0; i < 3; i++) { const g = new THREE.Group(), hull = M(0x6b3f9c), glow = B(0xd07cff);
+    for (const x of [-2, 2]) { const p = mesh(ball, hull, g); p.scale.set(1.1, 0.9, 4); p.position.set(x, 0, 0); const e = mesh(ball, glow, g); e.scale.set(0.6, 0.5, 0.6); e.position.set(x, 0, -4); }
+    const top = mesh(ball, hull, g); top.scale.set(2.4, 1.1, 2); top.position.set(0, 0.8, -1.5); g.scale.setScalar(1.2); g.visible = false; S.add(g); W.ships.push(g); }
+  W.beam = mesh(new THREE.CylinderGeometry(1, 1, 1, 8), B(0xd8a0ff, 0.75), S); W.beam.visible = false;
+  W.hit = mesh(ball, B(0xf0c8ff, 0.8), S); W.hit.visible = false;
+  return W;
+}
+function rWar(t, fights, st) {
+  const W = R3.war; if (!W) return;
+  for (const a of RA) { const f = W.fights[a[0]], on = fights.includes(a[0]); f.g.visible = on; if (!on) continue;
+    f.men.forEach((m, i) => { m.rotation.y = i < 7 ? Math.PI / 2 : -Math.PI / 2; m.scale.y = 1.15 * (Math.sin(t * 2.1 + i * 2.7) > 0.45 ? 0.65 : 1); });   // ducking and popping up
+    f.shots.forEach((o, i) => { const k = (t * 1.9 + i * 0.29) % 1, n = Math.floor(t * 1.9 + i * 0.29), dir = i % 2 ? -1 : 1, z0 = ((n * 5 + i * 3) % 13) - 6, z1 = ((n * 7 + i * 11) % 13) - 6, x = f.x + dir * (-9 + 18 * k), z = f.z + z0 + (z1 - z0) * k; o.visible = k < 0.8; o.position.set(x, Math.max(0, rHt(x, z)) + 1.8, z); o.rotation.y = -Math.atan2(z1 - z0, dir * 18); });
+    f.smoke.forEach((o, i) => { const k = (t * 0.22 + i / 9) % 1, c = i % 3, x = f.x + (c - 1) * 8 + k * 6, z = f.z + (c === 1 ? -6 : 4); o.position.set(x, Math.max(0, rHt(x, z)) + 1 + k * 20, z); o.scale.setScalar(1 + k * 3.6); o.material.opacity = 0.55 * (1 - k); });
+    f.boom.forEach((o, i) => { const k = (t * 0.55 + i * 0.5 + a[2] * 0.01 + 8) % 1, n = Math.floor(t * 0.55 + i * 0.5 + a[2] * 0.01 + 8), x = f.x + ((n * 13 + i * 7) % 21) - 10, z = f.z + ((n * 5 + i) % 11) - 5; o.visible = k < 0.3; o.position.set(x, Math.max(0, rHt(x, z)) + 1, z); o.scale.setScalar(1 + k * 13); o.material.opacity = 0.9 * (1 - k / 0.3); }); }
+  // Covenant dropships ferrying troops out to the fighting from their nearest ground
+  const covered = fights.filter(id => rForce(id, 'C') >= 1);
+  W.ships.forEach((g, i) => { const id = covered[i]; g.visible = false; if (!id) return; const to = RAB[id], home = st.areas.filter(a => a.own === 'C' && a.id !== id).map(a => RAB[a.id]).sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z))[0] || { x: 150, z: -110 };
+    const k = (t / 11 + i * 0.33) % 1, out = k < 0.42, hover = k >= 0.42 && k < 0.62, u = out ? k / 0.42 : hover ? 1 : 1 - (k - 0.62) / 0.38, e = u * u * (3 - 2 * u), tx = W.fights[id].x + 14, tz = W.fights[id].z + 3;
+    g.visible = true; g.position.set(home.x + (tx - home.x) * e, 26 - 18 * Math.max(0, e - 0.7) / 0.3 + (hover ? Math.sin(t * 3) * 0.4 : 0), home.z + (tz - home.z) * e); g.rotation.y = Math.atan2(tx - home.x, tz - home.z) + (k >= 0.62 ? Math.PI : 0); });
+  // now and then the cruiser puts a lance into one of the battles
+  const n = Math.floor(t / 7), k = t / 7 - n, id = covered.length && covered[n % covered.length]; W.beam.visible = !!id && k < 0.09; W.hit.visible = !!id && k < 0.2;
+  if (W.hit.visible) { const f = W.fights[id], x = f.x + (n * 7 % 17) - 8, z = f.z + (n * 5 % 9) - 4, y = Math.max(0, rHt(x, z)), a = new THREE.Vector3(150, 56, -100), b = new THREE.Vector3(x, y, z), d = b.clone().sub(a);
+    W.beam.position.copy(a).addScaledVector(d, 0.5); W.beam.scale.set(0.9, d.length(), 0.9); W.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); W.hit.position.copy(b); W.hit.scale.setScalar(2 + k * 40); W.hit.material.opacity = 0.85 * (1 - k / 0.2); }
+}
 function rBuild() {
   const cv = $('reachc'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 1, 1200); S.background = new THREE.Color(0x87a6c4); S.fog = new THREE.Fog(0x87a6c4, 220, 520);
@@ -7115,7 +7164,7 @@ function rBuild() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); S.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9a8d70, side: THREE.DoubleSide }))); }
   // forests (pines and round trees) and loose rocks
   { let seed = 7; const rn = () => (seed = seed * 16807 % 2147483647) / 2147483647, o = new THREE.Object3D(), tint = new THREE.Color();
-    const clear = (x, z, r) => !RA.some(a => Math.hypot(x - a[2], z - a[3]) < 32) && !road.some(p => Math.hypot(x - p[0], z - p[1]) < r);
+    const clear = (x, z, r) => !RA.some(a => Math.hypot(x - a[2], z - a[3]) < 32 || (Math.abs(x - a[2] - rSpot(a)[0]) < 18 && Math.abs(z - a[3] - rSpot(a)[1]) < 15)) && !road.some(p => Math.hypot(x - p[0], z - p[1]) < r);
     const make = (geo, color, n) => { const t = new THREE.InstancedMesh(geo, M(color), n); t.userData.k = 0; S.add(t); return t; };
     const pine = make(new THREE.ConeGeometry(1.4, 4.8, 7), 0x2e4a2a, 2000), leaf = make(new THREE.IcosahedronGeometry(1.7, 0), 0x4c6e2c, 800), rock = make(new THREE.DodecahedronGeometry(1.3, 0), 0x6e6a62, 450);
     const put = (t, x, y, z, sc, sy) => { if (t.userData.k >= t.instanceMatrix.count) return; o.position.set(x, y, z); o.scale.set(sc, sc * sy, sc); o.rotation.set(0, rn() * 6, 0); o.updateMatrix(); t.setMatrixAt(t.userData.k++, o.matrix); };
@@ -7168,7 +7217,7 @@ function rBuild() {
   const bands = {}; for (const b of RB_) { const g = new THREE.Group(), body = b[2] === 'U' ? M(0x4b6b3a) : M(0x7a4aa8);
     for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 2.6, z = (i < 3 ? -1.4 : 1.6) + (i % 2) * 0.5; box(g, 0.9, 1.7, 0.7, body, x, 0.85, z); box(g, 0.7, 0.6, 0.7, b[2] === 'U' ? M(0x2e3f26) : M(0xc78a3a), x, 2.0, z); }
     box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
-  Object.assign(R3, { R, S, cam, pel, bands, hemi, sun });
+  Object.assign(R3, { R, S, cam, pel, bands, hemi, sun, war: rWarBuild(S) });
 }
 function reachShow() {
   let el = $('reach');
@@ -7265,9 +7314,14 @@ function rDraw(t) {
     const far = R3.zoom > 1.45, nums = (u ? '<span class="u">' + u + '</span>' : '') + (u && c ? ' vs ' : '') + (c ? '<span class="c">' + c + '</span>' : '') || '0';
     labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + RTALL[a[0]], a[3], '<span class="tag ' + (on ? 'F' : own) + '">' + (on ? '\u2694 ' : '') + (far ? a[1].split(' ')[0] + ' ' : '<b>' + a[1] + '</b><br>') + nums + '</span>', () => rFlyTo(a[2], a[3])]); }
   for (const b of s.bands) { const g = R3.bands[b.id]; g.visible = !b.down; const moving = !!b.to, off = moving ? [0, 0] : [b.f === 'U' ? -27 : 27, b.id.length % 3 * 7 - 3];
-    const x = b.x + off[0], z = b.z + off[1]; g.position.set(x, Math.max(0, rHt(x, z)) + (moving ? Math.abs(Math.sin(t * 6)) * 0.4 : 0), z); g.rotation.y = moving ? Math.atan2(RAB[b.to].x - b.x, RAB[b.to].z - b.z) : 0;
+    let x = b.x + off[0], z = b.z + off[1], face = 0;
+    if (moving) { const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1), p = rAlong(b.at, b.to, k), q = rAlong(b.at, b.to, Math.min(1, k + 0.02)); if (p) { x = p[0]; z = p[1]; face = Math.atan2(q[0] - x, q[1] - z); } }
+    const u = g.userData; if (u.x == null || Math.hypot(x - u.x, z - u.z) > 80) { u.x = x; u.z = z; } else { u.x += (x - u.x) * 0.12; u.z += (z - u.z) * 0.12; } x = u.x; z = u.z;   // ease on and off the road
+    g.position.set(x, Math.max(0, rHt(x, z)) + (moving ? Math.abs(Math.sin(t * 6)) * 0.4 : 0), z); g.rotation.y = face;
+    if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
     if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : 'Your Pelican') + ' \u00b7 ' + myTroops() + '</span>', null]);
+  rWar(t, fights, s);
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
   for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || (1 - v.y) / 2 * H < top + 24) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
