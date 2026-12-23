@@ -2338,7 +2338,7 @@ function initBattle() {
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
   const sup = soloRun ? LO.sup.filter(x => x !== 'pod' && x !== 'strike') : tut ? ['pod'] : isSkirm() ? LO.sup.filter(x => x !== 'pod') : LO.mission === 'clash' && fleetRes === 'lose' ? LO.sup.filter(x => x !== 'strike') : LO.sup;
-  for (const n of ['strike', 'pod', 'supply', 'patrol']) { const b = $('s_' + n); if (b) b.style.display = sup.includes(n) ? '' : 'none'; }
+  for (const n of ['strike', 'pod', 'supply', 'patrol']) { const b = $('s_' + n); if (b) b.style.display = sup.includes(n) && !offCall(n) ? '' : 'none'; }
   { const t0 = $('s_pod').firstChild; if (t0) t0.nodeValue = tut ? 'Pelican Drop' : LO.mission === 'clash' ? 'Reinforce' : 'Drop Pods'; }
   $('obj').style.display = tut || mis || OBJ[LO.mission] ? 'block' : 'none';
   stats = { U: 0, C: 0 }; objs = null; cmd = null; for (const a of airs) battle.remove(a.g); airs.length = 0;
@@ -3269,11 +3269,14 @@ function vehicleFx(s, dt) {
 const SND = { ctx: null, muted: false, last: {}, live: 0 };
 try { SND.muted = localStorage.getItem('zeta.mute') === '1'; } catch (e) {}
 function sndInit() {
-  if (SND.ctx || typeof window === 'undefined') { if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+  if (typeof window === 'undefined') return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with the iPad on silent
+  if (SND.ctx) { if (SND.ctx.state !== 'running') SND.ctx.resume(); return; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SND.ctx = new AC();
     SND.master = c.createGain(); SND.master.gain.value = SND.muted ? 0 : 0.55; const comp = c.createDynamicsCompressor(); SND.master.connect(comp); comp.connect(c.destination);
     const nb = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; SND.noise = nb;
+    c.resume && c.resume(); { const q = c.createBufferSource(); q.buffer = c.createBuffer(1, 1, c.sampleRate); q.connect(c.destination); q.start(0); }
     // a soft wind bed
     const w = c.createBufferSource(); w.buffer = nb; w.loop = true; const wf = c.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 420; const wg = c.createGain(); wg.gain.value = 0.05;
     const lfo = c.createOscillator(); lfo.frequency.value = 0.08; const lg = c.createGain(); lg.gain.value = 0.03; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
@@ -3325,7 +3328,7 @@ function snd(kind, x, z, vol) {
 }
 const SNDK = { bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell', mortar: 'shell', grenade: 'boom', rocket: 'rocket' };
 function sndToggle() { SND.muted = !SND.muted; try { localStorage.setItem('zeta.mute', SND.muted ? '1' : '0'); } catch (e) {} if (SND.master) SND.master.gain.value = SND.muted ? 0 : 0.55; const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sndInit(); }
-if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('pointerdown', () => sndInit()); document.addEventListener('keydown', () => sndInit()); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
+if (typeof document !== 'undefined' && document.addEventListener) { for (const ev of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(ev, () => sndInit(), true); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
 const PK = {
   bullet:  { spd: 130, g: 9.8, hit: true },
   flame:   { spd: 26,  g: 1.5, hit: true },
@@ -3966,7 +3969,9 @@ function airStep(dt) {   // support Pelicans: fly in, circle the marked area for
     if (a.t >= L) { battle.remove(a.g); airs.splice(i, 1); }
   }
 }
+const offCall = n => n === 'strike' || (n === 'pod' && !tut);   // taken out of the game's controls for now (the tutorial's Pelican Drop stays)
 function shipCall(n, p) {
+  if (offCall(n)) return false;
   if (tut && n === 'pod') return !!p && !over && pelicanDrop(p);
   if (!p || over || ship[n] > 0 || !(LO.sup.includes(n) || (base && base.blds.some(b => b.type === 'air' && b.done && !b.dead) && (n === 'patrol' || n === 'supply')))) return false;
   if (n === 'pod' && ship.pods <= 0) return false;
@@ -4015,7 +4020,7 @@ function shipCall(n, p) {
   return true;
 }
 function armShip(n) {
-  if (!started || over || ship[n] > 0 || (n === 'pod' && ship.pods <= 0)) return;
+  if (offCall(n) || !started || over || ship[n] > 0 || (n === 'pod' && ship.pods <= 0)) return;
   armedShip = armedShip === n ? null : n; armed = false;
   $('hint').style.opacity = 1; $('hint').textContent = armedShip ? 'Tap where to call: ' + SHIP[n].name : '';
   refreshButtons();
@@ -4602,7 +4607,7 @@ function pmBattleBar(el) {   // speed, retreat and ship calls live here when you
   const add = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => fn(b); d.appendChild(b); };
   for (const v of SPEEDS) add(v + 'x speed', () => { speed = v; refreshButtons(); });
   add('Retreat', b => { const r = $('bRetreat'); r.click(); if (r.textContent === 'Sure?') b.textContent = 'Sure?'; else el.style.display = 'none'; });
-  for (const [id, n] of [['s_strike', 'Orbital strike'], ['s_pod', 'Reinforce'], ['s_supply', 'Supply drop'], ['s_patrol', 'Pelican patrol']]) add(n, () => { pmClose(true); $(id).click(); });
+  for (const [id, n] of [['s_supply', 'Supply drop'], ['s_patrol', 'Pelican patrol']]) add(n, () => { pmClose(true); $(id).click(); });
   add(VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden', b => { VW.allBtns = !VW.allBtns; b.textContent = VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden'; });
   el.insertBefore(d, el.firstChild);
 }
@@ -8686,6 +8691,10 @@ function pollPad(dt) {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for (const g of pads) if (g && g.connected) { gp = g; break; }
   $('reticle').style.display = VW.man ? 'block' : gp ? 'block' : 'none'; const gp0 = gp;
+  if (document.body.classList) document.body.classList.toggle('padon', !!gp0 && !VW.allBtns);
+  { let h = $('sndHint'); const need = !!gp0 && !SND.muted && (!SND.ctx || SND.ctx.state !== 'running');   // a controller alone cannot switch a browser's sound on
+    if (need && !h && document.body.appendChild) { h = document.createElement('div'); h.id = 'sndHint'; h.textContent = 'Tap the screen once for sound'; h.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9700;pointer-events:none;background:#0b1a22ee;color:#fff;border:1px solid #3ec6ff;border-radius:8px;padding:6px 12px;font:13px system-ui,sans-serif'; document.body.appendChild(h); }
+    if (h && h.style) h.style.display = need ? 'block' : 'none'; }
   let mx = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0), mz = (keys['s'] ? 1 : 0) - (keys['w'] ? 1 : 0);
   if (VW.man && !gp0) { VW.mv = [mx, -mz]; mx = 0; mz = 0; }
   if (keys['r']) cam.pitch = clamp(cam.pitch + 0.9 * dt, 0.25, 1.5); if (keys['f']) cam.pitch = clamp(cam.pitch - 0.9 * dt, 0.25, 1.5); if (keys['q']) cam.yaw += 1.4 * dt; if (keys['e']) cam.yaw -= 1.4 * dt;

@@ -95,6 +95,7 @@ body.hub #hub{display:none!important}
 #tpCmd{top:auto!important;left:calc(max(8px,env(safe-area-inset-left)) + 92px)!important;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 67px);flex-direction:row!important;gap:5px!important}#tpCmd .b{min-width:0;min-height:44px;padding:4px 10px;font-size:12px}
 #fpRun{bottom:78px}
 #obj:empty{display:none!important}
+body.padon #fpFire,body.padon #fpRun,body.padon #fpAim,body.padon #fpMelee,body.padon #fpCrouch,body.padon #fpSwap,body.padon #fpBoard,body.padon #tpCmd{display:none!important}
 body.padtop #side,body.padtop #ship,body.padtop #spd,body.padtop #obar,body.padtop #cards,body.padtop #sndBtn{display:none!important}
 body.fpv #fpFire,body.fpv #fpRun,body.fpv #fpAim,body.fpv #fpMelee,body.fpv #fpCrouch,body.fpv #fpSwap,body.fpv #fpBoard{opacity:.7;font-size:11px!important}
 body.fpv #fpFire{right:calc(max(8px,env(safe-area-inset-right)))!important;bottom:136px!important;width:84px!important;height:84px!important}
@@ -150,7 +151,7 @@ body.fpv #fpBoard{right:calc(max(8px,env(safe-area-inset-right)) + 144px)!import
   <div class="scr on" id="scrShip">
     <div class="panel" style="padding:6px"><div id="shipView"></div><div id="shipNext" style="font-size:12px;opacity:.85;text-align:center;margin:2px 0 8px"></div><div style="text-align:center"><button class="tab on" id="goMissions">Choose a mission</button></div></div>
     <div class="panel"><h3>SHIP SUPPORT</h3><div class="row" id="sysList"></div></div>
-    <details class="panel"><summary style="cursor:pointer;font-weight:700;font-size:14px;letter-spacing:.06em">CONTROLS</summary><div style="margin-top:8px"><p style="margin:0;font-size:12px;opacity:.8;line-height:1.5">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate.<br>Xbox: left stick pan, right stick rotate and zoom, LB/RB cycle, A order, X ability, Y formation, B halt, Start pause. D-pad left strike, D-pad right supply, left stick click pods.<br>Keyboard: WASD, Q/E, Z/X/C ship calls, F, G, H, Space.</p></div></details>
+    <details class="panel"><summary style="cursor:pointer;font-weight:700;font-size:14px;letter-spacing:.06em">CONTROLS</summary><div style="margin-top:8px"><p style="margin:0;font-size:12px;opacity:.8;line-height:1.5">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate.<br>Xbox: left stick pan, right stick rotate and zoom, LB/RB cycle, A order, X ability, Y formation, B halt, Start pause. D-pad right supply.<br>Keyboard: WASD, Q/E, C ship call, F, G, H, Space.</p></div></details>
   </div>
   <div class="scr" id="scrRoster"><div class="panel"><h3>HANGAR: YOUR SQUADS</h3><div id="rosterList"></div><p style="font-size:12px;opacity:.75;margin:8px 0 0">Pick which squads fly on each mission from the star map.</p></div></div>
   <div class="scr" id="scrWar"><div class="panel"><h3>WAR EFFORT</h3><div id="warBig"></div></div><div class="panel"><h3>LAST MISSION</h3><div id="lastMis"></div></div></div>
