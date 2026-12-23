@@ -8112,11 +8112,44 @@ const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson'
 const RRIDE = { kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk' }, RSPD = { air: 11, drive: 7.5, walk: 5 };
 const rRideName = b => RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : 'Wraith');
 function rideModel(id, f) {
-  const g = new THREE.Group(), r = RRIDE[id], add = (o, sc, x, z) => { o.scale.setScalar(sc); o.position.set(x || 0, 0, z || 0); g.add(o); };
-  if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5);
-  else if (r === 'drive') { for (const [x, z] of [[-2, 2], [2.5, -3]]) add((f === 'U' ? BUILD.hog() : BUILD.wraith()).g, 1.05, x, z); }
-  else for (let i = 0; i < 4; i++) add((f === 'U' ? BUILD.marine() : BUILD.elite()).g, 1.6, (i % 2) * 2.6 - 1.3, (i < 2 ? 1.6 : -1.6) + (i % 2) * 0.6);
+  const g = new THREE.Group(), r = RRIDE[id], units = g.userData.units = [];
+  const add = (b, sc, x, z, k) => { const o = b.g || b; o.scale.setScalar(sc); o.position.set(x || 0, 0, z || 0); g.add(o); units.push({ o, rig: b.rig, x: x || 0, z: z || 0, sc, k, ph: k * 2.1 }); };
+  if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
+  else if (r === 'drive') { if (f === 'U') add(BUILD.hog(), 1.5, 0, 0, 0); else [[-2.5, 2], [3, -4]].forEach(([x, z], i) => add(BUILD.wraith(), 1.05, x, z, i)); }   // one Warthog per friendly group keeps the map readable
+  else [[-1.6, 2.2], [1.8, 0.8], [-0.6, -1.2], [1.2, -3]].forEach(([x, z], i) => add(f === 'U' ? BUILD.marine() : BUILD.elite(), 1.6, x, z, i));
   return g;
+}
+// ---- how the map's little units move (looks only)
+function mapWalk(u, v, t, dt) {
+  const r = u.rig; if (!r || !r.lT || !r.lS) return;
+  const go = clamp(v / 4, 0, 1); u.go = (u.go || 0) + (go - (u.go || 0)) * Math.min(1, dt * 5); const w = u.go;
+  u.ph += dt * (w > 0.02 ? 5.5 + Math.min(v, 12) * 0.45 : 0); const p = u.ph, sn = Math.sin(p), cs = Math.cos(p);
+  r.lT.rotation.x = sn * 0.75 * w; r.rT.rotation.x = -sn * 0.75 * w; r.lS.rotation.x = 0.08 + Math.max(0, -cs) * 1.15 * w; r.rS.rotation.x = 0.08 + Math.max(0, cs) * 1.15 * w;
+  if (r.hips) { r.hips.position.y = r.baseY + Math.abs(cs) * 0.07 * w; r.hips.rotation.y = sn * 0.12 * w; }
+  if (r.torso) { r.torso.rotation.x = 0.04 + 0.14 * w + Math.sin(t * 1.6 + u.k) * 0.015; r.torso.rotation.y = -sn * 0.14 * w; }
+  if (r.head) r.head.rotation.y = (1 - w) * Math.sin(t * 0.5 + u.k * 1.9) * 0.7;   // standing still, they look around
+  if (r.rU) { r.rU.rotation.set(-0.55 + sn * 0.12 * w, 0, -0.12); r.rL.rotation.x = -0.95; r.lU.rotation.set(-0.85 - sn * 0.12 * w, 0, 0.3); r.lL.rotation.x = -0.75; }
+}
+function mapDrive(u, v, turn, acc, t, dt, scale) {   // wheels that spin and steer, a body that rides its springs
+  const r = u.rig; if (!r || !r.wheels) return;
+  const S = u.sus || (u.sus = { y: 0, vy: 0, p: 0, vp: 0, q: 0, vq: 0, st: 0 });
+  const spin = Math.min(24, v / (0.55 * scale)); S.st += (clamp(turn * 1.4, -0.55, 0.55) - S.st) * Math.min(1, dt * 8);
+  for (const w of r.wheels) { w.spin.rotation.x += spin * dt; if (w.steer) { w.steer.rotation.y = w.front ? S.st : 0; if (w.y0 === undefined) w.y0 = w.steer.position.y; w.steer.position.y = w.y0 + (v > 1 ? Math.sin(t * 17 + w.steer.position.x * 3 + w.steer.position.z * 5 + u.k) * 0.06 * Math.min(1, v / 14) : 0); } }
+  if (v > 2 && (S.bump = (S.bump || 0) - dt) <= 0) { S.bump = 0.12 + Math.random() * 0.35; S.vy += (Math.random() - 0.35) * 1.6 * Math.min(1, v / 14); S.vq += (Math.random() - 0.5) * 0.9 * Math.min(1, v / 14); }
+  const h = Math.min(dt, 0.04);
+  S.vy += (-90 * S.y - 9 * S.vy) * h; S.y = clamp(S.y + S.vy * h, -0.18, 0.3);
+  S.vp += (90 * (clamp(-acc * 0.006, -0.13, 0.13) - S.p) - 9 * S.vp) * h; S.p += S.vp * h;
+  S.vq += (80 * (clamp(turn * v * 0.012, -0.2, 0.2) - S.q) - 8 * S.vq) * h; S.q += S.vq * h;
+  if (r.ch) { r.ch.position.y = S.y; r.ch.rotation.x = S.p; r.ch.rotation.z = S.q; }
+}
+function mapGroup(g, x, z, face, t, dt) {   // animate one other group by how it actually moved this frame
+  const U = g.userData, d = Math.max(dt, 1e-3), v = U.px == null ? 0 : Math.min(40, Math.hypot(x - U.px, z - U.pz) / d), turn = U.pf == null ? 0 : Math.atan2(Math.sin(face - U.pf), Math.cos(face - U.pf)) / d;
+  const vs = (U.v || 0) + (v - (U.v || 0)) * Math.min(1, d * 6), acc = (vs - (U.v || 0)) / d; U.v = vs; U.px = x; U.pz = z; U.pf = face;
+  for (const u of U.units || []) {
+    if (u.rig && u.rig.wheels && u.rig.wheels.length) mapDrive(u, vs, clamp(turn * 0.4, -1, 1), acc, t, d, u.sc * 1.25);
+    else if (u.rig && u.rig.lT) { u.o.position.set(u.x + Math.sin(t * 0.7 + u.k * 2) * 0.45, 0, u.z + Math.cos(t * 0.9 + u.k * 3) * 0.5 * clamp(vs / 3, 0, 1)); u.o.rotation.y = (1 - clamp(vs / 2, 0, 1)) * Math.sin(t * 0.3 + u.k * 2.4) * 0.9; mapWalk(u, vs, t + u.k, d); }
+    else u.o.position.y = Math.sin(t * 2.3 + u.k * 2) * 0.25;   // hovering craft drift
+  }
 }
 const RAB = {}; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3] });
 const onReach = () => camp.planet === 'reach' && !adm.on;
@@ -8184,14 +8217,26 @@ function rPelCheck() {
   const s = reachState(); if (s.pel || fleeing() || 1 - rTotals().share < RGIFT) return;
   s.pel = true; R3.alt = 0; R3.msg = 'Reach is falling: the Covenant hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; campSave();
 }
-function rDrive(t, s) {   // your Warthogs on the ground: sit on the slope, one more for every five troops
-  const n = clamp(Math.ceil(myTroops() / 5), 1, 4), tr = R3.trail || (R3.trail = []);
-  if (!tr.length || Math.hypot(s.x - tr[0][0], s.z - tr[0][1]) > 1) { tr.unshift([s.x, s.z, s.hd]); if (tr.length > 40) tr.pop(); }
-  const sp = Math.hypot(R3.vx, R3.vz);
-  R3.hogs.forEach((g, i) => { g.visible = i < n; if (!g.visible) return; let x = s.x, z = s.z, hd = s.hd;
-    if (i) { const back = i * 7, p = tr[Math.min(tr.length - 1, back)]; if (tr.length > back) { x = p[0]; z = p[1]; hd = p[2]; } else { x -= Math.sin(s.hd) * back; z -= Math.cos(s.hd) * back; } }
-    const fx = Math.sin(hd) * 2.5, fz = Math.cos(hd) * 2.5, y = (a, b) => Math.max(0, rHt(a, b));
-    g.position.set(x, y(x, z) + 0.2 + (sp > 2 ? Math.abs(Math.sin(t * 13 + i)) * 0.12 : 0), z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.atan2(y(x + fx, z + fz) - y(x - fx, z - fz), 5), hd, Math.atan2(y(x + fz, z - fx) - y(x - fz, z + fx), 5)); });
+const RSLOT = [[0, 0], [-8, 7], [8.5, 11]];   // off to the sides of you, not nose to tail
+function rDrive(t, s, dt) {   // your Warthogs: one for every five troops, three on screen at most
+  let cap = 3; { const j = R3.bands && R3.bands.jackson; if (j && j.visible) { const v = new THREE.Vector3().copy(j.position).project(R3.cam); if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) cap = 2; } }   // leave room for a friendly group in view
+  const n = clamp(Math.ceil(myTroops() / 5), 1, cap), F = R3.fol || (R3.fol = []), y = (a, b) => Math.max(0, rHt(a, b)), d = Math.max(dt, 1e-3);
+  R3.hogs.forEach((g, i) => { g.visible = i < n; if (!g.visible) { F[i] = null; return; }
+    const [side, back] = RSLOT[i], sh = Math.sin(s.hd), ch = Math.cos(s.hd);
+    let tx = s.x - sh * back + ch * side, tz = s.z - ch * back - sh * side;
+    let f = F[i]; if (!f || Math.hypot(tx - f.x, tz - f.z) > 70) f = F[i] = { x: tx, z: tz, vx: 0, vz: 0, hd: s.hd, v: 0, u: { rig: g.userData.rig, k: i, ph: i } };
+    if (!i) { f.vx = (s.x - f.x) / d; f.vz = (s.z - f.z) / d; f.x = s.x; f.z = s.z; }
+    else {
+      tx += Math.sin(t * 0.53 + i * 2.4) * 1.6; tz += Math.cos(t * 0.41 + i * 1.7) * 1.6;   // each driver picks their own line
+      let wx = (tx - f.x) * (2.1 - i * 0.35), wz = (tz - f.z) * (2.1 - i * 0.35); const w = Math.hypot(wx, wz); if (w > 36) { wx *= 36 / w; wz *= 36 / w; } if (Math.hypot(tx - f.x, tz - f.z) < 2.2 && Math.hypot(R3.vx, R3.vz) < 1) wx = wz = 0;
+      const k = 1 - Math.exp(-d * 2.8); f.vx += (wx - f.vx) * k; f.vz += (wz - f.vz) * k; f.x += f.vx * d; f.z += f.vz * d;
+      for (let j = 0; j < i; j++) if (F[j]) { const dx = f.x - F[j].x, dz = f.z - F[j].z, q = Math.hypot(dx, dz) || 0.1; if (q < 6) { f.x += dx / q * (6 - q); f.z += dz / q * (6 - q); } }
+    }
+    const sp = Math.min(40, Math.hypot(f.vx, f.vz)), was = f.hd; if (sp > 1.5) { const to = Math.atan2(f.vx, f.vz); f.hd += Math.atan2(Math.sin(to - f.hd), Math.cos(to - f.hd)) * (1 - Math.exp(-d * 6)); }
+    const turn = Math.atan2(Math.sin(f.hd - was), Math.cos(f.hd - was)) / d, vs = f.v + (sp - f.v) * Math.min(1, d * 6), acc = (vs - f.v) / d; f.v = vs;
+    mapDrive(f.u, vs, clamp(turn * 0.4, -1, 1), acc, t, d, 1.5);
+    const fx = Math.sin(f.hd) * 2.5, fz = Math.cos(f.hd) * 2.5;
+    g.position.set(f.x, y(f.x, f.z) + 0.2, f.z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.atan2(y(f.x + fx, f.z + fz) - y(f.x - fx, f.z - fz), 5), f.hd, Math.atan2(y(f.x + fz, f.z - fx) - y(f.x - fz, f.z + fx), 5)); });
 }
 const RTALL = { city: 40, aszod: 18, sword: 38, ridge: 14, relay: 30, spire: 56 };   // label height above each place
 const rHt = (x, z) => {   // hills and ridged mountains toward the edges, flat ground under the bases, a winding river
@@ -8329,7 +8374,7 @@ function rBuild() {
   { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(150, 62, -110); g.rotation.y = -0.7; S.add(g); }
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
-  R3.hogs = [0, 1, 2, 3].map(() => { const g = new THREE.Group(), v = BUILD.hog(); v.g.scale.setScalar(1.5); g.add(v.g); g.visible = false; S.add(g); return g; });
+  R3.hogs = [0, 1, 2].map(() => { const g = new THREE.Group(), v = BUILD.hog(); v.g.scale.setScalar(1.5); g.add(v.g); g.userData.rig = v.rig; g.visible = false; S.add(g); return g; });
   const bands = {}; for (const b of RB_) { const g = rideModel(b[0], b[2]); box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
   Object.assign(R3, { R, S, cam, pel, bands, hemi, sun, war: rWarBuild(S) });
 }
@@ -8421,7 +8466,7 @@ function rDraw(t) {
   { const b = $('rctr'), v = R3.free || Math.abs(R3.yaw) > 0.05 ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
   const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
   R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.order = 'YXZ'; R3.pel.rotation.set(R3.pitch, s.hd, R3.bank); R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
-  const air = rFlying(); R3.pel.visible = air; if (air) R3.hogs.forEach(g => g.visible = false); else rDrive(t, s);
+  const air = rFlying(); R3.pel.visible = air; if (air) R3.hogs.forEach(g => g.visible = false); else rDrive(t, s, dt);
   let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[a[0]] - 4);
   R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = air ? R3.alt : Math.max(0, rHt(s.x, s.z));
   const fights = rFights(), labs = [];
@@ -8437,7 +8482,7 @@ function rDraw(t) {
     else if (moving) { const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1), p = rAlong(b.at, b.to, k), q = rAlong(b.at, b.to, Math.min(1, k + 0.02)); if (p) { x = p[0]; z = p[1]; face = Math.atan2(q[0] - x, q[1] - z); } }
     const u = g.userData; if (u.x == null || Math.hypot(x - u.x, z - u.z) > 80) { u.x = x; u.z = z; } else { u.x += (x - u.x) * 0.12; u.z += (z - u.z) * 0.12; } x = u.x; z = u.z;   // ease on and off the road
     const gy = Math.max(0, rHt(x, z)); u.lift = (u.lift || 0) + ((moving && fly ? 9 : 0) - (u.lift || 0)) * 0.05;
-    g.position.set(x, gy + u.lift + (moving && !fly ? Math.abs(Math.sin(t * 6)) * (RRIDE[b.id] === 'walk' ? 0.3 : 0.12) : 0), z); g.rotation.y = face;
+    g.position.set(x, gy + u.lift, z); if (moving) u.face = face; else face = u.face || (b.f === 'U' ? 1.57 : -1.57); g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 6); mapGroup(g, x, z, g.rotation.y, t, dt);
     if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down && !fly; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
     if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' \u00b7 ' + rRideName(b) + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
