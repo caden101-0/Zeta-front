@@ -1855,7 +1855,7 @@ function misSetup() {
   if (mis.type === 'clash') {   // the simple mode: a few squads each side, no base, no buildings
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
-    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } });
+    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } });
     { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0]; for (const o of applyArmor(s0, armorPick())) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
@@ -3939,6 +3939,78 @@ function swapWeapon() {
   const s = cmdrSoldier(); if (!s || !s.wBase) return; const l = loadPick(), ring = adm.on ? Object.keys(WPN) : [l.p, l.s, l.h].filter(k => k && k !== 'none');   // admin: every gun, for testing
   equip(s, ring[(ring.indexOf(s.wpn) + 1) % ring.length]); s.cd = Math.max(s.cd || 0, s.wpn === l.s ? 0.25 : 0.5); s.drawT = 1; say(WPN[s.wpn].n); snd('clack');
 }
+// ---------------------------------------------------------------- pause menu: your squads and their gear, inventory, quests and player in one place
+const SQW = ['smg', 'shotgun', 'dmr', 'rail', 'mg'];   // what a squad can carry instead of its default weapons
+const squadGear = () => camp.gear || (camp.gear = {});
+function gunTemplate(k) { const c = gunTemplate.c || (gunTemplate.c = {}); if (!c[k]) { const m = gunModel(k); mergeStatic(m); shade(m, true); c[k] = m; } return c[k].clone(); }
+function applyGear(reg) {   // swap the guns (model and numbers) of every soldier in a squad; no choice means the default kit
+  const k = squadGear()[reg.sqId], w = SQW.includes(k) ? WPN[k] : null;
+  for (const s of reg.soldiers) {
+    if (!s.rig || !s.rig.wp) continue; const B = s.gBase || (s.gBase = s.def);
+    if (s.gGun) { s.rig.wp.remove(s.gGun); s.gGun = null; for (const o of s.gHid) o.visible = true; s.gHid = null; }
+    if (!w) { s.def = B; s.mag = B.mag; continue; }
+    const d = Object.assign({}, B), R = DEFS[B.key === 'spartan' || B.base === 'spartan' ? 'spartan' : 'marine'], up = B.dmg / ((DEFS[B.base || B.key] || R).dmg || B.dmg);   // every gun is measured from the rifle, keeping this squad's upgrades
+    d.dmg = +(R.dmg * up * w.dmg * (w.pellets ? w.pellets * 0.5 : 1)).toFixed(2); d.range = Math.round(R.range * w.range); d.cd = w.cd; d.burst = 0; d.mag = w.mag; d.reload = w.reload; d.spread = R.spread * w.spread; d.proj = w.proj || R.proj; d.splash = w.splash || 0; if (w.col) d.pcol = w.col; d.snd = w.snd || '';
+    s.def = d; s.mag = d.mag; s.reloadT = 0;
+    s.gHid = s.rig.wp.children.filter(o => o !== s.rig.muzzle && o.visible); for (const o of s.gHid) o.visible = false;
+    s.gGun = gunTemplate(k); s.rig.wp.add(s.gGun);
+  }
+  reg.def = w ? Object.assign({}, reg.def0, { range: Math.round(DEFS[reg.def0.base === 'spartan' ? 'spartan' : 'marine'].range * w.range) }) : reg.def0;
+}
+let pm = null;
+function pmOpen(from) {
+  let el = $('pmenu');
+  if (!el) {
+    if (!document.head) return;
+    el = document.createElement('div'); el.id = 'pmenu'; el.style.cssText = 'position:fixed;inset:0;z-index:9050;background:#070c16ee;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 14px';
+    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
+    document.head.appendChild(st); document.body.appendChild(el);
+  }
+  pm = { from, tab: (pm && pm.tab) || 'squads', pick: pm && pm.pick }; el.style.display = 'block'; pmDraw();
+}
+function pmClose(resume) {
+  const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return;
+  if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
+  if (pm.from !== 'gal') refreshButtons();
+}
+function pmDraw() {
+  const el = $('pmenu'), tab = pm.tab, box = h => '<div class="box">' + h + '</div>';
+  const roster = camp.roster || [], types = [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
+  let body = '';
+  if (tab === 'squads') {
+    if (pm.pick !== 'me' && !types.includes(pm.pick)) pm.pick = types[0] || 'me';
+    const list = types.map(id => { const n = roster.filter(x => x === id).length; return '<button data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '>' + SQ[id].n + (n > 1 ? ' \u00d7' + n : '') + '<small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('') +
+      '<button data-sq="me"' + (pm.pick === 'me' ? ' class="on"' : '') + '>You<small>Spartan</small></button>';
+    let right;
+    if (pm.pick === 'me') right = '<b>Your gear</b><div class="col" style="margin-top:8px"><button data-go="load">Weapons</button><button data-go="armor">Armor</button></div><small style="margin-top:8px">Weapon changes apply from your next battle.</small>';
+    else if (!gearable(pm.pick)) right = '<b>' + SQ[pm.pick].n + '</b><small style="margin-top:8px">Vehicles use their built-in weapons.</small>';
+    else {
+      const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue for this troop type', true]].concat(SQW.map(k => { const w = WPN[k], open = adm.on || (rankIx() >= w.rank && wpnHas(k)); return [k, w.n, open ? w.d : rankIx() < w.rank ? 'Unlocks at ' + CRANK[w.rank][0] : 'Buy it at a port shop', open]; }));
+      right = '<b>' + SQ[pm.pick].n + ' weapon</b><div class="col" style="margin-top:8px">' + opts.map(o => '<button data-w="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + (o[3] ? '' : ' style="opacity:.45"') + '>' + o[1] + '<small>' + o[2] + '</small></button>').join('') + '</div>';
+    }
+    body = '<div class="two"><div class="col">' + list + '</div>' + box(right) + '</div>';
+  } else if (tab === 'inv') {
+    const guns = Object.keys(WPN).filter(k => wpnHas(k) && rankIx() >= WPN[k].rank).map(k => WPN[k].n), cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
+    body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
+  } else if (tab === 'quests') {
+    const s = camp.sos, n = s && WNB[s.id];
+    body = box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
+  } else {
+    const i = rankIx(), next = CRANK[i + 1];
+    body = box('<b>' + CRANK[i][0] + '</b><small>Captain level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>');
+  }
+  el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
+    '<div class="tabs">' + [['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
+  el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pm.tab = b.dataset.tab; pmDraw(); });
+  el.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => { pm.pick = b.dataset.sq; pmDraw(); });
+  el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const k = b.dataset.w; if (k && !(adm.on || (rankIx() >= WPN[k].rank && wpnHas(k)))) return;
+    if (k) squadGear()[pm.pick] = k; else delete squadGear()[pm.pick]; if (!adm.on) campSave();
+    if (started && !over) for (const r of regs) if (r.sqId === pm.pick && !r.gone) applyGear(r);
+    pmDraw();
+  });
+  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const a = b.dataset.go; if (a === 'resume') pmClose(true); else if (a === 'look') pmClose(false); else if (a === 'load') loadShow(); else if (a === 'armor') armShow(); else skShow(); });
+}
 function loadShow() {
   let el = $('loadout'); if (!el) { el = document.createElement('div'); el.id = 'loadout'; el.style.cssText = 'position:fixed;inset:0;z-index:9100;background:#0a0f18f5;color:#e6f4ff;overflow:auto;font:14px system-ui,sans-serif;padding:14px'; document.body.appendChild(el); }
   const l = loadPick(), rk = rankIx();
@@ -5524,7 +5596,7 @@ function refreshButtons() {
 $('bAll').onclick = () => select(regs.filter(r => r.side === 'U'));
 $('bForm').onclick = toggleForm;
 $('bAb').onclick = abilityBtn; $('bFollow').onclick = followBtn; $('bBoard').onclick = boardBtn; $('bUnload').onclick = unloadBtn; $('bDig').onclick = digBtn;
-$('bPause').onclick = () => { if (started && !over) { paused = !paused; refreshButtons(); } };
+$('bPause').onclick = () => { if (started && !over) { paused = !paused; refreshButtons(); if (paused) pmOpen('battle'); else { const el = $('pmenu'); if (el) el.style.display = 'none'; } } };
 document.querySelectorAll('#spd .sp').forEach(b => { b.onclick = () => { speed = +b.dataset.s; refreshButtons(); }; });
 $('bRange').onclick = () => { showRange = !showRange; refreshButtons(); };
 $('bPatrol').onclick = patrolBtn;
@@ -6132,7 +6204,7 @@ function skDraw() {
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { skTab = b.dataset.tab; skDraw(); });
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const s = tr.sk.find(x => x.id === b.dataset.up); if (skFree() > 0 && skv(s.id) < s.max && skSpent(tr.id) >= s.req) { camp.sk = camp.sk || {}; camp.sk[s.id] = skv(s.id) + 1; campSave(); skDraw(); } });
   $('skReset').onclick = () => { camp.sk = {}; campSave(); skDraw(); };
-  $('skClose').onclick = () => { el.style.display = 'none'; gal.pause = false; galHud(); };
+  $('skClose').onclick = () => { el.style.display = 'none'; const pe = $('pmenu'); if (pe && pe.style.display === 'block') { pmDraw(); return; } gal.pause = false; galHud(); };
 }
 function skInit(cm) {   // called when your Spartan is made at the start of a battle
   const rc = skv('recov'), st = skv('stam');
@@ -6834,7 +6906,7 @@ function galShow() {
     el = document.createElement('div'); el.id = 'gal'; el.style.cssText = 'position:fixed;inset:0;z-index:8900;background:#04070e;touch-action:none;font:14px system-ui,sans-serif;color:#e6f4ff;user-select:none;-webkit-user-select:none';
     el.innerHTML = '<canvas id="galc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="galtop" style="position:absolute;left:0;right:0;top:0;padding:8px 10px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="galinfo" style="flex:1"></b><button class="gb" id="gpz">Pause</button><button class="gb gs" data-s="1">1x</button><button class="gb gs" data-s="2">2x</button><button class="gb gs" data-s="4">4x</button><button class="gb" id="gnw">News</button><button class="gb" id="grk">Rank</button><button class="gb" id="gar">Armor</button><button class="gb" id="gld">Loadout</button><button class="gb" id="g3d">View: 3D</button><button class="gb" id="gsk">Skills</button><button class="gb" id="gctr">Center</button><button class="gb" id="gback">Menu</button></div><div id="galcnt" style="font-size:12px;margin-top:5px;display:flex;gap:14px;flex-wrap:wrap"></div></div><div id="galcard" style="display:none;position:absolute;left:10px;bottom:12px;max-width:min(380px,calc(100% - 20px));background:#0a1220f2;border:1px solid #4a5a7a;border-radius:10px;padding:10px 12px;line-height:1.45"></div><div id="galtip" style="position:absolute;left:0;right:0;bottom:14px;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s"><span style="background:#0a1220e6;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;display:inline-block;max-width:80%"></span></div>';
     document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#gal .gb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:7px 11px;min-height:36px}#gal .gb.on{border-color:#6bff9a;background:#1d4a44}'; document.head.appendChild(st);
-    gal.cv = $('galc'); $('gpz').onclick = () => { gal.pause = !gal.pause; galHud(); };
+    gal.cv = $('galc'); $('gpz').onclick = () => { gal.pause = !gal.pause; galHud(); if (gal.pause) pmOpen('gal'); };
     el.querySelectorAll('.gs').forEach(b => b.onclick = () => { gal.spd = +b.dataset.s; gal.pause = false; galHud(); });
     $('gback').onclick = () => { galHide(); menuShow(); }; $('gctr').onclick = () => { gal.follow = true; }; $('gsk').onclick = skShow; $('grk').onclick = rankShow; $('gar').onclick = armShow; $('gld').onclick = loadShow; $('g3d').onclick = m3Toggle; $('g3d').textContent = M3.want ? 'View: 3D' : 'View: flat'; $('gnw').onclick = warLog;
     const cv = gal.cv;
@@ -6857,6 +6929,7 @@ function galShow() {
 function galZoom(nz, sx, sy) { const mn = Math.min(gal.W / GW, gal.H / GH), z0 = gal.z; nz = Math.max(mn, Math.min(2.2, nz)); const wx = (sx - gal.W / 2) / z0 + gal.cx, wy = (sy - gal.H / 2) / z0 + gal.cy; gal.z = nz; gal.cx = wx - (sx - gal.W / 2) / nz; gal.cy = wy - (sy - gal.H / 2) / nz; }
 function galHide() { gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
 function galHud() {
+  if (!$('gal')) return;
   $('galinfo').innerHTML = rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + campDay() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
   { const f = skFree(), b = $('gsk'); b.textContent = 'Skills' + (f > 0 ? ' (' + f + ')' : ''); b.classList.toggle('on', f > 0); }
   const o = gCounts(), cn = $('galcnt'), html = ['U', 'C', 'R', 'N'].map(f => '<span style="color:' + GCOL[f] + '"><b>' + GNAME[f] + '</b> ' + o[f][0] + ' planets &middot; ' + o[f][1] + ' stations</span>').join('') + jobLine() + sosLine();
