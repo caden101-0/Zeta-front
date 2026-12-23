@@ -579,6 +579,58 @@ function hurtFlash(shielded) {   // edge glow when your Spartan is hit: blue whi
   if (!el) { el = document.createElement('div'); el.id = 'dmgFx'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0'; document.body.appendChild(el); }
   el.style.boxShadow = 'inset 0 0 120px 30px ' + (shielded ? 'rgba(80,170,255,.75)' : 'rgba(255,50,40,.8)'); VW.dmg = 1; el.style.opacity = 1;
 }
+// ---------------------------------------------------------------- war atmosphere: smoke over the battlefield, fires, wrecks, ships passing overhead, far-off flashes. Scenery only.
+let ATMO = null;
+function atmoBuild() {
+  const G = new THREE.Group(); scene.add(G);
+  const A = ATMO = { G, map: curMap, t: 0, smoke: [], fire: [], ships: [], flash: [], nextShip: 3, nextFlash: 1 };
+  if (!THREE.Sprite || !THREE.SpriteMaterial || !glowTex) return;
+  const puff = canvasTex(128, 128, (g, r) => { for (let i = 0; i < 26; i++) { const a = r() * 6.3, d = r() * 30, q = 14 + r() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,0.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); } });
+  if (!puff) return;
+  let n = [...String(curMap)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7) + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const sprite = (map, col, op, add) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add })); m.renderOrder = 4; G.add(m); return m; };
+  const column = (x, z, big) => { const y = H(x, z), c = { x, y, z, big, puffs: [] }; for (let i = 0; i < (big ? 12 : 7); i++) c.puffs.push({ m: sprite(puff, 0x2e2a2c, 0), o: i / (big ? 12 : 7), a: r() * 6.3 }); A.smoke.push(c); };
+  const flame = canvasTex(64, 128, (g) => { for (const [w, h, col] of [[30, 120, 'rgba(235,70,10,0.9)'], [21, 88, 'rgba(255,150,20,0.95)'], [12, 54, 'rgba(255,232,130,1)']]) { g.fillStyle = col; g.beginPath(); g.moveTo(32, 126 - h); g.bezierCurveTo(32 + w * 0.3, 126 - h * 0.6, 32 + w, 126 - h * 0.34, 32 + w * 0.8, 112); g.quadraticCurveTo(32, 134, 32 - w * 0.8, 112); g.bezierCurveTo(32 - w, 126 - h * 0.34, 32 - w * 0.3, 126 - h * 0.6, 32, 126 - h); g.fill(); } });
+  const fire = (x, z, size) => { const y = H(x, z);
+    for (let i = 0; i < 6; i++) { const d = i ? size * (0.2 + r() * 0.35) : 0, a = i * 1.26 + r(), h = size * (i ? 0.55 + r() * 0.45 : 1.25), m = sprite(flame || glowTex, 0xffffff, 0.95); m.center && m.center.set(0.5, 0.08); A.fire.push({ m, x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d, s: h, w: 0.55, p: r() * 6.3 }); }
+    A.fire.push({ m: sprite(glowTex, 0xff7a20, 0.35, true), x, y: y + size * 0.5, z, s: size * 2.6, w: 1, p: r() * 6.3, glow: true });
+    for (let i = 0; i < 8; i++) { const q = size * (0.14 + r() * 0.2), a = r() * 6.3, d = r() * size * 0.75, m = part(G, q * 2.2, q * 0.45, q, mat(r() < 0.6 ? 0x1b1918 : 0x3a302a), x + Math.cos(a) * d, y + q * 0.2, z + Math.sin(a) * d); m.rotation.y = a; m.rotation.z = (r() - 0.5) * 0.5; } };
+  const wreck = (x, z) => { const y = H(x, z), W = new THREE.Group(); W.position.set(x, y, z); W.rotation.y = r() * 6.3; G.add(W);
+    const bit = (w, h, d, c, px, py, pz, rz) => { const m = part(W, w, h, d, mat(c), px, py, pz); if (rz) m.rotation.z = rz; return m; };
+    bit(6.5, 1.5, 3, 0x26272a, 0, 1, 0, 0.12); bit(2.6, 1.1, 2.6, 0x33352f, -1, 2.2, 0, 0.22); bit(3.4, 0.25, 1.4, 0x1c1d1f, 3.4, 2, 1.2, 0.7); bit(2.4, 0.3, 0.3, 0x141416, -2.6, 2.6, 0.2, -0.3); for (const px of [-2.2, 2.2]) for (const pz of [-1.7, 1.7]) bit(1.2, 1.2, 0.5, 0x121213, px, 0.6, pz, r() * 0.6); };
+  // big fires and wrecks sit just past the edge of the field so they never block a path
+  const a0 = r() * 6.3;
+  for (let i = 0; i < 6; i++) { const a = a0 + i * 1.047 + (r() - 0.5) * 0.5, c = Math.cos(a), sn = Math.sin(a), q = (HALF + 8 + r() * 22) / Math.max(Math.abs(c), Math.abs(sn)), x = c * q, z = sn * q;
+    column(x, z, true); if (i % 2 === 0) { wreck(x, z); fire(x, z, 4.5); } }
+  // small fires among the fighting
+  for (let i = 0, k = 0; i < 60 && k < (MAP.theme === 'city' ? 5 : 2); i++) { const x = (r() - 0.5) * HALF * 1.5, z = (r() - 0.5) * HALF * 1.5; if (SPAWNS.some(p => Math.hypot(x - p[0], z - p[1]) < 20) || OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + 1)) continue; k++; column(x, z, false); fire(x, z, 1.4); }
+}
+function atmoShip(covenant) {
+  const g = new THREE.Group(), bit = (geo, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); g.add(m); return m; };
+  const box = (w, h, d, c, x, y, z) => bit(new THREE.BoxGeometry(w, h, d), c, x, y, z), ball = (rad, c, x, y, z, sx, sy, sz) => bit(new THREE.SphereGeometry(rad, 10, 7), c, x, y, z, sx, sy, sz);
+  if (covenant) { ball(2.4, 0x6a4a8a, 0, 0, 0, 1.9, 0.55, 1); ball(1.3, 0x7d58a0, 3.6, -0.5, 0, 1.6, 0.6, 0.8); for (const s of [-1, 1]) { ball(1.5, 0x55386f, -1.4, -0.2, s * 2.9, 2, 0.45, 0.6); ball(0.45, 0x8affff, -4, -0.1, s * 2.9); } ball(0.7, 0xc28cff, -4.4, 0, 0); }
+  else { box(5.4, 1.5, 1.9, 0x5c6650, 0, 0, 0); box(2.2, 1.1, 1.4, 0x4a5342, 3.6, -0.15, 0); box(1.3, 0.5, 1, 0x8fd0ff, 4.5, 0.2, 0); box(3.4, 0.5, 0.6, 0x4a5342, -4.2, 0.5, 0); box(0.3, 1.8, 2.4, 0x5c6650, -5.6, 1.1, 0);
+    for (const s of [-1, 1]) for (const x of [-1.8, 1.4]) { box(1.6, 0.8, 1, 0x434b3b, x, 0.2, s * 2.2); box(0.7, 0.2, 1.4, 0x5c6650, x, 0.6, s * 1.3); box(0.3, 0.5, 0.6, 0xffb060, x - 0.95, 0.2, s * 2.2); } }
+  return g;
+}
+function atmoTick(dt) {
+  if (!curMap || !THREE.Sprite) return;
+  if (!ATMO || ATMO.map !== curMap) { if (ATMO) scene.remove(ATMO.G); atmoBuild(); }
+  const A = ATMO, top = VW.v !== 'fp'; A.t += dt;
+  for (const c of A.smoke) for (const p of c.puffs) { const u = (p.o + A.t * (c.big ? 0.035 : 0.07)) % 1, H0 = c.big ? 62 : 16, s = (c.big ? 5 + u * 24 : 1.4 + u * 6);
+    p.m.position.set(c.x + u * u * H0 * 0.55 + Math.sin(p.a + A.t * 0.3) * u * 2, c.y + 1 + u * H0, c.z + u * u * H0 * 0.18 + Math.cos(p.a) * u * 3); p.m.scale.set(s, s, 1);
+    p.m.material.opacity = Math.min(1, u * 9) * (1 - u) * (c.big ? 0.85 : 0.6) * (top ? 0.45 : 1); }
+  for (const f of A.fire) { const k = 0.72 + 0.28 * Math.sin(A.t * 11 + f.p) * Math.sin(A.t * 6.3 + f.p * 2.7); f.m.position.set(f.x + Math.sin(A.t * 5 + f.p) * 0.07, f.y, f.z);
+    if (f.glow) { f.m.scale.set(f.s * (0.85 + k * 0.2), f.s * 0.8, 1); f.m.material.opacity = 0.18 + 0.2 * k; } else f.m.scale.set(f.s * f.w * (1.25 - k * 0.35), f.s * (0.55 + k * 0.7), 1); }
+  if ((A.nextShip -= dt) <= 0) { A.nextShip = 9 + Math.random() * 11; const cov = Math.random() < 0.5, a = Math.random() * 6.3, off = (Math.random() - 0.5) * HALF, y = 34 + Math.random() * 30, reach = HALF * 1.9, n = 1 + (Math.random() * 3 | 0);
+    for (let i = 0; i < n; i++) { const m = atmoShip(cov); m.scale.setScalar(1.7); const sd = off + (i - (n - 1) / 2) * 16, lag = reach + i % 2 * 12; m.position.set(-Math.cos(a) * lag - Math.sin(a) * sd, y + i * 2, -Math.sin(a) * lag + Math.cos(a) * sd); m.rotation.y = -a; A.G.add(m); A.ships.push({ m, vx: Math.cos(a) * 34, vz: Math.sin(a) * 34, y: y + i * 2, left: reach * 2 / 34, p: Math.random() * 6 }); } }
+  for (let i = A.ships.length - 1; i >= 0; i--) { const p = A.ships[i]; p.left -= dt; p.m.position.x += p.vx * dt; p.m.position.z += p.vz * dt; p.m.position.y = p.y + Math.sin(A.t * 1.7 + p.p) * 0.8; p.m.rotation.x = Math.sin(A.t * 0.9 + p.p) * 0.08; p.m.visible = !top;
+    if (p.left <= 0) { A.G.remove(p.m); p.m.traverse && p.m.traverse(o => o.geometry && o.geometry.dispose && o.geometry.dispose()); A.ships.splice(i, 1); } }
+  if ((A.nextFlash -= dt) <= 0 && glowTex) { A.nextFlash = 0.6 + Math.random() * 3.5; const a = Math.random() * 6.3, q = HALF * 1.25 + Math.random() * 60, size = 14 + Math.random() * 26;
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: Math.random() < 0.35 ? 0x9ad8ff : 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    m.position.set(Math.cos(a) * q, 4 + Math.random() * 14, Math.sin(a) * q); m.scale.set(size, size * 0.6, 1); A.G.add(m); A.flash.push({ m, t: 0, life: 0.25 + Math.random() * 0.5 }); }
+  for (let i = A.flash.length - 1; i >= 0; i--) { const f = A.flash[i]; f.t += dt; f.m.material.opacity = Math.max(0, 1 - f.t / f.life); if (f.t >= f.life) { A.G.remove(f.m); f.m.material.dispose && f.m.material.dispose(); A.flash.splice(i, 1); } }
+}
 function viewStep(dt) {
   VW.cdt = dt; VW.shake = Math.max(0, (VW.shake || 0) - dt * 2.6);
   if (VW.dmg > 0) { VW.dmg = Math.max(0, VW.dmg - dt * 3); const el = $('dmgFx'); if (el) el.style.opacity = VW.man ? VW.dmg : 0; }
@@ -8691,7 +8743,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt);
+  viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
   renderer.render(scene, camera); fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;
