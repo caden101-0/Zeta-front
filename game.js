@@ -6082,7 +6082,7 @@ function campShow(stn) {
   shipWire(el, pr, () => campShow(stn));
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const [k, , c, mx] = FUP.find(u => u[0] === b.dataset.up), cost = pr(Math.round(c * (1 + camp.f[k] * 0.5))); if (fupOpen(k) && camp.f[k] < mx && camp.cr >= cost) { camp.cr -= cost; camp.f[k]++; campSave(); campShow(stn); } });
   let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); campSave(); campShow(); };
-  $('cExit').onclick = () => { el.style.display = 'none'; galShow(); };
+  $('cExit').onclick = () => { el.style.display = 'none'; if (stn && stn.back) stn.back(); else galShow(); };
   if (!stn && $('cLaunch')) $('cLaunch').onclick = () => { el.style.display = 'none'; soloRun = !!camp.solo && md !== 'space'; if (md === 'invasion') { campP = camp.sel; fleetRes = 'inv'; startMission2(); } else campLaunch(); };
 }
 function campLaunch() {
@@ -7182,6 +7182,111 @@ function m3Toggle() {
   M3.want = !M3.want; try { localStorage.setItem('zeta.map3d', M3.want ? '1' : '0'); } catch (e) { }
   const b = $('g3d'); if (b) b.textContent = M3.want && !M3.fail ? 'View: 3D' : 'View: flat'; galDraw();
 }
+// ================================================================ city hub: walk round a UNSC city in third person; every stop opens its menu
+const HUB = { on: false, id: null, S: null, cam: null, keys: null };
+const HUBAT = { officer: [0, -24, 'Officer', 0xb892ff], barracks: [-15, -10, 'Barracks', 0x3ee0c0], motor: [15, -10, 'Motor pool', 0x3ee0c0], armory: [-15, 9, 'Armory', 0x3ee0c0], locals: [15, 9, 'Locals', 0x3ee0c0], gate: [0, 27, 'Leave city', 0xffd25a] };
+const hubOfficer = () => rHere(HUB.id, 'U')[0] || null;
+function hubBuild() {
+  const S = new THREE.Scene(); S.background = new THREE.Color(0x87a6c4); S.fog = new THREE.Fog(0x87a6c4, 60, 150);
+  const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4438, 0.75), sun = new THREE.DirectionalLight(0xffdcae, 0.85); sun.position.set(-30, 40, 18); S.add(hemi, sun);
+  const box = (w, h, d, c, x, y, z) => part(S, w, h, d, mat(c), x, y, z), lit = (w, h, d, c, x, y, z) => part(S, w, h, d, glow(c), x, y, z);
+  box(90, 1, 90, 0x6e6a62, 0, -0.5, 0); box(9, 0.06, 64, 0x44474c, 0, 0.03, 0); box(46, 0.06, 7, 0x44474c, 0, 0.04, -0.5); box(17, 0.08, 17, 0x8a857a, 0, 0.05, -0.5);
+  for (let z = -28; z < 30; z += 6) lit(0.25, 0.02, 2.4, 0xd8cfa0, 0, 0.11, z);
+  box(2.6, 1, 2.6, 0x9a958a, 0, 0.5, -0.5); box(0.7, 4, 0.7, 0xb4ae9e, 0, 3, -0.5); lit(1, 0.5, 1, 0x7fd0ff, 0, 5.3, -0.5);   // plaza beacon
+  const walls = [];
+  const house = (x, z, w, h, d, c) => { box(w, h, d, c, x, h / 2, z); box(w + 0.6, 0.4, d + 0.6, 0x55504a, x, h + 0.2, z); for (let y = 2.2; y < h - 1; y += 2.4) for (let k = -w / 2 + 1.4; k < w / 2 - 0.8; k += 2.2) for (const sg of [-1, 1]) lit(0.9, 1.1, 0.05, (k * 7 + y * 3 + x) % 5 > 2 ? 0xffd38a : 0x2c3a48, x + k, y, z + sg * (d / 2 + 0.03)); walls.push([x - w / 2 - 0.5, x + w / 2 + 0.5, z - d / 2 - 0.5, z + d / 2 + 0.5]); };
+  house(-25, -13, 10, 8, 10, 0xb6a58c); house(25, -13, 10, 7, 10, 0x9ea6ac); house(-25, 10, 10, 6, 9, 0xa89a86); house(25, 10, 10, 9, 9, 0xb0a494); house(0, -35, 18, 10, 9, 0xaab0b4);
+  for (const [x, z, h] of [[-36, -34, 16], [-20, -37, 12], [20, -37, 14], [36, -34, 18], [-38, -2, 12], [38, -2, 14], [-36, 28, 10], [36, 28, 12], [-18, 36, 7], [18, 36, 8]]) house(x, z, 10, h, 9, 0x8d8a86);
+  const stall = (k) => { const [x, z, , c] = HUBAT[k]; if (k === 'gate') return; const bx = x + (x < 0 ? -3.2 : x > 0 ? 3.2 : 0), bz = z + (x === 0 ? -3.2 : 0), w = x === 0 ? 6 : 1.4, d = x === 0 ? 1.4 : 6;
+    box(w, 1.1, d, 0x3c4148, bx, 0.55, bz); lit(w + 0.05, 0.14, d + 0.05, c, bx, 1.16, bz); box(0.25, 3.6, 0.25, 0x2a2e33, bx, 1.8, bz); lit(x === 0 ? 3 : 0.12, 1, x === 0 ? 0.12 : 3, c, bx, 3.8, bz);
+    walls.push([bx - w / 2 - 0.3, bx + w / 2 + 0.3, bz - d / 2 - 0.3, bz + d / 2 + 0.3]); };
+  Object.keys(HUBAT).forEach(stall);
+  for (const sg of [-1, 1]) { box(2, 5, 2, 0x6a665e, sg * 6, 2.5, 30); lit(2.1, 0.3, 2.1, 0xffd25a, sg * 6, 5.1, 30); walls.push([sg * 6 - 1.4, sg * 6 + 1.4, 28.6, 31.4]); box(12, 1.6, 0.8, 0x6a665e, sg * 13, 0.8, 30); walls.push([sg * 13 - 6.3, sg * 13 + 6.3, 29.3, 30.7]); }
+  for (const [x, z] of [[-6, 14], [7, 16], [-7, -16], [8, -18]]) { box(1.3, 1.1, 1.3, 0x6b5a38, x, 0.55, z); box(0.9, 0.8, 0.9, 0x7a6a44, x + 0.3, 1.5, z - 0.2); walls.push([x - 1, x + 1, z - 1, z + 1]); }
+  const park = (mk, x, z, ry, sc) => { try { const v = mk(); v.g.position.set(x, 0, z); v.g.rotation.y = ry; v.g.scale.setScalar(sc); S.add(v.g); walls.push([x - 2.4, x + 2.4, z - 2.4, z + 2.4]); } catch (e) { } };
+  park(BUILD.hog, 17.5, -17, -0.6, 1); park(BUILD.hog, -7, 25, 0.5, 1); park(BUILD.scorpion, 9.5, -22, 0.3, 0.8);
+  const person = (x, z, ry, key, armed) => { const m = BUILD[key](); m.g.position.set(x, 0, z); m.g.rotation.y = ry; if (m.rig.wp) m.rig.wp.visible = !!armed; S.add(m.g); return m; };
+  const folk = [person(-16.8, -9, Math.PI / 2, 'marine'), person(16.8, -9, -Math.PI / 2, 'marine'), person(-16.8, 10, Math.PI / 2, 'odst'), person(16.6, 10.5, -Math.PI / 2, 'marine'), person(13, 6.4, 0.4, 'marine'), person(4.6, 27, Math.PI, 'marine', true), person(-4.6, 27, Math.PI, 'marine', true)];
+  if (hubOfficer()) folk.push(person(0, -25.2, 0, 'odst'));
+  const me = person(0, 19, Math.PI, STAGE[stageIx()].model);
+  Object.assign(HUB, { S, walls, folk, me, x: 0, z: 19, face: Math.PI, yaw: 0, ph: 0, sp: 0, stick: null, look: null, goal: null, near: null, t: 0 });
+  HUB.cam = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 300); HUB.w = 0;
+}
+function hubEnter(id) {
+  if (!R3.R) { campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); return; }
+  HUB.id = id; hubBuild(); HUB.on = true; HUB.padA = true; HUB.padB = true; R3.tg = null; R3.vx = R3.vz = 0; R3.ptr.clear();
+  let el = $('hubui'); if (!el) {
+    el = document.createElement('div'); el.id = 'hubui'; el.style.cssText = 'position:absolute;inset:0;z-index:6;touch-action:none';
+    el.innerHTML = '<div id="htouch" style="position:absolute;inset:0"></div><div id="hsigns"></div><div id="hhead" style="position:absolute;left:8px;top:8px;background:#0a1220cc;border-radius:8px;padding:8px 12px;pointer-events:none"></div><button class="rb" id="hgo" style="position:absolute;left:50%;transform:translateX(-50%);bottom:28px;display:none;min-width:200px;border-color:#6bff9a"></button><div id="hpan" style="display:none;position:absolute;left:10px;right:10px;margin:0 auto;max-width:460px;top:64px;max-height:72%;overflow:auto;background:#0a1220f5;border:1px solid #4a5a7a;border-radius:12px;padding:12px"></div>';
+    $('reach').appendChild(el); const st = document.createElement('style'); st.textContent = '#reach.inhub>*:not(#reachc):not(#hubui){display:none!important}#hubui .sign{position:absolute;transform:translate(-50%,-100%);font:13px system-ui,sans-serif;color:#fff;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;white-space:nowrap}'; document.head.appendChild(st);
+    const tc = $('htouch');
+    tc.addEventListener('pointerdown', e => { tc.setPointerCapture && tc.setPointerCapture(e.pointerId); const p = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < window.innerWidth / 2 && !HUB.stick) HUB.stick = p; else HUB.look = p; });
+    tc.addEventListener('pointermove', e => { if (HUB.stick && HUB.stick.id === e.pointerId) { HUB.stick.x = e.clientX; HUB.stick.y = e.clientY; } else if (HUB.look && HUB.look.id === e.pointerId) { HUB.yaw -= (e.clientX - HUB.look.x) * 0.006; HUB.look.x = e.clientX; } });
+    const up = e => { if (HUB.stick && HUB.stick.id === e.pointerId) HUB.stick = null; if (HUB.look && HUB.look.id === e.pointerId) HUB.look = null; };
+    tc.addEventListener('pointerup', up); tc.addEventListener('pointercancel', up);
+  }
+  el.style.display = 'block'; $('hpan').style.display = 'none'; $('reach').classList.add('inhub');
+  const box = $('hsigns'); box.innerHTML = ''; HUB.signs = {};
+  for (const k in HUBAT) { const b = document.createElement('button'); b.className = 'sign'; b.textContent = k === 'officer' ? (hubOfficer() ? hubOfficer().n : 'Command post') : HUBAT[k][2]; b.onclick = () => { HUB.goal = k; }; box.appendChild(b); HUB.signs[k] = b; }
+  $('hgo').onclick = () => hubUse(HUB.near);
+}
+function hubLeave() { HUB.on = false; HUB.S = null; const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }
+function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: 'A UNSC city on Reach.', back: () => { } }); }
+function hubPanel(title, body) {
+  const el = $('hpan'); el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">' + title + '</b><button class="rb" id="hx">Close</button></div>' + body; el.style.display = 'block'; $('hx').onclick = () => { el.style.display = 'none'; };
+}
+const hubRow = (name, sub, act) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#111a2b;border:1px solid #2b3a5a;border-radius:8px;padding:8px 10px;margin-bottom:6px"><span><b>' + name + '</b><br><span style="font-size:12px;opacity:.75">' + sub + '</span></span>' + act + '</div>';
+function hubUse(k) {
+  if (!k) return; HUB.goal = null; const n = RAB[HUB.id].n;
+  if (k === 'gate') { hubLeave(); return; }
+  if (k === 'barracks') { hubShop('troops'); return; }
+  if (k === 'armory') { hubShop('armory'); return; }
+  if (k === 'motor') {
+    const st = recStock(n), price = id => Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * 0.85);
+    hubPanel('Motor pool', '<div style="font-size:13px;opacity:.8;margin-bottom:6px">' + camp.cr + ' credits &middot; squads ' + camp.roster.length + '/' + campSlots() + '</div>' + ['hog', 'scorpion', 'falcon'].map(id => hubRow(SQ[id].n, !sqOpen(id) ? 'Unlocks at ' + CRANK[SQ_RANK[id]][0] : !st.left[id] ? 'None here right now' : st.left[id] + ' in stock', !sqOpen(id) ? '<span>&#128274;</span>' : '<button class="rb" data-veh="' + id + '"' + (!st.left[id] || camp.cr < price(id) || camp.roster.length >= campSlots() ? ' disabled' : '') + '>Buy ' + price(id) + '</button>')).join('') + '<button class="rb" id="hships">Pelicans and pilots</button>');
+    $('hpan').querySelectorAll('[data-veh]').forEach(b => b.onclick = () => { const id = b.dataset.veh, c = price(id); if (!(st.left[id] > 0) || camp.cr < c || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= c; (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); hubUse('motor'); });
+    $('hships').onclick = () => hubShop('ship'); return;
+  }
+  if (k === 'officer') {
+    const o = hubOfficer(); if (!o) { hubPanel('Command post', '<div>No named officer is in ' + n + ' right now.</div>'); return; }
+    const q = camp.quests = camp.quests || [], foes = reachState().areas.filter(a => rForce(a.id, 'C') >= 1).sort((a, b) => rForce(a.id, 'C') - rForce(b.id, 'C')).slice(0, 2);
+    hubPanel(o.n, '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; return hubRow('Clear ' + RAB[a.id].n, Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
+    $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('officer'); }); return;
+  }
+  const t = rTotals(), hot = rFights().map(id => RAB[id].n);
+  hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say the Covenant have ' + t.C + ' troops on Reach now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
+}
+function hubTick(dt) {
+  const W = window.innerWidth, H = window.innerHeight, c = HUB.cam; if (R3.w !== W || R3.h !== H || HUB.w !== W) { R3.w = HUB.w = W; R3.h = H; R3.R.setSize(W, H, false); c.aspect = W / H; c.updateProjectionMatrix(); }
+  const panel = $('hpan').style.display !== 'none' || rBusy(); HUB.t += dt;
+  let ix = 0, iz = 0; const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
+  if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); ix = dz(gp.axes[0]); iz = dz(gp.axes[1]); if (!panel) HUB.yaw -= dz(gp.axes[2]) * 2.4 * dt;
+    const a = dn(0), b = dn(1); if (a && !HUB.padA && !panel) hubUse(HUB.near); if (b && !HUB.padB && !rBusy() && HUB.on) $('hpan').style.display = 'none'; HUB.padA = a; HUB.padB = b; if (!HUB.on) return; }
+  if (HUB.stick) { const dx = (HUB.stick.x - HUB.stick.sx) / 50, dy = (HUB.stick.y - HUB.stick.sy) / 50; if (Math.hypot(dx, dy) > 0.2) { ix = dx; iz = dy; } }
+  let mx = 0, mz = 0; const cs = Math.cos(HUB.yaw), sn = Math.sin(HUB.yaw);
+  if (ix || iz) { HUB.goal = null; const l = Math.max(1, Math.hypot(ix, iz)); ix /= l; iz /= l; mx = ix * cs + iz * sn; mz = iz * cs - ix * sn; }
+  else if (HUB.goal) {   // tapped a sign: walk there by way of the road, which is always clear
+    const [gx, gz] = HUBAT[HUB.goal], tz = HUB.goal === 'officer' ? -22 : gz; let ax = gx, az = tz;
+    if (Math.abs(HUB.z - tz) > 1.2) { if (Math.abs(HUB.x - (HUB.x < 0 ? -3.4 : 3.4)) > 0.6 && Math.abs(HUB.x) > 4) { ax = HUB.x < 0 ? -3.4 : 3.4; az = HUB.z; } else { ax = HUB.x < 0 ? -3.4 : 3.4; az = tz; } }
+    const dx = ax - HUB.x, dz = az - HUB.z, d = Math.hypot(dx, dz); if (Math.hypot(gx - HUB.x, tz - HUB.z) < 1.2) HUB.goal = null; else if (d > 0.05) { mx = dx / d; mz = dz / d; }
+  }
+  if (panel) mx = mz = 0;
+  const free = (x, z) => Math.abs(x) < 31 && z > -31 && z < 29 && !HUB.walls.some(w => x > w[0] && x < w[1] && z > w[2] && z < w[3]);
+  const mag = Math.min(1, Math.hypot(mx, mz)); HUB.sp += (mag * 8 - HUB.sp) * Math.min(1, dt * 8);
+  if (mag > 0.05) { const want = Math.atan2(mx, mz); HUB.face += Math.atan2(Math.sin(want - HUB.face), Math.cos(want - HUB.face)) * Math.min(1, dt * 10); const nx = HUB.x + mx * 8 * dt, nz = HUB.z + mz * 8 * dt; if (free(nx, HUB.z)) HUB.x = nx; if (free(HUB.x, nz)) HUB.z = nz; }
+  HUB.ph += HUB.sp * dt * 1.35;
+  const r = HUB.me.rig, a = Math.sin(HUB.ph) * 0.6 * Math.min(1, HUB.sp / 6);
+  HUB.me.g.position.set(HUB.x, Math.abs(Math.cos(HUB.ph)) * 0.05 * Math.min(1, HUB.sp / 6), HUB.z); HUB.me.g.rotation.y = HUB.face;
+  if (r.lT) { r.lT.rotation.x = a; r.rT.rotation.x = -a; r.lS.rotation.x = Math.max(0, -a) * 1.4; r.rS.rotation.x = Math.max(0, a) * 1.4; r.lU.rotation.x = -a * 0.7; r.rU.rotation.x = a * 0.7; }
+  HUB.folk.forEach((f, i) => { if (f.rig.torso) f.rig.torso.rotation.y = Math.sin(HUB.t * 0.6 + i * 2) * 0.12; if (f.rig.head) f.rig.head.rotation.y = Math.sin(HUB.t * 0.37 + i * 3) * 0.45; });
+  const back = H > W ? 13 : 10; c.position.set(HUB.x + sn * back, 6.4, HUB.z + cs * back); c.lookAt(HUB.x - sn * 3, 1.6, HUB.z - cs * 3);
+  let near = null, bd = 4.6; for (const k in HUBAT) { const d = Math.hypot(HUB.x - HUBAT[k][0], HUB.z - HUBAT[k][1]); if (d < bd) { bd = d; near = k; } }
+  HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (near) go.textContent = near === 'gate' ? 'Leave city' : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Open ' + HUBAT[near][2].toLowerCase();
+  const h = '<b>' + RAB[HUB.id].n + '</b> &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span><div style="font-size:12px;opacity:.75">Left side: walk &middot; right side: look &middot; tap a sign to go there</div>'; if ($('hhead')._h !== h) $('hhead').innerHTML = $('hhead')._h = h;
+  c.updateMatrixWorld(); const v = new THREE.Vector3();
+  for (const k in HUB.signs) { const e = HUB.signs[k]; v.set(HUBAT[k][0], k === 'gate' ? 6 : 4.8, HUBAT[k][1]).project(c); const show = !panel && c.position.distanceTo(new THREE.Vector3(HUBAT[k][0], 5, HUBAT[k][1])) > 9 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 0.92; e.style.display = show ? 'block' : 'none'; if (show) { e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; } }
+  R3.R.render(HUB.S, c);
+}
 // ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
 const RA = [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230]];
 const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70]];
@@ -7230,7 +7335,7 @@ function reachBattle(id) {
   camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function reachEnd(st, win) {
-  const id = st.area; if (rw) rwSettle(win); if (win) { if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
+  const id = st.area; if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
 }
 function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
   const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
@@ -7239,7 +7344,7 @@ function reachEscape() {   // break out on the planet: an old transport by the e
 // ---- the 3D view
 const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
 const rSay = t => { R3.msg = t; R3.msgT = 6; };
-function reachHide() { R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
+function reachHide() { hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
@@ -7425,15 +7530,16 @@ function rNear() { const s = reachState(); let best = null, bd = 24; for (const 
 function rCard() {
   const id = rNear(); let h = '';
   if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
-    h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:#d9a0ff">Covenant ' + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">Enter base</button>' : '') + '</div></div>';
+    h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:#d9a0ff">Covenant ' + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">' + (id === 'city' ? 'Enter city' : 'Enter base') + '</button>' : '') + '</div></div>';
   }
   const el = $('rcard'); if (el._h === h) return; el._h = h; el.innerHTML = h;
   if ($('rjoin')) $('rjoin').onclick = () => reachBattle(id);
-  if ($('rbase')) $('rbase').onclick = () => { reachHide(); campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); };
+  if ($('rbase')) $('rbase').onclick = () => { if (id === 'city') { hubEnter(id); return; } reachHide(); campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); };
 }
 function rHud() {
   const t = rTotals(), pc = Math.round(t.share * 100);
-  $('rinfo').innerHTML = 'Reach &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
+  if (camp.quests && camp.quests.length) camp.quests = camp.quests.filter(q => rForce(q.area, 'C') >= 1);   // someone else got there first
+  $('rinfo').innerHTML = 'Reach &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (camp.quests || []).map(q => '<br><span style="color:#d9b8ff">Quest: clear ' + RAB[q.area].n + '</span>').join('') + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
   $('rbar').innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#8fd0ff">UNSC ' + pc + '% (' + t.U + ' troops)</span><span style="color:#d9a0ff">Covenant ' + (100 - pc) + '% (' + t.C + ')</span></div><div style="height:6px;background:#8a4ab8;border-radius:3px;margin-top:3px"><div style="height:6px;width:' + pc + '%;background:#4fb8ff;border-radius:3px"></div></div>';
   rCard();
 }
@@ -7457,6 +7563,7 @@ function rTick(dt) {   // the planet's clock: your flight, the armies, the war
 }
 function rLoop(now) {
   R3.raf = 0; if (!R3.on) return; const dt = clamp((now - R3.last) / 1000, 0, 0.1); R3.last = now;
+  if (HUB.on) { hubTick(dt); if (R3.on) R3.raf = requestAnimationFrame(rLoop); return; }   // in a city the war waits
   rTick(dt); if (!R3.on) return;
   R3.hud -= dt; if (R3.hud <= 0) { R3.hud = 0.35; rHud(); }
   if (R3.msgT > 0) R3.msgT -= dt; { const t = $('rtip'); t.style.display = R3.msgT > 0 ? 'block' : 'none'; t.textContent = R3.msg; }
