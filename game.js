@@ -1449,6 +1449,71 @@ function animVeh(s, dt, tg) {
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 4);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
 }
+// ---------------------------------------------------------------- ragdolls: a fallen soldier is a jointed set of weights that falls, folds and settles
+// points: 0 pelvis, 1 chest, 2 head, 3-5 left shoulder/elbow/hand, 6-8 right arm, 9-11 left hip/knee/foot, 12-14 right leg
+const RBONE = [[3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14], [0, 1], [0, 3], [0, 6], [0, 9], [0, 12], [1, 3], [1, 6], [1, 9], [1, 12], [3, 6], [3, 9], [3, 12], [6, 9], [6, 12], [9, 12], [2, 1], [2, 3], [2, 6]];
+const RMIN = [[3, 5, 0.45], [6, 8, 0.45], [9, 11, 0.55], [12, 14, 0.55], [2, 0, 0.85], [10, 13, 0.7], [5, 0, 0.5], [8, 0, 0.5]];   // limbs cannot fold flat through themselves
+function ragNew(s) {
+  const r = s.rig; if (!r || !r.lU || !r.lL || !r.lT || !r.lS || !r.hips || !THREE.Quaternion || !THREE.Matrix4 || !s.g.updateMatrixWorld) return null;
+  try {
+    s.g.updateMatrixWorld(true); const K = s.def.scale || 1;
+    const at = (o, p) => { const v = new THREE.Vector3(); if (p) v.copy(p); return o.localToWorld(v); };
+    const end = (mid, child, len) => child && child.position ? child.position.clone() : new THREE.Vector3(0, -len, 0);
+    const eL = end(r.lL, r.lH, 0.24), eR = end(r.rL, r.rH, 0.24), fL = end(r.lS, r.lF, 0.34), fR = end(r.rS, r.rF, 0.34);
+    const sl = at(r.lU), sr = at(r.rU), neck = at(r.head);
+    const P = [at(r.hips), sl.clone().add(sr).multiplyScalar(0.5), at(r.head, new THREE.Vector3(0, 0.22, 0)), sl, at(r.lL), at(r.lL, eL), sr, at(r.rL), at(r.rL, eR), at(r.lT), at(r.lS), at(r.lS, fL), at(r.rT), at(r.rS), at(r.rS, fR)];
+    if (P.some(p => !isFinite(p.x + p.y + p.z))) return null;
+    const push = s.killPush || 0, big = (s.lastAmt || 0) >= 45 || push >= 2, dx = -Math.sin(s.hitA || 0), dz = -Math.cos(s.hitA || 0), sp = 1.3 + push * 0.75 + (big ? 2.2 : 0), hy = P[11].y + (s.hitY || 0.65) * 1.8 * K;
+    const h = 1 / 60, prev = P.map((p, i) => { const w = Math.max(0.15, 1 - Math.abs(p.y - hy) / (1.1 * K)), twist = (rnd() - 0.5) * 1.6;
+      return new THREE.Vector3(p.x - ((s.vx || 0) * 0.7 + dx * sp * w + twist * dz) * h, p.y - ((big ? 2.4 : 0.5) * w + (i > 8 ? 0 : 0.2)) * h, p.z - ((s.vz || 0) * 0.7 + dz * sp * w - twist * dx) * h); });
+    const len = RBONE.map(([a, b]) => P[a].distanceTo(P[b]));
+    const min = RMIN.map(([a, b, f]) => { const via = a === 3 || a === 6 || a === 9 || a === 12 ? P[a].distanceTo(P[a + 1]) + P[a + 1].distanceTo(P[b]) : P[a].distanceTo(P[b]); return via * f; });
+    const rest = o => o && o.position && o.position.lengthSq() > 1e-4 ? o.position.clone().normalize() : new THREE.Vector3(0, -1, 0);
+    const rag = { P, prev, len, min, t: 0, calm: 0, acc: 0, K, rest: [rest(r.lL), rest(r.lH || { position: eL }), rest(r.rL), rest(r.rH || { position: eR }), rest(r.lS), rest(r.lF || { position: fL }), rest(r.rS), rest(r.rF || { position: fR })], gun: null };
+    // the weapon falls out of their hands
+    if (r.wp && battle.attach) { battle.attach(r.wp); s.gDrop = r.wp; const a = rnd() * 6.3; rag.gun = { o: r.wp, vx: dx * 1.5 + Math.sin(a), vy: 1.5 + rnd(), vz: dz * 1.5 + Math.cos(a), sp: (rnd() - 0.5) * 9, down: false }; }
+    if (r.blade) r.blade.visible = false; if (r.muzzle) r.muzzle.visible = false; if (r.shield) r.shield.visible = false;
+    return rag;
+  } catch (e) { return null; }
+}
+function ragSim(R, h, gx) {
+  const { P, prev } = R, K = R.K, t = new THREE.Vector3();
+  let moved = 0;
+  for (let i = 0; i < P.length; i++) { const p = P[i], q = prev[i]; t.copy(p); if (p.distanceToSquared(q) > 0.04) q.lerp(p, 1 - 0.2 / p.distanceTo(q)); p.x += (p.x - q.x) * 0.992; p.y += (p.y - q.y) * 0.992 - 17 * h * h; p.z += (p.z - q.z) * 0.992; q.copy(t); moved += p.distanceToSquared(q); }
+  const v = new THREE.Vector3(), up = new THREE.Vector3(), rt = new THREE.Vector3(), fw = new THREE.Vector3();
+  const link = (a, b, L, k, onlyPush) => { v.subVectors(P[b], P[a]); const d = v.length() || 1e-4; if (onlyPush && d >= L) return; v.multiplyScalar((d - L) / d * 0.5 * k); P[a].add(v); P[b].sub(v); if (onlyPush) { prev[a].add(v); prev[b].sub(v); } };
+  for (let it = 0; it < 7; it++) {
+    for (let k = 0; k < RBONE.length; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], k < 8 ? 1 : k < 23 ? 0.9 : 0.5, false);
+    for (let k = 0; k < RMIN.length; k++) link(RMIN[k][0], RMIN[k][1], R.min[k], 0.5, true);
+    if (it === 2) {   // knees only bend forward, elbows only back
+      up.subVectors(P[1], P[0]).normalize(); rt.subVectors(P[6], P[3]).normalize(); fw.crossVectors(rt, up).normalize();
+      for (const [a, b, c, sg] of [[9, 10, 11, 1], [12, 13, 14, 1], [3, 4, 5, -1], [6, 7, 8, -1]]) { v.copy(P[a]).add(P[c]).multiplyScalar(0.5); const off = ((P[b].x - v.x) * fw.x + (P[b].y - v.y) * fw.y + (P[b].z - v.z) * fw.z) * sg; if (off < 0) { const m = -off * 0.5 * sg; for (const [i, q] of [[b, m], [a, -m * 0.5], [c, -m * 0.5]]) { P[i].addScaledVector(fw, q); prev[i].addScaledVector(fw, q); } } }   // moved in both frames, so correcting a joint adds no speed
+    }
+    for (let i = 0; i < P.length; i++) { const p = P[i], fl = gx + (i === 0 || i === 1 ? 0.17 : i === 2 ? 0.15 : 0.085) * K; if (p.y < fl) { p.y = fl; const q = prev[i]; q.x += (p.x - q.x) * 0.22; q.z += (p.z - q.z) * 0.22; } }   // ground, with drag
+  }
+  if (MAP.boxes) for (let i = 0; i < P.length; i++) { const p = P[i]; for (const b of MAP.boxes) if (p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3] && p.y < b[4]) { const d = [p.x - b[0], b[1] - p.x, p.z - b[2], b[3] - p.z], m = Math.min(...d), k = d.indexOf(m); if (k === 0) p.x = b[0]; else if (k === 1) p.x = b[1]; else if (k === 2) p.z = b[2]; else p.z = b[3]; prev[i].x = p.x; prev[i].z = p.z; } }
+  return Math.sqrt(moved / P.length) / h;
+}
+function ragPose(s) {   // turn the points back into joint angles
+  const R = s.rag, P = R.P, r = s.rig, g = s.g;
+  const up = new THREE.Vector3().subVectors(P[1], P[0]).normalize(), rt = new THREE.Vector3().subVectors(P[6], P[3]).normalize(), fw = new THREE.Vector3().crossVectors(rt, up).normalize(); rt.crossVectors(up, fw).normalize();
+  g.position.copy(P[0]); g.rotation.set(0, 0, 0); r.hips.position.set(0, 0, 0);
+  const root = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, fw)); r.hips.quaternion.copy(root); r.torso.rotation.set(0, 0, 0);
+  const aim = (joint, parentQ, rest, a, b) => { const d = new THREE.Vector3().subVectors(P[b], P[a]).normalize().applyQuaternion(parentQ.clone().invert()); joint.quaternion.setFromUnitVectors(rest, d); return parentQ.clone().multiply(joint.quaternion); };
+  aim(r.head, root, new THREE.Vector3(0, 1, 0), 1, 2);
+  aim(r.lL, aim(r.lU, root, R.rest[0], 3, 4), R.rest[1], 4, 5); aim(r.rL, aim(r.rU, root, R.rest[2], 6, 7), R.rest[3], 7, 8);
+  aim(r.lS, aim(r.lT, root, R.rest[4], 9, 10), R.rest[5], 10, 11); aim(r.rS, aim(r.rT, root, R.rest[6], 12, 13), R.rest[7], 13, 14);
+}
+function ragStep(s, dt) {
+  const R = s.rag, gy = H(R.P[0].x, R.P[0].z) + (s.elv || 0), h = 1 / 60;
+  if (s.air) { const A = s.air; R.P.forEach((p, i) => { R.prev[i].set(p.x - A.vx * h * 0.7, p.y - A.vy * h * 0.6 * (i < 9 ? 1.15 : 0.8), p.z - A.vz * h * 0.7); }); s.air = null; R.t = 0; R.calm = 0; }   // a blast throws the body
+  R.acc = Math.min(0.1, R.acc + dt); let speed = 9;
+  while (R.acc >= h) { R.acc -= h; R.t += h; speed = ragSim(R, h, gy); R.calm = speed < 0.25 ? R.calm + h : 0; }
+  ragPose(s); s.x = R.P[0].x; s.z = R.P[0].z;
+  const G = R.gun; if (G && !G.down) { G.vy -= 17 * dt; G.o.position.x += G.vx * dt; G.o.position.y += G.vy * dt; G.o.position.z += G.vz * dt; G.o.rotation.x += G.sp * dt; G.o.rotation.z += G.sp * 0.6 * dt; const fl = H(G.o.position.x, G.o.position.z) + 0.07; if (G.o.position.y <= fl) { G.o.position.y = fl; G.down = true; G.o.rotation.set(0, G.o.rotation.y, 1.57); } }
+  s.fall = Math.min(0.99, R.t / 2);
+  if ((R.t > 0.8 && R.calm > 0.3 && (!G || G.down)) || R.t > 4) { s.fall = 1; s.rag = null; if (s.g.traverse) s.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+}
 function deathBlend(s, f) {   // limbs go slack over the first part of the fall; the body is shoved away from the shot
   const d = s.dp; if (!d) return; const u = clamp(f / 0.6, 0, 1), e = u * u * (3 - 2 * u);
   d.J.forEach((j, i) => j.rotation.set(lerp(d.a[i][0], d.b[i][0], e), lerp(d.a[i][1], d.b[i][1], e), lerp(d.a[i][2], d.b[i][2], e)));
@@ -3029,7 +3094,7 @@ function updateReg(reg, dt) {
     const st = d.spd * 1.15 * dt; reg.x += ax / l * st; reg.z += az / l * st; desired = Math.atan2(ax, az); moving = true;
     if (reg.routT <= 0 || Math.abs(reg.x) > HALF + 5 || Math.abs(reg.z) > HALF + 5) {
       reg.gone = true;
-      for (const s of reg.alive) { battle.remove(s.g); }
+      for (const s of reg.alive) { battle.remove(s.g); if (s.gDrop) battle.remove(s.gDrop); }
       army[reg.side] = army[reg.side].filter(s => s.reg !== reg);
       return;
     }
@@ -3178,6 +3243,8 @@ function reactStep(s, dt) {   // true while he is in the air, diving or getting 
 function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
   if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? 34 : 30) : cam.dist < (s.lod ? 24 : 20); lodSoldier(s, near); }
+  if (s.dead && s.rag) { ragStep(s, dt); return; }
+  if (s.dead && s.fall >= 1 && s.air) s.air = null;
   if (s.air || ((s.diveIn > 0 || s.diveT > 0 || s.getUp > 0) && !s.dead)) { if (reactStep(s, dt)) return; }
   if (s.reg.cmdr && !s.dead) { if (s.meleeCd > 0) s.meleeCd -= dt; if (s.onVeh) { vehRide(s, dt); return; } }
   const reg = s.reg, d = s.def;
@@ -3187,6 +3254,7 @@ function updateSoldier(s, dt) {
       if (s.rig.tur && s.turV !== undefined) { s.turV -= 22 * dt; s.rig.tur.position.y = Math.max(s.turY0 - 1.2, s.rig.tur.position.y + s.turV * dt); s.rig.tur.rotation.z += s.turSpin * dt * (s.rig.tur.position.y > s.turY0 - 1.2 ? 1 : 0); }
     }
     if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.7); s.g.position.y = H(s.x, s.z) + 9 * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
+    if (s.fall >= 1 && !d.veh && !reg.cmdr) return;
     if (reg.cmdr && reg.cmDown && !d.veh) { downPose(s, dt); return; }
     if (s.fall < 1) { s.fall = Math.min(1, s.fall + dt * (s.dStyle === 3 ? 1.5 : 2.2)); if (!d.veh) { const f = s.fall, st = s.dStyle || 0, u = st === 3 ? clamp((f - 0.45) / 0.55, 0, 1) : f, q = u < 0.78 ? (u / 0.78) ** 2 : 1 - Math.sin((u - 0.78) / 0.22 * Math.PI) * 0.07;
       deathBlend(s, f); if (f >= 1 && s.g.traverse) s.g.traverse(o => { if (o.isMesh) o.castShadow = false; });   // settled bodies stop casting shadows
@@ -3352,7 +3420,8 @@ function kill(s) {
   if (reg.side === 'C' && !reg.rebel) lastKill = { x: s.x, z: s.z };
   reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++;
   s.body.material.emissive.setRGB(0, 0, 0);
-  if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
+  if (!reg.def.veh && !reg.cmdr && (s.rag = ragNew(s))) { s.dp = null; }
+  else if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
     const J = ['lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'torso', 'head'].map(n => s.rig[n]).filter(j => j && j.rotation), get = () => J.map(j => [j.rotation.x, j.rotation.y, j.rotation.z]), from = get();
     deathPose(s); if (s.rig.head) s.rig.head.rotation.set((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 0.6);
     const kp = s.killPush || 0, big = (s.lastAmt || 0) >= 45 || kp >= 2, sp = (big ? 2.2 : 0.5 + rnd() * 0.4) + kp * 0.8;
