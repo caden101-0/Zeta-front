@@ -2675,6 +2675,7 @@ function ordUI() {
 }
 function ordHint() { const h = $('hint'); h.style.opacity = 1; h.textContent = omode === 'mv' ? 'Tap to move, or drag to set which way they face' : omode === 'am' ? 'Tap or drag: they advance and stop to fight anything they see' : boxMode ? 'Drag on the ground to box-select squads' : ''; if (!omode && !boxMode) h.style.opacity = 0; }
 function ordInit() {
+  if ($('oOrders')) $('oOrders').onclick = () => { const open = $('obar').classList.toggle('open'); $('oOrders').classList.toggle('on', open); };
   $('oBox').onclick = () => { boxMode = !boxMode; omode = null; ordHint(); refreshButtons(); };
   $('oMove').onclick = () => { if (!sel.length) return; omode = omode === 'mv' ? null : 'mv'; boxMode = false; armed = false; armedShip = null; ordHint(); refreshButtons(); };
   $('oAm').onclick = () => { if (!sel.length) return; omode = omode === 'am' ? null : 'am'; boxMode = false; armed = false; armedShip = null; ordHint(); refreshButtons(); };

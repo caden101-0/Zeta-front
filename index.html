@@ -84,6 +84,16 @@ body.hub #hub{display:none!important}
 #mapWrap .panel{flex:1 1 260px}
 #mapWrap svg{width:100%;height:auto;max-height:46vh}
 #shipView svg{width:100%;height:auto;max-height:44vh;display:block}#shipView g[data-go]{cursor:pointer}#shipView g[data-go]:hover rect.rm{fill:#16303b}.rcard{border:1px solid #2b5666;border-radius:10px;padding:10px;margin-bottom:8px;display:flex;gap:12px;align-items:center}.rcard .ic{width:34px;height:34px;border-radius:8px;text-align:center;line-height:34px;font-weight:700;color:#062033;flex:none}.rcard small{display:block;opacity:.8;font-size:12px;margin-top:2px}.ed{display:flex;gap:12px;flex-wrap:wrap}.edl{flex:0 0 170px;display:flex;flex-direction:column;gap:6px}.edm{flex:1 1 260px}.edr{flex:0 0 220px;display:flex;flex-direction:column;gap:6px}.edl .chip,.edr .chip{flex:none;height:auto;min-height:0}.edl .slot{flex:none}.edm h3,.edr h3{margin:0 0 8px;font-size:14px}.slotb{min-height:70px;border:0;border-radius:10px;font-weight:700;font-size:13px;color:#062033}#jump{width:100%;margin-top:10px;font-size:16px;padding:12px;background:var(--edge);color:#00212e}
+/* slimmer battle screen: nothing removed, just smaller and out of the way */
+#top{padding:3px 10px;font-size:13px}#spd{gap:4px;top:calc(max(8px,env(safe-area-inset-top)) + 34px)}#spd .b{min-width:40px;min-height:36px;padding:4px 8px;font-size:12px}
+#hint{top:84px}
+#mm{width:104px;height:104px}#sndBtn{top:calc(max(8px,env(safe-area-inset-top)) + 110px)}
+#cards{gap:4px}.card{width:108px;padding:4px 5px;font-size:9.5px;border-radius:8px}.card b{font-size:10px}.card .ic{width:15px;height:15px;line-height:15px;font-size:9px;border-radius:4px;margin-right:3px;flex:0 0 auto}.card .bar{height:4px;margin:3px 0}
+#obar{left:max(8px,env(safe-area-inset-left));transform:none;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 66px)}#obar #oOrders{min-width:72px;min-height:44px}
+#obar:not(.open)>*:not(#oOrders){display:none}#obar.open{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 120px);flex-wrap:wrap;max-width:min(92vw,700px)}
+#tpCmd{top:auto!important;left:calc(max(8px,env(safe-area-inset-left)) + 92px)!important;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 67px);flex-direction:row!important;gap:5px!important}#tpCmd .b{min-width:0;min-height:44px;padding:4px 10px;font-size:12px}
+#fpRun{bottom:78px}
+#obj:empty{display:none!important}
 </style>
 </head>
 <body>
@@ -91,7 +101,7 @@ body.hub #hub{display:none!important}
 <div id="top"><span class="u" id="nu">UNSC 0</span><span>vs</span><span class="c" id="nc">COV 0</span><span id="sup" style="display:none;color:#ffd24a">Supplies 0</span></div>
 <div id="spd"><button class="b" id="bPause">Pause</button><button class="b sp" data-s="1">1x</button><button class="b sp" data-s="2">2x</button><button class="b sp" data-s="3">3x</button><button class="b sp" data-s="4">4x</button><button class="b" id="bRetreat">Retreat</button></div>
 <div id="hint"></div>
-<div id="obar"><button class="b" id="oBox">Box</button><span id="ogrp"></span><i class="sepo"></i><button class="b oc" id="oMove">Move</button><button class="b oc" id="oAm">Attack-move</button><button class="b oc" id="oHold">Hold</button><button class="b oc" id="oRet">Retreat</button><button class="b oc" id="oStop">Stop</button><button class="b oc" id="oQ">Queue</button><button class="b oc" id="oFm">Form: Keep</button></div>
+<div id="obar"><button class="b" id="oOrders">Orders</button><button class="b" id="oBox">Box</button><span id="ogrp"></span><i class="sepo"></i><button class="b oc" id="oMove">Move</button><button class="b oc" id="oAm">Attack-move</button><button class="b oc" id="oHold">Hold</button><button class="b oc" id="oRet">Retreat</button><button class="b oc" id="oStop">Stop</button><button class="b oc" id="oQ">Queue</button><button class="b oc" id="oFm">Form: Keep</button></div>
 <svg id="osvg"><rect id="obx" fill="rgba(107,255,154,.15)" stroke="#6bff9a" stroke-width="2" visibility="hidden"/><line id="oln" stroke="#fff" stroke-width="4" stroke-linecap="round" visibility="hidden"/><circle id="odt" r="7" fill="#fff" visibility="hidden"/></svg>
 <button id="skipIntro">Skip drop &raquo;</button>
 <div id="obj"></div>
