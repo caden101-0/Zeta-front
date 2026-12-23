@@ -878,7 +878,10 @@ function animHuman(s, dt, aimOn) {
   const r = s.rig, c = r.c, raw = Math.hypot(s.vx, s.vz); s.vsm = s.vsm === undefined ? raw : s.vsm + (raw - s.vsm) * Math.min(1, dt * 10);
   const v = s.vsm, mf = clamp(v / 1.2, 0, 1), mine = !!(s.reg.cmdr && VW.man);
   let legDir = 0, stepSign = 1;
-  if (mine && raw > 0.4) { legDir = angDiff(s.ang, Math.atan2(s.vx, s.vz)); if (Math.abs(legDir) > 1.9) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
+  { const k = Math.min(1, dt * 9); s.dvx = (s.dvx || 0) + (s.vx - (s.dvx || 0)) * k; s.dvz = (s.dvz || 0) + (s.vz - (s.dvz || 0)) * k; }   // smoothed travel direction, so rock-sliding doesn't twitch the legs
+  if (raw > 0.4) { legDir = angDiff(s.ang, mine ? Math.atan2(s.vx, s.vz) : Math.atan2(s.dvx, s.dvz));
+    s.back = Math.abs(legDir) > (s.back ? 1.7 : 2.05);   // a margin either way, so it doesn't flicker between forward and backpedal
+    if (s.back) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
   const step0 = Math.floor(s.ph / Math.PI);
   s.run = (s.run || 0) + (clamp((v - 2.5) / 3.5, 0, 1) - (s.run || 0)) * Math.min(1, dt * 6);
   s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / cycLen(c, s.run) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
@@ -971,7 +974,7 @@ function animHuman(s, dt, aimOn) {
   const trn = dt > 0 ? clamp(angDiff(s.ang0 === undefined ? s.ang : s.ang0, s.ang) / dt, -9, 9) : 0; s.ang0 = s.ang; s.trn = (s.trn || 0) + (trn - (s.trn || 0)) * Math.min(1, dt * 9);
   const push = dt > 0 ? clamp((v - (s.v0 === undefined ? v : s.v0)) / dt, -20, 20) : 0; s.v0 = v;
   s.brk = (s.brk || 0) + (clamp(-push * 0.09, 0, 1) - (s.brk || 0)) * Math.min(1, dt * 8);
-  if (mine) {
+  {
     s.legYaw = (s.legYaw || 0) + (clamp(legDir, -1.1, 1.1) * mf * (1 - (s.stp || 0)) - (s.legYaw || 0)) * Math.min(1, dt * 10);
     r.hips.rotation.y += s.legYaw; r.torso.rotation.y -= s.legYaw;   // hips turn to where you run, chest and gun stay on target
   }
@@ -2768,7 +2771,14 @@ function updateSoldier(s, dt) {
       s.x += sa * st; s.z += ca * st;
     } else s.vs = Math.max(0, s.vs - (d.acc2 || 3) * 2 * dt);
   } else
-  if (dist > stopD) { const st = Math.min(sp * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); }
+  if (man || drv || (d.melee && s.swordOn)) { s.ws = sp; if (dist > stopD) { const st = Math.min(sp * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); } }
+  else {   // AI on foot: a short reaction beat, speed up, ease into the stop; each soldier a touch faster or slower than the next
+    const u = (s.id * 0.618) % 1, go = dist > stopD + 0.3 || (s.ws > 0.1 && dist > stopD);
+    if (!go) s.wait = 0.04 + u * 0.3; else if (s.wait > 0) s.wait -= dt * (reg.routing ? 4 : 1);
+    const goal = go && !(s.wait > 0) ? Math.min(sp * (0.92 + u * 0.16), 1.1 + (dist - stopD) * 3.2) : 0;
+    s.ws = (s.ws || 0) + clamp(goal - (s.ws || 0), -20 * dt, 11 * dt);
+    if (dist > stopD && s.ws > 0.05) { const st = Math.min(s.ws * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); }
+  }
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
   if (!reg.gone && !d.fly) for (const o of OBS) {
@@ -2789,7 +2799,7 @@ function updateSoldier(s, dt) {
   else if (tg) want = Math.atan2(tg.x - s.x, tg.z - s.z);
   else if (reg.posted && reg.fort && reg.fort.bk) want = s.slotAng === undefined ? s.ang : s.slotAng;   // bunker: face outwards from the wall
   else if (reg.posted && reg.fort && reg.fort.dir) want = reg.fort.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-  s.ang = d.struct ? reg.facing : turnToward(s.ang, want, (d.veh ? (d.turn || 1.5) : 8) * dt);
+  s.ang = d.struct ? reg.facing : turnToward(s.ang, want, (d.veh ? (d.turn || 1.5) : man ? 8 : Math.min(7.5, 0.8 + Math.abs(angDiff(s.ang, want)) * 7)) * dt);   // turns start quick and settle softly
   if (man) { s.ang = VW.hd; reg.x = s.x; reg.z = s.z; reg.facing = VW.hd; }
   if (d.struct) { s.x = reg.x; s.z = reg.z; }   // nothing (dodges, shoves, knockback) may move a building off its spot
   s.g.position.x = s.x - Math.sin(s.ang) * 1.05 * (s.stp || 0); s.g.position.z = s.z - Math.cos(s.ang) * 1.05 * (s.stp || 0); s.g.position.y = H(s.x, s.z) + (s.elv || 0) + (d.fly ? 9 : 0); s.g.rotation.y = s.ang;
