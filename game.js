@@ -89,12 +89,12 @@ scene.add(sun); scene.add(sun.target);
 // lighting mood per battlefield, and short-lived lights for gunfire and explosions
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const MOODS = {
-  day:    { sky: ['#4f7fb8', '#8fb0d0', '#f2d9a8', '#f6e2b8'], fog: 0xd8cdb0, sun: 0xffd29a, si: 1.55, dir: [-62, 46, 36], hs: 0xbcd4f4, hg: 0x55502e, hi: 0.62, ex: 1.12 },
-  grass:  { sky: ['#3f6fb0', '#88a8cc', '#ffd59a', '#ffe0a8'], fog: 0xd6c8a4, sun: 0xffc478, si: 1.75, dir: [-70, 36, 34], hs: 0xaecbf4, hg: 0x4c4a28, hi: 0.62, ex: 1.12 },
-  desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95 },
-  snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0 },
-  forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12 },
-  city:   { sky: ['#355b9c', '#7f9fc8', '#e9bd93', '#f4d3a4'], fog: 0xbfa794, sun: 0xffc184, si: 1.75, dir: [-64, 40, 42], hs: 0xb4c8ee, hg: 0x6e5a4a, hi: 0.78, ex: 1.1, dome: true }
+  day:    { sky: ['#4f7fb8', '#8fb0d0', '#f2d9a8', '#f6e2b8'], fog: 0xd8cdb0, sun: 0xffd29a, si: 1.55, dir: [-62, 46, 36], hs: 0xbcd4f4, hg: 0x55502e, hi: 0.62, ex: 1.12, dome: true, land: 'hills' },
+  grass:  { sky: ['#3f6fb0', '#88a8cc', '#ffd59a', '#ffe0a8'], fog: 0xd6c8a4, sun: 0xffc478, si: 1.75, dir: [-70, 36, 34], hs: 0xaecbf4, hg: 0x4c4a28, hi: 0.62, ex: 1.12, dome: true, land: 'hills' },
+  desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95, dome: true, land: 'mesa' },
+  snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0, dome: true, land: 'peaks' },
+  forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12, dome: true, land: 'pines' },
+  city:   { sky: ['#355b9c', '#7f9fc8', '#e9bd93', '#f4d3a4'], fog: 0xbfa794, sun: 0xffc184, si: 1.75, dir: [-64, 40, 42], hs: 0xb4c8ee, hg: 0x6e5a4a, hi: 0.78, ex: 1.1, dome: true, land: 'city' }
 };
 const clockHour = () => adm.on ? (adm.hour === undefined ? 12 : adm.hour) : (((camp.t || 0) / DAY) * 24 + 8) % 24;   // a campaign starts at 08:00
 const clockDay = () => 1 + Math.floor((((camp.t || 0) / DAY) * 24 + 8) / 24);
@@ -117,19 +117,76 @@ function paintSky(m) {
   blob(u * W, sy, 300, 200, '255,214,150', 0.55); blob(u * W, sy, 70, 70, '255,236,200', 0.9); blob(u * W, sy, 20, 20, '255,255,240', 1);
   for (let i = 0; i < 90; i++) { const px = r() * W, py = 90 + r() * 360, k = 0.35 + (py / hz) * 0.8, rx = (50 + r() * 130) * k;   // cloud banks: soft shadow underneath, lit tops
     for (let j = 0; j < 5; j++) { const ox = (r() - 0.5) * rx * 1.4, oy = (r() - 0.5) * 16 * k; blob(px + ox, py + oy + 7, rx * 0.55, 13 * k + 4, '120,116,150', 0.2); blob(px + ox, py + oy - 3, rx * 0.5, 11 * k + 3, '255,228,205', 0.3); } }
+  if (m.land === 'city') {
   for (const [col, hmin, hvar] of [['150,135,140', 14, 46], ['112,100,112', 6, 30]]) for (let px = 0; px < W; ) {   // two rows of broken towers in the haze
     const w = 12 + r() * 34, h = hmin + r() * r() * hvar; x.fillStyle = 'rgb(' + col + ')'; x.beginPath(); x.moveTo(px, hz + 6); x.lineTo(px, hz - h); x.lineTo(px + w * 0.45, hz - h - r() * 7); x.lineTo(px + w * 0.6, hz - h + r() * 8); x.lineTo(px + w, hz - h * (0.8 + r() * 0.2)); x.lineTo(px + w, hz + 6); x.fill(); px += w + r() * 14; }
   for (let i = 0; i < 5; i++) { let px = r() * W, py = hz - 14; for (let j = 0; j < 16; j++) { const t = j / 16; blob(px + t * t * 90, py - j * 11, 11 + t * 40, 11 + t * 24, '62,52,58', 0.62 * (1 - t * 0.75)); } }   // smoke columns
+  } else paintLand(x, m.land, r, W, hz);
   const low = x.createLinearGradient(0, hz - 26, 0, hz + 40), f = m.fog, rgb = (f >> 16) + ',' + ((f >> 8) & 255) + ',' + (f & 255);
   low.addColorStop(0, 'rgba(' + rgb + ',0)'); low.addColorStop(0.55, 'rgba(' + rgb + ',0.75)'); low.addColorStop(1, hex(f)); x.fillStyle = low; x.fillRect(0, hz - 26, W, 66); x.fillStyle = hex(f); x.fillRect(0, hz + 40, W, 1024 - hz - 40);
   return new THREE.CanvasTexture(c);
 }
+// horizons: far ridges in the haze, each a closed loop around the sky so there is no seam
+function paintLand(x, land, r, W, hz) {
+  const ridge = (col, base, amp, sharp, step) => { const k = [3, 7, 13, 29].map((f, i) => [f + (r() * 3 | 0), r() * 6.283, [1, 0.55, 0.3, 0.14][i]]), pts = [];
+    for (let px = 0; px <= W; px += step) { let v = 0; for (const [f, ph, a] of k) { const w = Math.sin(px / W * 6.283 * f + ph); v += a * (sharp ? 1 - 2 * Math.abs(w) : w); } pts.push([px, hz - Math.max(2, base + v * amp * 0.6)]); }
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, hz + 8); for (const p of pts) x.lineTo(p[0], p[1]); x.lineTo(W, hz + 8); x.fill(); return pts; };
+  const smoke = n => { for (let i = 0; i < n; i++) { const px0 = r() * (W - 120), py = hz - 10; for (let j = 0; j < 14; j++) { const t = j / 14, cx = px0 + t * t * 80, cy = py - j * 10, rx = 9 + t * 34, q = x.createRadialGradient(cx, cy, 0, cx, cy, rx); q.addColorStop(0, 'rgba(58,50,56,' + 0.55 * (1 - t * 0.75) + ')'); q.addColorStop(1, 'rgba(58,50,56,0)'); x.fillStyle = q; x.fillRect(cx - rx, cy - rx, rx * 2, rx * 2); } } };
+  if (land === 'mesa') {
+    for (const [col, lo, hi, n] of [['#b98f86', 26, 60, 16], ['#96604a', 14, 42, 12]]) { ridge(col, 8, 7, false, 8); for (let i = 0; i < n; i++) { const w = 34 + r() * 120, h = lo + r() * (hi - lo), px = r() * (W - w - 30) + 15;
+      x.fillStyle = col; x.beginPath(); x.moveTo(px - 14, hz + 6); x.lineTo(px, hz - h * 0.45); x.lineTo(px + 5, hz - h); x.lineTo(px + w * 0.5, hz - h - 3); x.lineTo(px + w - 6, hz - h + 2); x.lineTo(px + w, hz - h * 0.5); x.lineTo(px + w + 16, hz + 6); x.fill();
+      x.fillStyle = 'rgba(255,214,160,0.22)'; x.fillRect(px + 5, hz - h, w - 11, 3); x.fillStyle = 'rgba(60,30,30,0.18)'; for (let y = hz - h + 9; y < hz - 8; y += 9) x.fillRect(px + 3, y, w - 6, 2); } }
+  } else if (land === 'peaks') {
+    for (const [col, base, amp, cap] of [['#7f95b8', 52, 46, 1], ['#94aac6', 22, 20, 0.6]]) { const pts = ridge(col, base, amp, true, 7); x.fillStyle = 'rgba(244,248,255,' + cap * 0.85 + ')';
+      for (let i = 1; i < pts.length - 1; i++) { const [px, py] = pts[i]; if (hz - py > base * 0.85 && py <= pts[i - 1][1] && py <= pts[i + 1][1]) { x.beginPath(); x.moveTo(px, py); x.lineTo(px + 26, py + 17 + r() * 6); x.lineTo(px + 10, py + 12); x.lineTo(px + 1, py + 22); x.lineTo(px - 11, py + 13); x.lineTo(px - 25, py + 18 + r() * 5); x.fill(); } } }
+    ridge('#a9bdd4', 8, 8, false, 8);
+  } else {
+    const woods = land === 'pines';
+    ridge(woods ? '#8aa6a4' : '#8f9fb8', 40, 30, false, 8); ridge(woods ? '#5f8274' : '#728a86', 24, 20, false, 8);
+    const pts = ridge(woods ? '#35573f' : '#566d4c', 10, 10, false, 4);
+    for (let i = 0; i < (woods ? 900 : 260); i++) { const k = 2 + (r() * (pts.length - 4) | 0), [px, py] = pts[k], h = (woods ? 10 : 6) + r() * (woods ? 24 : 9), w = h * 0.28;
+      x.fillStyle = woods ? ['#2c4a36', '#365840', '#263f30'][i % 3] : ['#4a6240', '#587050'][i % 2];
+      x.beginPath(); if (woods) { x.moveTo(px - w, py + 6); x.lineTo(px, py - h); x.lineTo(px + w, py + 6); } else x.ellipse(px, py, h * 0.6, h * 0.45, 0, 0, 6.283); x.fill(); }
+  }
+  if (land !== 'pines') smoke(3);
+}
+// ground textures for each kind of country (mostly grey, so the terrain colours show through)
+const GTEX = {};
+function themeGround(th) {
+  if (th in GTEX) return GTEX[th];
+  return (GTEX[th] = canvasTex(512, 512, (g, r) => {
+    const wrap = f => { const x = r() * 512, y = r() * 512; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) if (x + ox > -70 && x + ox < 582 && y + oy > -70 && y + oy < 582) f(x + ox, y + oy); };
+    const patch = (n, rad, col) => { for (let i = 0; i < n; i++) { const q = rad * (0.4 + r() * 0.6), c = col[r() * col.length | 0]; wrap((x, y) => { const gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(' + c + ',0.34)'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }); } };
+    const stroke = (n, len, col, lw, up) => { for (let i = 0; i < n; i++) { const a = up ? -1.57 + (r() - 0.5) * 1.6 : r() * 6.283, l = len * (0.5 + r()), x = r() * 512, y = r() * 512; g.strokeStyle = col[r() * col.length | 0]; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } };
+    const pebble = (n, size) => { for (let i = 0; i < n; i++) { const x = r() * 512, y = r() * 512, s = 1 + r() * size; g.fillStyle = 'rgba(60,54,46,0.45)'; g.beginPath(); g.ellipse(x + 1, y + 2, s, s * 0.7, 0, 0, 6.3); g.fill(); g.fillStyle = 'rgb(' + [200, 196, 188].map(v => v - (r() * 40 | 0)).join(',') + ')'; g.beginPath(); g.ellipse(x, y, s, s * 0.7, 0, 0, 6.3); g.fill(); } };
+    g.fillStyle = th === 'snow' ? '#e4e6ea' : '#cacaca'; g.fillRect(0, 0, 512, 512);
+    if (th === 'desert') {
+      patch(60, 70, ['120,100,80', '255,246,225']); speckle(g, r, 512, 512, 9000, 130, 255, 0.35);
+      for (let y = 0; y < 512; y += 22) { const ph = r() * 6.3; for (const [col, dy] of [['rgba(255,248,228,0.55)', 0], ['rgba(115,92,68,0.3)', 5]]) { g.strokeStyle = col; g.lineWidth = 3.5; g.beginPath(); for (let x = 0; x <= 512; x += 8) g.lineTo(x, y + dy + Math.sin(x / 512 * 6.283 * 3 + ph) * 6 + Math.sin(x / 512 * 6.283 * 7 + ph * 2) * 2.5); g.stroke(); } }
+      pebble(120, 4.5); cracks(g, r, 512, 512, 7, 'rgba(105,80,58,0.45)');
+    } else if (th === 'snow') {
+      patch(70, 66, ['176,192,220', '255,255,255']); speckle(g, r, 512, 512, 3500, 190, 255, 0.5);
+      for (let i = 0; i < 500; i++) { g.fillStyle = '#ffffff'; g.fillRect(r() * 512, r() * 512, 1.6, 1.6); }
+      for (let t = 0; t < 5; t++) { let x = r() * 512, y = r() * 512; const a = r() * 6.3; for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(110,130,165,0.4)'; g.beginPath(); g.ellipse(x + (i % 2 ? 5 : -5) * Math.sin(a), y - (i % 2 ? 5 : -5) * Math.cos(a), 6, 3.5, a, 0, 6.3); g.fill(); x += Math.cos(a) * 15; y += Math.sin(a) * 15; } }
+      stroke(70, 8, ['rgba(120,110,90,0.5)'], 1.2, true);
+    } else if (th === 'forest') {
+      patch(90, 60, ['70,52,34', '90,130,60', '235,228,200']); speckle(g, r, 512, 512, 5000, 90, 230, 0.4);
+      for (let i = 0; i < 1500; i++) { const x = r() * 512, y = r() * 512, a = r() * 6.3, s = 2.5 + r() * 4; g.fillStyle = ['#d9b77a', '#a8894f', '#8f9a5c', '#e3c994', '#7d6848'][r() * 5 | 0]; g.beginPath(); g.ellipse(x, y, s, s * 0.45, a, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(60,44,26,0.55)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - Math.cos(a) * s, y - Math.sin(a) * s); g.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); g.stroke(); }
+      stroke(150, 20, ['rgba(70,50,32,0.7)'], 2, false); stroke(1400, 7, ['rgba(235,245,190,0.6)', 'rgba(60,90,40,0.6)'], 1.3, true); pebble(60, 3.5);
+    } else {
+      patch(100, 58, ['110,90,60', '110,150,60', '250,245,195', '80,110,50']); speckle(g, r, 512, 512, 6000, 110, 245, 0.35);
+      stroke(5200, 8, ['rgba(250,255,210,0.55)', 'rgba(72,100,42,0.55)', 'rgba(130,150,80,0.5)', 'rgba(170,150,100,0.45)'], 1.4, true); pebble(90, 4);
+      for (let i = 0; i < 160; i++) { g.fillStyle = r() < 0.5 ? '#f4efd8' : '#e8d45a'; g.fillRect(r() * 512, r() * 512, 2.2, 2.2); }
+    } }, true));
+}
 function setSky(m) {
   if (skyDome) skyDome.visible = !!m.dome;
   if (!m.dome || !THREE.SphereGeometry) return;
-  if (!skyDome) { const t = paintSky(m); if (!t) return;
+  const t = m.tex || (m.tex = paintSky(m)); if (!t) { if (skyDome) skyDome.visible = false; return; }
+  if (!skyDome) {
     skyDome = new THREE.Mesh(new THREE.SphereGeometry(600, 40, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     skyDome.renderOrder = -10; skyDome.frustumCulled = false; skyDome.onBeforeRender = (rn, sc, cm) => { skyDome.position.copy(cm.position); skyDome.updateMatrixWorld(); }; scene.add(skyDome); }
+  if (skyDome.material.map !== t) skyDome.material.map = t;
   skyDome.visible = true;
 }
 function setMood(name) {
@@ -345,7 +402,7 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals();
   if (groundMesh) { scene.remove(groundMesh); if (groundMesh.geometry && groundMesh.geometry.dispose) groundMesh.geometry.dispose(); }
-  { const slab = MAP.theme === 'city' && cityTex(), map = slab ? slab.pave : GRAIN, tile = slab ? 8 : 9; if (map) map.repeat.set(HALF * 3 / tile, HALF * 3 / tile); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true })); gm.receiveShadow = true; scene.add(gm); groundMesh = gm; }
+  { const slab = MAP.theme === 'city' && cityTex(), own = !slab && themeGround(MAP.theme || 'grass'), map = slab ? slab.pave : own || GRAIN, tile = slab ? 8 : own ? 13 : 9; if (map) map.repeat.set(HALF * 3 / tile, HALF * 3 / tile); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true })); gm.receiveShadow = true; scene.add(gm); groundMesh = gm; }
 }
 
 function resize() {
