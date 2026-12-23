@@ -355,9 +355,13 @@ function lodSoldier(s, near) {
   s.rig.head.scale.setScalar(near ? 1 : 1.22); if (s.rig.wp) s.rig.wp.scale.setScalar(near ? 1 : 1.18);
 }
 // jointed humanoid: hips > torso > head / shoulders > elbows ; hips > thighs > knees
-const BALLS = {};
-function ball(g, r, m, y) {   // rounds off a joint so no gap opens when it bends
-  const o = new THREE.Mesh(BALLS[r] || (BALLS[r] = new THREE.SphereGeometry(r, 8, 6)), m); o.position.set(0, y || 0, 0); g.add(o); return o;
+const BALLS = {}, TUBES = {};
+function ball(g, r, m, y, sx, sy, sz, x, z) {   // smooth round piece: joint fillers and curved armour caps
+  const o = new THREE.Mesh(BALLS[r] || (BALLS[r] = new THREE.SphereGeometry(r, 12, 9)), m); o.position.set(x || 0, y || 0, z || 0); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o;
+}
+function tube(g, r0, r1, len, m, y, z) {   // tapered round limb, r0 at the top, hanging from y
+  const key = r0.toFixed(3) + ',' + r1.toFixed(3) + ',' + len.toFixed(3), o = new THREE.Mesh(TUBES[key] || (TUBES[key] = new THREE.CylinderGeometry(r0, r1, len, 12, 1, true)), m);
+  o.position.set(0, y - len / 2, z || 0); o.castShadow = true; g.add(o); return o;
 }
 function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed around a grip
   part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
@@ -370,20 +374,27 @@ function humanoid(c) {
   part(hips, c.hipW * 2 + 0.06, 0.2, 0.28, UN, 0, 0, 0);
   for (const sd of [-1, 1]) {
     const th = grp(hips, sd * c.hipW, -0.05, 0), sh = grp(th, 0, -c.thigh, 0);
-    part(th, c.legW, c.thigh, c.legW, PT, 0, -c.thigh / 2, 0);
-    part(th, c.legW * 1.25, c.thigh * 0.45, c.legW * 1.25, A2, 0, -c.thigh * 0.35, 0.01);
-    part(sh, c.legW * 0.9, c.shin, c.legW * 0.9, PT, 0, -c.shin / 2, 0);
-    part(sh, c.legW * 1.2, c.shin * 0.4, c.legW * 1.2, A2, 0, -c.shin * 0.35, 0.02);
+    if (c.fine) {
+      const w = c.legW;
+      tube(th, w * 0.7, w * 0.54, c.thigh, PT, 0); tube(th, w * 0.78, w * 0.66, c.thigh * 0.55, A2, -c.thigh * 0.16, 0.008);
+      tube(sh, w * 0.54, w * 0.4, c.shin - 0.09, PT, 0); tube(sh, w * 0.66, w * 0.5, c.shin * 0.5, A2, -c.shin * 0.2, 0.012);
+      ball(sh, w * 0.5, A2, -0.005, 0.95, 1.2, 0.7, 0, w * 0.34);   // curved knee cap
+    } else {
+      part(th, c.legW, c.thigh, c.legW, PT, 0, -c.thigh / 2, 0);
+      part(th, c.legW * 1.25, c.thigh * 0.45, c.legW * 1.25, A2, 0, -c.thigh * 0.35, 0.01);
+      part(sh, c.legW * 0.9, c.shin, c.legW * 0.9, PT, 0, -c.shin / 2, 0);
+      part(sh, c.legW * 1.2, c.shin * 0.4, c.legW * 1.2, A2, 0, -c.shin * 0.35, 0.02);
+    }
     if (c.fine) {   // boot on its own ankle joint, so the foot can stay flat and roll off the toe
       const an = grp(sh, 0, -c.shin + 0.09, 0); rig[sd < 0 ? 'lF' : 'rF'] = an;
-      ball(th, c.legW * 0.66, UN, 0); ball(sh, c.legW * 0.62, UN, 0); ball(an, c.legW * 0.52, UN, 0);
+      ball(th, c.legW * 0.69, PT, 0); ball(sh, c.legW * 0.54, PT, 0); ball(an, c.legW * 0.4, PT, 0);
       part(an, c.legW * 1.15, 0.11, c.legW * 1.45, BT, 0, -0.045, c.legW * 0.2); part(an, c.legW * 1.08, 0.075, c.legW * 0.75, A2, 0, -0.06, c.legW * 1.25);   // boot and toe cap
       part(an, c.legW * 1.2, 0.035, c.legW * 2.35, UN, 0, -0.105, c.legW * 0.55); part(an, c.legW * 1.28, 0.08, c.legW * 1.15, A2, 0, 0.02, 0);             // sole and ankle cuff
     } else {
       part(sh, c.legW * 1.1, 0.09, c.legW * 2.1, BT, 0, -c.shin + 0.03, c.legW * 0.5);
       part(sh, c.legW * 1.15, 0.04, c.legW * 2.3, UN, 0, -c.shin + 0.0, c.legW * 0.5);   // boot sole
     }
-    part(sh, c.legW * 1.25, 0.13, c.legW * 1.35, A2, 0, -0.02, c.legW * 0.55);   // knee pad
+    if (!c.fine) part(sh, c.legW * 1.25, 0.13, c.legW * 1.35, A2, 0, -0.02, c.legW * 0.55);   // knee pad
     rig[sd < 0 ? 'lT' : 'rT'] = th; rig[sd < 0 ? 'lS' : 'rS'] = sh;
   }
   const to = grp(hips, 0, 0.08, 0); rig.torso = to;
@@ -396,14 +407,21 @@ function humanoid(c) {
   part(hd, 0.1, 0.1, 0.1, SK, 0, 0.03, 0);
   for (const sd of [-1, 1]) {
     const up = grp(to, sd * (c.chestW / 2 + 0.07), c.torsoH - 0.08, 0), lo = grp(up, 0, -c.upArm, 0);
-    part(up, c.armW, c.upArm, c.armW, bm, 0, -c.upArm / 2, 0);
-    part(up, c.armW * 1.8, 0.12, c.armW * 1.8, A2, 0, 0.02, 0);
-    part(up, c.armW * 2.2, 0.07, c.armW * 2.2, A2, sd * 0.015, 0.1, 0);   // shoulder cap
-    part(lo, c.armW * 1.15, 0.1, c.armW * 1.15, A2, 0, -c.foreArm * 0.55, 0);   // forearm bracer
-    part(lo, c.armW * 0.9, c.foreArm, c.armW * 0.9, UN, 0, -c.foreArm / 2, 0);
+    if (c.fine) {
+      const w = c.armW;
+      tube(up, w * 0.72, w * 0.56, c.upArm, bm, 0);
+      ball(up, w * 1.2, A2, 0.045, 1.1, 0.68, 1.12, sd * 0.022);   // rounded shoulder cap
+      tube(lo, w * 0.56, w * 0.4, c.foreArm, UN, 0); tube(lo, w * 0.7, w * 0.55, c.foreArm * 0.55, A2, -c.foreArm * 0.3);
+    } else {
+      part(up, c.armW, c.upArm, c.armW, bm, 0, -c.upArm / 2, 0);
+      part(up, c.armW * 1.8, 0.12, c.armW * 1.8, A2, 0, 0.02, 0);
+      part(up, c.armW * 2.2, 0.07, c.armW * 2.2, A2, sd * 0.015, 0.1, 0);   // shoulder cap
+      part(lo, c.armW * 1.15, 0.1, c.armW * 1.15, A2, 0, -c.foreArm * 0.55, 0);   // forearm bracer
+      part(lo, c.armW * 0.9, c.foreArm, c.armW * 0.9, UN, 0, -c.foreArm / 2, 0);
+    }
     if (c.fine) {
       const wr = grp(lo, 0, -c.foreArm, 0); rig[sd < 0 ? 'lH' : 'rH'] = wr; hand(wr, sd, c.armW, mat(c.glove || 0x222222), UN);
-      ball(up, c.armW * 0.95, UN, 0); ball(lo, c.armW * 0.72, UN, 0); ball(wr, c.armW * 0.46, UN, 0);
+      ball(up, c.armW * 0.72, bm, 0); ball(lo, c.armW * 0.57, UN, 0); ball(wr, c.armW * 0.4, UN, 0);
     } else part(lo, 0.09, 0.09, 0.09, mat(c.glove || 0x222222), 0, -c.foreArm, 0);
     rig[sd < 0 ? 'lU' : 'rU'] = up; rig[sd < 0 ? 'lL' : 'rL'] = lo;
   }
@@ -414,7 +432,7 @@ function humanoid(c) {
   return { g, body, rig };
 }
 const BUILD = {
-  marine() { return humanoid({ legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.15, hipW: 0.12, chestW: 0.5, chestD: 0.28, torsoH: 0.58, armW: 0.1, upArm: 0.3, foreArm: 0.28, hunch: 0.05,
+  marine() { return humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.15, hipW: 0.12, chestW: 0.5, chestD: 0.28, torsoH: 0.58, armW: 0.1, upArm: 0.3, foreArm: 0.28, hunch: 0.05,
     armor: 0x6d9448, armor2: 0x4a6636, under: 0x2b3a22, pants: 0x3b4a2b, boot: 0x1c1c1c, skin: 0xc9a37a, glove: 0x1c1c1c,
     weapon(wp, rig) { part(wp, 0.09, 0.13, 0.7, mat(0x222222), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.35, mat(0x111111), 0, 0.02, 0.65); part(wp, 0.08, 0.17, 0.25, mat(0x3a3328), 0, -0.02, -0.2);
       part(wp, 0.06, 0.2, 0.1, mat(0x111111), 0, -0.15, 0.1); part(wp, 0.05, 0.06, 0.14, mat(0x111111), 0, 0.1, 0.25);
