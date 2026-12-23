@@ -7185,18 +7185,68 @@ function m3Toggle() {
 // ================================================================ city hub: walk round a UNSC city in third person; every stop opens its menu
 const HUB = { on: false, id: null, S: null, cam: null, keys: null };
 const HUBAT = { officer: [0, -24, 'Officer', 0xb892ff], barracks: [-15, -10, 'Barracks', 0x3ee0c0], motor: [15, -10, 'Motor pool', 0x3ee0c0], armory: [-15, 9, 'Armory', 0x3ee0c0], locals: [15, 9, 'Locals', 0x3ee0c0], gate: [0, 27, 'Leave city', 0xffd25a] };
+// each area's look: sky, ground, road, plaza, sunlight. The stalls stay in the same places everywhere
+const HUBLOOK = {
+  city: { sky: 0x87a6c4, gnd: 0x6e6a62, road: 0x44474c, plaza: 0x8a857a, sun: 0xffdcae, d: 'A UNSC city on Reach.' },
+  aszod: { sky: 0xc9a27a, gnd: 0x55524e, road: 0x33363a, plaza: 0x6e6a64, sun: 0xffb877, d: 'The Aszod shipyards.' },
+  sword: { sky: 0x9fc0d8, gnd: 0x5f7048, road: 0x55575a, plaza: 0x80827c, sun: 0xfff0d0, d: 'ONI\u2019s Sword Base.' },
+  ridge: { sky: 0xbfa98a, gnd: 0x8a6c48, road: 0x6a5238, plaza: 0x7a6044, sun: 0xffd09a, d: 'A field camp on Szurdok Ridge.' },
+  relay: { sky: 0x26344e, gnd: 0xc4d0da, road: 0x5a6470, plaza: 0x8a96a4, sun: 0xaec4ff, d: 'The Visgrad relay station.' },
+  spire: { sky: 0x3a2248, gnd: 0x3c3048, road: 0x564468, plaza: 0x6a5684, sun: 0xd9a6ff, d: 'A UNSC camp under the captured Spire.' }
+};
+const hubKind = () => HUB.id === 'city' ? 'city' : 'base';
+function hubScene(S, box, lit, house, walls) {
+  const mesh = (geo, c, x, y, z, m) => { const o = new THREE.Mesh(geo, m || mat(c)); o.position.set(x, y, z); S.add(o); return o; };
+  const cyl = (rt, rb, h, c, x, y, z, n) => mesh(new THREE.CylinderGeometry(rt, rb, h, n || 12), c, x, y, z), dome = (r, c, x, y, z) => mesh(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, x, y, z);
+  const solid = (x, z, hx, hz) => walls.push([x - hx, x + hx, z - hz, z + hz]), SPOTS = [[-25, -13], [25, -13], [-25, 10], [25, 10]];
+  const plinth = () => box(2.6, 1, 2.6, 0x9a958a, 0, 0.5, -0.5);
+  if (HUB.id === 'aszod') {   // shipyard: hangars, a hull on the slips, yellow cranes, fuel tanks
+    for (const [x, z] of SPOTS) { box(10, 5, 9, 0x6c737a, x, 2.5, z); const r = cyl(4.6, 4.6, 10.4, 0x8a5a38, x, 5, z); r.rotation.z = Math.PI / 2; r.scale.x = 0.55; lit(0.1, 3, 5, 0x3a2a1c, x - Math.sign(x) * 5.05, 1.6, z); solid(x, z, 5.5, 5); }
+    box(34, 7, 9, 0x7d858e, 0, 9, -44); box(16, 4, 7, 0x939ba4, -4, 14, -44); for (let x = -14; x <= 14; x += 4) lit(1.4, 0.6, 0.1, 0x9fe0ff, x, 9.5, -39.4); for (let x = -15; x <= 15; x += 6) box(1, 6, 1, 0x4a4238, x, 3, -41);
+    for (const x of [-38, 38]) { box(1.6, 22, 1.6, 0xd8a62c, x, 11, -22); box(17, 1.2, 1.2, 0xd8a62c, x - Math.sign(x) * 6, 22, -22); box(0.1, 8, 0.1, 0x222222, x - Math.sign(x) * 13, 18, -22); box(2.4, 2, 2.4, 0x8a5a38, x - Math.sign(x) * 13, 13, -22); }
+    for (const [x, z] of [[-38, 14], [-38, 24], [38, 6], [38, 17]]) { cyl(3.6, 3.6, 7, 0xb8bcc0, x, 3.5, z); dome(3.6, 0xa4a8ac, x, 7, z); }
+    plinth(); box(3.4, 1.4, 1.6, 0x8a939c, 0, 1.9, -0.5); lit(0.6, 0.6, 0.6, 0xffa040, -2, 1.9, -0.5);
+  } else if (HUB.id === 'sword') {   // military base: bunkers, fence, watchtowers, a radar dish, hills behind
+    for (const [x, z] of SPOTS) { box(10, 3.4, 9, 0x8c9088, x, 1.7, z); box(8, 1.4, 7, 0x7c8078, x, 4.1, z); lit(0.08, 0.5, 6, 0x9fe0ff, x - Math.sign(x) * 5.05, 2.4, z); solid(x, z, 5.5, 5); }
+    house(0, -35, 18, 8, 9, 0x9aa0a0); cyl(0.5, 0.7, 6, 0x777777, 8, 11, -35); const d = dome(3.4, 0xd0d4d8, 8, 15, -35); d.rotation.x = -2.2;
+    for (let x = -34; x <= 34; x += 4) { box(0.2, 2.6, 0.2, 0x44484c, x, 1.3, -32.5); if (Math.abs(x) > 8) box(4, 0.12, 0.12, 0x6a7076, x, 2.2, -32.5); }
+    for (const [x, z] of [[-35, -28], [35, -28], [-35, 22], [35, 22]]) { for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.25, 8, 0.25, 0x555a50, x + a * 1.2, 4, z + b * 1.2); box(3.4, 1.8, 3.4, 0x6c7460, x, 9, z); box(4, 0.3, 4, 0x4c5444, x, 10.4, z); }
+    for (const [x, z, r] of [[-55, -55, 18], [-10, -70, 26], [45, -58, 20], [60, 5, 16], [-62, 20, 15]]) mesh(new THREE.ConeGeometry(r, r * 0.9, 7), 0x6a7256, x, r * 0.42, z);
+    plinth(); box(0.3, 9, 0.3, 0xc8ccd0, 0, 5, -0.5); lit(2.6, 1.6, 0.1, 0x4fd0ff, 1.4, 8.6, -0.5);
+  } else if (HUB.id === 'ridge') {   // field camp: ridge tents, sandbags, rocks, a campfire
+    for (const [x, z] of SPOTS) { const t = cyl(5, 5, 9, 0x6a7048, x, 0.6, z, 3); t.rotation.x = -Math.PI / 2; box(0.1, 2.6, 2, 0x2c2e20, x - Math.sign(x) * 3.9, 1.3, z); solid(x, z, 5, 5); }
+    const t = cyl(6, 6, 16, 0x5c6440, 0, 1, -36, 3); t.rotation.z = Math.PI / 2; t.rotation.x = -Math.PI / 2;
+    for (let x = -30; x <= 30; x += 2.2) if (Math.abs(x) > 6) { box(2, 0.6, 1.1, 0xa89268, x, 0.3, -31.6); box(1.8, 0.6, 1, 0x97825c, x + 0.9, 0.9, -31.6); }
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28, r = 40 + (i * 7) % 9, q = mesh(new THREE.DodecahedronGeometry(3 + (i * 5) % 5), 0x7a6650, Math.cos(a) * r, 1.4, Math.sin(a) * r); q.rotation.set(i, i * 2, 0); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; box(0.6, 0.4, 0.6, 0x55504a, Math.cos(a) * 1.3, 0.2, -0.5 + Math.sin(a) * 1.3); } lit(0.7, 0.9, 0.7, 0xff8a2a, 0, 0.55, -0.5); lit(0.35, 1.4, 0.35, 0xffd25a, 0, 0.8, -0.5);
+  } else if (HUB.id === 'relay') {   // relay station at night in the snow: domes, dishes, a lit mast
+    for (const [x, z] of SPOTS) { cyl(5, 5, 2.4, 0x8d9aab, x, 1.2, z, 16); dome(5, 0xdfe6ee, x, 2.4, z); lit(0.1, 1.6, 2, 0x7fd0ff, x - Math.sign(x) * 5, 1.2, z); solid(x, z, 5.2, 5.2); }
+    house(0, -35, 18, 6, 9, 0x8d9aab); for (const x of [-30, 30]) { cyl(0.7, 1, 8, 0x77808c, x, 4, -38); const d = mesh(new THREE.SphereGeometry(6, 18, 8, 0, 6.29, 0, 0.95), 0xe4eaf0, x, 13.6, -37); d.material = new THREE.MeshLambertMaterial({ color: 0xe4eaf0, side: THREE.DoubleSide }); d.rotation.x = Math.PI - 0.7; }
+    cyl(0.2, 1.4, 26, 0x6a7280, 12, 13, -46, 4); for (let y = 8; y <= 26; y += 6) lit(0.5, 0.5, 0.5, 0xff4a4a, 12, y, -46);
+    for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (37 + (i * 3) % 8), z = -30 + (i * 11) % 62; cyl(0.25, 0.3, 1.2, 0x4a3828, x, 0.6, z); mesh(new THREE.ConeGeometry(1.8, 4.5, 7), 0x2f4a44, x, 3.2, z); }
+    plinth(); cyl(0.25, 0.25, 5, 0x6a7280, 0, 3.4, -0.5); lit(1.1, 1.1, 1.1, 0x7fd0ff, 0, 6.3, -0.5);
+  } else {   // under the Spire: alien towers, glowing crystals, UNSC crates and prefabs
+    for (const [x, z] of SPOTS) { box(9, 3.6, 8, 0x6c7460, x, 1.8, z); box(9.4, 0.3, 8.4, 0x4c5444, x, 3.75, z); lit(0.1, 1.8, 1.6, 0xffd38a, x - Math.sign(x) * 4.55, 1, z); solid(x, z, 5, 4.5); }
+    cyl(2, 7, 34, 0x4a2e66, 0, 17, -50, 6); cyl(5, 2, 8, 0x6a4490, 0, 38, -50, 6); for (let y = 6; y < 34; y += 7) lit(10 - y * 0.2, 0.35, 0.35, 0xd07cff, 0, y, -44.5 - y * 0.08);
+    for (const x of [-24, 24]) { cyl(0.4, 3, 18, 0x432a5c, x, 9, -40, 5); lit(0.8, 0.8, 0.8, 0xd07cff, x, 18.6, -40); }
+    for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * (36 + (i * 5) % 7), z = -28 + (i * 13) % 58, h = 2 + (i * 3) % 5, q = mesh(new THREE.ConeGeometry(0.9, h, 5), 0, x, h / 2, z, glow(i % 3 ? 0x9a5ad0 : 0x5ad0e0)); q.rotation.z = ((i % 5) - 2) * 0.15; }
+    plinth(); lit(1, 2.6, 1, 0x5ad0e0, 0, 2.6, -0.5);
+  }
+}
 const hubOfficer = () => rHere(HUB.id, 'U')[0] || null;
 function hubBuild() {
-  const S = new THREE.Scene(); S.background = new THREE.Color(0x87a6c4); S.fog = new THREE.Fog(0x87a6c4, 60, 150);
-  const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4438, 0.75), sun = new THREE.DirectionalLight(0xffdcae, 0.85); sun.position.set(-30, 40, 18); S.add(hemi, sun);
+  const L = HUBLOOK[HUB.id] || HUBLOOK.city, S = new THREE.Scene(); S.background = new THREE.Color(L.sky); S.fog = new THREE.Fog(L.sky, 60, 150);
+  const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4438, 0.75), sun = new THREE.DirectionalLight(L.sun, 0.85); sun.position.set(-30, 40, 18); S.add(hemi, sun);
   const box = (w, h, d, c, x, y, z) => part(S, w, h, d, mat(c), x, y, z), lit = (w, h, d, c, x, y, z) => part(S, w, h, d, glow(c), x, y, z);
-  box(90, 1, 90, 0x6e6a62, 0, -0.5, 0); box(9, 0.06, 64, 0x44474c, 0, 0.03, 0); box(46, 0.06, 7, 0x44474c, 0, 0.04, -0.5); box(17, 0.08, 17, 0x8a857a, 0, 0.05, -0.5);
-  for (let z = -28; z < 30; z += 6) lit(0.25, 0.02, 2.4, 0xd8cfa0, 0, 0.11, z);
-  box(2.6, 1, 2.6, 0x9a958a, 0, 0.5, -0.5); box(0.7, 4, 0.7, 0xb4ae9e, 0, 3, -0.5); lit(1, 0.5, 1, 0x7fd0ff, 0, 5.3, -0.5);   // plaza beacon
+  box(160, 1, 160, L.gnd, 0, -0.5, 0); box(9, 0.06, 64, L.road, 0, 0.03, 0); box(46, 0.06, 7, L.road, 0, 0.04, -0.5); box(17, 0.08, 17, L.plaza, 0, 0.05, -0.5);
+  if (HUB.id === 'city') { for (let z = -28; z < 30; z += 6) lit(0.25, 0.02, 2.4, 0xd8cfa0, 0, 0.11, z);
+    box(2.6, 1, 2.6, 0x9a958a, 0, 0.5, -0.5); box(0.7, 4, 0.7, 0xb4ae9e, 0, 3, -0.5); lit(1, 0.5, 1, 0x7fd0ff, 0, 5.3, -0.5); }   // plaza beacon
   const walls = [];
   const house = (x, z, w, h, d, c) => { box(w, h, d, c, x, h / 2, z); box(w + 0.6, 0.4, d + 0.6, 0x55504a, x, h + 0.2, z); for (let y = 2.2; y < h - 1; y += 2.4) for (let k = -w / 2 + 1.4; k < w / 2 - 0.8; k += 2.2) for (const sg of [-1, 1]) lit(0.9, 1.1, 0.05, (k * 7 + y * 3 + x) % 5 > 2 ? 0xffd38a : 0x2c3a48, x + k, y, z + sg * (d / 2 + 0.03)); walls.push([x - w / 2 - 0.5, x + w / 2 + 0.5, z - d / 2 - 0.5, z + d / 2 + 0.5]); };
-  house(-25, -13, 10, 8, 10, 0xb6a58c); house(25, -13, 10, 7, 10, 0x9ea6ac); house(-25, 10, 10, 6, 9, 0xa89a86); house(25, 10, 10, 9, 9, 0xb0a494); house(0, -35, 18, 10, 9, 0xaab0b4);
+  if (HUB.id === 'city') {
+    house(-25, -13, 10, 8, 10, 0xb6a58c); house(25, -13, 10, 7, 10, 0x9ea6ac); house(-25, 10, 10, 6, 9, 0xa89a86); house(25, 10, 10, 9, 9, 0xb0a494); house(0, -35, 18, 10, 9, 0xaab0b4);
   for (const [x, z, h] of [[-36, -34, 16], [-20, -37, 12], [20, -37, 14], [36, -34, 18], [-38, -2, 12], [38, -2, 14], [-36, 28, 10], [36, 28, 12], [-18, 36, 7], [18, 36, 8]]) house(x, z, 10, h, 9, 0x8d8a86);
+  } else hubScene(S, box, lit, house, walls);
   const stall = (k) => { const [x, z, , c] = HUBAT[k]; if (k === 'gate') return; const bx = x + (x < 0 ? -3.2 : x > 0 ? 3.2 : 0), bz = z + (x === 0 ? -3.2 : 0), w = x === 0 ? 6 : 1.4, d = x === 0 ? 1.4 : 6;
     box(w, 1.1, d, 0x3c4148, bx, 0.55, bz); lit(w + 0.05, 0.14, d + 0.05, c, bx, 1.16, bz); box(0.25, 3.6, 0.25, 0x2a2e33, bx, 1.8, bz); lit(x === 0 ? 3 : 0.12, 1, x === 0 ? 0.12 : 3, c, bx, 3.8, bz);
     walls.push([bx - w / 2 - 0.3, bx + w / 2 + 0.3, bz - d / 2 - 0.3, bz + d / 2 + 0.3]); };
@@ -7227,11 +7277,11 @@ function hubEnter(id) {
   }
   el.style.display = 'block'; $('hpan').style.display = 'none'; $('reach').classList.add('inhub');
   const box = $('hsigns'); box.innerHTML = ''; HUB.signs = {};
-  for (const k in HUBAT) { const b = document.createElement('button'); b.className = 'sign'; b.textContent = k === 'officer' ? (hubOfficer() ? hubOfficer().n : 'Command post') : HUBAT[k][2]; b.onclick = () => { HUB.goal = k; }; box.appendChild(b); HUB.signs[k] = b; }
+  for (const k in HUBAT) { const b = document.createElement('button'); b.className = 'sign'; b.textContent = k === 'officer' ? (hubOfficer() ? hubOfficer().n : 'Command post') : k === 'gate' ? 'Leave ' + hubKind() : HUBAT[k][2]; b.onclick = () => { HUB.goal = k; }; box.appendChild(b); HUB.signs[k] = b; }
   $('hgo').onclick = () => hubUse(HUB.near);
 }
-function hubLeave() { HUB.on = false; HUB.S = null; const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }
-function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: 'A UNSC city on Reach.', back: () => { } }); }
+function hubLeave() { HUB.on = false; if (HUB.S) HUB.S.traverse(o => { if (o.geometry) o.geometry.dispose(); }); HUB.S = null; const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }
+function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: HUBLOOK[HUB.id].d, back: () => { } }); }
 function hubPanel(title, body) {
   const el = $('hpan'); el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">' + title + '</b><button class="rb" id="hx">Close</button></div>' + body; el.style.display = 'block'; $('hx').onclick = () => { el.style.display = 'none'; };
 }
@@ -7281,7 +7331,7 @@ function hubTick(dt) {
   HUB.folk.forEach((f, i) => { if (f.rig.torso) f.rig.torso.rotation.y = Math.sin(HUB.t * 0.6 + i * 2) * 0.12; if (f.rig.head) f.rig.head.rotation.y = Math.sin(HUB.t * 0.37 + i * 3) * 0.45; });
   const back = H > W ? 13 : 10; c.position.set(HUB.x + sn * back, 6.4, HUB.z + cs * back); c.lookAt(HUB.x - sn * 3, 1.6, HUB.z - cs * 3);
   let near = null, bd = 4.6; for (const k in HUBAT) { const d = Math.hypot(HUB.x - HUBAT[k][0], HUB.z - HUBAT[k][1]); if (d < bd) { bd = d; near = k; } }
-  HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (near) go.textContent = near === 'gate' ? 'Leave city' : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Open ' + HUBAT[near][2].toLowerCase();
+  HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (near) go.textContent = near === 'gate' ? 'Leave ' + hubKind() : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Open ' + HUBAT[near][2].toLowerCase();
   const h = '<b>' + RAB[HUB.id].n + '</b> &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span><div style="font-size:12px;opacity:.75">Left side: walk &middot; right side: look &middot; tap a sign to go there</div>'; if ($('hhead')._h !== h) $('hhead').innerHTML = $('hhead')._h = h;
   c.updateMatrixWorld(); const v = new THREE.Vector3();
   for (const k in HUB.signs) { const e = HUB.signs[k]; v.set(HUBAT[k][0], k === 'gate' ? 6 : 4.8, HUBAT[k][1]).project(c); const show = !panel && c.position.distanceTo(new THREE.Vector3(HUBAT[k][0], 5, HUBAT[k][1])) > 9 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 0.92; e.style.display = show ? 'block' : 'none'; if (show) { e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; } }
@@ -7559,7 +7609,7 @@ function rCard() {
   }
   const el = $('rcard'); if (el._h === h) return; el._h = h; el.innerHTML = h;
   if ($('rjoin')) $('rjoin').onclick = () => reachBattle(id);
-  if ($('rbase')) $('rbase').onclick = () => { if (id === 'city') { hubEnter(id); return; } reachHide(); campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); };
+  if ($('rbase')) $('rbase').onclick = () => { hubEnter(id); };
 }
 function rHud() {
   const t = rTotals(), pc = Math.round(t.share * 100);
