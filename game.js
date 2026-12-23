@@ -507,7 +507,7 @@ function rumble(k, ms) {   // controller buzz, where the browser allows it
 }
 function playerHit(e, p, hadShield) {   // what your rounds do to whoever they hit
   const F = feelOf(p.from), dx = e.x - p.ox, dz = e.z - p.oz, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, key = e.def.key;
-  const y = H(e.x, e.z) + (e.elv || 0) + (e.def.hh || 1.8) * 0.62, x = e.x - ux * 0.4, z = e.z - uz * 0.4;
+  const y = H(e.x, e.z) + (e.elv || 0) + (e.def.hh || 1.8) * (e.hitY || 0.62), x = e.x - ux * 0.4, z = e.z - uz * 0.4;
   VW.thud = (VW.thud || 0) + 1;
   if (e.def.veh) { fpSparks(x, y, z, 0xffc070, 6); return; }
   if (hadShield && e.sh <= 0 && !e.dead) { fpSparks(x, y, z, 0x8fe4ff, 22); glowAt(false, x, y, z, 0x6ad8ff, 2.6, 0.28, 0.95); snd('pop', e.x, e.z); e.stagT = 0.6; }
@@ -1397,6 +1397,7 @@ function animHuman(s, dt, aimOn) {
     if (tn > 0.01) { s.ph += Math.abs(s.trn) * dt * 1.6; const t = Math.sin(s.ph); r.lT.rotation.x -= Math.max(0, t) * 0.45 * tn; r.lS.rotation.x += Math.max(0, t) * 0.8 * tn; r.rT.rotation.x -= Math.max(0, -t) * 0.45 * tn; r.rS.rotation.x += Math.max(0, -t) * 0.8 * tn; }
   }
   if (r.shield) r.shield.visible = s.shE > 0;
+  shieldTick(s, dt);
   if (s.crack > 0) { const q = Math.min(1, s.crack * 4); r.torso.rotation.x += 0.28 * q; r.head.rotation.x += 0.2 * q; r.hips.position.y -= 0.07 * q; }   // duck as a round cracks past
   if (s.dodgeT > 0) { const q = Math.sin(clamp(s.dodgeT / 0.3, 0, 1) * Math.PI); r.torso.rotation.z = (s.dodgeSide || 1) * 0.55 * q; r.hips.rotation.z += (s.dodgeSide || 1) * 0.3 * q; r.hips.position.y -= 0.12 * q; r.lT.rotation.x = -0.9 * q; r.rS.rotation.x = 1.2 * q; }
   if (s.swing > 0) {   // sword: wind up, fast slash, follow through (alternating sides)
@@ -3326,7 +3327,7 @@ function hurt(s, amt, fx, fz, by) {
     fpSparks(s.x + (by.x - s.x) / l * 0.4, H(s.x, s.z) + (s.elv || 0) + h, s.z + (by.z - s.z) / l * 0.4, s.sh > 0 ? 0x7fd8ff : s.def.veh ? 0xffc070 : 0xb070ff, s.sh > 0 ? 6 : 8);
   }
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
-  if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; }
+  if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
   if (amt > 0) { s.hp -= amt; if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
@@ -3343,7 +3344,7 @@ function setChev(r) {
   r.flagG.add(g); r.chev = g;
 }
 function kill(s) {
-  if (s.dead) return; snd('die', s.x, s.z, 0.6);
+  if (s.dead) return; skinShow(s, false); s.shFx = 0; snd('die', s.x, s.z, 0.6);
   const reg = s.reg; s.dead = true; s.fall = 0;
   { const k = s.lastBy; if (k && k.reg && k.reg.side !== reg.side && !k.reg.struct && !k.reg.ally) creditKill(k.reg, reg.def.veh ? 4 : (s.def.hp || 0) > 150 ? 2 : 1); }
   if (base && reg.side === 'C') addSup(SUPK[s.def.key] || 3);
@@ -3424,7 +3425,7 @@ function musicTick() {   // a slow, low pad that changes chord every few seconds
 }
 function snd(kind, x, z, vol) {
   const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return;
-  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, br: 0.05, smg: 0.05, kick: 0.05, down: 0.08, pop: 0.1, shotgun: 0.2, rail: 0.2, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
+  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, br: 0.05, smg: 0.05, kick: 0.05, ric: 0.06, head: 0.08, down: 0.08, pop: 0.1, shotgun: 0.2, rail: 0.2, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
   if (SND.last[kind] && now - SND.last[kind] < gap) return; if (SND.live > 22) return;
   const me = VW.man && cmdrSoldier(), dist = x === undefined ? 0 : Math.hypot(x - (me ? me.x : cam.x), z - (me ? me.z : cam.z)), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
   SND.last[kind] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
@@ -3455,6 +3456,8 @@ function snd(kind, x, z, vol) {
     case 'kick': tone('sine', 105, 36, 0.14, 0.75); nz(0.05, 'highpass', 3600, 1800, 0.3); nz(0.45, 'lowpass', 520, 90, 0.16); break;
     case 'down': tone('sine', 190, 55, 0.16, 0.5); tone('triangle', 1500, 900, 0.07, 0.16); tone('triangle', 1900, 1300, 0.09, 0.14, 0.07); break;
     case 'pop': tone('sine', 1800, 180, 0.32, 0.35); nz(0.3, 'highpass', 5000, 1200, 0.5); break;
+    case 'ric': tone('triangle', 2200, 900, 0.08, 0.14); nz(0.05, 'highpass', 4200, 3000, 0.2); break;
+    case 'head': tone('square', 2400, 1500, 0.05, 0.12); tone('sine', 300, 90, 0.09, 0.3); break;
     case 'ui': tone('sine', 700, 700, 0.05, 0.1); break;
   }
 }
@@ -3535,6 +3538,53 @@ function prep(p) { // work out the real launch velocity so the path arrives at t
   if (p.kind === 'grenade' || p.kind === 'mortar') diveWarn(p);
   if ((p.kind === 'grenade' || p.kind === 'rocket') && p.from && !p.from.dead) { p.from.throwT = p.kind === 'rocket' ? 0.5 : 0.38; p.from.rocketT = p.kind === 'rocket'; }
 }
+// where a round crossing this step meets a body: the first point inside the body's cylinder, and which part that is
+function hitZone(e, ox, oy, oz, ex, ey, ez, r) {
+  const A = ex * ex + ez * ez, fx = ox - e.x, fz = oz - e.z, C = fx * fx + fz * fz - r * r; let t0 = 0, t1 = 0;
+  if (A < 1e-8) { if (C > 0) return null; t1 = 1; }
+  else { const B = 2 * (fx * ex + fz * ez), D = B * B - 4 * A * C; if (D < 0) return null; const q = Math.sqrt(D); t0 = (-B - q) / (2 * A); t1 = (-B + q) / (2 * A); if (t1 < 0 || t0 > 1) return null; t0 = Math.max(0, t0); t1 = Math.min(1, t1); }
+  const d = e.def, foot = H(e.x, e.z) + (e.elv || 0) + (d.fly ? 5 : 0), tall = d.veh || d.struct ? d.hh : d.hh * (1 - 0.38 * (e.stc || 0)) * (1 - 0.74 * (e.stp || 0)), top = d.fly ? foot + d.hh - 5 : H(e.x, e.z) + (e.elv || 0) + tall;
+  const y0 = oy + ey * t0, y1 = oy + ey * t1; if (Math.max(y0, y1) < foot - 0.05 || Math.min(y0, y1) > top + 0.05) return null;
+  const tm = clamp(A > 1e-8 ? -(fx * ex + fz * ez) / A : 0.5, t0, t1), y = clamp(oy + ey * tm, foot, top), f = (y - foot) / Math.max(0.1, top - foot);
+  const lat = A > 1e-8 ? (fx * ez - fz * ex) / Math.sqrt(A) : 0;   // how far off the centre line the round passes
+  return { t: t0, f, lat, z: d.veh || d.struct ? 'body' : f > 0.8 ? 'head' : f > 0.42 && Math.abs(lat) > r * 0.5 ? 'arm' : f < 0.42 ? 'leg' : 'body' };
+}
+// ---------------------------------------------------------------- energy shields: a skin that flares where it is hit
+const SHG = {};
+function shieldSkin(s) {   // a second skin: a glowing copy laid over every armour plate and limb (not the gun)
+  if (!THREE.ShaderMaterial || !s.g || !s.g.traverse) return null;
+  const col = s.reg.side === 'U' ? 0xffc75a : 0x4fb6ff;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { k: { value: 0 }, age: { value: 0 }, col: { value: new THREE.Color(col) }, org: { value: new THREE.Vector3() }, hit: { value: new THREE.Vector3(0, 1, 0) } },
+    vertexShader: 'uniform vec3 org; varying vec3 vN; varying vec3 vP; varying vec3 vV; void main(){ vP = (modelMatrix * vec4(position,1.0)).xyz - org; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float k; uniform float age; uniform vec3 col; uniform vec3 hit; varying vec3 vN; varying vec3 vP; varying vec3 vV;' +
+      'float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x),2.0)*0.5; p = abs(fract(p)-0.5); return abs(max(p.x*1.5+p.y, p.y*2.0)-1.0); }' +
+      'void main(){ float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); float line = 1.0 - smoothstep(0.03, 0.16, hex(vec2(vP.x + vP.z, vP.y) * 11.0));' +
+      'float d = distance(vP, hit); float ring = exp(-pow((d - age * 4.5) * 5.0, 2.0)); float spot = exp(-d * d * 9.0) * (1.0 - smoothstep(0.0, 0.35, age));' +
+      'float a = 0.07 + rim * 0.7 + line * (0.12 + ring * 0.8 + spot * 0.7) + ring * 0.45 + spot * 0.8; gl_FragColor = vec4(mix(col, vec3(1.0), clamp(spot * 0.6 + ring * 0.25, 0.0, 1.0)), clamp(a * k, 0.0, 1.0)); }' });
+  const skip = new Set(), list = [], meshes = [];
+  for (const o of [s.rig && s.rig.wp, s.rig && s.rig.shield]) if (o && o.traverse) o.traverse(c => skip.add(c));
+  s.g.traverse(o => { if (o.isMesh && o.visible && !skip.has(o) && o.geometry && o.material && !o.material.transparent) meshes.push(o); });
+  for (const o of meshes) {
+    const geo0 = o.geometry; if (!geo0.boundingBox) geo0.computeBoundingBox(); const bb = geo0.boundingBox; if (!bb) continue;
+    const sz = bb.getSize(new THREE.Vector3()); if (Math.max(sz.x, sz.y, sz.z) < 0.09) continue;   // rivets and lights are too small to matter
+    const c = bb.getCenter(new THREE.Vector3()), q = new THREE.Mesh(geo0, m), g = 1.07; q.scale.set(g, g, g); q.position.set(c.x * (1 - g), c.y * (1 - g), c.z * (1 - g)); q.visible = false; o.add(q); list.push(q);
+  }
+  return { material: m, list, on: false };
+}
+function skinShow(s, on) { const k = s.skin; if (k && k.list && k.on !== on) { k.on = on; for (const q of k.list) q.visible = on; } }
+function shieldFlare(s, fx, fz, broke) {
+  s.shFx = broke ? 0.7 : 0.45; s.shDur = s.shFx; s.shBroke = broke;
+  if (!s.skin) s.skin = shieldSkin(s); if (!s.skin || !s.skin.material || !s.skin.material.uniforms) return;
+  const a = Math.atan2(fx - s.x, fz - s.z), k = s.def.scale || 1;
+  s.skin.material.uniforms.hit.value.set(Math.sin(a) * 0.4 * k, (s.hitY || 0.6) * 1.9 * k, Math.cos(a) * 0.4 * k);
+}
+function shieldTick(s, dt) {
+  if (s.discFx > 0) { s.discFx -= dt; const d = s.rig && s.rig.shield; if (d && d.material) { const q = Math.max(0, s.discFx) / 0.3; d.material.opacity = 0.3 + 0.6 * q; d.scale.setScalar(1 + 0.14 * q); } }
+  if (!(s.shFx > 0) || !s.skin || !s.skin.material || !s.skin.material.uniforms) return;
+  s.shFx -= dt; const u = s.skin.material.uniforms, left = Math.max(0, s.shFx), age = s.shDur - left;
+  u.age.value = age; u.org.value.copy(s.g.position); u.k.value = Math.min(1, left / (s.shDur * 0.6)) * (s.shBroke ? 0.75 + 0.25 * Math.sin(age * 60) : 1); skinShow(s, left > 0 && !s.dead);
+}
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const p = projs[i];
@@ -3543,13 +3593,14 @@ function updateProjs(dt) {
     p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.t += dt;
     let done = false;
     if (PK[p.kind].hit) {  // swept hit test against every enemy along this step
-      const ex = p.x - ox, ez = p.z - oz, L2 = ex * ex + ez * ez; let best = null, bt = 2;
+      const ex = p.x - ox, ez = p.z - oz, L2 = ex * ex + ez * ez; let best = null, bt = 2, zone = null;
       for (const e of enemiesOf(p.side, p.from && p.from.reg)) {
         if (e === p.dg) continue;
         const t = L2 > 1e-6 ? clamp(((e.x - ox) * ex + (e.z - oz) * ez) / L2, 0, 1) : 0;
         const dx = e.x - (ox + ex * t), dz = e.z - (oz + ez * t), r = e.def.hr;
         if (p.kind === 'bullet' && !e.def.veh && !(e.crack > 0.1) && dx * dx + dz * dz < 6 && dx * dx + dz * dz >= r * r) { e.crack = e.def.key === 'grunt' ? 0.9 : 0.5; if (e.def.key === 'grunt' && rnd() < 0.3) { e.dodgeT = 0.25; e.dodgeSide = rnd() < 0.5 ? 1 : -1; e.ddx = (rnd() - 0.5) * 5; e.ddz = (rnd() - 0.5) * 5; } e.aimT = Math.max(0, (e.aimT || 0) - 0.15); }   // a round cracks past: duck and lose the aim
-        if (dx * dx + dz * dz < r * r) { const y = oy + (p.y - oy) * t; const yy = y - H(e.x, e.z) - (e.elv || 0); if (yy >= (e.def.fly ? 5 : 0) && yy <= e.def.hh && t < bt) { bt = t; best = e; } }
+        const mine = !!(VW.man && p.from && p.from.reg && p.from.reg.cmdr), hz = hitZone(e, ox, oy, oz, ex, p.y - oy, ez, r + (mine && !e.def.veh && !e.def.struct ? 0.14 : 0));
+        if (hz && hz.t < bt) { bt = hz.t; best = e; zone = hz; }
       }
       if (best && !p.splash && p.kind !== 'flame' && best.def.dodge && !(best.dodgeCd > 0) && !best.reg.routing && rnd() < 0.45) {   // elites sidestep incoming fire
         const el = Math.sqrt(L2) || 1, sg = rnd() < 0.5 ? 1 : -1; best.dodgeT = 0.3; best.dodgeCd = 3.5; best.dodgeSide = sg; best.ddx = -ez / el * sg * 9; best.ddz = ex / el * sg * 9; best.flash = 0.25; best.fc = [0.4, 0.8, 1]; p.dg = best; best = null;
@@ -3561,8 +3612,8 @@ function updateProjs(dt) {
         if (dx * dx + dz * dz < o.r * o.r && oy + (p.y - oy) * t < o.h && t < ot) { ot = t; ob = o; }
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
-      else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; puff(best.x, best.z); }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); hurt(best, p.dmg, p.ox, p.oz, p.from); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -6922,10 +6973,11 @@ function aimShot(s) {
   const hit = aimCast(R.o, R.d, 220, s.reg.side, s.reg, false);
   const sy = (1.4 * (d.scale || 1)) * (1 - 0.38 * (s.stc || 0)) * (1 - 0.74 * (s.stp || 0)) + H(s.x, s.z) + (s.elv || 0);
   const lo = fpOn ? leanOff(s, VW.hd) : [0, 0], mx = s.x + lo[0], mz = s.z + lo[1]; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
-  const len = Math.hypot(vx, vy, vz);
+  const len = Math.hypot(vx, vy, vz), oy0 = fpOn ? Math.max(sy, R.o.y - 0.18) : sy;
+  if (fpOn) { vy = hit.y - oy0; vy *= ext; }
   for (let i = 0; i < (d.pellets || 1); i++) {   // a shotgun throws a cone of pellets
     const c = d.pellets ? len * 0.04 : 0;
-    launch({ kind: d.proj, col: d.pcol, from: s, sx: mx, sz: mz, sy, tx: mx + vx + gauss() * c, tz: mz + vz + gauss() * c, ty: sy + vy + gauss() * c * 0.6, dmg: d.dmg, splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, flat: true, lim: Math.max(d.range * 1.6, 70) / 130 });
+    launch({ kind: d.proj, col: d.pcol, from: s, sx: mx, sz: mz, sy: oy0, tx: mx + vx + gauss() * c, tz: mz + vz + gauss() * c, ty: oy0 + vy + gauss() * c * 0.6, dmg: d.dmg, splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, flat: true, lim: Math.max(d.range * 1.6, 70) / 130 });
   }
   if (d.beam) railTrail(mx + Math.sin(s.ang) * 1.4, sy, mz + Math.cos(s.ang) * 1.4, hit.x, hit.y, hit.z, d.pcol);
 }
@@ -6956,7 +7008,7 @@ function killUI(dt) {
   if (!el) { el = document.createElement('div'); el.id = 'killTx'; el.style.cssText = 'position:fixed;left:50%;top:calc(50% + 92px);transform:translateX(-50%);z-index:6;pointer-events:none;font:800 14px system-ui;letter-spacing:2px;color:#ff6a6a;text-shadow:0 1px 3px #000;white-space:nowrap'; document.body.appendChild(el); }
   const k = VW.kill; if (k) k.t -= dt;
   el.style.display = VW.man && k && k.t > 0 ? 'block' : 'none'; if (el.style.display === 'none') return;
-  const t = k.n.toUpperCase() + ' DOWN' + (k.c > 1 ? '  x' + k.c : ''); if (el.textContent !== t) el.textContent = t; el.style.opacity = Math.min(1, k.t * 2.5);
+  const t = k.n.toUpperCase() + ' DOWN' + (k.hs ? ' \u00b7 HEADSHOT' : '') + (k.c > 1 ? '  x' + k.c : ''); if (el.textContent !== t) el.textContent = t; el.style.opacity = Math.min(1, k.t * 2.5);
 }
 function aimTick(dt) {
   const s = VW.man ? cmdrSoldier() : null, on = !!s && !over;
