@@ -7322,8 +7322,8 @@ function rStep(dt) {
   const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 800) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
 function reachLeave(won) {
-  const n = WNB.reach; camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
-  camp.msg = won ? 'REACH IS FREE. Your Pelican climbs back to orbit.' : 'REACH HAS FALLEN. You evacuate to orbit in your Pelican.'; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+  const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
+  camp.msg = won ? 'REACH IS FREE. ' + (had ? 'Your Pelican climbs' : 'Command gives you a Pelican and you climb') + ' back to orbit.' : 'REACH HAS FALLEN. You evacuate to orbit in your Pelican.'; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
   reachHide(); campSave(); galShow();
 }
 function reachCheck() { const sh = rTotals().share; if (sh >= 0.9) reachLeave(true); else if (sh <= 0.1) reachLeave(false); else return false; return true; }
@@ -7349,6 +7349,22 @@ const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
 const RROADS = [['aszod', 'sword'], ['sword', 'ridge'], ['ridge', 'city'], ['ridge', 'relay'], ['relay', 'spire'], ['ridge', 'spire']];
+const rOnRoad = (x, z) => RROADS.some(([p, q]) => { const a = RAB[p], b = RAB[q], dx = b.x - a.x, dz = b.z - a.z, k = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a.x - dx * k, z - a.z - dz * k) < 6; });
+const rFlying = () => fleeing() || !!reachState().pel;   // you drive until the Covenant have overrun most of Reach
+const RGIFT = 0.7;
+function rPelCheck() {
+  const s = reachState(); if (s.pel || fleeing() || 1 - rTotals().share < RGIFT) return;
+  s.pel = true; R3.alt = 0; R3.msg = 'Reach is falling: the Covenant hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; campSave();
+}
+function rDrive(t, s) {   // your Warthogs on the ground: sit on the slope, one more for every five troops
+  const n = clamp(Math.ceil(myTroops() / 5), 1, 4), tr = R3.trail || (R3.trail = []);
+  if (!tr.length || Math.hypot(s.x - tr[0][0], s.z - tr[0][1]) > 1) { tr.unshift([s.x, s.z, s.hd]); if (tr.length > 40) tr.pop(); }
+  const sp = Math.hypot(R3.vx, R3.vz);
+  R3.hogs.forEach((g, i) => { g.visible = i < n; if (!g.visible) return; let x = s.x, z = s.z, hd = s.hd;
+    if (i) { const back = i * 7, p = tr[Math.min(tr.length - 1, back)]; if (tr.length > back) { x = p[0]; z = p[1]; hd = p[2]; } else { x -= Math.sin(s.hd) * back; z -= Math.cos(s.hd) * back; } }
+    const fx = Math.sin(hd) * 2.5, fz = Math.cos(hd) * 2.5, y = (a, b) => Math.max(0, rHt(a, b));
+    g.position.set(x, y(x, z) + 0.2 + (sp > 2 ? Math.abs(Math.sin(t * 13 + i)) * 0.12 : 0), z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.atan2(y(x + fx, z + fz) - y(x - fx, z - fz), 5), hd, Math.atan2(y(x + fz, z - fx) - y(x - fz, z + fx), 5)); });
+}
 const RTALL = { city: 40, aszod: 18, sword: 38, ridge: 14, relay: 30, spire: 56 };   // label height above each place
 const rHt = (x, z) => {   // hills and ridged mountains toward the edges, flat ground under the bases, a winding river
   let h = Math.max(0.2, 2.6 + Math.sin(x * 0.045) * Math.cos(z * 0.052) * 2.4 + rNoise(x * 0.04, z * 0.04) * 4 + rNoise(x * 0.13, z * 0.13) * 1.2 - 2);
@@ -7485,6 +7501,7 @@ function rBuild() {
   { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(150, 62, -110); g.rotation.y = -0.7; S.add(g); }
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
+  R3.hogs = [0, 1, 2, 3].map(() => { const g = new THREE.Group(), v = BUILD.hog(); v.g.scale.setScalar(1.5); g.add(v.g); g.visible = false; S.add(g); return g; });
   const bands = {}; for (const b of RB_) { const g = new THREE.Group(), body = b[2] === 'U' ? M(0x4b6b3a) : M(0x7a4aa8);
     for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 2.6, z = (i < 3 ? -1.4 : 1.6) + (i % 2) * 0.5; box(g, 0.9, 1.7, 0.7, body, x, 0.85, z); box(g, 0.7, 0.6, 0.7, b[2] === 'U' ? M(0x2e3f26) : M(0xc78a3a), x, 2.0, z); }
     box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
@@ -7510,7 +7527,7 @@ function reachShow() {
   reachState(); el.style.display = 'block'; R3.on = true; R3.tg = null; R3.vx = R3.vz = R3.bank = R3.pitch = 0; R3.fx = null; R3.free = false; R3.ct = 0; R3.ptr.clear(); camp.site = null; document.body.classList.add('hub');
   { const g = $('gal'); if (g) g.style.display = 'none'; gal.on = false; }
   if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
-  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to fly your Pelican, drag to look around. Red rings are fights: fly in and join them.'); }
+  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to drive your Warthog, drag to look around. Red rings are fights: drive in and join them.'); }
   if (!R3.R && THREE.WebGLRenderer) rBuild();
   campSave(); if (camp.escape && camp.escape.held) captiveShow();
   if (window.requestAnimationFrame && !R3.raf) { R3.last = performance.now(); R3.raf = requestAnimationFrame(rLoop); }
@@ -7549,14 +7566,14 @@ function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
     const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
   R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
-  const V = fleeing() ? 16 : 30; let mx = 0, mz = 0;
+  const V = fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1)); let mx = 0, mz = 0;
   if (px || pz) { R3.tg = null; R3.free = false; const c = Math.cos(R3.yaw), n = Math.sin(R3.yaw); mx = px * c + pz * n; mz = pz * c - px * n; }   // the stick follows the way you're looking
   else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { const k = Math.min(1, d / 14 + 0.12); mx = dx / d * k; mz = dz / d * k; } }
   { const k = 1 - Math.exp(-dt * (mx || mz ? 3 : 4)); R3.vx += (mx * V - R3.vx) * k; R3.vz += (mz * V - R3.vz) * k; }   // the Pelican builds up speed and coasts to a stop
   s.x = clamp(s.x + R3.vx * dt, -185, 185); s.z = clamp(s.z + R3.vz * dt, -135, 135);
   const sp = Math.hypot(R3.vx, R3.vz); let turn = 0; if (sp > 1.5) { const to = Math.atan2(R3.vx, R3.vz); turn = Math.atan2(Math.sin(to - s.hd), Math.cos(to - s.hd)); s.hd += turn * (1 - Math.exp(-dt * 6)); }
   R3.bank += (clamp(-turn * 0.9, -0.55, 0.55) - R3.bank) * (1 - Math.exp(-dt * 6)); R3.pitch = Math.min(1, sp / 28) * 0.16;
-  const w = dt * R3.spd * 0.5; camp.t = (camp.t || 0) + w; rStep(w); rankTick();
+  const w = dt * R3.spd * 0.5; camp.t = (camp.t || 0) + w; rStep(w); rankTick(); rPelCheck();
   if (fleeing() && !camp.escape.held) { const id = rNear(); if (id && rArea(id).own === 'U' && !rForce(id, 'C')) { camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } rSay('You made it to ' + RAB[id].n + '. You are given one Marine squad.'); campSave(); } else if (escCheck()) return false; }
   if ((R3.saveT = (R3.saveT || 0) + dt) > 8) { R3.saveT = 0; campSave(); }
   return !reachCheck();
@@ -7578,8 +7595,9 @@ function rDraw(t) {
   { const b = $('rctr'), v = R3.free || Math.abs(R3.yaw) > 0.05 ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
   const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
   R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.order = 'YXZ'; R3.pel.rotation.set(R3.pitch, s.hd, R3.bank); R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
+  const air = rFlying(); R3.pel.visible = air; if (air) R3.hogs.forEach(g => g.visible = false); else rDrive(t, s);
   let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[a[0]] - 4);
-  R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = R3.alt;
+  R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = air ? R3.alt : Math.max(0, rHt(s.x, s.z));
   const fights = rFights(), labs = [];
   for (const a of RA) { const m = R3.marks[a[0]], own = rArea(a[0]).own, on = fights.includes(a[0]); m.cloth.material.color.setHex(own === 'U' ? 0x4fd0ff : own === 'C' ? 0xd07cff : 0x999999); m.ring.visible = on; m.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 5));
     m.flashes.forEach((f, i) => { const k = (t * 2.3 + i * 0.37) % 1; f.visible = on && k < 0.35; if (f.visible) { const q = Math.floor(t * 2.3 + i * 0.37) * 7 + i * 13; f.position.set((q % 41) - 20, 2 + (q % 5), (q * 3 % 37) - 18); f.scale.setScalar(0.6 + k * 4); } });
@@ -7593,7 +7611,7 @@ function rDraw(t) {
     g.position.set(x, Math.max(0, rHt(x, z)) + (moving ? Math.abs(Math.sin(t * 6)) * 0.4 : 0), z); g.rotation.y = face;
     if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
     if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
-  labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : 'Your Pelican') + ' \u00b7 ' + myTroops() + '</span>', null]);
+  labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
   rWar(t, fights, s);
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
