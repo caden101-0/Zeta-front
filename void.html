@@ -52,10 +52,17 @@ function reset(){const b=H-300;
  if(M.hv)ships.push(ship(1,'heavy','Heavy cruiser',W/2+280,200));
  for(const p of ships){if(p.side){p.hull=p.max=p.max*M.hp*(M.boss&&p.kind==='flag'?1.7:1);p.sh=p.smax=p.smax*M.hp;if(M.boss&&p.kind==='flag')p.r*=1.35;p.eng=p.gunhp=p.max*.16}else p.sh=p.smax=p.smax*(1+.25*save.sh)}
  rocks=[];let q=mission*97+13;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
- for(let i=0;i<300&&rocks.length<M.rocks;i++){const o={x:150+rnd()*(W-300),y:750+rnd()*950,r:45+rnd()*55};if(rocks.every(p=>dist(o,p)>o.r+p.r+110))rocks.push(o)}
+ // battlefield layout: every obstacle is a circle that blocks ships, shots and beams
+ layout=LAYOUTS[QMAP]?QMAP:['open','field','field','wreck','orbit'][mission]||'field';
+ const scatter=(n,r0,r1,gap,kind)=>{for(let i=0,c=0;i<400&&c<n;i++){const o={x:150+rnd()*(W-300),y:750+rnd()*950,r:r0+rnd()*(r1-r0),kind,rot:rnd()*6.28};if(rocks.every(p=>dist(o,p)>o.r+p.r+gap)){rocks.push(o);c++}}};
+ if(layout==='field')scatter(M.rocks,45,100,110);
+ else if(layout==='wreck')scatter(7,75,125,130,'wreck');
+ else if(layout==='orbit'){rocks.push({x:W/2,y:1220,r:150,kind:'station',rot:0});scatter(4,40,55,220,'sat')}
+ say(LAYOUTS[layout])
  aimPart='hull';
  for(const p of ships)p.a=p.side?Math.PI/2:-Math.PI/2;
  shots=[];fx=[];beamW=null;beamCool=6;mineCool=4;mines=[];sweeps=[];sparks=[];pick=null;craft=[];queue=[];wingT=null;wingCool=0;foeWing=12;sel=[ships[0]];aim=false;facing=false;cool=10;missCool=8;rail=null;lance={wait:16,charge:0,x:0,y:0};escT=0;snap=true;ui()}
+const LAYOUTS={open:'Open space - no cover',field:'Asteroid field',wreck:'Wreck field - dead hulls give cover',orbit:'Low orbit - station in the middle'},QMAP=new URLSearchParams(location.search).get('map');let layout='field';
 const MIS=[{n:'First contact',e:2,rd:0,hv:0,hp:1,rocks:6,pay:200},{n:'Picket line',e:2,rd:2,hv:0,hp:1,rocks:9,pay:250},{n:'The rubble field',e:2,rd:3,hv:0,hp:1,rocks:13,pay:300},{n:'Siege fleet',e:2,rd:2,hv:1,hp:1.15,rocks:10,pay:350},{n:'The warlord',e:3,rd:2,hv:1,hp:1.2,rocks:12,pay:600,boss:1}];
 const fresh=()=>({done:0,cr:0,sh:0,gn:0,ft:0,f3:0,ds:0,cv:0});let save=fresh();try{Object.assign(save,JSON.parse(localStorage.getItem('voidline')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('voidline',JSON.stringify(save))}catch(e){}};
@@ -378,7 +385,7 @@ function animate(s,v,dt){const u=v.body.userData,tg=s.t&&alive(s.t)?s.t:near(s);
 const pt=document.createElement('canvas');pt.width=1024;pt.height=512;{const c=pt.getContext('2d');c.fillStyle='#1f4a7a';c.fillRect(0,0,1024,512);
 for(let i=0;i<900;i++){const k=i%40,x=(k*263+Math.sin(i*12.9)*70+1024)%1024,y=90+(k*97)%330+Math.cos(i*7.7)*35;c.fillStyle='#2f6b57';c.beginPath();c.arc(x,y,4+i%11,0,7);c.fill()}
 c.fillStyle='#e8f2ff30';for(let i=0;i<500;i++){c.beginPath();c.ellipse((i*137)%1024,(i*59)%512,10+i%30,3+i%5,0,0,7);c.fill()}}
-const planet=new THREE.Mesh(new THREE.SphereGeometry(900,64,48),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(pt),roughness:.9}));planet.position.set(2600,-2600,-2800);scene.add(planet);{const h=glow(0x3f8dff,2500,scene,2600,-2600,-2800);h.renderOrder=-1}
+const planet=new THREE.Mesh(new THREE.SphereGeometry(900,64,48),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(pt),roughness:.9}));planet.position.set(2600,-2600,-2800);scene.add(planet);const planetGlow=glow(0x3f8dff,2500,scene,2600,-2600,-2800);planetGlow.renderOrder=-1;
 const sp=[];for(let i=0;i<1400;i++){const u=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(6000);sp.push(u.x,u.y,u.z)}
 const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xcfe0ff,size:2,sizeAttenuation:false})));
 const warn=add(scene,boxG,lit(0xff465a,.35),0,-10,0,1,1,1),dash=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x5fe0a0}));scene.add(dash);
@@ -396,7 +403,32 @@ function fighterModel(side){let base=fighterG[side];if(!base){const g1=new THREE
  const o=new THREE.Group();o.add(base.clone());glow(side?(REBEL?0xff8a2a:0xff5fc0):0x4fb8ff,.9,o,-.75,0,0);return o}
 const rockM=mat(0x6e6259,{metalness:0,roughness:1}),rockG=[0,1,2].map(n=>{const q=new THREE.IcosahedronGeometry(1,1),p=q.attributes.position;for(let i=0;i<p.count;i++){const f=1+Math.sin(p.getX(i)*5+n*2)*Math.cos(p.getY(i)*4+n)*.22+Math.sin(p.getZ(i)*7)*.1;p.setXYZ(i,p.getX(i)*f,p.getY(i)*f,p.getZ(i)*f)}q.computeVertexNormals();return q});
 const rockV=new THREE.Group();scene.add(rockV);let shown=null;
-function drawRocks(){if(shown===rocks)return;shown=rocks;rockV.clear();rocks.forEach((k,i)=>{const o=add(rockV,rockG[i%3],rockM,k.x-W/2,0,k.y-H/2,k.r,k.r*.7,k.r);o.rotation.y=i*1.7})}
+// wrecks, station and satellites, built at unit size (radius 1)
+const WM={hull:mat(0x7b828d,{roughness:.8}),burnt:mat(0x2a2724,{roughness:1,metalness:.1}),rust:mat(0x9a5535,{roughness:.9}),rib:mat(0x8a8d92),panel:mat(0x1d3f78,{metalness:.7,roughness:.25}),ember:lit(0xff7a2a),lamp:lit(0xffd166),red:lit(0xff3b30)};
+function hulk(i){const G=new THREE.Group(),{hull,burnt,rust,rib,ember}=WM,A=new THREE.Group(),B=new THREE.Group();G.add(A,B);
+ const box=(p,m,x,y,z,sx,sy,sz)=>add(p,boxG,m,x,y,z,sx,sy,sz);
+ box(A,hull,0,0,0,.95,.26,.42);box(A,burnt,.1,.15,.03,.55,.06,.3);box(A,rust,-.25,.19,-.08,.25,.05,.18);box(A,burnt,-.42,.22,.02,.2,.18,.2);slab(A,[[-.75,-.28],[-.45,-.22],[-.45,.22],[-.75,.28]],.2,0,burnt);
+ for(let k=0;k<4;k++){const x=.55+k*.1;for(const s of[-1,1])box(A,rib,x,0,s*(.17-k*.02),.025,.22-k*.03,.025);box(A,rib,x,.11-k*.015,0,.025,.025,.34-k*.04)}
+ slab(B,[[-.2,-.19],[.25,-.1],[.4,0],[.25,.1],[-.12,.19],[-.04,.03],[-.22,-.04]],.18,0,i%2?rust:hull);box(B,burnt,0,.12,0,.2,.05,.14);B.position.set(.98,-.06,(i%2?1:-1)*.12);B.rotation.set(.25,(i%2?1:-1)*.35,.12);
+ for(let k=0;k<9;k++){const a=k*2.4+i,d=.55+(k%4)*.14,q=box(A,[hull,burnt,rust,rib][k%4],Math.cos(a)*d,((k%3)-1)*.14,Math.sin(a)*d,.05+(k%3)*.03,.025,.04+(k%2)*.04);q.rotation.set(k,k*1.7,k*.6)}
+ add(A,ball,ember,.46,.02,.04,.05,.04,.05);glow(0xff6a20,.45,G,.5,.05,0);
+ merge(A);merge(B);return G}
+function station(){const G=new THREE.Group(),{hull,rib,burnt,panel,lamp}=WM,C=new THREE.Group(),ring=new THREE.Group();G.add(C,ring);
+ add(C,cylG,hull,0,0,0,.2,.6,.2);add(C,cylG,rib,0,.33,0,.28,.07,.28);add(C,cylG,burnt,0,-.34,0,.14,.12,.14);add(C,cylG,rib,0,.6,0,.015,.5,.015);add(C,ball,lamp,0,.87,0,.03,.03,.03);
+ for(let k=0;k<4;k++){const a=k*Math.PI/2,p=add(C,boxG,rib,Math.cos(a)*.48,0,Math.sin(a)*.48,.6,.05,.07);p.rotation.y=-a;for(const s of[-1,1]){const w=add(C,boxG,panel,Math.cos(a+s*.13)*.62,-.16,Math.sin(a+s*.13)*.62,.34,.012,.13);w.rotation.y=-a-s*.13}}
+ for(let k=0;k<24;k++){const a=k/24*Math.PI*2,q=add(ring,boxG,k%6?hull:rib,Math.cos(a)*.86,0,Math.sin(a)*.86,.14,.13,.235);q.rotation.y=-a;add(ring,boxG,lamp,Math.cos(a)*.935,.02,Math.sin(a)*.935,.014,.02,.05).rotation.y=-a}
+ merge(C);merge(ring);return G}
+function satellite(){const G=new THREE.Group(),{hull,rib,panel,red}=WM,C=new THREE.Group();G.add(C);add(C,boxG,hull,0,0,0,.6,.5,.6);add(C,cylG,rib,0,.45,0,.04,.4,.04);add(C,ball,rib,0,.68,0,.22,.07,.22);for(const s of[-1,1]){add(C,boxG,rib,s*.45,0,0,.3,.05,.05);add(C,boxG,panel,s*.85,0,0,.55,.03,.55)}add(C,ball,red,0,.28,.3,.05,.05,.05);merge(C);return G}
+// low orbit: the planet fills the view below the fight
+let orbitG=null;
+function orbitPlanet(){const t=document.createElement('canvas');t.width=2048;t.height=1024;const c=t.getContext('2d');c.fillStyle='#163c66';c.fillRect(0,0,2048,1024);let q=7;const r=()=>(q=(q*16807)%2147483647)/2147483647;
+ const blob=(x,y,n,s,col)=>{c.fillStyle=col;for(let i=0;i<n;i++){x+=(r()-.5)*s*1.8;y+=(r()-.5)*s*1.3;c.beginPath();c.arc(x,y,s*(.35+r()*.7),0,7);c.fill()}};
+ for(let i=0;i<70;i++){const x=r()*2048,y=r()*1024,s=9+r()*18;blob(x,y,26,s*1.1,'#1f5b80');blob(x,y,24,s,'#2c5a45');blob(x,y,9,s*.6,'#4d6a44');blob(x,y,4,s*.35,'#8a7a55')}
+ for(let i=0;i<260;i++)blob(r()*2048,r()*1024,9,4+r()*9,'#eef4ff18');
+ const G=new THREE.Group(),m=new THREE.Mesh(new THREE.SphereGeometry(7000,160,120),new THREE.MeshStandardMaterial({map:Object.assign(new THREE.CanvasTexture(t),{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping}),roughness:.95,color:0x8495ab}));m.material.map.repeat.set(4,3);m.rotation.z=Math.PI/2;G.add(m);
+ const a=new THREE.Mesh(new THREE.SphereGeometry(7110,128,96),new THREE.MeshBasicMaterial({color:0x3f8dff,transparent:true,opacity:.14,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(a);G.position.set(0,-7600,0);scene.add(G);return G}
+function drawRocks(){if(shown===rocks)return;shown=rocks;rockV.clear();rocks.forEach((k,i)=>{let o;if(k.kind){o=k.kind==='wreck'?hulk(i):k.kind==='station'?station():satellite();o.position.set(k.x-W/2,0,k.y-H/2);o.scale.setScalar(k.r*(k.kind==='wreck'?1.15:1));o.rotation.y=k.rot;rockV.add(o)}else{o=add(rockV,rockG[i%3],rockM,k.x-W/2,0,k.y-H/2,k.r,k.r*.7,k.r);o.rotation.y=i*1.7}});
+ const low=layout==='orbit';if(low&&!orbitG)orbitG=orbitPlanet();if(orbitG)orbitG.visible=low;planet.visible=planetGlow.visible=!low}
 function sync(map,list,make){for(const[k,o]of map)if(!list.includes(k)){scene.remove(o);o.material.dispose();map.delete(k)}for(const k of list)if(!map.has(k)){const o=make(k);scene.add(o);map.set(k,o)}}
 function scr(v){v.project(cam);return[(v.x+1)/2*vw,(1-v.y)/2*vh]}
 function draw(){frame();drawRocks();const now=performance.now()/1000,dt=Math.min(.05,now-lastT);lastT=now;

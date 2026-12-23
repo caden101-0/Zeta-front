@@ -5110,7 +5110,7 @@ function campLaunch() {
 }
 function spaceFight(site) {   // intercepting a commander's ship is fought in space, in Void Line
   galHide(); const fr = document.createElement('iframe'), f = camp.f;
-  fr.src = 'void.html?mission=' + clamp(site.tier - 1, 0, 4) + '&sp=1&foe=' + site.foe + '&' + Object.keys(f).map(k => k + '=' + f[k]).join('&');
+  fr.src = 'void.html?mission=' + clamp(site.tier - 1, 0, 4) + '&sp=1&foe=' + site.foe + '&map=' + ['field', 'wreck', 'orbit', 'open'][[...String(site.id)].reduce((t, c) => t + c.charCodeAt(0), 0) % 4] + '&' + Object.keys(f).map(k => k + '=' + f[k]).join('&');
   fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#080c18';
   const done = ev => { const d = ev.data; if (!d || !d.zetaFleet || ev.source !== fr.contentWindow) return; window.removeEventListener('message', done); fr.remove(); if (d.zetaFleet === 'quit') { galShow(); return; } spaceFightEnd(site, d.zetaFleet === 'win'); };
   window.addEventListener('message', done); document.body.appendChild(fr);
