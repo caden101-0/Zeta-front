@@ -1549,7 +1549,7 @@ function renderArmory() {
 const adm = { on: false, god: false, frz: false, map: 'plains', tier: 0, cov: 4, wr: 1, reb: true, solo: false, us: ['marines', 'marines', 'medics', 'snipers', 'spartan'], snap: null };   // admin test mode
 let LO = { squads: ['a', 'b', 'h'], sup: ['strike', 'pod'], mission: 'clash' };
 function initBattle() {
-  intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
+  deployClear(); intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k];
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
@@ -1617,7 +1617,96 @@ function misSetup() {
     mis.marks = [mk('wraith', 112, -32, 0, { dmg: 45, hp: 300 }), mk('wraith', 112, 32, 0, { dmg: 45, hp: 300 })]; mis.mk = markRegs(mis.marks);
   }
 }
-// ---------------------------------------------------------------- Pelican start: your squads are flown in and unloaded, then you get control
+// ---------------------------------------------------------------- battle setup: place your squads, then Begin
+let deploy = null;
+const depSquads = () => regs.filter(r => r.side === 'U' && !r.struct && !r.bgun && !r.gone && !r.ally && !(mis && mis.allies.includes(r)));
+function depPlace(r, x, z) {   // move a whole squad and stand its soldiers in formation there
+  r.x = x; r.z = z; r.order = null; r.q = []; layout(r);
+  for (const s of r.alive) {
+    let px = r.alive.length > 1 ? s.slotX : x, pz = r.alive.length > 1 ? s.slotZ : z;
+    for (const o of OBS) { if (!o.solid || o.water) continue; const dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz), m = o.r + 0.8; if (d < m) { px = o.x + (d > 0.01 ? dx / d : -1) * m; pz = o.z + (d > 0.01 ? dz / d : 0) * m; } }
+    s.x = s.slotX = s.px = px; s.z = s.slotZ = s.pz = pz; s.ang = r.facing; s.vx = s.vz = 0;
+    s.g.position.set(px, H(px, pz) + (s.def.fly ? 9 : 0), pz); s.g.rotation.y = r.facing;
+  }
+}
+function depZone(z0, col) {   // a tinted rectangle that follows the ground
+  const gr = new THREE.Group();
+  try {
+    const w = z0.x1 - z0.x0, h = z0.z1 - z0.z0, strip = (x, z, sx, sz, op) => {
+      const geom = new THREE.PlaneGeometry(sx, sz, Math.ceil(sx / 4), Math.ceil(sz / 4)); geom.rotateX(-Math.PI / 2); const p = geom.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i) + x, p.getZ(i) + z) + (op > 0.5 ? 0.7 : 0.5));
+      const m = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false })); m.position.set(x, 0, z); m.renderOrder = 5; gr.add(m);
+    };
+    const cx = (z0.x0 + z0.x1) / 2, cz = (z0.z0 + z0.z1) / 2;
+    strip(cx, cz, w, h, 0.14); strip(cx, z0.z0, w, 0.9, 0.85); strip(cx, z0.z1, w, 0.9, 0.85); strip(z0.x0, cz, 0.9, h, 0.85); strip(z0.x1, cz, 0.9, h, 0.85);
+  } catch (e) {}
+  battle.add(gr); return gr;
+}
+function deployBegin() {
+  if (tut) return; const rs = depSquads(); if (!rs.length) return;
+  const foes = regs.filter(r => r.side === 'C' && !r.struct && !r.gone && !r.rebel);
+  const ux = rs.reduce((a, r) => a + r.x, 0) / rs.length, uz = rs.reduce((a, r) => a + r.z, 0) / rs.length;
+  const east = foes.filter(r => r.x > ux), ex0 = east.length ? Math.min(...east.map(r => r.x)) : HALF;
+  const mine = { x0: clamp(Math.min(ux - 24, ...rs.map(r => r.x - 4)), -HALF + 4, HALF - 20), x1: clamp(Math.min(ux + 36, ex0 - 30), ux + 8, HALF - 4), z0: clamp(Math.min(uz - 46, ...rs.map(r => r.z - 6)), -HALF + 4, HALF - 4), z1: clamp(Math.max(uz + 46, ...rs.map(r => r.z + 6)), -HALF + 4, HALF - 4) };
+  setView('top');
+  deploy = { zone: mine, pick: rs[0], meshes: [depZone(mine, 0x4fd0ff)], home: rs.map(r => [r, r.x, r.z, r.facing, !!r.wide]), view: { x: ux + 24, z: uz } };
+  if (foes.length) deploy.meshes.push(depZone({ x0: Math.min(...foes.map(r => r.x)) - 8, x1: Math.min(HALF - 2, Math.max(...foes.map(r => r.x)) + 8), z0: Math.max(-HALF + 2, Math.min(...foes.map(r => r.z)) - 10), z1: Math.min(HALF - 2, Math.max(...foes.map(r => r.z)) + 10) }, 0xff5a7a));
+  const gap = ex0 < HALF ? ex0 - ux : 100;   // frame your line at the bottom and the enemy front at the top
+  VW.goal = null; cam.x = ux + gap * 0.44; cam.z = uz; cam.yaw = -Math.PI / 2; cam.pitch = 1.25; cam.dist = clamp(gap * 1.7, 110, 270);
+  paused = true; if (shroudMesh) shroudMesh.visible = false;
+  if (scene.fog) { const f = scene.fog; deploy.fog = [f.near, f.far, f.density]; const k = cam.dist / 80; if (f.near !== undefined) { f.near *= k; f.far *= k; } if (f.density !== undefined) f.density /= k; }   // push the haze back for the high view
+  document.body.classList.add('deploying'); updateDetection(); updateVision(); depUI(); refreshButtons();
+}
+function depSay(t) { const el = $('depMsg'); if (el) el.textContent = t; }
+function depUI() {
+  let el = $('depl');
+  if (!el) {
+    const st = document.createElement('style'); st.textContent = 'body.deploying > *:not(canvas):not(#depl){visibility:hidden!important}#depl button{font:600 15px system-ui,sans-serif;color:#fff;background:#0b1220ee;border:2px solid #4a5a7a;border-radius:10px;padding:8px 14px;min-height:46px;pointer-events:auto}#depl button.on{border-color:#6bff9a;background:#1d4a44}#depl .row{display:flex;gap:8px;flex-wrap:wrap}';
+    document.head.appendChild(st);
+    el = document.createElement('div'); el.id = 'depl'; el.style.cssText = 'position:fixed;inset:0;z-index:9000;pointer-events:none;color:#fff;font:600 15px system-ui,sans-serif;text-shadow:0 1px 3px #000';
+    el.innerHTML = '<div style="position:absolute;top:12px;left:0;right:0;text-align:center;font-size:20px">DEPLOY YOUR ARMY<div id="depMsg" style="font-size:13px;font-weight:500"></div></div>' +
+      '<div style="position:absolute;left:14px;bottom:14px;right:190px;display:flex;flex-direction:column;gap:8px"><div class="row"><button data-dp="line">Line</button><button data-dp="spread">Spread</button><button data-dp="turn">Turn</button><button data-dp="reset">Reset</button></div><div class="row" id="depCards"></div></div>' +
+      '<button id="depGo" style="position:absolute;right:14px;bottom:14px;background:#1d7a52;border-color:#6bff9a;font-size:24px;padding:20px 40px">BEGIN</button>';
+    document.body.appendChild(el);
+    el.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => depAct(b.dataset.dp));
+    $('depGo').onclick = deployEnd;
+  }
+  el.style.display = 'block'; depCards(); depSay('Tap a squad, then tap inside the blue zone to place it');
+}
+function depCards() {
+  const box = $('depCards'); box.innerHTML = ''; sel = deploy.pick ? [deploy.pick] : [];
+  for (const r of depSquads()) { const b = document.createElement('button'); b.textContent = r.cmdr ? 'You (Spartan)' : r.def.name + ' \u00b7 ' + r.alive.length; if (r === deploy.pick) b.className = 'on'; b.onclick = () => { deploy.pick = r; depCards(); }; box.appendChild(b); }
+}
+function depAct(a) {
+  const d = deploy, r = d.pick, z = d.zone;
+  if (a === 'reset') { for (const [q, x, zz, f, w] of d.home) { q.facing = f; q.wide = w; depPlace(q, x, zz); } depSay('Back to the starting positions'); }
+  else if (a === 'line') {   // every squad side by side in one battle line, facing the enemy
+    const rs = depSquads().slice().sort((p, q) => p.z - q.z), gap = Math.min(13, (z.z1 - z.z0 - 8) / Math.max(1, rs.length - 1)), cz = (z.z0 + z.z1) / 2, x = r ? r.x : (z.x0 + z.x1) / 2;
+    rs.forEach((q, i) => { q.facing = Math.PI / 2; depPlace(q, x, cz + (i - (rs.length - 1) / 2) * gap); }); depSay('Battle line formed');
+  }
+  else if (r && a === 'spread') { r.wide = !r.wide; depPlace(r, r.x, r.z); depSay(r.wide ? 'Spread out' : 'Tight formation'); }
+  else if (r && a === 'turn') { r.facing += Math.PI / 4; depPlace(r, r.x, r.z); depSay('Turned'); }
+  updateDetection(); updateVision();
+}
+function depTap(p) {
+  const z = deploy.zone; let near = null, nd = 5;
+  for (const r of depSquads()) for (const s of r.alive) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < nd) { nd = d; near = r; } }
+  if (near && near !== deploy.pick) { deploy.pick = near; depCards(); return; }
+  if (!deploy.pick) return;
+  if (p.x < z.x0 || p.x > z.x1 || p.z < z.z0 || p.z > z.z1) { depSay('Place your squads inside the blue zone'); return; }
+  depPlace(deploy.pick, p.x, p.z); updateDetection(); updateVision(); depSay(deploy.pick.def.name + ' placed');
+}
+function deployClear() {
+  if (!deploy) return; if (scene.fog && deploy.fog) [scene.fog.near, scene.fog.far, scene.fog.density] = deploy.fog; for (const m of deploy.meshes) if (battle) battle.remove(m); deploy = null; sel = [];
+  document.body.classList.remove('deploying'); if (shroudMesh) shroudMesh.visible = true; const el = $('depl'); if (el) el.style.display = 'none';
+}
+function deployEnd() {   // Begin: start the clock and drop into your Spartan
+  if (!deploy) return; const v = deploy.view; deployClear();
+  cam.x = v.x; cam.z = v.z; cam.dist = 85; cam.pitch = 0.95; cam.yaw = -Math.PI / 2;
+  for (const r of regs) if (r.side === 'U') r.order = null;
+  paused = false; if (cmdrSoldier()) setView('fp'); refreshButtons();
+}
+// ---------------------------------------------------------------- Pelican start (switched off for now, kept for later): your squads are flown in and unloaded, then you get control
 let intro = null;
 function introBegin() {
   if (tut) return;
@@ -2881,6 +2970,7 @@ function ordQueueMarks() {
 function select(list) { sel = list.filter(r => r.side === 'U' && !r.ally && !r.gone && !r.routing); armed = false; refreshButtons(); }
 function tapWorld(p) {
   if (!started || over || !p) return;
+  if (deploy) { depTap(p); return; }
   if (armedShip) { const n = armedShip; armedShip = null; shipCall(n, p); refreshButtons(); return; }
   if (patrolMode) { patrolAdd(p); return; }
   if (base && base.armed && !armedDig && !armed && !armedFollow && !armedBoard) { setGhost(p.x, p.z); return; }
@@ -4933,12 +5023,12 @@ function visuals() {
     s.off = !VF.intersectsSphere(VF_S);
     if (s.off) s.g.visible = false; else if (arr === army.U) s.g.visible = !(s.reg.aboard || s.reg.inHog || s.onVeh === 'ride');
   }
-  for (const s of army.C) if (!s.off && !s.dead) s.g.visible = visAt(s.x, s.z) && s.reg.spotU;
+  for (const s of army.C) if (!s.off && !s.dead) s.g.visible = !!deploy || (visAt(s.x, s.z) && s.reg.spotU);
   for (const p of projs) if (p.wait <= 0) p.mesh.visible = visAt(p.x, p.z) || visAt(p.ox, p.oz);
   for (const r of regs) {
     if (!r.pinM) { r.pinM = new THREE.Mesh(geo(1.3, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); battle.add(r.pinM); }
     r.pinM.visible = !r.struct && !r.gone && !r.routing && r.supp > 6 && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;
-    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
+    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
     if (r.cmdr) { if (!r.cmM) { r.cmM = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9 })); battle.add(r.cmM); } r.cmM.visible = !r.gone && VW.vb < 0.5; r.cmM.position.set(r.x, H(r.x, r.z) + 0.25, r.z); r.cmM.rotation.y = simT * 1.5; }
     const on = sel.includes(r); r.ring.visible = on && !r.gone; r.ring.position.x = r.x; r.ring.position.z = r.z; r.ring.position.y = H(r.x, r.z) + 0.15;
     let m = false;
@@ -6546,8 +6636,8 @@ function cineStart(k) {
   if (k === 'open') { cineBars(true, (camp.site ? camp.site.n : PLANETS[campP].n).toUpperCase() + '<div style="font-size:13px;letter-spacing:4px;opacity:.8;margin-top:6px">' + (camp.site && camp.site.kind === 'npc' ? 'FLEET ASSAULT' : camp.site && camp.site.kind === 'sos' ? 'DISTRESS CALL' : fleetRes === 'inv' ? 'INVASION' : 'LIBERATION') + '</div>'); const sk = $('skipIntro'); if (sk) { sk.textContent = 'Skip flyover \u00bb'; sk.style.display = 'block'; } }
 }
 function cineEnd() {
-  const k = cine.k, c0 = cine.c0; cine = null; cineBars(false); const sk = $('skipIntro'); if (sk) { sk.textContent = 'Skip drop \u00bb'; sk.style.display = 'none'; }
-  if (k === 'open') { Object.assign(cam, c0); introBegin(); } else campEnd(true);
+  const k = cine.k, c0 = cine.c0; cine = null; cineBars(false); const sk = $('skipIntro'); if (sk) { sk.textContent = 'Skip \u00bb'; sk.style.display = 'none'; }
+  if (k === 'open') { Object.assign(cam, c0); deployBegin(); } else campEnd(true);
 }
 function cineStep(rdt) {
   cine.t += rdt;
@@ -6564,9 +6654,9 @@ function cineStep(rdt) {
 }
 function startMission2() {
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? genMap(camp.site.id) : (mm && mm.map) || 'valley'); }
-  initBattle(); if (LO.mission === 'clash' && !fleetSkip) cineStart('open'); else introBegin();
+  initBattle(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
-  started = true; paused = false; refreshButtons();
+  started = true; paused = false; refreshButtons(); if (!flyover) deployBegin();
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack';
   setTimeout(() => { if (!armedShip && !armed) $('hint').style.opacity = 0; }, 9000);
 }
@@ -6743,7 +6833,8 @@ function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad(rdt);
   if (cine) cineStep(rdt);
-  if (started && !paused && (!over || (cine && cine.k === 'end')) && !(cine && cine.k === 'open')) {
+  if (deploy && (!started || over || document.body.classList.contains('hub'))) deployClear();
+  if (started && !paused && !deploy && (!over || (cine && cine.k === 'end')) && !(cine && cine.k === 'open')) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
