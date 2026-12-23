@@ -1950,6 +1950,12 @@ function rwDrop(side, n) {   // drop pods and dropships take turns
 }
 function rwStep(dt) {
   if (!rw || over) return; rw.t -= dt; if (rw.t > 0) return; rw.t = 3.5;
+  {   // nobody has fallen for a while: they are trading shots into walls, so the lances push right up to your people
+    const dead = regs.reduce((n, r) => n + (r.deaths || 0), 0); if (dead !== rw.dead) { rw.dead = dead; rw.deadT = simT; } rw.stall = simT - (rw.deadT || 0) > 18;
+    if (rw.stall) { const us = regs.filter(r => r.side === 'U' && !r.gone && !r.struct && r.alive.length);
+      for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.struct || !us.length) continue; const e = us.reduce((b, q) => Math.hypot(q.x - r.x, q.z - r.z) < Math.hypot(b.x - r.x, b.z - r.z) ? q : b);
+        if (Math.hypot(e.x - r.x, e.z - r.z) > 6) { r.order = { type: 'move', x: e.x, z: e.z }; r.ai.until = simT + 4; } } } }
+  if (rw.stall && rw.c === 0 && !rw.pend.C && rwAlive('C') > 0 && rwAlive('C') <= 4) { say('The last of the Covenant are running'); for (const r of regs.slice()) if (r.side === 'C' && !r.rebel && !r.gone && !r.routing && !r.struct && !r.def.veh) startRout(r); }   // no hunting hidden stragglers
   if (rw.c > 0 && rwAlive('C') + rw.pend.C <= RWCAP - 6) { const n = Math.min(6, rw.c); rw.c -= n; rwDrop('C', n); }
   if (rw.u > 0 && rwAlive('U') + rw.pend.U <= RWCAP - 5) { const n = Math.min(5, rw.u); rw.u -= n; rwDrop('U', n); }
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct);   // the lances left on the field come looking for you
@@ -2588,7 +2594,7 @@ function updateSoldier(s, dt) {
     if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.7); s.g.position.y = H(s.x, s.z) + 9 * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
     if (reg.cmdr && reg.cmDown && !d.veh) { downPose(s, dt); return; }
     if (s.fall < 1) { s.fall = Math.min(1, s.fall + dt * (s.dStyle === 3 ? 1.5 : 2.2)); if (!d.veh) { const f = s.fall, st = s.dStyle || 0, u = st === 3 ? clamp((f - 0.45) / 0.55, 0, 1) : f, q = u < 0.78 ? (u / 0.78) ** 2 : 1 - Math.sin((u - 0.78) / 0.22 * Math.PI) * 0.07;
-      deathBlend(s, f);
+      deathBlend(s, f); if (f >= 1 && s.g.traverse) s.g.traverse(o => { if (o.isMesh) o.castShadow = false; });   // settled bodies stop casting shadows
       if (st === 2) { s.g.rotation.z = (s.dSide || 1) * q * 1.55; s.g.rotation.x = -q * 0.15; } else s.g.rotation.x = (st === 0 ? -1 : 1) * q * 1.57;
       if (st === 3 && s.rig.lS) { const kn = Math.min(1, f / 0.45) * (1 - q * 0.6); s.rig.lS.rotation.x = 1.7 * kn; s.rig.rS.rotation.x = 1.7 * kn; s.rig.lT.rotation.x = -0.5 * kn; s.rig.rT.rotation.x = -0.4 * kn; }
       s.g.position.y = q * 0.25 + (s.dp ? Math.sin(Math.min(1, u / 0.78) * Math.PI) * s.dp.hop : 0) + H(s.x, s.z) + (s.elv || 0) - (st === 3 ? Math.min(1, f / 0.45) * (1 - q) * 0.5 : 0); } }
@@ -2748,7 +2754,7 @@ function kill(s) {
     s.g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.3); } });   // charred
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
   }
-  else { corpses.push(s); if (corpses.length > 160) battle.remove(corpses.shift().g); }
+  else { corpses.push(s); if (corpses.length > 70) battle.remove(corpses.shift().g); }   // each body costs drawing time on the iPad
   if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
 }
 
@@ -3574,7 +3580,7 @@ function knownTarget(reg) {   // the nearest UNSC squad the Covenant know about 
 
 // ---------------------------------------------------------------- auto specials: your squads use their own special when it clearly pays off (movement is still only what you order)
 let autoSp = true, autoT = 0;
-function say(t) { const h = $('hint'); if (!h) return; h.textContent = t; h.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
+function say(t) { const h = $('hint'); if (!h) return; h.textContent = t; h.style.opacity = 1; h.style.top = VW.man ? '134px' : ''; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
 function autoSpecials() {
   for (const r of regs) {
     if (r.side !== 'U' || r.gone || r.routing || !r.def.ab || r.abCd > 0) continue;
@@ -6186,7 +6192,7 @@ function roleTick(reg, dt) {
   }
   if (role === 'assault') {
     if (!e || raidQuiet()) { roleStop(reg); return; }
-    const want = d.melee ? 2 : d.range * 0.75;
+    const want = d.melee ? 2 : rw && rw.stall ? 6 : d.range * 0.75;
     if (ed > want + 4) roleGo(reg, e.x - (e.x - reg.x) / ed * want, e.z - (e.z - reg.z) / ed * want, true); else roleStop(reg);
   } else if (role === 'defend') {
     const a = reg.anchor || (reg.anchor = { x: reg.x, z: reg.z });
