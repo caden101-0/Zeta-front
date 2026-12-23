@@ -563,7 +563,7 @@ function fpTick(dt) {
   FPV.pump += dt; const slide = q.pump ? fpS(0.14, 0.26, FPV.pump) - fpS(0.3, 0.44, FPV.pump) : 0; if (slide) u.lh.position.z += slide * 0.09;
   u.bolt.position.z = u.boltP.z + (FPV.flash > 0 ? 0.04 : 0) + rack * 0.06 + slide * 0.07; z += rack * 0.015;
   if (s.meleeT > 0) { const m = 1 - clamp(s.meleeT / 0.4, 0, 1), wind = fpS(0, 0.3, m), hit = fpS(0.3, 0.55, m), back = fpS(0.65, 1, m), sw = wind * (1 - hit); x += 0.1 * sw - 0.2 * (hit - back); z += 0.1 * sw - 0.22 * (hit - back); ry += -0.4 * sw + 1.1 * (hit - back); rz += -0.7 * (hit - back); }
-  rz += FPV.kx * 0.12; x += FPV.kx * 0.006;
+  rz += FPV.kx * 0.12 - (VW.ln || 0) * 0.09; x += FPV.kx * 0.006;
   g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
   u.rh.userData.arm.rotation.x = 0.5 + 0.75 * a; u.lh.userData.arm.rotation.x = 0.62 + 0.65 * a;   // elbows drop when you aim
   FPV.flash -= dt; u.fl.visible = FPV.flash > 0 && !(q.sight === 'scope' && a > 0.8); FPV.light.intensity = FPV.flash > 0 ? 3 + 2 * feelOf(s).flash : 0;
@@ -592,7 +592,7 @@ function updateCam() {
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
     const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     const eye = fpOn && !VW.ride;
-    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH; tx = cs.x + Math.sin(f) * 0.2; tz = cs.z + Math.cos(f) * 0.2; ty = H(cs.x, cs.z) + (cs.elv || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
+    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
       const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
       if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
@@ -600,7 +600,7 @@ function updateCam() {
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
     const fv = 48 + ((eye ? 18 : 10) - ((eye ? 26 : 22) + (VW.zm || 0)) * VW.ads + (VW.fvs || 0) + 1.3 * (VW.punch || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? (eye ? 0.15 : 0.5) : 1; camera.updateProjectionMatrix(); }
-    if (camera.rotateZ) { const side = ((cs.vx || 0) * -Math.cos(f) + (cs.vz || 0) * Math.sin(f)) / 6; VW.lean = (VW.lean || 0) + (clamp(side, -1, 1) - (VW.lean || 0)) * Math.min(1, (VW.cdt || 0.016) * 6); camera.rotateZ(-VW.lean * 0.018 * e * (1 - VW.ads)); }
+    if (camera.rotateZ) { const side = ((cs.vx || 0) * -Math.cos(f) + (cs.vz || 0) * Math.sin(f)) / 6; VW.lean = (VW.lean || 0) + (clamp(side, -1, 1) - (VW.lean || 0)) * Math.min(1, (VW.cdt || 0.016) * 6); camera.rotateZ(-VW.lean * 0.018 * e * (1 - VW.ads) - (eye ? (VW.ln || 0) * 0.13 * e : 0)); }
     cs.g.visible = !(eye && e > 0.75);
   } else {
     camera.position.set(px, py, pz); camera.lookAt(cam.x, ly, cam.z);
@@ -4741,6 +4741,7 @@ function pmBattleBar(el) {   // speed, retreat and ship calls live here when you
   for (const v of SPEEDS) add(v + 'x speed', () => { speed = v; refreshButtons(); });
   add('Retreat', b => { const r = $('bRetreat'); r.click(); if (r.textContent === 'Sure?') b.textContent = 'Sure?'; else el.style.display = 'none'; });
   for (const [id, n] of [['s_supply', 'Supply drop'], ['s_patrol', 'Pelican patrol']]) add(n, () => { pmClose(true); $(id).click(); });
+  add('Controller settings (Y)', () => padSettings());
   add(VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden', b => { VW.allBtns = !VW.allBtns; b.textContent = VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden'; });
   el.insertBefore(d, el.firstChild);
 }
@@ -6920,7 +6921,7 @@ function aimShot(s) {
   R.d.addScaledVector(rt, gauss() * sg * 0.4).addScaledVector(u2, gauss() * sg * 0.4).normalize();
   const hit = aimCast(R.o, R.d, 220, s.reg.side, s.reg, false);
   const sy = (1.4 * (d.scale || 1)) * (1 - 0.38 * (s.stc || 0)) * (1 - 0.74 * (s.stp || 0)) + H(s.x, s.z) + (s.elv || 0);
-  const mx = s.x, mz = s.z; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
+  const lo = fpOn ? leanOff(s, VW.hd) : [0, 0], mx = s.x + lo[0], mz = s.z + lo[1]; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
   const len = Math.hypot(vx, vy, vz);
   for (let i = 0; i < (d.pellets || 1); i++) {   // a shotgun throws a cone of pellets
     const c = d.pellets ? len * 0.04 : 0;
@@ -6963,6 +6964,8 @@ function aimTick(dt) {
   VW.aim = on && (VW.aimP || VW.aimM || VW.aimT);
   VW.ads += ((VW.aim ? 1 : 0) - VW.ads) * Math.min(1, dt * 9);
   VW.stH += ([1, 0.68, 0.34][VW.st] - VW.stH) * Math.min(1, dt * 6);
+  if (!on || VW.ride || VW.spr || VW.st === 2) VW.lnT = 0;   // no leaning while sprinting, prone or aboard
+  VW.ln = (VW.ln || 0) + ((VW.lnT || 0) - (VW.ln || 0)) * Math.min(1, dt * 11);
   VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2); VW.punch = Math.max(0, (VW.punch || 0) - (VW.punch || 0) * Math.min(1, dt * 11));
   if (on && VW.kickAcc > 0 && simT - s.reg.fireT > 0.09) { const back = Math.min(VW.kickAcc, Math.max(VW.kickAcc * dt * 9, 0.002)); VW.fpPit -= back; VW.kickAcc -= back; }
   if (!on) { VW.kickAcc = 0; VW.slow = 1; VW.snap = 0; VW.kill = null; }
@@ -8596,13 +8599,14 @@ function menuShow() {
   const prog = !!(camp.done > 0 || camp.xp > 0 || (camp.t || 0) > 5);
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
     (prog ? '<button class="on" id="mmCont">Continue</button><div style="font-size:12px;opacity:.7;margin-top:-6px">Captain level ' + campLvl() + ' &middot; ' + camp.cr + ' credits &middot; Day ' + campDay() + ' &middot; ' + camp.done + '/' + PLANETS.length + ' planets liberated</div>' : '') +
-    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
-    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, L3 sprint, Y or View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB orbital strike, tap RB supply drop, R3 reinforcements.<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
+    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
+    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, L3 sprint, Y or View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
   $('mmNew').onclick = e => { if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase your campaign'; return; } camp = campNew(); campSave(); go(); };
   $('mmAdm').onclick = admShow;
+  if ($('mmPad')) $('mmPad').onclick = padSettings;
   $('mmCtl').onclick = () => { const t = $('mmCtlTxt'); t.style.display = t.style.display === 'none' ? 'block' : 'none'; };
 }
 function startMission() {
@@ -8721,6 +8725,7 @@ window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); $('bPause').click(); }
+  else if (VW.man && (k === 'z' || (k === 'x' && !tut))) { if (!e.repeat) leanPress(k === 'z' ? -1 : 1, true); }
   else if (VW.man && k === 'n') { if (!e.repeat) meleeStrike(); }
   else if (VW.man && k === 'm') { if (!e.repeat) boardPress(); }
   else if (VW.man && k === 't') { if (!e.repeat) swapWeapon(); }
@@ -8737,7 +8742,7 @@ window.addEventListener('keydown', e => {
   else if (k === '6') skUse('rapid'); else if (k === '7') skUse('rally'); else if (k === '8') skUse('wind');
   else if (k >= '1' && k <= '5') { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (sel.length) cgrpSave(+k - 1); } else if (cgrp[+k - 1].some(r => !r.gone)) cgrpTap(+k - 1); else { const u = regs.filter(r => r.side === 'U'); if (u[+k - 1]) select([u[+k - 1]]); } }
 });
-window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key.toLowerCase() === 'c') stanceBtn(false); });
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key.toLowerCase() === 'c') stanceBtn(false); if (VW.man && (e.key === 'z' || e.key === 'x')) leanPress(e.key === 'z' ? -1 : 1, false); });
 window.addEventListener('keydown', e => { if (e.key === 'Shift') VW.spr = true; }); window.addEventListener('keyup', e => { if (e.key === 'Shift') VW.spr = false; });
 function moveCamInput(mx, mz, dt) {
   const sp = cam.dist * 0.9 * dt, rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
@@ -8820,6 +8825,70 @@ function padWheel(gp) {   // true while the wheel is open
   if (wheelOn) { wheelOn = false; wheelShow(false); if (gp && !VW.man && wheelPick >= 0 && !paused && !over) WHEEL[wheelPick][1](ground(window.innerWidth / 2, window.innerHeight / 2)); wheelPick = -1; }
   return false;
 }
+// ---------------------------------------------------------------- controller settings and leaning
+const PCFG = { lookX: 1, lookY: 1, adsSens: 1, dzL: 0.18, dzR: 0.18, curve: 'standard', invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
+try { Object.assign(PCFG, JSON.parse(localStorage.getItem('zeta.pad')) || {}); } catch (e) {}
+const PDEF = { lookX: 1, lookY: 1, adsSens: 1, dzL: 0.18, dzR: 0.18, curve: 'standard', invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
+const stepR = (a, b, d) => { const o = []; for (let v = a; v <= b + 1e-9; v += d) o.push(Math.round(v * 100) / 100); return o; };
+const PROWS = [
+  ['lookX', 'Look speed, side to side', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%'],
+  ['lookY', 'Look speed, up and down', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%'],
+  ['adsSens', 'Aim-down-sights speed', stepR(0.4, 1.8, 0.1), v => Math.round(v * 100) + '%'],
+  ['dzL', 'Left stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%'],
+  ['dzR', 'Right stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%'],
+  ['curve', 'Stick response', ['standard', 'linear', 'fine'], v => ({ standard: 'Standard', linear: 'Linear (direct)', fine: 'Fine (soft centre)' })[v]],
+  ['invert', 'Invert look up/down', [false, true], v => v ? 'On' : 'Off'],
+  ['swap', 'Swap sticks', [false, true], v => v ? 'On' : 'Off'],
+  ['layout', 'Button layout', ['siege', 'classic'], v => v === 'siege' ? 'Siege: LB / RB lean, LB+RB supply' : 'Classic: LB / R3 lean, RB supply'],
+  ['leanMode', 'Lean', ['hold', 'toggle'], v => v === 'hold' ? 'Hold' : 'Tap to toggle']
+];
+function pcSave() { try { localStorage.setItem('zeta.pad', JSON.stringify(PCFG)); } catch (e) {} }
+function stickZ(v, d) { const a = Math.abs(v || 0); return a <= d ? 0 : Math.sign(v) * Math.min(1, (a - d) / (1 - d)); }
+const stickCurve = v => PCFG.curve === 'linear' ? v : PCFG.curve === 'fine' ? v * Math.abs(v) : v * (0.4 + 0.6 * Math.abs(v));
+let PS = null;   // the settings panel, when open
+function psStep(i, dir, wrap) {
+  const [k, , vals] = PROWS[i]; let j = 0, best = 1e9;
+  vals.forEach((v, n) => { const q = typeof v === 'number' ? Math.abs(v - PCFG[k]) : v === PCFG[k] ? 0 : 1; if (q < best) { best = q; j = n; } });
+  j = wrap ? (j + dir + vals.length) % vals.length : clamp(j + dir, 0, vals.length - 1); PCFG[k] = vals[j]; VW.lnT = 0; pcSave(); psDraw();
+}
+function psDraw() {
+  if (!PS) return; const el = PS.el, n = PROWS.length;
+  el.innerHTML = '<div style="max-width:640px;margin:0 auto"><div style="font-weight:800;font-size:18px;letter-spacing:.08em;margin-bottom:8px">CONTROLLER SETTINGS</div>' +
+    PROWS.map((r, i) => '<div data-r="' + i + '" style="display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:10px;border:2px solid ' + (i === PS.i ? '#4fd0ff' : 'transparent') + ';background:' + (i === PS.i ? '#16324a' : 'transparent') + '"><span style="flex:1">' + r[1] + '</span><button data-d="-1">&#8249;</button><span style="min-width:120px;max-width:200px;text-align:center;font-weight:700">' + r[3](PCFG[r[0]]) + '</span><button data-d="1">&#8250;</button></div>').join('') +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button data-reset="1" style="border-color:' + (PS.i === n ? '#4fd0ff' : '#2b3a5a') + '">Reset to defaults</button><button data-done="1" style="border-color:' + (PS.i === n + 1 ? '#4fd0ff' : '#2b3a5a') + '">Done</button></div>' +
+    '<div style="opacity:.7;font-size:12px;margin-top:8px">D-pad or left stick: pick and change &middot; A: select &middot; B: close</div></div>';
+  for (const b of el.querySelectorAll('button')) { b.style.cssText += ';font:inherit;color:#fff;background:#111a2b;border-width:2px;border-style:solid;border-radius:10px;min-width:46px;min-height:40px;padding:4px 12px'; if (!b.style.borderColor) b.style.borderColor = '#2b3a5a';
+    b.onclick = () => { if (b.dataset.done) return psClose(); if (b.dataset.reset) { Object.assign(PCFG, PDEF); pcSave(); return psDraw(); } PS.i = +b.parentNode.dataset.r; psStep(PS.i, +b.dataset.d); }; }
+}
+function padSettings() {
+  if (!document.body || !document.body.appendChild) return;
+  let el = $('padset');
+  if (!el) { el = document.createElement('div'); el.id = 'padset'; el.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#070c16f5;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 14px'; document.body.appendChild(el); }
+  el.style.display = 'block'; PS = { el, i: 0, hold: {} }; psDraw();
+}
+function psClose() { if (PS) PS.el.style.display = 'none'; PS = null; VW.padHold = true; }
+function psPad(gp, dt) {   // the panel is driven by the controller while it is open
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), n = PROWS.length;
+  const rep = (name, on) => { const h = PS.hold; if (!on) { h[name] = undefined; return false; } if (h[name] === undefined) { h[name] = 0.35; return true; } h[name] -= dt; if (h[name] <= 0) { h[name] = 0.11; return true; } return false; };
+  const edge = i => { const v = b(i), o = padPrev[i]; padPrev[i] = v; return v && !o; };
+  const up = rep('u', b(12) || gp.axes[1] < -0.6), dn = rep('d', b(13) || gp.axes[1] > 0.6), lf = rep('l', b(14) || gp.axes[0] < -0.6), rt = rep('r', b(15) || gp.axes[0] > 0.6), a = edge(0), back = edge(1), start = edge(9);
+  if (PS.hold.first === undefined) { PS.hold.first = 1; return; }   // the button that opened it does not also press something
+  if (back || start) return psClose();
+  if (up || dn) { PS.i = (PS.i + (dn ? 1 : -1) + n + 2) % (n + 2); psDraw(); const row = PS.el.querySelector && PS.el.querySelector('[data-r="' + PS.i + '"]'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); return; }
+  if (PS.i < n) { if (lf) psStep(PS.i, -1); else if (rt) psStep(PS.i, 1); else if (a) psStep(PS.i, 1, true); return; }
+  if (lf || rt) { PS.i = PS.i === n ? n + 1 : n; psDraw(); }
+  else if (a) { if (PS.i === n) { Object.assign(PCFG, PDEF); pcSave(); psDraw(); } else psClose(); }
+}
+// which way you are leaning: -1 left, 0 upright, 1 right
+function leanPress(side, on) {
+  if (PCFG.leanMode === 'toggle') { if (on) VW.lnT = VW.lnT === side ? 0 : side; }
+  else if (on) VW.lnT = side; else if (VW.lnT === side) VW.lnT = 0;
+}
+function leanOff(s, f) {   // how far your head and gun move sideways, stopping short of walls
+  let d = (VW.ln || 0) * 0.62; const rx = -Math.cos(f), rz = Math.sin(f);
+  if (MAP.boxes && d) for (let i = 0; i < 6; i++) { const x = s.x + rx * d * 1.25, z = s.z + rz * d * 1.25; if (!MAP.boxes.some(q => x > q[0] && x < q[1] && z > q[2] && z < q[3] && q[4] > 1.2)) break; d *= 0.6; }
+  return [rx * d, rz * d];
+}
 function pollPad(dt) {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for (const g of pads) if (g && g.connected) { gp = g; break; }
@@ -8830,18 +8899,20 @@ function pollPad(dt) {
     if (h && h.style) h.style.display = need ? 'block' : 'none'; }
   let mx = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0), mz = (keys['s'] ? 1 : 0) - (keys['w'] ? 1 : 0);
   if (VW.man && !gp0) { VW.mv = [mx, -mz]; mx = 0; mz = 0; }
+  if (PS) { VW.fire = false; VW.aimP = false; VW.spr = false; VW.lx = VW.ly = 0; VW.mv = [0, 0]; if (gp) psPad(gp, dt); return; }
+  if (gp && paused) { const pmv = $('pmenu'); if (pmv && pmv.style.display === 'block') { const y = !!(gp.buttons[3] && gp.buttons[3].pressed); if (y && !padPrev[3]) { padPrev[3] = true; padSettings(); return; } } }
   if (keys['r']) cam.pitch = clamp(cam.pitch + 0.9 * dt, 0.25, 1.5); if (keys['f']) cam.pitch = clamp(cam.pitch - 0.9 * dt, 0.25, 1.5); if (keys['q']) cam.yaw += 1.4 * dt; if (keys['e']) cam.yaw -= 1.4 * dt;
   if (keys['t']) cam.pitch = clamp(cam.pitch - 0.8 * dt, 0.2, 1.4); if (keys['g']) cam.pitch = clamp(cam.pitch + 0.8 * dt, 0.2, 1.4);
   if (keys['='] || keys['+']) cam.dist = clamp(cam.dist - 50 * dt, 22, 130); if (keys['-']) cam.dist = clamp(cam.dist + 50 * dt, 22, 130);
   if (gp && VW.padHold) { if (gp.buttons.some(q => q && q.value > 0.3) || gp.axes.some(v => Math.abs(v) > 0.3)) gp = null; else VW.padHold = false; }   // let go first, so held sticks and triggers do not carry over
   const wheel = padWheel(gp);
   if (gp) {
-    const dz = v => Math.abs(v) < 0.18 ? 0 : v;
-    if (VW.man) { VW.mv = [dz(gp.axes[0]), -dz(gp.axes[1])];
-      const curve = v => v * (0.4 + 0.6 * Math.abs(v)), sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (curve(dz(gp.axes[2])) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (curve(dz(gp.axes[3])) - (VW.ly || 0)) * sk;
-      const sl = VW.slow || 1, p0 = VW.fpPit; VW.hd -= VW.lx * 2.8 * dt * (1 - 0.5 * VW.ads) * sl; VW.fpPit = clamp(VW.fpPit - VW.ly * 1.7 * dt * (1 - 0.5 * VW.ads) * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
-    else { mx += dz(gp.axes[0]); mz += dz(gp.axes[1]);
-    if (!wheel) { cam.yaw -= dz(gp.axes[2]) * 1.8 * dt; cam.dist = clamp(cam.dist + dz(gp.axes[3]) * 60 * dt, 22, 130); } }
+    const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2, lsx = stickZ(gp.axes[L], PCFG.dzL), lsy = stickZ(gp.axes[L + 1], PCFG.dzL), rsx = stickZ(gp.axes[R], PCFG.dzR), rsy = stickZ(gp.axes[R + 1], PCFG.dzR);
+    if (VW.man) { VW.mv = [lsx, -lsy];
+      const sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
+      const sl = VW.slow || 1, p0 = VW.fpPit, am = 1 - (1 - 0.5 * PCFG.adsSens) * VW.ads; VW.hd -= VW.lx * 2.8 * PCFG.lookX * dt * am * sl; VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
+    else { mx += stickZ(gp.axes[0], PCFG.dzL); mz += stickZ(gp.axes[1], PCFG.dzL);
+    if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
     if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { { const x = b(2); if (x && VW.xT === undefined) VW.xT = 0; if (x && VW.xT >= 0) { VW.xT += dt; if (VW.xT > 0.35) { swapWeapon(); VW.xT = -1; } } if (!x) { if (VW.xT >= 0) VW.rl = true; VW.xT = undefined; } } if (edge(3)) meleeStrike(); }
@@ -8855,11 +8926,21 @@ function pollPad(dt) {
     if (edge(9)) $('bPause').click();
     if (VW.man) {   // controlling your Spartan: D-pad commands your squads, bumpers call the ship
       VW.aimP = !!(gp.buttons[6] && gp.buttons[6].value > 0.3); stanceBtn(b(1));
-      const rb = b(5); if (rb && !VW.rbOn) VW.rbUsed = false;
+      const siege = PCFG.layout === 'siege', lb = !!b(4), rb = !!b(5), r3 = !!b(11);
+      if (rb && !VW.rbOn) VW.rbUsed = false;
       if (rb) { if (edge(14)) { cyclePick(-1); VW.rbUsed = true; } if (edge(15)) { cyclePick(1); VW.rbUsed = true; } if (edge(12)) { setRole('assault'); VW.rbUsed = true; } if (edge(13)) { setRole('defend'); VW.rbUsed = true; } }
       else { if (edge(12)) cmdSquads('attack'); if (edge(13)) cmdSquads('follow'); if (edge(14)) cmdSquads('hold'); if (edge(15)) cmdSquads('back'); }
-      if (VW.rbOn && !rb && !VW.rbUsed) shipCall('supply', ret); VW.rbOn = rb; padPrev[5] = rb;
-      if (edge(4)) shipCall('strike', ret); if (edge(11)) shipCall('pod', ret);
+      if (siege) {   // bumpers lean; both together call the supply drop
+        if (lb && rb && !VW.both) { VW.both = true; VW.lnT = 0; }
+        if (!VW.both) { if (lb !== !!VW.lbOn) leanPress(-1, lb); if (rb !== !!VW.rbOn) leanPress(1, rb); if (rb && VW.rbUsed) VW.lnT = 0; }
+        if (VW.both && !lb && !rb) { if (!VW.rbUsed) shipCall('supply', ret); VW.both = false; }
+        if (edge(11)) shipCall('pod', ret);
+      } else {
+        if (lb !== !!VW.lbOn) leanPress(-1, lb);
+        if (tut) { if (edge(11)) shipCall('pod', ret); } else if (r3 !== !!VW.r3On) leanPress(1, r3);
+        if (VW.rbOn && !rb && !VW.rbUsed) shipCall('supply', ret);
+      }
+      VW.lbOn = lb; VW.rbOn = rb; VW.r3On = r3; padPrev[4] = lb; padPrev[5] = rb;
     } else {
       if (edge(4)) cyc(-1); if (edge(5)) cyc(1);
       if (edge(14)) shipCall('strike', ret); if (edge(15)) shipCall('supply', ret); if (edge(10)) shipCall('pod', ret);
