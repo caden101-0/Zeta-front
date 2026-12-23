@@ -6426,13 +6426,16 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    (adm.mode === 'space' ? admSpaceHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just your Spartan)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
-    (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>') +
+    (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
     '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">Start battle</button><button id="admX">Close</button></div>';
   const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], adm[k] + d)); };
+  el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { adm.mode = b.dataset.mode; admDraw(); });
+  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.sp.split(':'); adm[k] = k === 'sz' ? +v : v; admDraw(); });
   el.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { adm.map = b.dataset.map; admDraw(); });
   el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { adm.tier = +b.dataset.tier; admDraw(); });
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { adm[b.dataset.t] = !adm[b.dataset.t]; admDraw(); });
@@ -6445,7 +6448,21 @@ function admDraw() {
   $('admX').onclick = () => { el.style.display = 'none'; menuShow(); };
   $('admGo').onclick = admStart;
 }
+function admSpaceHtml() {
+  const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+  return '<h3>SPACE MAP</h3>' + row('smap', 'field', [['open', 'Open space'], ['field', 'Asteroid field'], ['wreck', 'Wreck field'], ['orbit', 'Low orbit']]) +
+    '<h3>ENEMY FLEET</h3>' + row('foe', 'C', [['C', 'Covenant'], ['R', 'Rebels']]) + '<h3>BATTLE SIZE (1 small, 5 boss)</h3>' + row('sz', 0, [0, 1, 2, 3, 4].map(i => [i, i + 1])) +
+    '<h3>YOUR FLEET UPGRADES</h3>' + row('fleet', 'mine', [['none', 'None'], ['mine', 'My campaign'], ['max', 'Everything']]);
+}
+function admSpace() {   // a Void Line fight that reports back to admin and leaves the campaign alone
+  $('admin').style.display = 'none'; const fr = document.createElement('iframe'), fl = adm.fleet || 'mine';
+  fr.src = 'void.html?mission=' + (adm.sz || 0) + '&sp=1&foe=' + (adm.foe || 'C') + '&map=' + (adm.smap || 'field') + '&' + FUP.map(u => u[0] + '=' + (fl === 'max' ? u[3] : fl === 'mine' ? camp.f[u[0]] || 0 : 0)).join('&');
+  fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:#080c18';
+  const done = ev => { const d = ev.data; if (!d || !d.zetaFleet || ev.source !== fr.contentWindow) return; window.removeEventListener('message', done); fr.remove(); admShow(); };
+  window.addEventListener('message', done); document.body.appendChild(fr);
+}
 function admStart() {
+  if (adm.mode === 'space') { admSpace(); return; }
   $('admin').style.display = 'none'; if (!adm.on) adm.snap = JSON.stringify(camp);
   adm.on = true; camp.roster = adm.solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = adm.solo; soloRun = adm.solo;
   fleetRes = null; fleetSkip = true; LO.mission = 'clash'; campP = adm.tier; galHide(); const mm = $('mmenu'); if (mm) mm.style.display = 'none';
