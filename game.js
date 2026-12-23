@@ -7290,6 +7290,16 @@ function hubTick(dt) {
 // ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
 const RA = [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230]];
 const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70]];
+// rank decides the ride: top commanders fly, mid ranks drive, small teams walk
+const RRIDE = { kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk' }, RSPD = { air: 11, drive: 7.5, walk: 5 };
+const rRideName = b => RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : 'Wraith');
+function rideModel(id, f) {
+  const g = new THREE.Group(), r = RRIDE[id], add = (o, sc, x, z) => { o.scale.setScalar(sc); o.position.set(x || 0, 0, z || 0); g.add(o); };
+  if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5);
+  else if (r === 'drive') { for (const [x, z] of [[-2, 2], [2.5, -3]]) add((f === 'U' ? BUILD.hog() : BUILD.wraith()).g, 1.05, x, z); }
+  else for (let i = 0; i < 4; i++) add((f === 'U' ? BUILD.marine() : BUILD.elite()).g, 1.6, (i % 2) * 2.6 - 1.3, (i < 2 ? 1.6 : -1.6) + (i % 2) * 0.6);
+  return g;
+}
 const RAB = {}; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3] });
 const onReach = () => camp.planet === 'reach' && !adm.on;
 function reachState() {
@@ -7313,7 +7323,7 @@ function rStep(dt) {
   const fights = rFights();
   for (const b of s.bands) {
     if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = 40; b.rest = 15; } else b.down = 20; } continue; }
-    if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = 7 * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
+    if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
     if (fights.includes(b.at)) continue; b.rest -= dt; if (b.rest > 0) continue;
     const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f).sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
     const to = help || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
@@ -7502,9 +7512,7 @@ function rBuild() {
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
   R3.hogs = [0, 1, 2, 3].map(() => { const g = new THREE.Group(), v = BUILD.hog(); v.g.scale.setScalar(1.5); g.add(v.g); g.visible = false; S.add(g); return g; });
-  const bands = {}; for (const b of RB_) { const g = new THREE.Group(), body = b[2] === 'U' ? M(0x4b6b3a) : M(0x7a4aa8);
-    for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 2.6, z = (i < 3 ? -1.4 : 1.6) + (i % 2) * 0.5; box(g, 0.9, 1.7, 0.7, body, x, 0.85, z); box(g, 0.7, 0.6, 0.7, b[2] === 'U' ? M(0x2e3f26) : M(0xc78a3a), x, 2.0, z); }
-    box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
+  const bands = {}; for (const b of RB_) { const g = rideModel(b[0], b[2]); box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
   Object.assign(R3, { R, S, cam, pel, bands, hemi, sun, war: rWarBuild(S) });
 }
 function reachShow() {
@@ -7606,11 +7614,14 @@ function rDraw(t) {
     labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + RTALL[a[0]], a[3], '<span class="tag ' + (on ? 'F' : own) + '">' + (on ? '\u2694 ' : '') + (far ? a[1].split(' ')[0] + ' ' : '<b>' + a[1] + '</b><br>') + nums + '</span>', () => rFlyTo(a[2], a[3])]); }
   for (const b of s.bands) { const g = R3.bands[b.id]; g.visible = !b.down; const moving = !!b.to, off = moving ? [0, 0] : [b.f === 'U' ? -27 : 27, b.id.length % 3 * 7 - 3];
     let x = b.x + off[0], z = b.z + off[1], face = 0;
-    if (moving) { const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1), p = rAlong(b.at, b.to, k), q = rAlong(b.at, b.to, Math.min(1, k + 0.02)); if (p) { x = p[0]; z = p[1]; face = Math.atan2(q[0] - x, q[1] - z); } }
+    const fly = RRIDE[b.id] === 'air';
+    if (moving && fly) face = Math.atan2(RAB[b.to].x - b.x, RAB[b.to].z - b.z);
+    else if (moving) { const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1), p = rAlong(b.at, b.to, k), q = rAlong(b.at, b.to, Math.min(1, k + 0.02)); if (p) { x = p[0]; z = p[1]; face = Math.atan2(q[0] - x, q[1] - z); } }
     const u = g.userData; if (u.x == null || Math.hypot(x - u.x, z - u.z) > 80) { u.x = x; u.z = z; } else { u.x += (x - u.x) * 0.12; u.z += (z - u.z) * 0.12; } x = u.x; z = u.z;   // ease on and off the road
-    g.position.set(x, Math.max(0, rHt(x, z)) + (moving ? Math.abs(Math.sin(t * 6)) * 0.4 : 0), z); g.rotation.y = face;
-    if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
-    if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
+    const gy = Math.max(0, rHt(x, z)); u.lift = (u.lift || 0) + ((moving && fly ? 9 : 0) - (u.lift || 0)) * 0.05;
+    g.position.set(x, gy + u.lift + (moving && !fly ? Math.abs(Math.sin(t * 6)) * (RRIDE[b.id] === 'walk' ? 0.3 : 0.12) : 0), z); g.rotation.y = face;
+    if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down && !fly; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
+    if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' \u00b7 ' + rRideName(b) + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
   rWar(t, fights, s);
   R3.R.render(R3.S, cam);
