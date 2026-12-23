@@ -171,18 +171,34 @@ function updateCam() {
   const cs = VW.vb > 0.001 ? cmdrSoldier() : null;
   if (cs) {   // third-person: behind your Spartan's shoulder, looking where he aims
     const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, D = (VW.ride ? 2.1 : 1) * (7.6 + (5.2 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
-    const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH, so = 1.1 + 0.55 * VW.ads; let tx = cs.x - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.35 * VW.ads, tz = cs.z - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    const ck = Math.min(1, (VW.cdt || 0.016) * 20); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
+    const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
+    VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
+    const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.55 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.35 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
-    const fv = 48 + (10 - 22 * VW.ads) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? 0.5 : 1; camera.updateProjectionMatrix(); }
+    const fv = 48 + (10 - 22 * VW.ads + (VW.fvs || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? 0.5 : 1; camera.updateProjectionMatrix(); }
     cs.g.visible = true;
   } else {
     camera.position.set(px, py, pz); camera.lookAt(cam.x, ly, cam.z);
     if (camera.fov !== 48) { camera.fov = 48; camera.near = 1; camera.updateProjectionMatrix(); }
     const c2 = cmdrSoldier(); if (c2) c2.g.visible = true;
   }
+  if (VW.shake > 0.01) {   // blasts and hits jolt the camera
+    const a = VW.shake * VW.shake * (cs ? 0.35 : 0.9), t = performance.now() * 0.001;
+    camera.position.x += Math.sin(t * 61) * a; camera.position.y += Math.sin(t * 47 + 1) * a * 0.7; camera.position.z += Math.sin(t * 53 + 2) * a;
+    if (cs && camera.rotateZ) camera.rotateZ(Math.sin(t * 39) * VW.shake * 0.012);
+  }
+}
+function jolt(a) { VW.shake = Math.min(1, Math.max(VW.shake || 0, a)); }
+function hurtFlash(shielded) {   // edge glow when your Spartan is hit: blue while the shield holds, red when it is you
+  if (!window.addEventListener) return; let el = $('dmgFx');
+  if (!el) { el = document.createElement('div'); el.id = 'dmgFx'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0'; document.body.appendChild(el); }
+  el.style.boxShadow = 'inset 0 0 120px 30px ' + (shielded ? 'rgba(80,170,255,.75)' : 'rgba(255,50,40,.8)'); VW.dmg = 1; el.style.opacity = 1;
 }
 function viewStep(dt) {
+  VW.cdt = dt; VW.shake = Math.max(0, (VW.shake || 0) - dt * 2.6);
+  if (VW.dmg > 0) { VW.dmg = Math.max(0, VW.dmg - dt * 3); const el = $('dmgFx'); if (el) el.style.opacity = VW.man ? VW.dmg : 0; }
   const want = VW.v === 'fp' && cmdrSoldier() ? 1 : 0; VW.man = want === 1 && VW.vb > 0.3; if (!VW.man) { VW.fire = false; VW.mv = [0, 0]; VW.aim = false; VW.aimP = VW.aimM = VW.aimT = false; VW.st = 0; VW.sbOn = false; }
   aimTick(dt);
   VW.vb += clamp(want - VW.vb, -dt * 2.2, dt * 2.2);
@@ -595,8 +611,13 @@ function gait(s, r, mf, run, dt) {
   }
 }
 function animHuman(s, dt, aimOn) {
-  const r = s.rig, c = r.c, v = Math.hypot(s.vx, s.vz), mf = clamp(v / 1.2, 0, 1);
-  s.ph += v * dt * Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1);   // one step per ~2 leg-lengths travelled, so feet match the speed
+  const r = s.rig, c = r.c, raw = Math.hypot(s.vx, s.vz); s.vsm = s.vsm === undefined ? raw : s.vsm + (raw - s.vsm) * Math.min(1, dt * 10);
+  const v = s.vsm, mf = clamp(v / 1.2, 0, 1), mine = !!(s.reg.cmdr && VW.man);
+  let legDir = 0, stepSign = 1;
+  if (mine && raw > 0.4) { legDir = angDiff(s.ang, Math.atan2(s.vx, s.vz)); if (Math.abs(legDir) > 1.9) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
+  const step0 = Math.floor(s.ph / Math.PI);
+  s.ph += v * stepSign * dt * Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1);
+  if (mine && mf > 0.5 && Math.floor(s.ph / Math.PI) !== step0) snd('step', s.x, s.z, VW.st ? 0.35 : 0.8);   // one step per ~2 leg-lengths travelled, so feet match the speed
   s.rl += ((s.reloadT > 0 ? 1 : 0) - s.rl) * Math.min(1, dt * 9); if (s.flinch > 0) s.flinch = Math.max(0, s.flinch - dt * 3.2);
   s.aim += ((aimOn && s.reloadT <= 0 ? 1 : 0) - s.aim) * Math.min(1, dt * 8);
   const run = clamp((v - 2.5) / 3.5, 0, 1);       // 0 = walking, 1 = running flat out
@@ -661,6 +682,14 @@ function animHuman(s, dt, aimOn) {
     const idle = still && !tgt && !s.reg.routing; r.head.rotation.y = idle ? Math.sin(simT * 0.45 + s.id * 3) * 0.7 * clamp(Math.sin(simT * 0.17 + s.id) * 3, -1, 1) : 0; r.head.rotation.x = -s.pitch * 0.6 * a; r.head.rotation.y -= tw;
   }
   gait(s, r, mf, run, dt);
+  if (mine) {
+    s.legYaw = (s.legYaw || 0) + (clamp(legDir, -1.1, 1.1) * mf * (1 - (s.stp || 0)) - (s.legYaw || 0)) * Math.min(1, dt * 10);
+    r.hips.rotation.y += s.legYaw; r.torso.rotation.y -= s.legYaw;   // hips turn to where you run, chest and gun stay on target
+    const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), side = s.vx * Math.cos(s.ang) - s.vz * Math.sin(s.ang);
+    const push = dt > 0 ? (fwd - (s.fwd0 === undefined ? fwd : s.fwd0)) / dt : 0; s.fwd0 = fwd;
+    s.lnF = (s.lnF || 0) + (clamp(push * 0.014, -0.16, 0.18) - (s.lnF || 0)) * Math.min(1, dt * 7); s.lnS = (s.lnS || 0) + (clamp(-side * 0.022, -0.14, 0.14) - (s.lnS || 0)) * Math.min(1, dt * 7);
+    r.torso.rotation.x += s.lnF; r.torso.rotation.z += s.lnS * (1 - (s.stp || 0));
+  }
   if (r.shield) r.shield.visible = s.shE > 0;
   if (s.crack > 0) { const q = Math.min(1, s.crack * 4); r.torso.rotation.x += 0.28 * q; r.head.rotation.x += 0.2 * q; r.hips.position.y -= 0.07 * q; }   // duck as a round cracks past
   if (s.dodgeT > 0) { const q = Math.sin(clamp(s.dodgeT / 0.3, 0, 1) * Math.PI); r.torso.rotation.z = (s.dodgeSide || 1) * 0.55 * q; r.hips.rotation.z += (s.dodgeSide || 1) * 0.3 * q; r.hips.position.y -= 0.12 * q; r.lT.rotation.x = -0.9 * q; r.rS.rotation.x = 1.2 * q; }
@@ -2001,7 +2030,9 @@ function updateSoldier(s, dt) {
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
   else if (d.rush && s.rushT && !s.rushT.dead) { const ex = s.rushT.x - s.x, ez = s.rushT.z - s.z, el = Math.hypot(ex, ez); if (el > d.range * 0.7) { tx = s.rushT.x - ex / el * d.range * 0.6; tz = s.rushT.z - ez / el * d.range * 0.6; sp = d.spd * 1.15 * reg.boostMul; stopD = 0.6; } }
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
-  const drv = VW.man && s === VW.ride; if (man || drv) { const m = VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > 0.12) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
+  const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
+    const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
+    const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
   const dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
   let moving = false, want = s.ang;
   s.px = s.x; s.pz = s.z;
@@ -2089,6 +2120,7 @@ function hurt(s, amt, fx, fz, by) {
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
   s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; if (!s.def.veh) s.cd = Math.max(s.cd, 0.3);
+  if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; }
   else s.fc = [1, 0.25, 0.15];
   if (amt > 0) { s.hp -= amt; if (s.hp <= 0) kill(s); }
@@ -2177,7 +2209,7 @@ function musicTick() {   // a slow, low pad that changes chord every few seconds
 }
 function snd(kind, x, z, vol) {
   const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return;
-  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
+  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
   if (SND.last[kind] && now - SND.last[kind] < gap) return; if (SND.live > 22) return;
   const dist = x === undefined ? 0 : Math.hypot(x - cam.x, z - cam.z), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
   SND.last[kind] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
@@ -2185,7 +2217,10 @@ function snd(kind, x, z, vol) {
   const nz = (dur, ftype, f0, f1, g0, q) => { const s = c.createBufferSource(); s.buffer = SND.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; const f = c.createBiquadFilter(); f.type = ftype; f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur); if (q) f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); f.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + dur + 0.05); };
   const tone = (type, f0, f1, dur, g0, delay) => { const t = now + (delay || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); };
   switch (kind) {
-    case 'rifle': nz(0.09, 'bandpass', 2400, 900, 0.5, 0.8); tone('square', 180, 60, 0.06, 0.12); break;
+    case 'rifle': nz(0.09, 'bandpass', 2400, 900, 0.5, 0.8); tone('square', 180, 60, 0.06, 0.12); tone('sine', 120, 45, 0.1, 0.35); nz(0.22, 'lowpass', 900, 200, 0.14); break;
+    case 'step': nz(0.07, 'lowpass', 420, 120, 0.3); tone('sine', 85, 45, 0.07, 0.18); break;
+    case 'hit': tone('square', 900, 500, 0.035, 0.09); nz(0.04, 'highpass', 2600, 2000, 0.16); break;
+    case 'hurt': nz(0.14, 'bandpass', 700, 200, 0.6, 1.2); tone('sine', 140, 60, 0.14, 0.3); break;
     case 'sniper': nz(0.35, 'bandpass', 3000, 400, 0.9, 0.6); tone('sawtooth', 220, 40, 0.3, 0.25); break;
     case 'flame': nz(0.22, 'lowpass', 1200, 300, 0.5); break;
     case 'plasma': tone('sawtooth', 1100, 260, 0.16, 0.16); tone('sine', 1650, 400, 0.12, 0.08); break;
@@ -2298,7 +2333,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; puff(best.x, best.z); }   // energy shield soaks frontal shots
-      else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.22; VW.hitK = best.dead ? 1 : 0; } } done = true; }
+      else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.22; VW.hitK = best.dead ? 1 : 0; snd('hit'); } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -2336,6 +2371,7 @@ function trailPuff(x, y, z, hot) {   // smoke behind a rocket or mortar bomb
   fxs.push({ m, t: 0, life: 0.8, r: 0, upd: (f, u) => { f.m.scale.setScalar(sz * (1 + 2.2 * u)); f.m.material.opacity = 0.5 * (1 - u); } });
 }
 function explode(x, z, r, col) {
+  { const c = VW.man ? cmdrSoldier() : null, d = Math.hypot(x - (c ? c.x : cam.x), z - (c ? c.z : cam.z)); jolt(clamp(r / 6, 0, 1) * clamp(1 - d / (c ? 40 : 60), 0, 1)); }
   lamp(x, H(x, z) + 2.5, z, col, clamp(2 + r * 0.8, 3, 8), clamp(r * 7, 14, 60), 0.55);
   snd('boom', x, z, clamp(r / 6, 0.4, 1.4));
   const gy = H(x, z), n = fxs.length, big = r >= 4, kk = clamp(r, 2, 12);
@@ -6470,7 +6506,9 @@ function pollPad(dt) {
   const wheel = padWheel(gp);
   if (gp) {
     const dz = v => Math.abs(v) < 0.18 ? 0 : v;
-    if (VW.man) { VW.mv = [dz(gp.axes[0]), -dz(gp.axes[1])]; VW.hd -= dz(gp.axes[2]) * 2.4 * dt * (1 - 0.5 * VW.ads); VW.fpPit = clamp(VW.fpPit - dz(gp.axes[3]) * 1.4 * dt * (1 - 0.5 * VW.ads), -0.7, 0.7); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
+    if (VW.man) { VW.mv = [dz(gp.axes[0]), -dz(gp.axes[1])];
+      const curve = v => v * (0.4 + 0.6 * Math.abs(v)), sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (curve(dz(gp.axes[2])) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (curve(dz(gp.axes[3])) - (VW.ly || 0)) * sk;
+      VW.hd -= VW.lx * 2.8 * dt * (1 - 0.5 * VW.ads); VW.fpPit = clamp(VW.fpPit - VW.ly * 1.7 * dt * (1 - 0.5 * VW.ads), -0.7, 0.7); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
     else { mx += dz(gp.axes[0]); mz += dz(gp.axes[1]);
     if (!wheel) { cam.yaw -= dz(gp.axes[2]) * 1.8 * dt; cam.dist = clamp(cam.dist + dz(gp.axes[3]) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
