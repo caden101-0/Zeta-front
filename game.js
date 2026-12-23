@@ -1856,7 +1856,7 @@ function misSetup() {
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
     const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } });
-    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0]; for (const o of applyArmor(s0, armorPick())) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
+    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp = Math.round(cd0.hp * 1.25); cd0.sh = Math.round(cd0.sh * 1.25); cd0.dmg = +(cd0.dmg * 1.25).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0]; for (const o of applyArmor(s0, armorPick())) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
@@ -2299,10 +2299,11 @@ function updateReg(reg, dt) {
       } else reg.wdN = 0;
     }
   } else reg.wdT = 0;
-  if (reg.patrol) patrolTick(reg, dt); if (reg.follow) followTick(reg, dt); if (reg.boardCd > 0) reg.boardCd -= dt; if (reg.jam > 0) reg.jam -= dt; if (reg.board) boardTick(reg, dt);
+  if (reg.patrol) patrolTick(reg, dt); if (reg.follow) followTick(reg, dt); roleTick(reg, dt); if (reg.boardCd > 0) reg.boardCd -= dt; if (reg.jam > 0) reg.jam -= dt; if (reg.board) boardTick(reg, dt);
   reg.abCd = Math.max(0, reg.abCd - dt); if (reg.supp > 0) reg.supp = Math.max(0, reg.supp - 0.5 * dt);
   if (reg.boost > 0) { reg.boost -= dt; if (reg.boost <= 0) { reg.boostMul = 1; reg.crush = false; } }
   if (!reg.routing) {
+    if (reg.led) reg.morale = Math.min(100, reg.morale + 2 * dt);
     if (simT - reg.lastCas > 6) reg.morale = Math.min(100, reg.morale + 2 * dt * (reg.side === 'U' && !reg.ally ? 1 + 0.25 * skv('insp') : 1));
     if (reg.morale <= 0) startRout(reg);
   }
@@ -2582,6 +2583,7 @@ function hurt(s, amt, fx, fz, by) {
   if (s.dead || s.onVeh === 'ride') return;
   if (raid && s.reg === raid.core) return;
   if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
+  if (by && by.reg && by.reg.led && by.reg.side === 'U') amt *= 1.15;   // fighting near you, your squads shoot better
   if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; }   // veterans hit harder
   if (s.reg.rank && !s.reg.struct) amt *= 1 - 0.05 * s.reg.rank;   // ...and take less
   const reg = s.reg, dx = fx - reg.x, dz = fz - reg.z, l = Math.hypot(dx, dz) || 1;
@@ -2595,7 +2597,7 @@ function hurt(s, amt, fx, fz, by) {
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; }
   else s.fc = [1, 0.25, 0.15];
-  if (amt > 0) { s.hp -= amt; if (s.hp <= 0) kill(s); }
+  if (amt > 0) { s.hp -= amt; if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
 function creditKill(r, v) {   // squads earn ranks from kills: +6% damage and 5% less damage taken per rank
@@ -3594,6 +3596,7 @@ function raidBegin() {   // straight into third person at your sneak-in point, s
   const side = adm.from || 'w', d = 68, sx = clamp(raid.x + (side === 'w' ? -d : 0), -HALF + 6, HALF - 6), sz = clamp(raid.z + (side === 'n' ? -d : side === 's' ? d : 0), -HALF + 6, HALF - 6);
   const face = Math.atan2(raid.x - sx, raid.z - sz), fx = Math.sin(face), fz = Math.cos(face); let k = 0;
   for (const r of depSquads()) { const i = r.cmdr ? 0 : ++k; r.facing = face; depPlace(r, clamp(sx - fx * 7 * (i ? 1 : 0) + fz * (i ? (i % 2 ? 6 : -6) : 0), -HALF + 4, HALF - 4), clamp(sz - fz * 7 * (i ? 1 : 0) - fx * (i ? (i % 2 ? 6 : -6) : 0), -HALF + 4, HALF - 4)); }
+  for (const r of depSquads()) if (!r.cmdr) { r.role = 'defend'; r.anchor = { x: r.x, z: r.z }; }
   cam.x = sx; cam.z = sz; { const ob = $('obj'); if (ob) ob.style.display = 'none'; } raid.t0 = simT + 0.01; paused = false;
   if (cmdrSoldier()) { setView('fp'); VW.hd = face; }
   updateDetection(); updateVision(); refreshButtons(); raidHud('UNSEEN \u00b7 get to the outpost core');
@@ -5872,15 +5875,88 @@ function aimPoint() {   // where your Spartan is aiming: the ground under the cr
   const cs = cmdrSoldier(), g0 = ground(window.innerWidth / 2, window.innerHeight / 2); if (g0 && (!cs || Math.hypot(g0.x - cs.x, g0.z - cs.z) < 120)) return g0; if (!cs) return g0;
   return { x: clamp(cs.x + Math.sin(VW.hd) * 50, -HALF, HALF), z: clamp(cs.z + Math.cos(VW.hd) * 50, -HALF, HALF) };
 }
-const mySquads = () => regs.filter(r => r.side === 'U' && !r.ally && !r.cmdr && !r.struct && !r.gone && !r.routing && !r.aboard);
-function cmdSquads(k) {
-  const us = mySquads(); if (!us.length) { say('No squads to command'); return; }
-  if (k === 'follow') { VW.fol = { x: -9999, z: 0, t: -9 }; say('Squads: follow me'); refreshButtons(); return; }
-  const keep = sel, oq0 = oq, ret = aimPoint(); sel = us; oq = false;
-  try { if (k === 'attack') { if (ret) { issueMove(ret, null, true); say('Squads: attack there'); } else say('Aim at the ground first'); } else if (k === 'hold') ordHold(); else if (k === 'back') ordRetreat(); } finally { sel = keep; oq = oq0; }
-  VW.fol = k === 'attack' || k === 'back' || k === 'hold' ? null : VW.fol; refreshButtons();
+const mySquads = () => regs.filter(r => r.side === 'U' && !r.ally && !r.cmdr && !r.struct && !r.gone && !r.routing && !r.aboard && !(mis && mis.allies.includes(r)));
+// ---------------------------------------------------------------- squad roles: each squad carries out a standing job by itself; a direct order takes over until it is done
+const SQROLE = { follow: 'Follow me', defend: 'Defend here', assault: 'Assault' };
+const picked = () => VW.pick && mySquads().includes(VW.pick) ? [VW.pick] : mySquads();
+function setRole(k) {
+  const us = picked(), cs = cmdrSoldier(); if (!us.length) { say('No squads to command'); return; }
+  us.forEach((r, i) => { r.role = k; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.repo = null; r.ovT = 0; r.roleT = 0; r.folA = null;
+    if (k === 'defend') { const f = cs ? cs.ang : r.facing, lat = (i - (us.length - 1) / 2) * 10; r.anchor = cs ? { x: clamp(cs.x + Math.cos(f) * lat, -HALF + 4, HALF - 4), z: clamp(cs.z - Math.sin(f) * lat, -HALF + 4, HALF - 4) } : { x: r.x, z: r.z }; } });
+  say((us.length === 1 ? us[0].def.name : 'All squads') + ': ' + SQROLE[k].toLowerCase()); refreshButtons();
 }
-function followTick(cs) {
+function cmdSquads(k) {
+  const us = picked(); if (!us.length) { say('No squads to command'); return; }
+  if (SQROLE[k]) { setRole(k); return; }
+  const keep = sel, oq0 = oq, ret = aimPoint(); sel = us; oq = false;
+  try { if (k === 'attack') { if (ret) { issueMove(ret, null, true); say('Attack there'); } else say('Aim at the ground first'); } else if (k === 'hold') ordHold(); else if (k === 'back') ordRetreat(); } finally { sel = keep; oq = oq0; }
+  refreshButtons();
+}
+function roleGo(r, x, z, am) {
+  x = clamp(x, -HALF + 4, HALF - 4); z = clamp(z, -HALF + 4, HALF - 4);
+  const o = r.order; if (o && o === r._ro && Math.hypot(o.x - x, o.z - z) < 6 && !!o.am === am) return;
+  r.fdir = null; r.order = r._ro = { type: 'move', x, z, am, fd: null }; openGoal(r);
+}
+function roleStop(r) { if (r.order && r.order === r._ro) r.order = null; }
+function roleTick(reg, dt) {
+  const cm = VW.cmdr, cs = cmdrSoldier();
+  if (reg.side !== 'U' || reg.ally || reg.cmdr || reg.struct || !mis || mis.type !== 'clash' || !cm) return;
+  reg.roleT = (reg.roleT || 0) - dt; if (reg.roleT > 0) return; reg.roleT = 0.4 + rnd() * 0.2;
+  reg.led = !!cs && Math.hypot(reg.x - cs.x, reg.z - cs.z) < 24;
+  if (reg.routing || reg.gone || reg.aboard || (mis.allies && mis.allies.includes(reg))) return;
+  if (reg.hold || reg.postTo || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
+  if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
+  if (simT < (reg.ovT || 0)) return;
+  const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
+  const contact = !!e && e.spotU && ed < d.range && !raidQuiet();
+  if (contact && reg.alive.length <= d.n * 0.4 && !d.veh && !d.melee && simT > (reg.pullT || 0)) {   // badly hurt: pull back out of it
+    reg.pullT = simT + 20; reg.ovT = simT + 6; reg.repo = null; const l = ed || 1; roleGo(reg, reg.x + (reg.x - e.x) / l * 22, reg.z + (reg.z - e.z) / l * 22, false); return;
+  }
+  if (role === 'assault') {
+    if (!e || raidQuiet()) { roleStop(reg); return; }
+    const want = d.melee ? 2 : d.range * 0.75;
+    if (ed > want + 4) roleGo(reg, e.x - (e.x - reg.x) / ed * want, e.z - (e.z - reg.z) / ed * want, true); else roleStop(reg);
+  } else if (role === 'defend') {
+    const a = reg.anchor || (reg.anchor = { x: reg.x, z: reg.z });
+    if (Math.hypot(a.x - reg.x, a.z - reg.z) > (contact ? 14 : 5)) roleGo(reg, a.x, a.z, true); else roleStop(reg);
+  } else {
+    if (!cs) { roleStop(reg); return; }
+    const us = mySquads().filter(q => (q.role || 'follow') === 'follow'), i = us.indexOf(reg), n = us.length;
+    if (!reg.folA || Math.hypot(cs.x - reg.folA.x, cs.z - reg.folA.z) > 7) reg.folA = { x: cs.x, z: cs.z, f: cs.ang };   // only re-form when you actually move off, not every time you look round
+    const row = (i / 4) | 0, inRow = Math.min(4, n - row * 4), f = reg.folA.f, lat = (i % 4 - (inRow - 1) / 2) * 9, back = 8 + row * 8 + (i % 2) * 3, gx = reg.folA.x - Math.sin(f) * back + Math.cos(f) * lat, gz = reg.folA.z - Math.cos(f) * back - Math.sin(f) * lat;
+    const far = Math.hypot(cs.x - reg.x, cs.z - reg.z);
+    if (contact && far < 30) roleStop(reg); else if (Math.hypot(gx - reg.x, gz - reg.z) > 6) roleGo(reg, gx, gz, far < 30); else roleStop(reg);
+  }
+}
+function squadUI(on) {
+  let top = $('sqCards'), bot = $('sqCmd');
+  if (!top) {
+    if (!on || !document.head) return;
+    const st = document.createElement('style'); st.textContent = '#sqCards,#sqCmd{position:fixed;left:max(8px,env(safe-area-inset-left));z-index:7;display:none;gap:5px;font:600 12px system-ui,sans-serif}#sqCards{top:8px;flex-direction:column}#sqCmd{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 50px);flex-wrap:wrap;max-width:46vw}#sqCards button,#sqCmd button{font:inherit;color:#fff;background:#0b1220dd;border:2px solid #3a4a6a;border-radius:9px;text-align:left}#sqCards button{width:132px;min-height:36px;padding:3px 8px}#sqCards small{display:block;font-weight:500;opacity:.75}#sqCmd button{min-height:44px;padding:4px 10px}#sqCards button.on,#sqCmd button.on{border-color:#4fd0ff}#sqCards button.hot{background:#5a1820ee;border-color:#ff5a7a}body.tpclean:not(.tpmore) #side,body.tpclean:not(.tpmore) #obj,body.tpclean:not(.tpmore) #obar,body.tpclean #cards{display:none!important}body.tpclean #obj{left:290px!important;top:150px!important}body.tpclean #obar{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 160px)!important}#sqCards.two{display:grid!important;grid-template-columns:116px 116px}#sqCards.two button{width:116px}body.tpclean #tpCmd{display:none!important}';
+    document.head.appendChild(st);
+    top = document.createElement('div'); top.id = 'sqCards'; document.body.appendChild(top); bot = document.createElement('div'); bot.id = 'sqCmd'; document.body.appendChild(bot);
+  }
+  const us = on ? mySquads() : [], show = !!(on && mis && mis.type === 'clash' && VW.cmdr);
+  if (document.body.classList) { document.body.classList.toggle('tpclean', show); if (!show) document.body.classList.remove('tpmore'); }
+  top.style.display = show && us.length ? 'flex' : 'none'; if (top.classList) top.classList.toggle('two', us.length > 5); bot.style.display = show ? 'flex' : 'none'; if (!show) return;
+  if (VW.pick && !us.includes(VW.pick)) VW.pick = null;
+  const status = r => r.hold ? 'Holding' : r.order && r.order !== r._ro && !r.repo ? 'On your order' : SQROLE[r.role || 'follow'];
+  const cards = (us.length > 1 ? [[null, 'All squads', '', false]] : []).concat(us.map((r, i) => { const hot = r.supp > 2; return [r, r.def.name + ' \u00b7 ' + r.alive.length + '/' + r.def.n, hot ? 'Under fire!' : status(r), hot]; }));
+  const key = cards.map(c => c.slice(1).join('|') + (c[0] === VW.pick)).join(';');
+  if (top._k !== key || top._n !== us.length) {
+    top._k = key; top._n = us.length; top.innerHTML = '';
+    for (const [r, name, st, hot] of cards) { const b = document.createElement('button'); b.className = (r === VW.pick || (!r && !VW.pick) ? 'on' : '') + (hot ? ' hot' : ''); b.innerHTML = name + (st ? '<small>' + st + '</small>' : ''); b.onpointerdown = e => { VW.pick = r; e.stopPropagation(); e.preventDefault(); }; top.appendChild(b); }
+  }
+  const more = document.body.classList && document.body.classList.contains('tpmore'), who = picked(), cur = who.length && who.every(r => (r.role || 'follow') === (who[0].role || 'follow')) ? who[0].role || 'follow' : '';
+  const bk = cur + '|' + more + '|' + (us.length > 0);
+  if (bot._k !== bk) {
+    bot._k = bk; bot.innerHTML = '';
+    const btns = (us.length ? Object.keys(SQROLE).map(k => [k, SQROLE[k]]).concat(more ? [['attack', 'Attack there'], ['hold', 'Hold'], ['back', 'Fall back']] : []) : []).concat([['more', more ? 'Less' : 'More']]);
+    for (const [k, t] of btns) { const b = document.createElement('button'); b.textContent = t; if (k === cur) b.className = 'on'; b.onpointerdown = e => { if (k === 'more') document.body.classList.toggle('tpmore'); else cmdSquads(k); e.stopPropagation(); e.preventDefault(); }; bot.appendChild(b); }
+  }
+}
+function cyclePick(dir) { const l = [null].concat(mySquads()); VW.pick = l[(l.indexOf(VW.pick || null) + dir + l.length) % l.length]; say(VW.pick ? VW.pick.def.name + ' picked' : 'All squads picked'); }
+function folTick(cs) {
   const F = VW.fol; if (!F) return; if (Math.hypot(cs.x - F.x, cs.z - F.z) < 7 && simT - F.t < 4) return; F.x = cs.x; F.z = cs.z; F.t = simT;
   const us = mySquads(), n = us.length, f = cs.ang, fx = Math.sin(f), fz = Math.cos(f), rx = Math.cos(f), rz = -Math.sin(f);
   us.forEach((r, i) => { const lat = (i - (n - 1) / 2) * 9, back = 9 + (i % 2) * 5; r.hold = false; r.postTo = null; r.follow = null; r.q = []; r.fdir = f; r.order = { type: 'move', x: clamp(cs.x - fx * back + rx * lat, -HALF, HALF), z: clamp(cs.z - fz * back + rz * lat, -HALF, HALF), am: true, fd: f }; openGoal(r); });
@@ -5946,6 +6022,7 @@ function aimTick(dt) {
   VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2);
   if (!window.addEventListener) return;
   aimUI(on);
+  squadUI(on);
   if (!on) return;
   const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.4 * VW.ads) * (1 + 0.8 * VW.bloomX) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
   VW.spread += (tgt - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
@@ -6078,7 +6155,7 @@ function skActRefresh(reg) {
   const sb = $('stamBar'); if (sb && sb.style) { sb.style.display = VW.man && reg.stamMax ? 'block' : 'none'; if (sb.firstChild && reg.stamMax) { sb.firstChild.style.width = Math.max(0, reg.stam / reg.stamMax * 100) + '%'; sb.firstChild.style.background = reg.stamLock ? '#ff7a5a' : '#6bd0ff'; } }
 }
 function cmdrSkillTick(reg, dt) {
-  if (VW.fol && reg.alive[0]) followTick(reg.alive[0]);
+  if (VW.fol && reg.alive[0]) folTick(reg.alive[0]);
   const a = reg.act; for (const k in a) if (a[k].cd > 0) a[k].cd -= dt;
   if (a.rapid.on > 0) { a.rapid.on -= dt; if (a.rapid.on <= 0) reg.def.cd = reg.cd0; }
   if (reg.stamMax) {
@@ -6992,7 +7069,7 @@ function menuShow() {
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
     (prog ? '<button class="on" id="mmCont">Continue</button><div style="font-size:12px;opacity:.7;margin-top:-6px">Captain level ' + campLvl() + ' &middot; ' + camp.cr + ' credits &middot; Day ' + campDay() + ' &middot; ' + camp.done + '/' + PLANETS.length + ' planets liberated</div>' : '') +
     '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
-    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, L3 sprint, Y or View changes view. D-pad: up attack there, down follow me, left hold, right fall back. LB orbital strike, RB supply drop, R3 reinforcements.<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
+    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, L3 sprint, Y or View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB orbital strike, tap RB supply drop, R3 reinforcements.<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
@@ -7193,8 +7270,11 @@ function pollPad(dt) {
     if (edge(9)) $('bPause').click();
     if (VW.man) {   // controlling your Spartan: D-pad commands your squads, bumpers call the ship
       VW.aimP = !!(gp.buttons[6] && gp.buttons[6].value > 0.3); stanceBtn(b(1));
-      if (edge(12)) cmdSquads('attack'); if (edge(13)) cmdSquads('follow'); if (edge(14)) cmdSquads('hold'); if (edge(15)) cmdSquads('back');
-      if (edge(4)) shipCall('strike', ret); if (edge(5)) shipCall('supply', ret); if (edge(11)) shipCall('pod', ret);
+      const rb = b(5); if (rb && !VW.rbOn) VW.rbUsed = false;
+      if (rb) { if (edge(14)) { cyclePick(-1); VW.rbUsed = true; } if (edge(15)) { cyclePick(1); VW.rbUsed = true; } if (edge(12)) { setRole('assault'); VW.rbUsed = true; } if (edge(13)) { setRole('defend'); VW.rbUsed = true; } }
+      else { if (edge(12)) cmdSquads('attack'); if (edge(13)) cmdSquads('follow'); if (edge(14)) cmdSquads('hold'); if (edge(15)) cmdSquads('back'); }
+      if (VW.rbOn && !rb && !VW.rbUsed) shipCall('supply', ret); VW.rbOn = rb; padPrev[5] = rb;
+      if (edge(4)) shipCall('strike', ret); if (edge(11)) shipCall('pod', ret);
     } else {
       if (edge(4)) cyc(-1); if (edge(5)) cyc(1);
       if (edge(14)) shipCall('strike', ret); if (edge(15)) shipCall('supply', ret); if (edge(10)) shipCall('pod', ret);
