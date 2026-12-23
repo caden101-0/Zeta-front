@@ -55,7 +55,7 @@ MAPS.plains = Object.assign({}, MAPS.valley, { id: 'plains', name: 'Open Plains'
 const THEMES = {
   grass: { n: 'grassland', amp: 0.8, fog: 0xc9d4c4, rockC: 0xffffff, tree: 0x3a6a34, bush: 0x3f6b2e, tuft: 0x7ea84e, dirt: [0x7a6a45, 0x8a8a4a], kit: ['outcrop', 'ring', 'house', 'bags'], sc: { rocks: 36, trees: 130, bush: 120, tufts: 1100, rub: 60 } },
   desert: { n: 'desert', amp: 1.1, fog: 0xd9c4a0, rockC: 0xe8b080, tree: 0x6f6a34, bush: 0x8a7a40, tuft: 0xb89a58, dirt: [0x9a7a4a, 0xb08a56], kit: ['outcrop', 'outcrop', 'ring', 'wreck'], sc: { rocks: 70, trees: 0, bush: 50, tufts: 260, rub: 220 } },
-  snow: { n: 'snowfield', amp: 0.9, fog: 0xdde6ee, rockC: 0xc4d4ff, tree: 0x8fb4e0, bush: 0xcdd8e0, tuft: 0xaab4bc, dirt: [0xc4ccd6, 0xaeb8c4], kit: ['ring', 'outcrop', 'house', 'bags'], sc: { rocks: 40, trees: 90, bush: 60, tufts: 200, rub: 60 } },
+  snow: { n: 'snowfield', amp: 0.9, fog: 0xdde6ee, rockC: 0xc4d4ff, tree: 0x8fb4e0, bush: 0xcdd8e0, tuft: 0xaab4bc, dirt: [0xc4ccd6, 0xaeb8c4], kit: ['ring', 'outcrop', 'house', 'bags'], sc: { rocks: 34, trees: 220, bush: 60, tufts: 200, rub: 60 } },
   city: { n: 'ruined city', amp: 0.12, fog: 0xb4b2ae, rockC: 0xb8b4ae, tree: 0x3a5a34, bush: 0x55604a, tuft: 0x767a64, dirt: [0x55524e, 0x6a6660], kit: ['house', 'house', 'house', 'bags', 'wreck'], sc: { rocks: 0, trees: 0, bush: 20, tufts: 120, rub: 320 } },
   forest: { n: 'forest', amp: 0.9, fog: 0x9fb4a0, rockC: 0xc4ccb0, tree: 0x2c5c30, bush: 0x2f5a26, tuft: 0x5d8a3a, dirt: [0x4a3c26, 0x35502a], kit: [], sc: { rocks: 45, trees: 800, bush: 420, tufts: 1500, rub: 90 } }
 };
@@ -1176,6 +1176,69 @@ function buildTerrain() {
     q.slots = [...arcSlots(cx, cz, 3.6, a0, a1, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a1 - 0.2, 6)];
     for (let i = 0; i < 7; i++) { const a = a0 - 0.2 + i * 0.4; rock(cx + Math.cos(a) * 5.4, cz + Math.sin(a) * 5.4, 1.5, true); } decal(cx, cz, 18, 18, 0x5a5444, 0.8); return q;
   };
+  function snowBuild() {   // a frozen research base: huts, domes, a radio mast, containers, parked snow crawlers, drifts and a frozen lake
+    MAP.boxes = [];
+    const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+    const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 5) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
+    const block = (x, y, z, w, h, d, col, ry) => { const m = part(T, w, h, d, mat(col), x, y, z); if (ry) m.rotation.y = ry; return m; };
+    const round = (geom, col, x, y, z) => { const m = new THREE.Mesh(geom, mat(col)); m.position.set(x, y, z); T.add(m); return m; };
+    const fill = (x, z, w, d, h) => {
+      const nx = Math.ceil(w / 3.5), nz = Math.ceil(d / 3.5), r = Math.max(w / nx, d / nz) * 0.64;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { addObs(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h, true); OBS[OBS.length - 1].tall = true; }
+      MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h]);
+    };
+    const hut = (x, z) => {   // metal research hut with lit windows and snow on the roof
+      const w = 11 + tr() * 3, d = 7, h = 3.6, col = [0xa84a32, 0x3f6a8a, 0x8a8f96][Math.floor(tr() * 3)];
+      block(x, h / 2, z, w, h, d, col); block(x, h + 0.2, z, w + 0.5, 0.4, d + 0.5, 0x4a5058); block(x, h + 0.6, z, w - 0.4, 0.45, d - 0.4, 0xeef4fa);
+      for (let u = -w / 2 + 1.6; u <= w / 2 - 1.5; u += 2.5) for (const sz of [-1, 1]) block(x + u, 2.1, z + sz * (d / 2 + 0.05), 1.1, 0.9, 0.12, tr() < 0.4 ? 0xf6d27a : 0x223040);
+      for (let u = -w / 2 + 0.2; u <= w / 2; u += 2.2) for (const sz of [-1, 1]) block(x + u, h / 2, z + sz * (d / 2 + 0.08), 0.2, h, 0.14, 0x3a3f46);
+      for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.06), 1.2, z, 0.14, 2.4, 1.5, 0x2a2e34);
+      fill(x, z, w, d, h);
+    };
+    const dome = (x, z, r) => {
+      round(new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), 0xd7dee6, x, 0, z); round(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.7, 14), 0x5a626c, x, 0.35, z);
+      block(x - r - 0.1, 1.1, z, 0.8, 2.2, 2, 0x2a2e34); fill(x, z, r * 1.6, r * 1.6, r * 0.9);
+    };
+    const mast = (x, z) => {
+      for (const [u, v] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const m = block(x + u * 0.5, 9, z + v * 0.5, 0.25, 18, 0.25, 0xb8503a); m.rotation.set(-v * 0.045, 0, u * 0.045); addObs(x + u, z + v, 0.5, 4, true); }
+      for (let y = 3; y < 18; y += 3) { const k = 1.9 - y * 0.07; block(x, y, z, k * 2, 0.15, 0.15, 0xd8dde2); block(x, y, z, 0.15, 0.15, k * 2, 0xd8dde2); }
+      const dish = round(new THREE.SphereGeometry(1.6, 12, 5, 0, Math.PI * 2, 0, 0.9), 0xe8edf2, x + 0.6, 15, z); dish.rotation.z = -1.9; block(x, 18.3, z, 0.4, 0.4, 0.4, 0xff5a4a);
+    };
+    const container = (x, z, a) => {
+      const c = Math.cos(a), s = -Math.sin(a), col = [0xb06a2a, 0x2f6a5a, 0x8a3a3a, 0x40597a][Math.floor(tr() * 4)];
+      block(x, 1.3, z, 6, 2.6, 2.5, col, a); block(x, 2.72, z, 5.8, 0.22, 2.3, 0xeef4fa, a); for (let u = -2.4; u <= 2.4; u += 0.8) block(x + c * u, 1.3, z + s * u, 0.18, 2.4, 2.6, 0x2c3036, a);
+      for (const u of [-2, 0, 2]) addObs(x + c * u, z + s * u, 1.4, 2.8, true);
+    };
+    const crawler = (x, z, a) => {   // parked tracked snow vehicle
+      const c = Math.cos(a), s = -Math.sin(a);
+      for (const v of [-1.35, 1.35]) { block(x - s * v, 0.55, z + c * v, 5.2, 1.0, 0.8, 0x1c1e22, a); for (let u = -2; u <= 2; u += 1) block(x + c * u - s * v, 0.55, z + s * u + c * v, 0.7, 0.7, 0.9, 0x34383e, a); }
+      block(x, 1.45, z, 4.8, 0.9, 2.3, 0xd86a28, a); block(x + c * 0.9, 2.45, z + s * 0.9, 2.2, 1.2, 2.2, 0xd86a28, a); block(x + c * 0.95, 2.6, z + s * 0.95, 2.26, 0.6, 2.26, 0x223040, a); block(x + c * 0.9, 3.15, z + s * 0.9, 2.3, 0.2, 2.3, 0xeef4fa, a);
+      for (const u of [-1.6, 0, 1.6]) addObs(x + c * u, z + s * u, 1.4, 2.6, true);
+    };
+    const drift = (x, z, a) => { const c = Math.cos(a), s = -Math.sin(a); for (let u = -2.6; u <= 2.6; u += 1.3) { const r = 1.3 - Math.abs(u) * 0.17, m = round(new THREE.SphereGeometry(r, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xeef4fa, x + c * u, 0, z + s * u); m.scale.y = 1.05; addObs(x + c * u, z + s * u, r * 0.75, 1.3, true); } };
+    const barrels = (x, z) => { for (const [u, v] of [[0, 0], [0.95, 0.2], [0.4, 0.95], [-0.8, 0.5]]) { round(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 9), tr() < 0.5 ? 0x9a3428 : 0x3a5a70, x + u, 0.65, z + v); round(new THREE.CylinderGeometry(0.47, 0.47, 0.1, 9), 0xeef4fa, x + u, 1.34, z + v); } addObs(x, z, 1.3, 1.4, true); };
+    // the frozen lake: flat open ice, no cover, on one side of the field
+    const lx = 14, lz = -46, lake = (rx, rz, col, y) => { const m = round(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), col, lx, y, lz); m.scale.set(rx, 1, rz); m.userData.decal = true; };
+    lake(29, 17, 0xe4eef6, 0.14); lake(26, 14.5, 0x8fc4e0, 0.18);
+    for (let i = 0; i < 14; i++) block(lx + (tr() - 0.5) * 38, 0.2, lz + (tr() - 0.5) * 20, 3 + tr() * 6, 0.02, 0.12, 0xdcefff, tr() * 3);
+    keep.push([lx - 14, lz], [lx, lz], [lx + 14, lz]);
+    // the base, and keep the trees off the lake and the base
+    for (const [x, z] of [[-30, 18], [-6, 16], [20, 20], [-28, 40], [34, 44], [46, 8]]) if (clear(x, z, 6)) hut(x, z);
+    if (clear(10, 44, 7)) dome(10, 44, 6.5); if (clear(46, 26, 6)) dome(46, 26, 5); if (clear(-8, 34, 4)) mast(-8, 34);
+    for (const [x, z, a] of [[-44, 4, 1.4], [-18, 2, 0.2], [12, 4, -0.3], [34, -4, 1.3], [-12, 58, 0.1], [30, 64, 1.5], [52, -20, 0.8], [-40, -54, 1.2]]) if (clear(x, z, 4.5)) container(x, z, a);
+    for (const [x, z, a] of [[-24, -14, 0.3], [4, -16, -0.5], [28, 32, 1.8], [-46, 54, 2.4]]) if (clear(x, z, 4)) crawler(x, z, a);
+    for (let i = 0, made = 0; i < 1500 && made < 70; i++) {
+      const x = -68 + tr() * 176, z = (tr() - 0.5) * 170, k = tr(); if (!clear(x, z, 4.5) || Math.hypot((x - lx) / 31, (z - lz) / 19) < 1) continue; made++;
+      if (k < 0.6) drift(x, z, Math.PI / 2 + (tr() - 0.5) * 1.2); else if (k < 0.75) barrels(x, z); else { rock(x, z, 1.8 + tr() * 1.6); rock(x + 2.6, z + 1.2, 1 + tr()); }
+    }
+    let p = 0;
+    for (const bx of [-34, 2, 40]) for (const bz of [-20, 28, 58]) {
+      const d = bx <= 0 ? 1 : -1; if (!clear(bx, bz, 4)) continue;
+      const q = post('Snow wall ' + (++p), bx, bz, 7); q.dir = d; q.slots = [...lineSlots(bx - d * 0.3, bz - 3.5, bz + 3.5, 6), ...lineSlots(bx - d * 1.9, bz - 3.5, bz + 3.5, 6)];
+      drift(bx + d * 1.6, bz, Math.PI / 2);
+    }
+    MAP.ice = [lx, lz, 30, 18];
+  }
   function desertBuild() {   // red rock mesas, an adobe village, a crashed ship, market stalls, crates and dry walls
     MAP.boxes = [];
     const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
@@ -1393,6 +1456,8 @@ function buildTerrain() {
     forestBuild();
   } else if (MAP.theme === 'desert') {
     desertBuild();
+  } else if (MAP.theme === 'snow') {
+    snowBuild();
   } else if (TH) {
     // a grid of spots across the middle ground, each given one feature from the theme's kit, with room to walk between them
     const cover = (name, cx, cz, build) => { const d = cx <= 0 ? 1 : -1, q = post(name, cx, cz, 8), a0 = d > 0 ? -1.0 : Math.PI - 1.0; q.dir = d; q.slots = [...arcSlots(cx, cz, 3.6, a0, a0 + 2, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a0 + 1.8, 6)]; build(a0); decal(cx, cz, 17, 17, TH.dirt[0], 0.75); };
@@ -1432,7 +1497,7 @@ function buildTerrain() {
   }
   for (const q of POSTS) q.ring.material.opacity = 0.3;
   // random boulders
-  for (let i = 0, n = 0; i < 200 && n < MAP.sc.rocks; i++) { const x = (tr() - 0.5) * HALF * 2, z = (tr() - 0.5) * HALF * 2, sc = 1 + tr() * 3.2; if (free(x, z, sc + 2)) { rock(x, z, sc); n++; } }
+  for (let i = 0, n = 0; i < 200 && n < MAP.sc.rocks; i++) { const x = (tr() - 0.5) * HALF * 2, z = (tr() - 0.5) * HALF * 2, sc = 1 + tr() * 3.2; if (free(x, z, sc + 2) && !(MAP.theme === 'snow' && MAP.ice && Math.hypot((x - MAP.ice[0]) / MAP.ice[2], (z - MAP.ice[1]) / MAP.ice[3]) < 1.2) && !(MAP.boxes || []).some(q => x > q[0] - sc && x < q[1] + sc && z > q[2] - sc && z < q[3] + sc)) { rock(x, z, sc); n++; } }
   // dirt and dry-grass patches (soft edged, following the ground)
   for (let i = 0; i < 46; i++) { const px = (tr() - 0.5) * HALF * 2.2, pz = (tr() - 0.5) * HALF * 2.2; if (Math.abs(px) < 3) continue; const w = 8 + tr() * 16; decal(px, pz, w, w * (0.6 + tr() * 0.5), tr() < 0.55 ? (TH ? TH.dirt[0] : 0x7a6a45) : (TH ? TH.dirt[1] : 0x8a8a4a), 0.5 + tr() * 0.25); }
   // trees (instanced), bushes, rubble
@@ -1441,10 +1506,11 @@ function buildTerrain() {
       parts.forEach(([r, h, y], k) => { const g = new THREE.ConeGeometry(r, h, 8).toNonIndexed(); g.translate(0, y, 0); g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); const t = (p.getY(i) - y) / h + 0.5; cc.setRGB(0.55 + t * 0.35 + k * 0.08, 0.7 + t * 0.3 + k * 0.06, 0.5 + t * 0.2); col.push(cc.r, cc.g, cc.b); } });
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return G; } catch (e) { return new THREE.ConeGeometry(1.5, 5, 7); } })(), new THREE.MeshLambertMaterial({ vertexColors: true, color: TH ? TH.tree : 0x3a6a34 }), NT), trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.32, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x5a4028 }), NT);
   let nt = 0;
-  const woods = MAP.theme === 'forest', lift = woods ? 2.4 : 0;
+  const woods = MAP.theme === 'forest', lift = woods || MAP.theme === 'snow' ? 2.4 : 0;
   for (let i = 0; i < Math.max(900, NT * 4) && nt < NT; i++) {
     const x = (tr() - 0.5) * HALF * 2.1, z = (tr() - 0.5) * HALF * 2.1; if (!free(x, z, 2)) continue;
     if (woods && forestTrail(x, z) < 6) continue;
+    if (MAP.theme === 'snow' && MAP.ice && Math.hypot((x - MAP.ice[0]) / MAP.ice[2], (z - MAP.ice[1]) / MAP.ice[3]) < 1.1) continue;
     let ok = true; for (const o of OBS) if (Math.hypot(x - o.x, z - o.z) < o.r + 1.5) { ok = false; break; } if (!ok) continue;
     const sc = 0.8 + tr() * 0.8;
     dm.position.set(x, 0.9 * sc + lift / 2 + H(x, z), z); dm.scale.set(sc, sc + lift / 1.8, sc); dm.rotation.set(0, 0, 0); dm.updateMatrix(); trunks.setMatrixAt(nt, dm.matrix);
