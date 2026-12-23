@@ -403,7 +403,7 @@ function ground(px, py) {
 
 // ---------------------------------------------------------------- unit data
 const DEFS = {
-  marine:   { name: 'Marines',  tag: 'UNSC', side: 'U', n: 5, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5, ab: 'grenade',    abName: 'Grenades',    abCd: 18, targeted: true, abRange: 48 },
+  marine:   { name: 'Marines',  tag: 'UNSC', side: 'U', n: 5, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5, ab: 'grenade',    abName: 'Grenades',    abCd: 22, targeted: true, abRange: 48 },
 
   rebel:    { name: 'Rebels',  tag: 'Rebels', side: 'C', n: 4, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5 },
   spartan:  { name: 'Spartan', tag: 'UNSC', side: 'U', n: 1,  hp: 90, sh: 140, spd: 4.6, range: 34, dmg: 9,  cd: 0.35, acc: 0.9,  sp: 3.2, scale: 1.3, aim: 0.35, burst: 3, kick: 0.2, mag: 32, reload: 1.6, proj: 'bullet', spread: 0.012, movePen: 1, ab: 'overshield', abName: 'Overshield',  abCd: 25 },
@@ -415,7 +415,7 @@ const DEFS = {
   elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 7,  cd: 0.5,  acc: 0.75, sp: 3.0, scale: 1.35, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
   wraith:   { name: 'Wraiths',  tag: 'COV',  side: 'C', n: 1,  hp: 380, sh: 0,  spd: 2.8, turn: 1.0, acc2: 1.5, settle: 1.2, tspd: 1.0, range: 58, dmg: 109, cd: 5.4,  acc: 0.8,  sp: 9,   veh: true, proj: 'mortar', splash: 6.5, spread: 0.05, movePen: 3 }
 };
-DEFS.odst = Object.assign({}, DEFS.marine, { name: 'ODST', n: 4, hp: 75, sh: 25, spd: 4.0, range: 32, dmg: 6, acc: 0.82, scale: 1.1, aim: 0.4, kick: 0.25, spread: 0.02, abCd: 16 });
+DEFS.odst = Object.assign({}, DEFS.marine, { name: 'ODST', n: 4, hp: 75, sh: 25, spd: 4.0, range: 32, dmg: 6, acc: 0.82, scale: 1.1, aim: 0.4, kick: 0.25, spread: 0.02, abCd: 20 });
 const ROLE0 = { ab: undefined, abName: undefined, abCd: undefined, targeted: undefined, abRange: undefined, n: 1 };
 DEFS.flamer = Object.assign({}, DEFS.marine, ROLE0, { name: 'Flamethrower', hp: 46, spd: 3.5, range: 12, dmg: 1.8, cd: 0.12, acc: 0.9, aim: 0.1, burst: 0, kick: 0, mag: 0, spread: 0.07, movePen: 0.4, proj: 'flame', pcol: 0xff8a2a, burn: 1, rush: true });
 DEFS.sniper = Object.assign({}, DEFS.marine, ROLE0, { name: 'Sniper', hp: 34, spd: 3.3, range: 64, dmg: 24, cd: 2.4, acc: 0.95, aim: 0.9, burst: 0, kick: 0.1, mag: 6, reload: 3, spread: 0.004, movePen: 4, scale: 1.0 });
@@ -3394,7 +3394,7 @@ function useAbility(reg, pt) {
     if (l > d.abRange) pt = { x: reg.x + dx / l * d.abRange, z: reg.z + dz / l * d.abRange };
   }
   if (d.ab === 'grenade') {
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 2; k++) {
       const src = reg.alive[(rnd() * reg.alive.length) | 0];
       launch({ kind: 'grenade', from: src, sx: src.x, sz: src.z, sy: 1.6, tx: pt.x + (rnd() - 0.5) * 6, tz: pt.z + (rnd() - 0.5) * 6, ty: 0.3,
         tgt: null, dmg: 42, splash: 5.5, side: reg.side, wait: k * 0.22 });
