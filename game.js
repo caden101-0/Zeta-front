@@ -7071,7 +7071,7 @@ function reachEscape() {   // break out on the planet: an old transport by the e
   e.held = false; e.until = (camp.t || 0) + ESC_DAYS * DAY; R3.tg = null; campSave();
 }
 // ---- the 3D view
-const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
+const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
 const rSay = t => { R3.msg = t; R3.msgT = 6; };
 function reachHide() { R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
@@ -7174,25 +7174,33 @@ function reachShow() {
   let el = $('reach');
   if (!el) {
     el = document.createElement('div'); el.id = 'reach'; el.style.cssText = 'position:fixed;inset:0;z-index:8900;background:#0a1220;touch-action:none;font:14px system-ui,sans-serif;color:#e6f4ff;user-select:none;-webkit-user-select:none;overflow:hidden';
-    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><div style="position:absolute;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
+    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><div style="position:absolute;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rctr" style="display:none">Center</button><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
     document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#reach .rb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;min-height:42px}#reach .rb.go{background:#7a2234;border-color:#ff6a86}#reach .lab{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:auto;padding:4px}'; document.head.appendChild(st);
-    $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
+    $('rctr').onclick = rCentre; $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
     const cv = $('reachc');
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); R3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: R3.ptr.size > 0 }); R3.pd = 0; });
-    cv.addEventListener('pointermove', e => { const p = R3.ptr.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) p.mv = true; if (R3.ptr.size === 2) { const [a, b] = [...R3.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); a.mv = b.mv = true; if (R3.pd > 0 && d > 0) R3.zoom = clamp(R3.zoom * R3.pd / d, 0.55, 2.4); R3.pd = d; } });
-    const up = e => { const p = R3.ptr.get(e.pointerId); R3.ptr.delete(e.pointerId); if (p && !p.mv && R3.R) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, 1 - e.clientY / window.innerHeight * 2), R3.cam); const v = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v)) rFlyTo(v.x, v.z); } };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); R3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: R3.ptr.size > 0 }); R3.pd = 0; R3.pa = null; });
+    cv.addEventListener('pointermove', e => { const p = R3.ptr.get(e.pointerId); if (!p) return; const ox = p.x, oy = p.y; p.x = e.clientX; p.y = e.clientY; if (!p.mv && Math.hypot(p.x - p.sx, p.y - p.sy) > 10) p.mv = true;
+      if (R3.ptr.size === 2) { const [a, b] = [...R3.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x); a.mv = b.mv = true; if (R3.pd > 0 && d > 0) R3.zoom = clamp(R3.zoom * R3.pd / d, 0.55, 2.4); if (R3.pa != null) R3.yaw += Math.atan2(Math.sin(an - R3.pa), Math.cos(an - R3.pa)); R3.pd = d; R3.pa = an; }
+      else if (p.mv && R3.ptr.size === 1) rPan(p.x - ox, p.y - oy); });
+    const up = e => { const p = R3.ptr.get(e.pointerId); R3.ptr.delete(e.pointerId); R3.pd = 0; R3.pa = null; if (p && !p.mv && R3.R) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, 1 - e.clientY / window.innerHeight * 2), R3.cam); const v = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v)) rFlyTo(v.x, v.z); } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => R3.ptr.delete(e.pointerId));
     cv.addEventListener('wheel', e => { e.preventDefault(); R3.zoom = clamp(R3.zoom * (e.deltaY > 0 ? 1.12 : 1 / 1.12), 0.55, 2.4); }, { passive: false });
   }
-  reachState(); el.style.display = 'block'; R3.on = true; R3.tg = null; camp.site = null; document.body.classList.add('hub');
+  reachState(); el.style.display = 'block'; R3.on = true; R3.tg = null; R3.vx = R3.vz = R3.bank = R3.pitch = 0; R3.fx = null; R3.free = false; R3.ct = 0; R3.ptr.clear(); camp.site = null; document.body.classList.add('hub');
   { const g = $('gal'); if (g) g.style.display = 'none'; gal.on = false; }
   if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
-  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to fly your Pelican. Red rings are fights: fly in and join them.'); }
+  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to fly your Pelican, drag to look around. Red rings are fights: fly in and join them.'); }
   if (!R3.R && THREE.WebGLRenderer) rBuild();
   campSave(); if (camp.escape && camp.escape.held) captiveShow();
   if (window.requestAnimationFrame && !R3.raf) { R3.last = performance.now(); R3.raf = requestAnimationFrame(rLoop); }
 }
+function rCentre() { R3.free = false; R3.yaw = 0; }
+function rPan(dx, dy) {   // slide the view over the ground under your finger
+  const k = 2 * 118 * R3.zoom * (window.innerWidth < window.innerHeight ? 1.35 : 1) * 1.08 * Math.tan(21 * Math.PI / 180) / window.innerHeight, n = Math.sin(R3.yaw), c = Math.cos(R3.yaw);
+  R3.free = true; R3.fx = clamp(R3.fx - c * dx * k - n * dy * k / 0.76, -185, 185); R3.fz = clamp(R3.fz + n * dx * k - c * dy * k / 0.76, -135, 135);
+}
 function rFlyTo(x, z) {   // tapping near a place or an army flies you right to it
+  R3.free = false;
   let area = null; for (const a of RA) if (Math.hypot(x - a[2], z - a[3]) < 22) area = a[0];
   R3.tgArea = area; R3.tg = area ? { x: RAB[area].x, z: RAB[area].z + 10 } : { x: clamp(x, -185, 185), z: clamp(z, -135, 135) };
 }
@@ -7215,11 +7223,17 @@ function rHud() {
 }
 function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   const s = reachState(); if (rBusy()) return false;
-  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0;
-  if (gp) { px = Math.abs(gp.axes[0]) > 0.2 ? gp.axes[0] : 0; pz = Math.abs(gp.axes[1]) > 0.2 ? gp.axes[1] : 0; const a = !!(gp.buttons[0] && gp.buttons[0].pressed), st = !!(gp.buttons[9] && gp.buttons[9].pressed); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
-  const V = fleeing() ? 16 : 28; let mx = 0, mz = 0;
-  if (px || pz) { R3.tg = null; mx = px; mz = pz; } else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { mx = dx / d * Math.min(1, d / 6 + 0.25); mz = dz / d * Math.min(1, d / 6 + 0.25); } }
-  if (mx || mz) { s.x = clamp(s.x + mx * V * dt, -185, 185); s.z = clamp(s.z + mz * V * dt, -135, 135); s.hd = Math.atan2(mx, mz); }
+  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0, rx = 0, ry = 0;
+  if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
+    const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
+  R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
+  const V = fleeing() ? 16 : 30; let mx = 0, mz = 0;
+  if (px || pz) { R3.tg = null; R3.free = false; const c = Math.cos(R3.yaw), n = Math.sin(R3.yaw); mx = px * c + pz * n; mz = pz * c - px * n; }   // the stick follows the way you're looking
+  else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { const k = Math.min(1, d / 14 + 0.12); mx = dx / d * k; mz = dz / d * k; } }
+  { const k = 1 - Math.exp(-dt * (mx || mz ? 3 : 4)); R3.vx += (mx * V - R3.vx) * k; R3.vz += (mz * V - R3.vz) * k; }   // the Pelican builds up speed and coasts to a stop
+  s.x = clamp(s.x + R3.vx * dt, -185, 185); s.z = clamp(s.z + R3.vz * dt, -135, 135);
+  const sp = Math.hypot(R3.vx, R3.vz); let turn = 0; if (sp > 1.5) { const to = Math.atan2(R3.vx, R3.vz); turn = Math.atan2(Math.sin(to - s.hd), Math.cos(to - s.hd)); s.hd += turn * (1 - Math.exp(-dt * 6)); }
+  R3.bank += (clamp(-turn * 0.9, -0.55, 0.55) - R3.bank) * (1 - Math.exp(-dt * 6)); R3.pitch = Math.min(1, sp / 28) * 0.16;
   const w = dt * R3.spd * 0.5; camp.t = (camp.t || 0) + w; rStep(w); rankTick();
   if (fleeing() && !camp.escape.held) { const id = rNear(); if (id && rArea(id).own === 'U' && !rForce(id, 'C')) { camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } rSay('You made it to ' + RAB[id].n + '. You are given one Marine squad.'); campSave(); } else if (escCheck()) return false; }
   if ((R3.saveT = (R3.saveT || 0) + dt) > 8) { R3.saveT = 0; campSave(); }
@@ -7235,9 +7249,12 @@ function rLoop(now) {
 function rDraw(t) {
   if (!R3.R) return; const s = reachState(), W = window.innerWidth, H = window.innerHeight, cam = R3.cam;
   if (R3.w !== W || R3.h !== H) { R3.w = W; R3.h = H; R3.R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
-  const d = 118 * R3.zoom * (W < H ? 1.35 : 1); cam.position.set(s.x, d * 0.82, s.z + d * 0.7); cam.lookAt(s.x, 0, s.z - 6);
+  const d = 118 * R3.zoom * (W < H ? 1.35 : 1), dt = clamp(t - (R3.ct || t), 0, 0.1); R3.ct = t;
+  if (R3.fx == null) { R3.fx = s.x; R3.fz = s.z; } else if (!R3.free) { const k = 1 - Math.exp(-dt * 5); R3.fx += (s.x - R3.fx) * k; R3.fz += (s.z - R3.fz) * k; }
+  { const n = Math.sin(R3.yaw), c = Math.cos(R3.yaw); cam.position.set(R3.fx + n * d * 0.7, d * 0.82, R3.fz + c * d * 0.7); cam.lookAt(R3.fx - n * 6, 0, R3.fz - c * 6); }
+  { const b = $('rctr'), v = R3.free || Math.abs(R3.yaw) > 0.05 ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
   const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
-  R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.y = s.hd; R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
+  R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.order = 'YXZ'; R3.pel.rotation.set(R3.pitch, s.hd, R3.bank); R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
   let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[a[0]] - 4);
   R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = R3.alt;
   const fights = rFights(), labs = [];
