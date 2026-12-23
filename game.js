@@ -1881,7 +1881,7 @@ function rwSpot(side) {   // open ground: your side lands behind your line, thei
 }
 function rwLand(side, x, z, n) {
   if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n);
-  if (side === 'U') { r.role = 'follow'; r.roleT = 0; } else r.ai.alert = true;
+  if (side === 'U') { r.role = VW.cmdr && VW.cmdr.cmOut ? 'assault' : 'follow'; r.roleT = 0; } else r.ai.alert = true;
   buildCards();
 }
 function rwDrop(side, n) {   // drop pods and dropships take turns
@@ -2694,7 +2694,7 @@ function kill(s) {
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
   }
   else { corpses.push(s); if (corpses.length > 160) battle.remove(corpses.shift().g); }
-  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); } say('You are down! Commanding from above.'); }
+  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); } }
 }
 
 // ---------------------------------------------------------------- projectiles + fx
@@ -2968,21 +2968,10 @@ function updateFx(dt) {
 function manualShot(s) {   // true aim: the shot goes where the crosshair points, with spread
   aimShot(s);
 }
-function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can revive him, medics faster
-  const s = reg.soldiers[0]; if (!s) return;
-  reg.cmT -= dt; reg.cmP = reg.cmP || 0;
-  const helpers = regs.filter(r => r.side === 'U' && !r.ally && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
-  if (!helpers.length) { reg.cmOut = true; reg.gone = true; regDown(reg); say('You are out of the fight'); return; }
-  let rate = 0; for (const r of helpers) for (const q of r.alive) if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < 36) { rate = Math.max(rate, q.def.heal ? 0.38 : 0.13); }
-  reg.cmP += rate * dt;
-  reg.cmCall = (reg.cmCall || 0) - dt; if (reg.cmCall <= 0) { reg.cmCall = 1; let nb = null, nd = 1e9; for (const r of helpers) { const dd = Math.hypot(r.x - s.x, r.z - s.z); if (dd < nd) { nd = dd; nb = r; } } if (nb && nd > 4 && (!nb.order || nb.order.type !== 'attack')) { nb.order = { type: 'move', x: s.x, z: s.z }; nb.postTo = null; } }
-  if (reg.cmP >= 1) {   // back on your feet
-    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.hp = s.def.hp * 0.5; s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
-    s.dn = 0; s.rise = 1; army.U.push(s); const ci = corpses.indexOf(s); if (ci >= 0) corpses.splice(ci, 1); if (!reg.ally) stats.U = Math.max(0, stats.U - 1); s.g.rotation.x = 0; reg.alive = [s]; reg.morale = Math.max(reg.morale, 60);
-    say('Spartan back on his feet'); { const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; } } return;
-  }
-  if (reg.cmT <= 0) { reg.cmOut = true; reg.gone = true; regDown(reg); say('You are out of the fight'); return; }
-  const hh = $('hint'); if (hh) { hh.style.opacity = 1; hh.textContent = 'SPARTAN DOWN: ' + Math.ceil(reg.cmT) + 's. Get a squad (medics are faster) to reach you'; }
+function cmdrDownTick(reg) {   // you fall: you're out of this battle, and your troops finish the fight on their own
+  if (!reg.soldiers[0]) return; reg.cmOut = true; reg.gone = true; regDown(reg);
+  for (const r of regs) if (r.side === 'U' && r !== reg && !r.gone && !r.struct && !(mis && mis.allies.includes(r))) { r.role = 'assault'; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.folA = null; r.ovT = 0; r.roleT = 0; }
+  say('You are out of the battle. Your troops fight on.');
 }
 function shoot(s, tg, dd) {
   s.reg.fireT = simT;
@@ -3640,6 +3629,7 @@ function aiTick(dt) {
 // ---------------------------------------------------------------- outpost raid (admin for now): sneak in, stay unseen, plant a charge on the core
 let raid = null;
 const raidQuiet = () => !!raid && !raid.alarm;
+const STORED = { raid: true };   // missions on the shelf for later: set to false to bring one back
 function raidSetup() {
   let ox = 45, oz = 0, bad = 1e9;   // build where the ground is clearest
   for (let x = 30; x <= 65; x += 7) for (let z = -35; z <= 35; z += 7) { let n = Math.abs(x - 48) * 0.05 + Math.abs(z) * 0.05; for (const o of OBS) if (o.solid && (o.x - x) ** 2 + (o.z - z) ** 2 < 22 * 22) n += o.water ? 5 : 1; if (n < bad) { bad = n; ox = x; oz = z; } }
@@ -5820,8 +5810,8 @@ const CRANK = [
 ];
 // ---- what your own body is at each rank: marine, sergeant, ODST, ODST specialist, Spartan
 const STAGE = [
-  { n: 'Marine', model: 'marine', hp: 0.8, sh: 0.25, dmg: 0.7, spd: 4.0 },
-  { n: 'Sergeant', model: 'marine', hp: 0.85, sh: 0.35, dmg: 0.75, spd: 4.1 },
+  { n: 'Marine', model: 'marine', hp: 0.8, sh: 0, dmg: 0.7, spd: 4.0 },
+  { n: 'Sergeant', model: 'marine', hp: 0.85, sh: 0, dmg: 0.75, spd: 4.1 },
   { n: 'ODST', model: 'odst', hp: 0.95, sh: 0.55, dmg: 0.85, spd: 4.3 },
   { n: 'ODST Specialist', model: 'odst', hp: 1, sh: 0.7, dmg: 0.9, spd: 4.4 },
   { n: 'Spartan', model: 'spartan', hp: 1, sh: 1, dmg: 1, spd: 4.6 }
@@ -6260,7 +6250,8 @@ function vitalsHud(on) {   // your shield and health, big and on screen; gold sh
   const s = on && cmdrSoldier(); el.style.display = s ? 'block' : 'none'; if (!s) return;
   const sh = clamp(s.sh / (s.maxSh || 1), 0, 1), os = clamp((s.sh - s.maxSh) / (s.maxSh * 0.6 || 1), 0, 1), hp = clamp(s.hp / s.def.hp, 0, 1);
   $('vSh').style.width = sh * 100 + '%'; $('vOs').style.width = os * 100 + '%'; $('vHp').style.width = hp * 100 + '%'; $('vHp').style.background = hp < 0.35 ? '#ff5a7a' : hp < 0.65 ? '#ffb347' : '#6bff9a';
-  const t = 'SHIELD ' + Math.ceil(Math.max(0, s.sh)) + '  \u00b7  HEALTH ' + Math.ceil(Math.max(0, s.hp)) + (adm.on && adm.god ? '  \u00b7  GOD MODE ON' : ''); if ($('vTx').textContent !== t) $('vTx').textContent = t;
+  $('vSh').parentNode.style.display = s.maxSh ? '' : 'none';
+  const t = (s.maxSh ? 'SHIELD ' + Math.ceil(Math.max(0, s.sh)) + '  \u00b7  ' : '') + 'HEALTH ' + Math.ceil(Math.max(0, s.hp)) + (adm.on && adm.god ? '  \u00b7  GOD MODE ON' : ''); if ($('vTx').textContent !== t) $('vTx').textContent = t;
 }
 function aimUI(on) {
   vitalsHud(on);
@@ -7550,7 +7541,7 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<div class="row">' + [['ground', 'Ground battle'], ['raid', 'Outpost raid'], ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
     (adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
