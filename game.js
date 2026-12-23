@@ -56,11 +56,14 @@ const THEMES = {
   grass: { n: 'grassland', amp: 0.8, fog: 0xc9d4c4, rockC: 0xffffff, tree: 0x3a6a34, bush: 0x3f6b2e, tuft: 0x7ea84e, dirt: [0x7a6a45, 0x8a8a4a], kit: ['outcrop', 'ring', 'house', 'bags'], sc: { rocks: 36, trees: 130, bush: 120, tufts: 1100, rub: 60 } },
   desert: { n: 'desert', amp: 1.1, fog: 0xd9c4a0, rockC: 0xe8b080, tree: 0x6f6a34, bush: 0x8a7a40, tuft: 0xb89a58, dirt: [0x9a7a4a, 0xb08a56], kit: ['outcrop', 'outcrop', 'ring', 'wreck'], sc: { rocks: 70, trees: 0, bush: 50, tufts: 260, rub: 220 } },
   snow: { n: 'snowfield', amp: 0.9, fog: 0xdde6ee, rockC: 0xc4d4ff, tree: 0x8fb4e0, bush: 0xcdd8e0, tuft: 0xaab4bc, dirt: [0xc4ccd6, 0xaeb8c4], kit: ['ring', 'outcrop', 'house', 'bags'], sc: { rocks: 40, trees: 90, bush: 60, tufts: 200, rub: 60 } },
-  city: { n: 'ruined city', amp: 0.12, fog: 0xb4b2ae, rockC: 0xb8b4ae, tree: 0x3a5a34, bush: 0x55604a, tuft: 0x767a64, dirt: [0x55524e, 0x6a6660], kit: ['house', 'house', 'house', 'bags', 'wreck'], sc: { rocks: 0, trees: 0, bush: 20, tufts: 120, rub: 320 } }
+  city: { n: 'ruined city', amp: 0.12, fog: 0xb4b2ae, rockC: 0xb8b4ae, tree: 0x3a5a34, bush: 0x55604a, tuft: 0x767a64, dirt: [0x55524e, 0x6a6660], kit: ['house', 'house', 'house', 'bags', 'wreck'], sc: { rocks: 0, trees: 0, bush: 20, tufts: 120, rub: 320 } },
+  forest: { n: 'forest', amp: 0.9, fog: 0x9fb4a0, rockC: 0xc4ccb0, tree: 0x2c5c30, bush: 0x2f5a26, tuft: 0x5d8a3a, dirt: [0x4a3c26, 0x35502a], kit: [], sc: { rocks: 45, trees: 800, bush: 420, tufts: 1500, rub: 90 } }
 };
-const PTHEME = { earth: 'grass', reach: 'grass', c0: 'grass', c5: 'grass', verdant: 'grass', meridian: 'grass',
+const PTHEME = { earth: 'grass', reach: 'grass', c0: 'grass', c5: 'forest', verdant: 'forest', meridian: 'grass',
   mars: 'desert', arcadia: 'desert', c2: 'desert', c3: 'desert', freeport: 'desert', ironcove: 'desert', dust: 'desert', salt: 'desert',
   c1: 'snow', c4: 'snow', coldanchor: 'snow', alexandria: 'city', c6: 'city', c7: 'city' };
+// three winding trails run from your side to theirs; trees stay off them so squads and vehicles can get through
+const forestTrail = (x, z) => Math.min(Math.abs(z - 7 * Math.sin(x / 27)), Math.abs(z - 46 - 9 * Math.sin(x / 33 + 2)), Math.abs(z + 46 - 9 * Math.sin(x / 31 + 4)));
 function genMap(node) {
   const id = 'gen_' + node, th = PTHEME[node] || 'city', T = THEMES[th];   // anywhere that is not a planet fights among city-like ruins
   if (!MAPS[id]) MAPS[id] = { id, theme: th, name: T.n, amp: T.amp, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: T.sc, seed: [...String(node)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7), retry: 0 };
@@ -90,6 +93,7 @@ const MOODS = {
   grass:  { sky: ['#3f6fb0', '#88a8cc', '#ffd59a', '#ffe0a8'], fog: 0xd6c8a4, sun: 0xffc478, si: 1.75, dir: [-70, 36, 34], hs: 0xaecbf4, hg: 0x4c4a28, hi: 0.62, ex: 1.12 },
   desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95 },
   snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0 },
+  forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12 },
   city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xff9a62, si: 1.35, dir: [-70, 30, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.66, ex: 1.18 }
 };
 function setMood(name) {
@@ -139,6 +143,7 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
     if (MAP.theme && MAP.theme !== 'grass') {
       const n = big * 0.5 + mid * 0.5 + fine - 0.05;
       if (MAP.theme === 'desert') { r = 0.66 + n * 0.09; gg = 0.5 + n * 0.08; b = 0.3 + n * 0.05; }
+      else if (MAP.theme === 'forest') { const trail = forestTrail(x, z) < 4.5; r = (trail ? 0.42 : 0.2) + n * 0.07; gg = (trail ? 0.32 : 0.3) + n * 0.09; b = (trail ? 0.2 : 0.14) + n * 0.04; }
       else if (MAP.theme === 'snow') { r = 0.8 + n * 0.07; gg = 0.84 + n * 0.07; b = 0.9 + n * 0.06; }
       else { const road = Math.abs(((x + 300) % 32) - 16) > 12.5 || Math.abs(((z + 396) % 36) - 18) > 15; r = (road ? 0.22 : 0.42) + n * 0.05; gg = r; b = r + 0.015; }
       if (rock > 0 && MAP.theme !== 'city') { const k = rock * 0.45; r += (0.42 - r) * k; gg += (0.36 - gg) * k; b += (0.32 - b) * k; }
@@ -1121,8 +1126,8 @@ function buildTerrain() {
   };
   const wall = (x1, z1, x2, z2, h) => {
     const L = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(-(z2 - z1), x2 - x1);
-    const m = part(T, L, h, 0.6, mat(0x8d8a82), (x1 + x2) / 2, h / 2, (z1 + z2) / 2); m.rotation.y = ang;
-    const m2 = part(T, L * 0.4, h * 0.35, 0.7, mat(0x77746c), (x1 + x2) / 2 + (x2 - x1) * 0.15, h + h * 0.17, (z1 + z2) / 2 + (z2 - z1) * 0.15); m2.rotation.y = ang;
+    const m = part(T, L, h, 0.6, mat(MAP.theme === 'forest' ? 0x7a5634 : 0x8d8a82), (x1 + x2) / 2, h / 2, (z1 + z2) / 2); m.rotation.y = ang;
+    const m2 = part(T, L * 0.4, h * 0.35, 0.7, mat(MAP.theme === 'forest' ? 0x5e4228 : 0x77746c), (x1 + x2) / 2 + (x2 - x1) * 0.15, h + h * 0.17, (z1 + z2) / 2 + (z2 - z1) * 0.15); m2.rotation.y = ang;
     const n = Math.max(1, Math.round(L / 1.1)); for (let i = 0; i <= n; i++) addObs(x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n, 0.6, h, true);
   };
   // soft-edged ground decals that follow the hills (dirt around the trenches, patches of earth)
@@ -1171,6 +1176,38 @@ function buildTerrain() {
     q.slots = [...arcSlots(cx, cz, 3.6, a0, a1, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a1 - 0.2, 6)];
     for (let i = 0; i < 7; i++) { const a = a0 - 0.2 + i * 0.4; rock(cx + Math.cos(a) * 5.4, cz + Math.sin(a) * 5.4, 1.5, true); } decal(cx, cz, 18, 18, 0x5a5444, 0.8); return q;
   };
+  function forestBuild() {   // thick woods: fallen logs, mossy boulders, stumps and a few hunting cabins along the trails
+    const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+    const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 5) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
+    const log = (x, z, a) => {
+      const L = 5 + tr() * 4, c = Math.cos(a), s = -Math.sin(a), rad = 0.55 + tr() * 0.25;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.1, L, 8).rotateZ(Math.PI / 2), mat(0x5a4028)); m.position.set(x, rad * 0.85, z); m.rotation.y = a; T.add(m);
+      for (const u of [-L / 2 - 0.03, L / 2 + 0.03]) { const e = part(T, 0.08, rad * 1.5, rad * 1.5, mat(0xb8976a), x + c * u, rad * 0.85, z + s * u); e.rotation.y = a; }
+      for (let i = 0; i < 3; i++) { const u = (tr() - 0.5) * L * 0.7, k = part(T, 1.2, 0.16, rad * 1.3, mat(0x4e7a30), x + c * u, rad * 1.8, z + s * u); k.rotation.y = a; }   // moss
+      for (let u = -L / 2 + 0.6; u <= L / 2 - 0.4; u += 1.2) addObs(x + c * u, z + s * u, 0.7, 1.4, true);
+    };
+    const stump = (x, z) => { const r = 0.6 + tr() * 0.4, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.35, 1.2, 8), mat(0x5a4028)); m.position.set(x, 0.6, z); T.add(m); const t = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.1, 8), mat(0xb8976a)); t.position.set(x, 1.22, z); T.add(t); addObs(x, z, r, 1.3, true); };
+    const boulders = (x, z) => { rock(x, z, 2.2 + tr() * 1.4); for (let i = 0; i < 3; i++) { const a = i * 2.1 + tr(); rock(x + Math.cos(a) * 3.2, z + Math.sin(a) * 3.2, 1 + tr()); } };
+    const cabin = (x, z) => {
+      house('Cabin ' + (++cabins), x, z, tr() < 0.5 ? (x <= 0 ? 1 : -1) : 0);
+      for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4, 7).rotateZ(Math.PI / 2), mat(0x6e5030)); m.position.set(x - 3 + (i === 3 ? 0 : i * 0.02), i === 3 ? 0.95 : 0.35, z + 9.5 + (i === 3 ? 0.35 : i * 0.7)); T.add(m); }   // woodpile
+      for (const u of [-1.4, 0, 1.4]) addObs(x - 3 + u, z + 10.2, 0.9, 1.3, true);
+    };
+    let cabins = 0, p = 0;
+    for (const [x, z] of [[-30, -24], [24, 24], [34, -72], [-28, 74], [78, -18]]) if (clear(x, z, 11)) cabin(x, z);
+    for (let i = 0, made = 0; i < 1500 && made < 90; i++) {
+      const x = -68 + tr() * 176, z = (tr() - 0.5) * 190, k = tr();
+      if (forestTrail(x, z) < 2.5 || !clear(x, z, 5)) continue; made++;
+      if (k < 0.45) log(x, z, Math.PI / 2 + (tr() - 0.5) * 1.3); else if (k < 0.7) boulders(x, z); else stump(x, z);
+    }
+    // log barricades across the trails that squads can be ordered into
+    for (const bx of [-30, 8, 44]) for (const tz of [0, -46, 46]) {
+      let bz = tz; for (let z = tz - 14; z <= tz + 14; z += 0.5) if (forestTrail(bx, z) < forestTrail(bx, bz)) bz = z;
+      const d = bx <= 0 ? 1 : -1; if (keep.some(q => Math.hypot(bx - q[0], bz - q[1]) < 9)) continue;
+      const q = post('Log barricade ' + (++p), bx, bz, 7); q.dir = d; q.slots = [...lineSlots(bx - d * 0.3, bz - 4, bz + 4, 6), ...lineSlots(bx - d * 1.9, bz - 4, bz + 4, 6)];
+      log(bx + d * 1.4, bz + (tr() < 0.5 ? -2.5 : 2.5), Math.PI / 2 + (tr() - 0.5) * 0.3); decal(bx, bz, 15, 15, 0x3a3020, 0.7);
+    }
+  }
   function cityBuild() {   // a street grid: tower blocks and shelled houses, with cars, barriers and rubble to fight behind
     MAP.boxes = [];
     const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
@@ -1294,6 +1331,8 @@ function buildTerrain() {
     wreck(-30, -60, 0.5); wreck(30, 70, -0.5); wreck(-35, 120, 0.2); wreck(35, -120, -0.3);
   } else if (MAP.theme === 'city') {
     cityBuild();
+  } else if (MAP.theme === 'forest') {
+    forestBuild();
   } else if (TH) {
     // a grid of spots across the middle ground, each given one feature from the theme's kit, with room to walk between them
     const cover = (name, cx, cz, build) => { const d = cx <= 0 ? 1 : -1, q = post(name, cx, cz, 8), a0 = d > 0 ? -1.0 : Math.PI - 1.0; q.dir = d; q.slots = [...arcSlots(cx, cz, 3.6, a0, a0 + 2, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a0 + 1.8, 6)]; build(a0); decal(cx, cz, 17, 17, TH.dirt[0], 0.75); };
@@ -1342,13 +1381,15 @@ function buildTerrain() {
       parts.forEach(([r, h, y], k) => { const g = new THREE.ConeGeometry(r, h, 8).toNonIndexed(); g.translate(0, y, 0); g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); const t = (p.getY(i) - y) / h + 0.5; cc.setRGB(0.55 + t * 0.35 + k * 0.08, 0.7 + t * 0.3 + k * 0.06, 0.5 + t * 0.2); col.push(cc.r, cc.g, cc.b); } });
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return G; } catch (e) { return new THREE.ConeGeometry(1.5, 5, 7); } })(), new THREE.MeshLambertMaterial({ vertexColors: true, color: TH ? TH.tree : 0x3a6a34 }), NT), trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.32, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x5a4028 }), NT);
   let nt = 0;
-  for (let i = 0; i < 900 && nt < NT; i++) {
+  const woods = MAP.theme === 'forest', lift = woods ? 2.4 : 0;
+  for (let i = 0; i < Math.max(900, NT * 4) && nt < NT; i++) {
     const x = (tr() - 0.5) * HALF * 2.1, z = (tr() - 0.5) * HALF * 2.1; if (!free(x, z, 2)) continue;
+    if (woods && forestTrail(x, z) < 6) continue;
     let ok = true; for (const o of OBS) if (Math.hypot(x - o.x, z - o.z) < o.r + 1.5) { ok = false; break; } if (!ok) continue;
     const sc = 0.8 + tr() * 0.8;
-    dm.position.set(x, 0.9 * sc + H(x, z), z); dm.scale.setScalar(sc); dm.rotation.set(0, 0, 0); dm.updateMatrix(); trunks.setMatrixAt(nt, dm.matrix);
-    dm.position.set(x, 1.8 * sc + 2.3 * sc + H(x, z), z); dm.updateMatrix(); cones.setMatrixAt(nt, dm.matrix);
-    if (cones.setColorAt && !(TH && MAP.theme !== 'grass')) cones.setColorAt(nt, new THREE.Color().setHSL(0.27 + tr() * 0.07, 0.42 + tr() * 0.18, 0.78 + tr() * 0.4)); addObs(x, z, 0.5 * sc, 7, true); OBS[OBS.length - 1].tree = true; OBS[OBS.length - 1].ti = nt; nt++;
+    dm.position.set(x, 0.9 * sc + lift / 2 + H(x, z), z); dm.scale.set(sc, sc + lift / 1.8, sc); dm.rotation.set(0, 0, 0); dm.updateMatrix(); trunks.setMatrixAt(nt, dm.matrix);
+    dm.position.set(x, 1.8 * sc + 2.3 * sc + lift + H(x, z), z); dm.scale.setScalar(sc); dm.updateMatrix(); cones.setMatrixAt(nt, dm.matrix);
+    if (cones.setColorAt && !(TH && MAP.theme !== 'grass' && !woods)) cones.setColorAt(nt, new THREE.Color().setHSL(0.27 + tr() * 0.07, 0.42 + tr() * 0.18, 0.78 + tr() * 0.4)); addObs(x, z, 0.5 * sc, 7, true); OBS[OBS.length - 1].tree = true; OBS[OBS.length - 1].ti = nt; nt++;
   }
   cones.count = trunks.count = nt; T.add(cones); T.add(trunks); TREEM = { cones, trunks };
   const NB = MAP.sc.bush, bushes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.8, 6, 5), new THREE.MeshLambertMaterial({ color: TH ? TH.bush : 0x3f6b2e }), NB);
@@ -6577,7 +6618,7 @@ function galDraw() {
 // ---------------------------------------------------------------- main menu: the first screen, leads to the map
 
 // ---------------------------------------------------------------- admin: test any combat setup without touching the campaign
-const ADMMAPS = [['plains', 'Open Plains'], ['valley', 'Valley Pass'], ['ruins', 'Ashfall Ruins'], ['river', 'Highland Crossing'], [genMap('earth'), 'Grassland'], [genMap('mars'), 'Desert'], [genMap('coldanchor'), 'Snowfield'], [genMap('alexandria'), 'Ruined city']];
+const ADMMAPS = [['plains', 'Open Plains'], ['valley', 'Valley Pass'], ['ruins', 'Ashfall Ruins'], ['river', 'Highland Crossing'], [genMap('earth'), 'Grassland'], [genMap('mars'), 'Desert'], [genMap('coldanchor'), 'Snowfield'], [genMap('alexandria'), 'Ruined city'], [genMap('verdant'), 'Forest']];
 function admShow() {
   let el = $('admin');
   if (!el) {
