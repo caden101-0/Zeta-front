@@ -539,20 +539,41 @@ function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed aro
   part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
   part(wr, w * 0.98, 0.075, w * 0.3, D, 0, -0.035, w * 0.48); part(wr, w * 0.34, 0.05, w * 0.7, m, -sd * w * 0.55, 0.01, w * 0.1); part(wr, w * 1.08, 0.05, w * 0.3, D, 0, -0.01, -w * 0.62);
 }
-function zealotHelm(hd, bm, A2) {   // ornate officer's helmet: hooded brow, tall blade crest, two long swept-back wings, cheek plates, gold edging
-  const G = mat(0xd9a93a), bit = (w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(hd, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
+function zealotHelm(hd, bm, A2, L) {   // L.lv 0 Minor, 1 Major, 2 Ultra, 3 Zealot and up. Ornate officer's helmet: hooded brow, tall blade crest, two long swept-back wings, cheek plates, gold edging
+  const G = mat(L.trim), lv = L.lv, bit = (w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(hd, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
   dome(hd, bm, 0.16, 0.13, 0.23, 0.33, 0.02);
   bit(0.27, 0.06, 0.12, bm, 0, 0.345, 0.25, 0.28); bit(0.28, 0.018, 0.03, G, 0, 0.318, 0.31, 0.28);              // brow hood and its gold lip
-  bit(0.05, 0.07, 0.2, bm, 0, 0.385, 0.27, 0.45); bit(0.018, 0.02, 0.2, G, 0, 0.425, 0.27, 0.45);                  // beak over the brow
+  if (lv >= 1) bit(0.05, 0.07, 0.2, bm, 0, 0.385, 0.27, 0.45); if (lv >= 1) bit(0.018, 0.02, 0.2, G, 0, 0.425, 0.27, 0.45);                  // beak over the brow
   bit(0.19, 0.022, 0.015, glow(0xffd070), 0, 0.29, 0.285);                                                           // visor slit
-  bit(0.045, 0.1, 0.42, A2, 0, 0.49, -0.04, 0.3); bit(0.02, 0.028, 0.44, G, 0, 0.545, -0.045, 0.3);               // centre crest, rising toward the back
+  if (lv >= 2) { bit(0.045, 0.1, 0.42, A2, 0, 0.49, -0.04, 0.3); bit(0.02, 0.028, 0.44, G, 0, 0.545, -0.045, 0.3); } else bit(0.045, 0.06, 0.28, A2, 0, 0.45, 0, 0.12);               // centre crest, rising toward the back
   for (const sd of [-1, 1]) {
-    bit(0.035, 0.09, 0.36, bm, sd * 0.17, 0.41, -0.12, 0.42, -sd * 0.3); bit(0.04, 0.022, 0.38, G, sd * 0.17, 0.462, -0.12, 0.42, -sd * 0.3);    // swept wings
-    bit(0.025, 0.055, 0.22, A2, sd * 0.245, 0.56, -0.35, 0.55, -sd * 0.34); bit(0.028, 0.018, 0.23, G, sd * 0.245, 0.59, -0.35, 0.55, -sd * 0.34);  // wing tips
+    if (lv >= 1) { bit(0.035, 0.09, 0.36, bm, sd * 0.17, 0.41, -0.12, 0.42, -sd * 0.3); bit(0.04, 0.022, 0.38, G, sd * 0.17, 0.462, -0.12, 0.42, -sd * 0.3); }    // swept wings
+    if (lv >= 3) { bit(0.025, 0.055, 0.22, A2, sd * 0.245, 0.56, -0.35, 0.55, -sd * 0.34); bit(0.028, 0.018, 0.23, G, sd * 0.245, 0.59, -0.35, 0.55, -sd * 0.34); }  // wing tips
     bit(0.035, 0.15, 0.19, bm, sd * 0.14, 0.23, 0.11, -0.25, 0, sd * 0.1); bit(0.04, 0.02, 0.2, G, sd * 0.147, 0.16, 0.13, -0.25, 0, sd * 0.1);    // cheek plates
     bit(0.04, 0.07, 0.07, A2, sd * 0.155, 0.31, 0.05);
   }
   bit(0.2, 0.14, 0.05, A2, 0, 0.25, -0.15, -0.3);   // neck guard
+}
+// Elite ranks and the named commanders: colours, trim, how much armour, and their own crest and cape
+const ELOOKS = {
+  minor:  { lv: 0, armor: 0x4a74e0, armor2: 0x324ea0, trim: 0x9fb8ff },
+  major:  { lv: 1, armor: 0xc0392f, armor2: 0x84261f, trim: 0xf0a070 },
+  ultra:  { lv: 2, armor: 0xdfe3ea, armor2: 0x9aa3b4, trim: 0x6fd8ff },
+  zealot: { lv: 3, armor: 0xd9a22e, armor2: 0x9a6a14, trim: 0xffe9a0 },
+  vorak:  { lv: 3, armor: 0x5b2a86, armor2: 0x39185a, trim: 0xf2c14e, cape: 0x8e1b2c, crest: 'fan' },     // Zealot Vorak
+  ruun:   { lv: 3, armor: 0x33343c, armor2: 0x1c1d24, trim: 0xff7a22, cape: 0xb0521a, crest: 'blade' },   // Field Master Ruun
+  tel:    { lv: 3, armor: 0x17807a, armor2: 0x0e504c, trim: 0xe8eef2, cape: 0x1c2b4a, crest: 'crown' }    // Shipmaster Tel
+};
+function eliteRank() { const r = Math.random(); return r < 0.55 ? 'minor' : r < 0.82 ? 'major' : r < 0.95 ? 'ultra' : 'zealot'; }
+function eliteTrim(rig, to, hd, bm, A2, L) {   // the armour each rank adds
+  const G = mat(L.trim), add = (g, w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(g, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
+  if (L.lv >= 1) for (const sd of [-1, 1]) add(to, 0.31, 0.035, 0.35, G, sd * 0.47, 0.635, 0);                                   // shoulder edging
+  if (L.lv >= 2) for (const [lo, th] of [[rig.lL, rig.lT], [rig.rL, rig.rT]]) { add(lo, 0.19, 0.2, 0.19, bm, 0, -0.17, 0); add(lo, 0.2, 0.03, 0.2, G, 0, -0.07, 0); add(th, 0.2, 0.26, 0.07, bm, 0, -0.2, 0.19); }   // forearm and thigh guards
+  if (L.lv >= 3) for (const sd of [-1, 1]) { add(to, 0.06, 0.34, 0.2, bm, sd * 0.64, 0.95, -0.05, 0, 0, -sd * 0.45); add(to, 0.065, 0.05, 0.21, G, sd * 0.72, 1.11, -0.05, 0, 0, -sd * 0.45); }   // pauldron fins
+  if (L.cape) { const C = mat(L.cape); add(to, 0.66, 0.5, 0.035, C, 0, 0.52, -0.31, 0.1); add(to, 0.56, 0.62, 0.035, C, 0, -0.01, -0.4, 0.17); add(to, 0.58, 0.04, 0.045, G, 0, -0.3, -0.455, 0.17); add(to, 0.72, 0.07, 0.09, G, 0, 0.78, -0.27); }
+  if (L.crest === 'fan') for (let i = -2; i <= 2; i++) add(hd, 0.03, 0.3 - Math.abs(i) * 0.04, 0.07, i % 2 ? A2 : G, i * 0.065, 0.62 - Math.abs(i) * 0.03, -0.08, -0.35, 0, -i * 0.22);
+  if (L.crest === 'blade') { add(hd, 0.035, 0.36, 0.2, bm, 0, 0.66, -0.06, -0.55); add(hd, 0.04, 0.38, 0.03, G, 0, 0.71, 0.04, -0.55); }
+  if (L.crest === 'crown') for (const sd of [-1, 1]) { add(hd, 0.05, 0.27, 0.06, G, sd * 0.2, 0.55, 0.06, -0.2, 0, -sd * 0.35); add(hd, 0.04, 0.2, 0.05, G, sd * 0.11, 0.57, -0.1, -0.35, 0, -sd * 0.15); }
 }
 function humanoid(c) {
   const g = new THREE.Group(), bm = bmat(c.armor), A2 = mat(c.armor2), UN = mat(c.under), PT = mat(c.pants), BT = mat(c.boot), SK = mat(c.skin);
@@ -696,17 +717,17 @@ const BUILD = {
       part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), -0.1, 0.78, -0.22); part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), 0.1, 0.78, -0.22);        // tank caps
       part(to, 0.5, 0.05, 0.34, mat(0x5a3a1a), 0, 0.1, 0); for (const x of [-0.17, 0, 0.17]) part(to, 0.08, 0.1, 0.07, mat(0x3a3a3a), x, 0.06, 0.18); // belt and pouches
       } }); },
-  elite() { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
-    armor: 0x4a74e0, armor2: 0x324ea0, under: 0x1e2a4a, pants: 0x2a3050, boot: 0x2a3f70, skin: 0x4a4f66, glove: 0x2a3f70,
+  elite(L = ELOOKS.minor) { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
+    armor: L.armor, armor2: L.armor2, under: 0x1e2a4a, pants: 0x2a3050, boot: L.armor2, skin: 0x4a4f66, glove: L.armor2,
     weapon(wp, rig) { rig.gripR = [0, -0.16, 0.0]; rig.gripL = [0, -0.08, 0.36]; part(wp, 0.14, 0.2, 0.6, mat(0x2c3350), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), -0.08, 0.04, 0.22); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), 0.08, 0.04, 0.22);
       rig.muzzle = part(wp, 0.12, 0.12, 0.12, glow(0xbfeaff), 0, 0, 0.55); },
-    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
+    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2, L); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
       for (const x of [-1, 1]) { const u = part(hd, 0.045, 0.045, 0.17, SK, x * 0.085, 0.19, 0.31); u.rotation.set(0.35, x * 0.35, 0); const l = part(hd, 0.035, 0.035, 0.13, SK, x * 0.05, 0.13, 0.29); l.rotation.set(0.6, x * 0.2, 0); for (const t of [u, l]) part(t, 0.02, 0.06, 0.02, mat(0xe8e2d0), 0, -0.035, 0.05); }
       part(to, 0.3, 0.17, 0.34, A2, -0.47, 0.72, 0); part(to, 0.3, 0.17, 0.34, A2, 0.47, 0.72, 0); part(to, 0.44, 0.44, 0.1, A2, 0, 0.42, -0.23); for (const x of [-0.15, 0.15]) { const p = part(to, 0.27, 0.19, 0.08, bm, x, 0.57, 0.22); p.rotation.y = x * 1.6; }
       rig.blade = part(rig.rL, 0.05, 1.0, 0.09, glow(0x9ff6ff), 0, -0.9, 0); rig.blade.visible = false; rig.hilt = part(rig.rL, 0.09, 0.2, 0.09, A2, 0, -0.34, 0); rig.hilt.visible = false;
       for (const x of [-0.6, 0.6]) { part(to, 0.07, 0.22, 0.07, A2, x, 0.9, 0); part(to, 0.1, 0.1, 0.1, glow(0x7fd0ff), x, 0.76, 0.17); }   // shoulder spikes and lights
       part(to, 0.44, 0.09, 0.36, mat(0x20284a), 0, 0.05, 0); part(to, 0.12, 0.1, 0.06, glow(0x7fd0ff), 0, 0.05, 0.19);                    // belt with shield emitter
-      part(to, 0.1, 0.06, 0.06, glow(0x7fd0ff), 0, 0.66, 0.24); hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3); } }); },
+      part(to, 0.1, 0.06, 0.06, glow(0x7fd0ff), 0, 0.66, 0.24); hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3);   eliteTrim(rig, to, hd, bm, A2, L); } }); },
   mongoose() {   // UNSC Mongoose: light four-wheel ATV, driver up front, rider on a swivel mount behind
     const g = new THREE.Group(), bm = bmat(0x5a6a3a), D = mat(0x222222), G2 = mat(0x4a5a2e), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
@@ -1795,7 +1816,7 @@ BUILD.jackal = () => {   // thin bird-like skirmisher; the energy shield sits on
     } });
   b.rig.shield.visible = true; return b;
 };
-for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal']) { const f = BUILD[k]; BUILD[k] = () => { const b = f(); b.rig.sp = k; return b; }; }
+for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal']) { const f = BUILD[k]; BUILD[k] = a => { const b = f(a); b.rig.sp = k; return b; }; }
 BUILD.flamer = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.24, 0.5, 0.2, mat(0xb03a1a), 0, 0.36, -0.38); part(r.torso, 0.1, 0.1, 0.1, mat(0x555555), 0, 0.66, -0.38); part(r.wp, 0.08, 0.08, 0.5, mat(0x555555), 0, -0.02, 0.9); part(r.wp, 0.05, 0.05, 0.16, glow(0xff8a2a), 0, -0.02, 1.2); part(r.head, 0.29, 0.05, 0.32, mat(0xb03a1a), 0, 0.3, 0); return b; };
 BUILD.sniper = () => { const b = BUILD.marine(), r = b.rig; part(r.wp, 0.04, 0.04, 0.95, mat(0x111111), 0, 0.02, 1.2); part(r.wp, 0.07, 0.07, 0.34, mat(0x222222), 0, 0.12, 0.35); part(r.torso, 0.4, 0.05, 0.3, mat(0x2a3320), 0, 0.64, -0.1); part(r.head, 0.3, 0.05, 0.34, mat(0x1d2a16), 0, 0.4, 0); return b; };
 BUILD.medic = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.36, 0.38, 0.14, mat(0xeeeeee), 0, 0.38, -0.34); part(r.torso, 0.2, 0.06, 0.02, mat(0xcc2222), 0, 0.38, -0.42); part(r.torso, 0.06, 0.2, 0.02, mat(0xcc2222), 0, 0.38, -0.42); part(r.head, 0.29, 0.06, 0.32, mat(0xeeeeee), 0, 0.28, 0); part(r.torso, 0.5, 0.05, 0.3, mat(0xeeeeee), 0, 0.6, 0.03); return b; };
@@ -1820,11 +1841,12 @@ BUILD.troop = () => {   // Warthog with the gun taken off and a canvas-covered t
 };
 function makeReg(key, x, z, dOver, roles) {
   const d = upgraded(dOver || DEFS[key]);
+  const look = key === 'elite' || (roles && roles.includes('elite')) ? ELOOKS[(dOver && dOver.look) || eliteRank()] : undefined;   // a whole squad shares a rank
   const reg = { key, def: d, side: d.side, x, z, facing: d.side === 'U' ? Math.PI / 2 : -Math.PI / 2, order: null, morale: 100,
     soldiers: [], alive: [], wide: false, boost: 0, boostMul: 1, crush: false, abCd: 0, lastCas: -99, fireT: -99, conceal: false, spotU: false, routing: false, gone: false,
     downed: false, fort: null, routT: 0, deaths: 0, ai: { t: 0.5 + rnd(), until: 0, side: 0, fT: 0 } };
   for (let i = 0; i < d.n; i++) {
-    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = BUILD[roles ? roles[i] : (dOver && dOver.model) || key]();
+    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = BUILD[roles ? roles[i] : (dOver && dOver.model) || key](look);
     b.g.scale.setScalar(sd.scale || 1);
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
@@ -2083,6 +2105,12 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
   rw = { u, c, u0: u, c0: c, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 } };
   for (let i = 0; i < 6 && rw.u > 0 && rwAlive('U') <= RWCAP - 4; i++) { const n = Math.min(5, rw.u, RWCAP - rwAlive('U')); rw.u -= n; rwSquad('U', -38, -48 + i * 19, n); }
   for (let i = 0; i < spots.length && rw.c > 0 && rwAlive('C') < RWCAP; i++) { const n = Math.min(6, rw.c, RWCAP - rwAlive('C')); rw.c -= n; rwSquad('C', spots[i][0], spots[i][1], n); }
+  rwNamed(spots);
+}
+function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
+  const at = RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
+  for (const b of camp.reach.bands) { if (!ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
+    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { look: b.id, n: 1, name: b.n })); r.boss = true; say(b.n + ' is on the field'); }
 }
 function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct), ux = mine.length ? mine.reduce((a, r) => a + r.x, 0) / mine.length : -50, uz = mine.length ? mine.reduce((a, r) => a + r.z, 0) / mine.length : 0;
@@ -2127,7 +2155,7 @@ function rwStep(dt) {
 }
 function rwSettle(win) {   // what's left of both armies goes back onto the Reach map
   const id = camp.site.area, left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
-  const c = win ? 0 : left('C', r => r.side === 'C' && !r.rebel && !r.struct && !r.def.veh), u = left('U', r => r.rwAlly);
+  const c = win ? 0 : left('C', r => r.side === 'C' && !r.rebel && !r.boss && !r.struct && !r.def.veh), u = left('U', r => r.rwAlly);
   const lostC = Math.max(0, rw.c0 - c), lostU = Math.max(0, rw.u0 - u); rw = null;
   rHurt(id, 'C', win ? 1e6 : lostC); rHurt(id, 'U', lostU);
 }
