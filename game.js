@@ -184,18 +184,19 @@ function updateCam() {
   const px = cam.x + Math.sin(cam.yaw) * cp * cam.dist, py = H(cam.x, cam.z) + sp * cam.dist, pz = cam.z + Math.cos(cam.yaw) * cp * cam.dist, ly = H(cam.x, cam.z);
   const cs = VW.vb > 0.001 ? cmdrSoldier() : null;
   if (cs) {   // third-person: behind your Spartan's shoulder, looking where he aims
-    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, D = (VW.ride ? 2.1 : 1) * (7.6 + (5.2 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
-    const ck = Math.min(1, (VW.cdt || 0.016) * 20); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
+    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, D = (VW.ride ? 2.1 : 1) * (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
+    const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
-    const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.55 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.35 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     if (MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
       const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
       if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
     }
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
-    const fv = 48 + (10 - (22 + (VW.zm || 0)) * VW.ads + (VW.fvs || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? 0.5 : 1; camera.updateProjectionMatrix(); }
+    const fv = 48 + (10 - (22 + (VW.zm || 0)) * VW.ads + (VW.fvs || 0) + 1.3 * (VW.punch || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? 0.5 : 1; camera.updateProjectionMatrix(); }
+    if (camera.rotateZ) { const side = ((cs.vx || 0) * -Math.cos(f) + (cs.vz || 0) * Math.sin(f)) / 6; VW.lean = (VW.lean || 0) + (clamp(side, -1, 1) - (VW.lean || 0)) * Math.min(1, (VW.cdt || 0.016) * 6); camera.rotateZ(-VW.lean * 0.018 * e * (1 - VW.ads)); }
     cs.g.visible = true;
   } else {
     camera.position.set(px, py, pz); camera.lookAt(cam.x, ly, cam.z);
@@ -2880,7 +2881,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; puff(best.x, best.z); }   // energy shield soaks frontal shots
-      else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.22; VW.hitK = best.dead ? 1 : 0; snd('hit'); } } done = true; }
+      else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -5571,10 +5572,11 @@ function updateBars() {
     hbM = { bg: mk(7), hp: mk(8), sh: mk(9) }; hbD = new THREE.Object3D(); hbD.rotation.order = 'YXZ';
   }
   if (!hbM.bg.setColorAt) return;
-  const k = clamp(cam.dist / 60, 0.8, 2.4), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), col = new THREE.Color(); let nb = 0, nh = 0, ns = 0;
-  const put = (m, i, x, y, z, w, h, c) => { hbD.position.set(x, y, z); hbD.rotation.set(-cam.pitch, cam.yaw, 0); hbD.scale.set(w, h, 1); hbD.updateMatrix(); m.setMatrixAt(i, hbD.matrix); col.setHex(c); m.setColorAt(i, col); };
+  const tp = VW.man && !!camera.quaternion, cr = tp ? new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion) : null; let k = clamp(cam.dist / 60, 0.8, 2.4); const rx = tp ? cr.x : Math.cos(cam.yaw), rz = tp ? cr.z : -Math.sin(cam.yaw), col = new THREE.Color(); let nb = 0, nh = 0, ns = 0;
+  const put = (m, i, x, y, z, w, h, c) => { hbD.position.set(x, y, z); if (tp) hbD.quaternion.copy(camera.quaternion); else hbD.rotation.set(-cam.pitch, cam.yaw, 0); hbD.scale.set(w, h, 1); hbD.updateMatrix(); m.setMatrixAt(i, hbD.matrix); col.setHex(c); m.setColorAt(i, col); };
   for (const arr of [army.U, army.C]) for (const q of arr) {
     if (q.dead || !q.g.visible || nb >= HB_MAX - 1 || ns >= HB_MAX - 1 || (VW.man && q.reg.cmdr)) continue;   // your own bars are on screen instead
+    if (tp) { if (q.reg.side === 'U' && q.hp >= q.def.hp) continue; k = clamp(Math.hypot(q.x - camera.position.x, q.z - camera.position.z) / 45, 0.3, 0.9); }   // over the shoulder: small bars, and only for your own when they're hurt
     const d = q.def, w = (d.veh ? 3.4 : 1.4 * (d.scale || 1)) * k, y = H(q.x, q.z) + (d.veh ? 3.6 : 2.5 * (d.scale || 1)) + 0.15 * k, f = clamp(q.hp / d.hp, 0, 1);
     put(hbM.bg, nb++, q.x, y, q.z, w + 0.12 * k, 0.26 * k, 0x0b0f12);
     const fw = Math.max(0.001, w * f), off = -(w - fw) / 2;
@@ -6201,7 +6203,7 @@ function aimShot(s) {
   if (s.rig && s.rig.muzzle) { s.rig.muzzle.scale.setScalar(0.8 + rnd() * 1.1); s.rig.muzzle.rotation.z = rnd() * 3; }
   s.rec = 1; s.mz = 0.11; s.aimT = d.aim * 3;
   if (d.burst) { s.shots++; if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4) * (0.85 + rnd() * 0.3); } else s.cd = d.cd * (d.tight || 0.4); } else s.cd = d.cd * (0.85 + rnd() * 0.3);
-  VW.bloomX = Math.min(1.6, VW.bloomX + 0.35 + (d.kick || 0)); VW.fpPit = Math.min(0.7, VW.fpPit + (d.recoil || 0) * (1 - 0.4 * VW.ads));
+  VW.bloomX = Math.min(1.6, VW.bloomX + 0.35 + (d.kick || 0)); { const kick = (d.recoil || 0) * (1 - 0.4 * VW.ads), up = Math.min(0.7, VW.fpPit + kick) - VW.fpPit; VW.fpPit += up; VW.kickAcc = Math.min(0.35, (VW.kickAcc || 0) + up * 0.8); VW.hd += (rnd() - 0.5) * kick * 0.5; VW.punch = Math.min(1.2, (VW.punch || 0) + 0.35 + kick * 8); }
   const R = aimRay(), up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(R.d, up).normalize(), u2 = new THREE.Vector3().crossVectors(rt, R.d).normalize(), sg = VW.spread;
   R.d.addScaledVector(rt, gauss() * sg * 0.4).addScaledVector(u2, gauss() * sg * 0.4).normalize();
   const hit = aimCast(R.o, R.d, 220, s.reg.side, s.reg, false);
@@ -6219,13 +6221,39 @@ function railTrail(ax, ay, az, bx, by, bz, col) {
   m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); if (m.lookAt) m.lookAt(bx, by, bz); battle.add(m);
   fxs.push({ m, t: 0, life: 0.35, r: 0, upd: (f, u) => { const w = 0.14 * (1 - u) + 0.02; f.m.scale.set(w, w, len); f.m.material.opacity = 0.9 * (1 - u); } }); m.scale.set(0.16, 0.16, len);
 }
+// ---- aim assist: the crosshair drags a little over an enemy, and pressing Aim nudges you onto the closest one
+let assistOn = true; try { assistOn = localStorage.getItem('zeta.assist') !== '0'; } catch (e) {}
+function aimAssist(dt, s, R) {
+  const press = VW.aim && !VW.wasAim; VW.wasAim = VW.aim; VW.slow = 1;
+  if (!assistOn) { VW.snap = 0; return; }
+  const yaw = Math.atan2(R.d.x, R.d.z), pit = Math.asin(clamp(R.d.y, -1, 1)); let best = null, bs = 1e9, ey = 0, ep = 0;
+  for (const e of enemiesOf('U', s.reg)) {
+    if (e.dead || (e.reg.side === 'C' && !(visAt(e.x, e.z) && e.reg.spotU))) continue;
+    const dx = e.x - R.o.x, dz = e.z - R.o.z, fl = Math.hypot(dx, dz), far = Math.hypot(e.x - s.x, e.z - s.z); if (fl < 2 || far > 70) continue;
+    const dy = H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1.1) - R.o.y, a = Math.atan2(dx, dz) - yaw, wy = Math.atan2(Math.sin(a), Math.cos(a)), wp = Math.atan2(dy, fl) - pit, off = Math.hypot(wy, wp) - Math.atan((e.def.hr || 0.5) / fl);
+    if (off < bs && off < 0.16) { bs = off; best = e; ey = wy; ep = wp; }
+  }
+  if (!best) { VW.snap = 0; return; }
+  if (bs < 0.035) VW.slow = 0.55;
+  if (press) VW.snap = 0.14;
+  if (VW.snap > 0) { const k = Math.min(1, dt / VW.snap * 0.75); VW.hd += ey * k; VW.fpPit = clamp(VW.fpPit + ep * k, -0.7, 0.7); VW.snap -= dt; }
+}
+function killUI(dt) {
+  let el = $('killTx');
+  if (!el) { el = document.createElement('div'); el.id = 'killTx'; el.style.cssText = 'position:fixed;left:50%;top:calc(50% + 92px);transform:translateX(-50%);z-index:6;pointer-events:none;font:800 14px system-ui;letter-spacing:2px;color:#ff6a6a;text-shadow:0 1px 3px #000;white-space:nowrap'; document.body.appendChild(el); }
+  const k = VW.kill; if (k) k.t -= dt;
+  el.style.display = VW.man && k && k.t > 0 ? 'block' : 'none'; if (el.style.display === 'none') return;
+  const t = k.n.toUpperCase() + ' DOWN' + (k.c > 1 ? '  x' + k.c : ''); if (el.textContent !== t) el.textContent = t; el.style.opacity = Math.min(1, k.t * 2.5);
+}
 function aimTick(dt) {
   const s = VW.man ? cmdrSoldier() : null, on = !!s && !over;
   if (VW.sbOn) { VW.sbT += dt; if (!VW.sbHold && VW.sbT > 0.4) { VW.sbHold = true; VW.st = 2; } }
   VW.aim = on && (VW.aimP || VW.aimM || VW.aimT);
   VW.ads += ((VW.aim ? 1 : 0) - VW.ads) * Math.min(1, dt * 9);
   VW.stH += ([1, 0.68, 0.34][VW.st] - VW.stH) * Math.min(1, dt * 6);
-  VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2);
+  VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2); VW.punch = Math.max(0, (VW.punch || 0) - (VW.punch || 0) * Math.min(1, dt * 11));
+  if (on && VW.kickAcc > 0 && simT - s.reg.fireT > 0.09) { const back = Math.min(VW.kickAcc, Math.max(VW.kickAcc * dt * 9, 0.002)); VW.fpPit -= back; VW.kickAcc -= back; }
+  if (!on) { VW.kickAcc = 0; VW.slow = 1; VW.snap = 0; VW.kill = null; }
   if (!window.addEventListener) return;
   aimUI(on);
   squadUI(on);
@@ -6233,8 +6261,10 @@ function aimTick(dt) {
   const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.4 * VW.ads) * (1 + 0.8 * VW.bloomX) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
   VW.spread += (tgt - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en;
+  aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
-  el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : '';
+  el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS ? 's' : '';
+  { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8)) + ')'; }
 }
 function xhBuild() {
   const el = $('reticle'); if (!el) return; el.dataset.s = xhStyle;
@@ -6286,6 +6316,8 @@ function aimUI(on) {
     ml.addEventListener('pointerdown', e => { meleeStrike(); e.stopPropagation(); e.preventDefault(); });
     const bd = mk('fpBoard', 'BOARD', 'right:calc(' + sf + ' + 355px);bottom:225px;width:68px;height:68px;background:#3a2a5acc;border:3px solid #c9a0ff');
     bd.addEventListener('pointerdown', e => { boardPress(); e.stopPropagation(); e.preventDefault(); });
+    const ab = document.createElement('button'); ab.id = 'asBtn'; ab.style.cssText = 'display:none;position:fixed;right:max(8px,env(safe-area-inset-right));top:220px;z-index:7;font:600 12px system-ui;color:#fff;background:#0b1220cc;border:1px solid #4a5a7a;border-radius:8px;padding:6px 9px'; document.body.appendChild(ab);
+    ab.textContent = 'Aim assist: ' + (assistOn ? 'On' : 'Off'); ab.onclick = () => { assistOn = !assistOn; ab.textContent = 'Aim assist: ' + (assistOn ? 'On' : 'Off'); try { localStorage.setItem('zeta.assist', assistOn ? '1' : '0'); } catch (e) {} };
     const xb = document.createElement('button'); xb.id = 'xhBtn'; xb.style.cssText = 'display:none;position:fixed;right:max(8px,env(safe-area-inset-right));top:184px;z-index:7;font:600 12px system-ui;color:#fff;background:#0b1220cc;border:1px solid #4a5a7a;border-radius:8px;padding:6px 9px'; document.body.appendChild(xb);
     xb.onclick = e => { xhStyle = XH[(XH.indexOf(xhStyle) + 1) % XH.length]; try { localStorage.setItem('zeta.xh', xhStyle); } catch (er) { } xhBuild(); e.stopPropagation(); }; xb.addEventListener('pointerdown', e => e.stopPropagation());
     xhBuild();
@@ -6293,7 +6325,7 @@ function aimUI(on) {
     window.addEventListener('pointerdown', e => { if (e.button === 2 && VW.man) VW.aimM = true; }); window.addEventListener('pointerup', e => { if (e.button === 2) VW.aimM = false; });
   }
   { const s = on && cmdrSoldier(), ride = s && s.onVeh === 'ride'; $('fpMelee').style.display = s && !s.onVeh ? 'block' : 'none'; const bd = $('fpBoard'); bd.style.display = s && (ride || boardTarget()) ? 'block' : 'none'; bd.textContent = ride ? 'EXIT' : 'BOARD'; }
-  const d = on ? 'block' : 'none'; $('fpAim').style.display = d; $('fpCrouch').style.display = d; $('xhBtn').style.display = d; { const sw = $('fpSwap'), s = on && cmdrSoldier(); sw.style.display = d; if (s && s.wpn) sw.textContent = WPN[s.wpn].n.split(' ')[0].toUpperCase(); } $('fpAim').style.background = VW.aimT ? '#2f7ac8' : '#1f4a7acc';
+  const d = on ? 'block' : 'none'; $('fpAim').style.display = d; $('fpCrouch').style.display = d; $('xhBtn').style.display = d; if ($('asBtn')) $('asBtn').style.display = d; { const sw = $('fpSwap'), s = on && cmdrSoldier(); sw.style.display = d; if (s && s.wpn) sw.textContent = WPN[s.wpn].n.split(' ')[0].toUpperCase(); } $('fpAim').style.background = VW.aimT ? '#2f7ac8' : '#1f4a7acc';
   const cr = $('fpCrouch'); cr.textContent = VW.st === 2 ? 'PRONE' : VW.st === 1 ? 'STAND' : 'CROUCH';
 }
 // ---------------------------------------------------------------- Spartan skills: points from captain level, skill trees, active abilities
@@ -7752,7 +7784,7 @@ canvas.addEventListener('pointermove', e => {
     else if (p.moved && p.ord) { const l = $('oln'); l.setAttribute('x1', p.ord.sx); l.setAttribute('y1', p.ord.sy); l.setAttribute('x2', e.clientX); l.setAttribute('y2', e.clientY); l.setAttribute('visibility', 'visible'); const dt = $('odt'); dt.setAttribute('cx', p.ord.sx); dt.setAttribute('cy', p.ord.sy); dt.setAttribute('visibility', 'visible'); p.ord.ex = e.clientX; p.ord.ey = e.clientY; }
     else if (p.moved && p.line) { const g = ground(e.clientX, e.clientY); if (g) { p.line.b = g; setGhostW(p.line.a.x, p.line.a.z, true, g); } }
     else if (p.moved && p.dline) { const g = ground(e.clientX, e.clientY); if (g) { digA = p.dline.a; digHover = g; armedDig = 2; $('hint').textContent = 'Let go to start the sandbag wall'; } }
-    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { VW.hd -= dx * 0.005; VW.fpPit = clamp(VW.fpPit - dy * 0.004, -0.7, 0.7); }
+    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { const sl = VW.slow || 1; VW.hd -= dx * 0.005 * sl; const p0 = VW.fpPit; VW.fpPit = clamp(VW.fpPit - dy * 0.004 * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); }
     else if (p.moved) { if (p.btn === 2) cam.yaw -= dx * 0.006; else if (base && base.armed && !armed && !armedDig && !armedFollow && !armedBoard && !patrolMode) { const g = ground(e.clientX, e.clientY); if (g) setGhost(g.x, g.z, true); } else panCam(dx, dy); }   // while placing a building, one finger drags the ghost
   }
   p.x = e.clientX; p.y = e.clientY;
@@ -7849,7 +7881,7 @@ function pollPad(dt) {
     const dz = v => Math.abs(v) < 0.18 ? 0 : v;
     if (VW.man) { VW.mv = [dz(gp.axes[0]), -dz(gp.axes[1])];
       const curve = v => v * (0.4 + 0.6 * Math.abs(v)), sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (curve(dz(gp.axes[2])) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (curve(dz(gp.axes[3])) - (VW.ly || 0)) * sk;
-      VW.hd -= VW.lx * 2.8 * dt * (1 - 0.5 * VW.ads); VW.fpPit = clamp(VW.fpPit - VW.ly * 1.7 * dt * (1 - 0.5 * VW.ads), -0.7, 0.7); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
+      const sl = VW.slow || 1, p0 = VW.fpPit; VW.hd -= VW.lx * 2.8 * dt * (1 - 0.5 * VW.ads) * sl; VW.fpPit = clamp(VW.fpPit - VW.ly * 1.7 * dt * (1 - 0.5 * VW.ads) * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
     else { mx += dz(gp.axes[0]); mz += dz(gp.axes[1]);
     if (!wheel) { cam.yaw -= dz(gp.axes[2]) * 1.8 * dt; cam.dist = clamp(cam.dist + dz(gp.axes[3]) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
