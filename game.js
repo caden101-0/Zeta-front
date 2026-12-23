@@ -375,9 +375,9 @@ function humanoid(c) {
   for (const sd of [-1, 1]) {
     const th = grp(hips, sd * c.hipW, -0.05, 0), sh = grp(th, 0, -c.thigh, 0);
     if (c.fine) {
-      const w = c.legW;
+      const w = c.legW, AH = c.hock || 0.09;
       tube(th, w * 0.7, w * 0.54, c.thigh, PT, 0); tube(th, w * 0.78, w * 0.66, c.thigh * 0.55, A2, -c.thigh * 0.16, 0.008);
-      tube(sh, w * 0.54, w * 0.4, c.shin - 0.09, PT, 0); tube(sh, w * 0.66, w * 0.5, c.shin * 0.5, A2, -c.shin * 0.2, 0.012);
+      tube(sh, w * 0.54, w * 0.4, c.shin - AH, PT, 0); tube(sh, w * 0.66, w * 0.5, (c.shin - AH) * 0.6, A2, -(c.shin - AH) * 0.22, 0.012);
       ball(sh, w * 0.5, A2, -0.005, 0.95, 1.2, 0.7, 0, w * 0.34);   // curved knee cap
     } else {
       part(th, c.legW, c.thigh, c.legW, PT, 0, -c.thigh / 2, 0);
@@ -386,10 +386,17 @@ function humanoid(c) {
       part(sh, c.legW * 1.2, c.shin * 0.4, c.legW * 1.2, A2, 0, -c.shin * 0.35, 0.02);
     }
     if (c.fine) {   // boot on its own ankle joint, so the foot can stay flat and roll off the toe
-      const an = grp(sh, 0, -c.shin + 0.09, 0); rig[sd < 0 ? 'lF' : 'rF'] = an;
+      const AH = c.hock || 0.09, an = grp(sh, 0, -c.shin + AH, 0); rig[sd < 0 ? 'lF' : 'rF'] = an;
       ball(th, c.legW * 0.69, PT, 0); ball(sh, c.legW * 0.54, PT, 0); ball(an, c.legW * 0.4, PT, 0);
-      part(an, c.legW * 1.15, 0.11, c.legW * 1.45, BT, 0, -0.045, c.legW * 0.2); part(an, c.legW * 1.08, 0.075, c.legW * 0.75, A2, 0, -0.06, c.legW * 1.25);   // boot and toe cap
-      part(an, c.legW * 1.2, 0.035, c.legW * 2.35, UN, 0, -0.105, c.legW * 0.55); part(an, c.legW * 1.28, 0.08, c.legW * 1.15, A2, 0, 0.02, 0);             // sole and ankle cuff
+      if (c.hock) {   // bird-like leg: a long shank from the raised heel down to two toes
+        const w = c.legW, dz = 0.12, dy = c.hock - 0.05, m = grp(an, 0, 0, 0); m.rotation.x = -Math.atan2(dz, dy);
+        tube(m, w * 0.42, w * 0.34, Math.hypot(dz, dy), PT, 0); tube(m, w * 0.56, w * 0.46, dy * 0.55, A2, -0.03);
+        ball(an, w * 0.34, PT, -dy, 0, 0, 0, 0, dz);
+        for (const x of [-0.45, 0.45]) { part(an, w * 0.6, 0.07, w * 1.7, BT, x * w, -c.hock + 0.02, dz + w * 0.6); part(an, w * 0.34, 0.05, w * 0.5, UN, x * w, -c.hock + 0.01, dz + w * 1.6); }
+      } else {
+        part(an, c.legW * 1.15, 0.11, c.legW * 1.45, BT, 0, -0.045, c.legW * 0.2); part(an, c.legW * 1.08, 0.075, c.legW * 0.75, A2, 0, -0.06, c.legW * 1.25);   // boot and toe cap
+        part(an, c.legW * 1.2, 0.035, c.legW * 2.35, UN, 0, -0.105, c.legW * 0.55); part(an, c.legW * 1.28, 0.08, c.legW * 1.15, A2, 0, 0.02, 0);             // sole and ankle cuff
+      }
     } else {
       part(sh, c.legW * 1.1, 0.09, c.legW * 2.1, BT, 0, -c.shin + 0.03, c.legW * 0.5);
       part(sh, c.legW * 1.15, 0.04, c.legW * 2.3, UN, 0, -c.shin + 0.0, c.legW * 0.5);   // boot sole
@@ -481,7 +488,7 @@ const BUILD = {
       part(rig.rT, 0.06, 0.18, 0.12, DK, 0.13, -0.2, 0.04); part(rig.rT, 0.03, 0.1, 0.05, DK, 0.13, -0.06, 0.04);   // pistol holster
       part(rig.lT, 0.06, 0.16, 0.12, mat(0x2b2f27), -0.13, -0.18, 0.05); part(rig.lT, 0.06, 0.16, 0.12, mat(0x2b2f27), -0.13, -0.18, -0.06);   // magazine pouches
     } }); },
-  grunt() { return humanoid({ legLen: 0.5, thigh: 0.25, shin: 0.25, legW: 0.14, hipW: 0.1, chestW: 0.46, chestD: 0.3, torsoH: 0.46, armW: 0.09, upArm: 0.24, foreArm: 0.22, hunch: 0.35,
+  grunt() { return humanoid({ fine: true, wide: 0.19, liftK: 0.75, drop: 0.01, legLen: 0.5, thigh: 0.28, shin: 0.28, legW: 0.14, hipW: 0.1, chestW: 0.46, chestD: 0.3, torsoH: 0.46, armW: 0.09, upArm: 0.24, foreArm: 0.22, hunch: 0.35,
     armor: 0xee7c24, armor2: 0xa95318, under: 0x8a4a20, pants: 0xa0561f, boot: 0x4a2a14, skin: 0x86705a, glove: 0x8a4a20,
     weapon(wp, rig) { rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.02, 0.2]; part(wp, 0.1, 0.14, 0.3, mat(0x2a2a35), 0, 0, 0.1); part(wp, 0.06, 0.06, 0.28, glow(0x4aff6a), 0, 0.09, 0.12); rig.muzzle = part(wp, 0.1, 0.1, 0.1, glow(0x9dffa8), 0, 0, 0.32); },
     extra(rig, to, hd, bm, A2, SK) {
@@ -495,7 +502,7 @@ const BUILD = {
       part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), -0.1, 0.78, -0.22); part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), 0.1, 0.78, -0.22);        // tank caps
       part(to, 0.5, 0.05, 0.34, mat(0x5a3a1a), 0, 0.1, 0); for (const x of [-0.17, 0, 0.17]) part(to, 0.08, 0.1, 0.07, mat(0x3a3a3a), x, 0.06, 0.18); // belt and pouches
       } }); },
-  elite() { return humanoid({ legLen: 1.0, thigh: 0.5, shin: 0.5, legW: 0.13, hipW: 0.1, chestW: 0.46, chestD: 0.26, torsoH: 0.7, armW: 0.1, upArm: 0.32, foreArm: 0.3, hunch: 0.1, stride: 1.2,
+  elite() { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.0, thigh: 0.5, shin: 0.66, legW: 0.13, hipW: 0.1, chestW: 0.46, chestD: 0.26, torsoH: 0.7, armW: 0.1, upArm: 0.32, foreArm: 0.3, hunch: 0.1, stride: 1.2,
     armor: 0x4a74e0, armor2: 0x324ea0, under: 0x1e2a4a, pants: 0x2a3050, boot: 0x2a3f70, skin: 0x4a4f66, glove: 0x2a3f70,
     weapon(wp, rig) { rig.gripR = [0, -0.16, 0.0]; rig.gripL = [0, -0.08, 0.36]; part(wp, 0.14, 0.2, 0.6, mat(0x2c3350), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), -0.08, 0.04, 0.22); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), 0.08, 0.04, 0.22);
       rig.muzzle = part(wp, 0.12, 0.12, 0.12, glow(0xbfeaff), 0, 0, 0.55); },
@@ -630,27 +637,32 @@ function footPath(u, run, cyc) {
   const t = (u - beta) / (1 - beta), e = t * t * (3 - 2 * t), up = Math.sin(Math.PI * Math.min(1, t * (1 + 0.25 * run)));
   return { z: -half + 2 * half * e - Math.sin(Math.PI * t) * 0.18 * run * (1 - t), y: lerp(0.15, 0.46, run) * (t < 0.5 ? Math.max(up, Math.sin(Math.PI * t)) : Math.sin(Math.PI * t)), a: lerp(0.5, -0.3, e) + run * 0.5 * Math.sin(Math.PI * t) };
 }
+function legDrop(c, run) { return 0.085 + 0.07 * run + (c.drop || 0); }
+function cycLen(c, run) {   // distance covered in one full left-right cycle
+  const AH = c.hock || 0.09, R = c.thigh + c.shin - AH, dy = c.legLen + 0.01 - legDrop(c, run) - AH - 0.015, reach = Math.sqrt(Math.max(0.01, R * R - dy * dy)) - (c.hock ? 0.11 : 0);
+  return Math.max(0.5, 2 * reach / lerp(0.6, 0.34, run));
+}
 function solveLeg(th, sh, c, hipY, z, y) {   // thigh and knee angles that put the ankle at (z, y)
-  const a = c.thigh, b = c.shin - 0.09, dy = Math.max(0.15, hipY - 0.105 - y), d = clamp(Math.hypot(dy, z), Math.abs(a - b) + 0.02, a + b - 0.002), lean = Math.atan2(z, dy);
+  const AH = c.hock || 0.09, a = c.thigh, b = c.shin - AH; if (c.hock) z -= 0.12; const dy = Math.max(0.12, hipY - AH - 0.015 - y), d = clamp(Math.hypot(dy, z), Math.abs(a - b) + 0.02, a + b - 0.002), lean = Math.atan2(z, dy);
   const hip = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), knee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
   th.rotation.x = -(lean + hip); sh.rotation.x = knee;
 }
 function fineLegs(s, r, c, mf, run, dt, aim) {
-  const u = s.ph / (2 * Math.PI), cyc = lerp(2.0, 3.2, run) * c.legLen / 0.95, cr = s.stc || 0;
+  const u = s.ph / (2 * Math.PI), cyc = cycLen(c, run), cr = s.stc || 0, size = c.legLen / 0.95;
   const yaw = s.g.rotation.y; let turn = s.yaw0 === undefined ? 0 : angDiff(s.yaw0, yaw); s.yaw0 = yaw;
   s.trn = (s.trn || 0) + (clamp(dt > 0 ? Math.abs(turn) / dt / 2.5 : 0, 0, 1) - (s.trn || 0)) * Math.min(1, dt * 8);
   const step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
   const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf;   // walking rises over the planted leg; running sinks into it
-  const drop = 0.035 + 0.035 * aim * (1 - mf) + 0.05 * mf + 0.07 * run * mf + 0.34 * cr + bob - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
+  const drop = (c.drop || 0) + 0.035 + 0.035 * aim * (1 - mf) + 0.05 * mf + 0.07 * run * mf + 0.34 * cr + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
   r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05;
   const sway = Math.sin(s.ph) * 0.045 * mf * (1 - run) + Math.sin(simT * 0.6 + s.id) * 0.012 * (1 - mf); r.hips.position.x = sway;
   for (const sd of [-1, 1]) {
     const L = sd < 0, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS, f = footPath(u + (L ? 0.5 : 0), run, cyc);
-    const idleZ = (L ? 0.17 : -0.15) * (0.45 + 0.55 * Math.max(aim, cr)), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
-    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * mf * (1 - 0.6 * cr) + tl;
+    const idleZ = (L ? 0.17 : -0.15) * size * (0.45 + 0.55 * Math.max(aim, cr)), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
+    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * size * (c.liftK || 1) * mf * (1 - 0.6 * cr) + tl;
     solveLeg(th, sh, c, hipY, z, y);
-    th.rotation.z = sd * (0.075 + 0.05 * cr) * (1 - mf * 0.8) - sway * 0.6;   // feet apart when standing, narrow when moving
-    (L ? r.lF : r.rF).userData.a = f.a * mf + tl * 1.5;
+    th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr) * (1 - mf * 0.8) - sway * 0.6;   // feet apart when standing, narrow when moving
+    (L ? r.lF : r.rF).userData.a = (f.a * mf + tl * 1.5) * (c.hock ? 0.45 : 1);
   }
 }
 function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wrapped round the gun
@@ -670,24 +682,24 @@ function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wr
 function gait(s, r, mf, run, dt) {
   const sp = r.sp, up = (1 - (s.stp || 0)) * (1 - (s.cr || 0)); if (!sp || up <= 0.01) { if (sp === 'grunt') r.wp.visible = true; return; }
   const m = mf * up, sn = Math.sin(s.ph), sc = r.c.legLen / 0.9, fighting = s.tgt && !s.tgt.dead;
-  const legs = (th, kn) => { r.lT.rotation.x += th; r.rT.rotation.x += th; r.lS.rotation.x += kn; r.rS.rotation.x += kn; };
+  const legs = (th, kn) => { if (r.c.fine) return; r.lT.rotation.x += th; r.rT.rotation.x += th; r.lS.rotation.x += kn; r.rS.rotation.x += kn; };
   const lean = a => { r.torso.rotation.x += a; r.wp.rotation.x -= a; };
   if (sp === 'spartan') {   // heavy and steady: upright chest, little sway, each step lands with weight
     r.hips.rotation.z *= 0.35; r.hips.rotation.y *= 0.5; lean(-0.07 * m); if (!r.c.fine) r.hips.position.y -= 0.08 * Math.pow(Math.abs(Math.cos(s.ph)), 4) * m;
   } else if (sp === 'marine') {   // tight crouched jog
-    r.hips.position.y -= 0.12 * m; legs(-0.3 * m, 0.6 * m); lean(0.24 * m); r.head.rotation.x -= 0.18 * m;
+    if (!r.c.fine) r.hips.position.y -= 0.12 * m; legs(-0.3 * m, 0.6 * m); lean(0.24 * m); r.head.rotation.x -= 0.18 * m;
   } else if (sp === 'elite') {   // long prowling stride, digitigrade knees, roars now and then
-    legs(-0.22 * up, 0.45 * up); r.hips.position.y -= 0.07 * up; r.lT.rotation.x -= sn * 0.3 * m; r.rT.rotation.x += sn * 0.3 * m; lean(0.16 * m); r.head.rotation.x -= 0.14 * m;
+    legs(-0.22 * up, 0.45 * up); if (!r.c.fine) { r.hips.position.y -= 0.07 * up; r.lT.rotation.x -= sn * 0.3 * m; r.rT.rotation.x += sn * 0.3 * m; } lean(0.16 * m); r.head.rotation.x -= 0.14 * m;
     if (s.roarCd === undefined) s.roarCd = 1.5 + rnd() * 7; s.roarCd -= dt;
     if (s.roarCd <= 0) { s.roarCd = 8 + rnd() * 9; if (fighting && !(s.reloadT > 0)) s.roarT = 1.1; }
     if (s.roarT > 0) { s.roarT -= dt; const q = Math.sin(clamp(1 - s.roarT / 1.1, 0, 1) * Math.PI), e = Math.min(1, q * 1.6);
       lean(-0.4 * e); r.head.rotation.x -= 0.7 * e; r.head.rotation.z += Math.sin(simT * 38) * 0.07 * e; r.lU.rotation.set(lerp(r.lU.rotation.x, 0.35, e), 0, lerp(r.lU.rotation.z, -1.5, e)); r.lL.rotation.x = lerp(r.lL.rotation.x, -0.9, e); legs(-0.15 * e, 0.3 * e); }
   } else if (sp === 'grunt') {   // waddle; arms flailing and gun forgotten when they panic
-    r.hips.rotation.z += sn * 0.26 * m; r.torso.rotation.z -= sn * 0.14 * m; r.lT.rotation.z = 0.16 * up; r.rT.rotation.z = -0.16 * up;
+    r.hips.rotation.z += sn * 0.26 * m; r.torso.rotation.z -= sn * 0.14 * m; if (r.c.fine) { r.lT.rotation.z -= sn * 0.2 * m; r.rT.rotation.z -= sn * 0.2 * m; } else { r.lT.rotation.z = 0.16 * up; r.rT.rotation.z = -0.16 * up; }
     const panic = s.reg.routing; r.wp.visible = !panic;
     if (panic) { const f = simT * 15 + s.id; r.lU.position.set(-(r.c.chestW / 2 + 0.07), r.c.torsoH - 0.08, 0); r.lU.rotation.set(Math.sin(f) * 0.8, 0, -2.3 - Math.cos(f) * 0.4); r.rU.rotation.set(-Math.sin(f) * 0.8, 0, 2.3 + Math.cos(f * 1.1) * 0.4); r.lL.rotation.set(-0.4, 0, 0); r.rL.rotation.set(-0.4, 0, 0); r.head.rotation.y = Math.sin(simT * 7 + s.id) * 0.8; lean(0.15); }
   } else if (sp === 'jackal') {   // low behind the shield, quick bird-like hops, head jabbing forward
-    r.hips.position.y -= 0.17 * sc * up; legs(-0.6 * up, 1.15 * up); r.hips.position.y += Math.abs(sn) * 0.13 * m; lean(0.3 * up); r.head.rotation.x += -0.22 * up + Math.sin(s.ph * 2) * 0.22 * m;
+    if (!r.c.fine) r.hips.position.y -= 0.17 * sc * up; legs(-0.6 * up, 1.15 * up); r.hips.position.y += Math.abs(sn) * (r.c.fine ? 0.04 : 0.13) * m; lean(0.3 * up); r.head.rotation.x += -0.22 * up + Math.sin(s.ph * 2) * 0.22 * m;
   }
 }
 function animHuman(s, dt, aimOn) {
@@ -697,7 +709,7 @@ function animHuman(s, dt, aimOn) {
   if (mine && raw > 0.4) { legDir = angDiff(s.ang, Math.atan2(s.vx, s.vz)); if (Math.abs(legDir) > 1.9) { legDir -= Math.sign(legDir) * Math.PI; stepSign = -1; } }   // backing up: legs run in reverse
   const step0 = Math.floor(s.ph / Math.PI);
   s.run = (s.run || 0) + (clamp((v - 2.5) / 3.5, 0, 1) - (s.run || 0)) * Math.min(1, dt * 6);
-  s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / (lerp(2.0, 3.2, s.run) * c.legLen / 0.95) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
+  s.ph += v * stepSign * dt * (c.fine ? 2 * Math.PI / cycLen(c, s.run) : Math.PI / (c.legLen * 2.0) * (CADENCE[r.sp] || 1));
   if (mine && mf > 0.5 && Math.floor(s.ph / Math.PI) !== step0) snd('step', s.x, s.z, VW.st ? 0.35 : 0.8);   // one step per ~2 leg-lengths travelled, so feet match the speed
   s.rl += ((s.reloadT > 0 ? 1 : 0) - s.rl) * Math.min(1, dt * 9); if (s.flinch > 0) s.flinch = Math.max(0, s.flinch - dt * 3.2);
   s.aim += ((aimOn && s.reloadT <= 0 ? 1 : 0) - s.aim) * Math.min(1, dt * 8);
@@ -1286,7 +1298,7 @@ let started = false, paused = true, speed = 1;
 const SPEEDS = [1, 2, 3, 4];
 
 BUILD.jackal = () => {   // thin bird-like skirmisher; the energy shield sits on the gun arm, held toward the enemy
-  const b = humanoid({ legLen: 0.78, thigh: 0.39, shin: 0.39, legW: 0.1, hipW: 0.09, chestW: 0.36, chestD: 0.22, torsoH: 0.5, armW: 0.07, upArm: 0.26, foreArm: 0.24, hunch: 0.25,
+  const b = humanoid({ fine: true, hock: 0.22, liftK: 1.35, drop: 0.04, legLen: 0.78, thigh: 0.4, shin: 0.52, legW: 0.1, hipW: 0.09, chestW: 0.36, chestD: 0.22, torsoH: 0.5, armW: 0.07, upArm: 0.26, foreArm: 0.24, hunch: 0.25,
     armor: 0x6f93ae, armor2: 0x47606f, under: 0x3a4a58, pants: 0x4a5a68, boot: 0x2a3038, skin: 0x7a8f86, glove: 0x3a4a58,
     weapon(wp, rig) {
       rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.06, 0.12]; part(wp, 0.08, 0.12, 0.26, mat(0x2a3040), 0, 0, 0.1); rig.muzzle = part(wp, 0.07, 0.07, 0.08, glow(0x9ffff0), 0, 0, 0.26);
