@@ -1870,11 +1870,12 @@ function misSetup() {
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
+    if (!adm.on && camp.site && camp.site.kind === 'reach') for (let i = 0; i < camp.site.an; i++) team('marine', Array(4).fill('marine'), 'Allied Marines', -38, -36 + i * 24);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Allied militia', -38, z);
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
-    else for (let i = 0; i < (adm.on ? adm.cov : COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
+    else for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
-    for (const [x, z] of (foeR || (adm.on && !adm.reb) ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
+    for (const [x, z] of (foeR || (adm.on && !adm.reb) || (!adm.on && camp.site && camp.site.kind === 'reach') ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
   } else deploySquads();
   if (mis.type === 'clash') { /* nothing else */ } else if (mis.type === 'rescue') {
     const post = POSTS.find(q => q.name === 'Rock ring W');
@@ -4004,7 +4005,7 @@ function pmDraw() {
     body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Ships &middot; room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
-    body = (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
+    body = (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
   } else {
     const i = rankIx(), next = CRANK[i + 1];
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
@@ -5802,9 +5803,9 @@ function rankShow() {
 const FUP = [['sh', 'Fleet shields', 150, 3], ['gn', 'Fleet guns', 150, 3], ['ft', 'Fighter wings', 200, 3], ['f3', 'Third frigate', 500, 1], ['ds', 'Destroyer', 400, 1], ['cv', 'Carrier', 700, 1]];
 const PUNLOCK = ['medics', 'snipers', 'spartan', 'flame', 'marines'], PFREE = ['sh', 'gn', 'ft', 'f3', 'ds'];
 let soloRun = false;
-const campNew = () => ({ solo: false, mode: 'clash', msg: '', done: 0, cr: 2000, ships: [{ k: 'pelican', pilot: true }], cruiser: false, xp: 0, roster: ['marines'], lib: PLANETS.map(() => false), f: { sh: 0, gn: 0, ft: 0, f3: 0, ds: 0, cv: 0 }, sel: 0 });
+const campNew = () => ({ solo: false, mode: 'clash', msg: '', done: 0, cr: 2000, planet: 'reach', ships: [{ k: 'pelican', pilot: true }], cruiser: false, xp: 0, roster: ['marines'], lib: PLANETS.map(() => false), f: { sh: 0, gn: 0, ft: 0, f3: 0, ds: 0, cv: 0 }, sel: 0 });
 let camp = campNew(), campP = 0;
-try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
+try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
 const campSave = () => { try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
 const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit');
@@ -6678,7 +6679,7 @@ function captiveShow() {
   let el = $('captive'); if (!el) { el = document.createElement('div'); el.id = 'captive'; el.style.cssText = 'position:fixed;inset:0;z-index:9300;background:#0b0710f2;color:#e6f4ff;font:15px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center'; document.body.appendChild(el); }
   el.innerHTML = '<div style="max-width:440px"><h2 style="margin:0 0 8px;color:#ff5a7a">Taken prisoner</h2><p>' + (camp.escape.again ? 'A patrol ran down your transport. You are back in a cell, and ' + camp.escape.lost + ' more credits are gone.' : 'The enemy holds you in a cell. Your troops are gone, and ' + camp.escape.lost + ' credits with them.') + '</p><p style="opacity:.8">Days later a guard gets careless. There is an old transport in the hangar: slow, and it has no weapons.</p><button id="capGo" style="font:inherit;color:#fff;background:#1d4a44;border:1px solid #6bff9a;border-radius:8px;padding:12px 26px;min-height:48px">Escape</button></div>';
   el.style.display = 'flex'; gal.pause = true;
-  $('capGo').onclick = () => { el.style.display = 'none'; escapeStart(); const u = WNB[camp.escape.to]; gal.pause = false; gal.follow = true; gal.cx = camp.gx; gal.cy = camp.gy; gDiscover(); gFogBuild(); galTip('You broke out. Reach a UNSC port within ' + Math.round(escLeft()) + ' days, before patrols catch you' + (u ? '. The closest is ' + u.n + '.' : '.'), 8); galHud(); galDraw(); };
+  $('capGo').onclick = () => { el.style.display = 'none'; if (onReach()) { reachEscape(); rSay('You broke out. Fly to a UNSC base within ' + ESC_DAYS + ' days.'); return; } escapeStart(); const u = WNB[camp.escape.to]; gal.pause = false; gal.follow = true; gal.cx = camp.gx; gal.cy = camp.gy; gDiscover(); gFogBuild(); galTip('You broke out. Reach a UNSC port within ' + Math.round(escLeft()) + ' days, before patrols catch you' + (u ? '. The closest is ' + u.n + '.' : '.'), 8); galHud(); galDraw(); };
 }
 function rescued(n) {
   camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
@@ -6686,6 +6687,7 @@ function rescued(n) {
   camp.msg = 'You made it to ' + n.n + '. Command gets your ships back to you, with one Marine squad.'; galTip(camp.msg, 6); campSave();
 }
 function warSiteEnd(win) {
+  if (camp.site.kind === 'reach') { reachEnd(camp.site, win); return; }
   const w = warInit(), st = camp.site, n = WNB[st.id], S = w.siege[n.id];
   if (st.kind === 'sos') { sosEnd(st, win); return; }
   if (!win) return;
@@ -7014,7 +7016,190 @@ function m3Toggle() {
   M3.want = !M3.want; try { localStorage.setItem('zeta.map3d', M3.want ? '1' : '0'); } catch (e) { }
   const b = $('g3d'); if (b) b.textContent = M3.want && !M3.fail ? 'View: 3D' : 'View: flat'; galDraw();
 }
+// ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
+const RA = [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230]];
+const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70]];
+const RAB = {}; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3] });
+const onReach = () => camp.planet === 'reach' && !adm.on;
+function reachState() {
+  return camp.reach || (camp.reach = { x: -105, z: 45, hd: 0, day: 0, areas: RA.map(a => ({ id: a[0], own: a[4], g: a[5] })), bands: RB_.map((b, i) => ({ id: b[0], n: b[1], f: b[2], x: RAB[b[3]].x, z: RAB[b[3]].z, at: b[3], to: null, troops: b[4], rest: 6 + i * 7, down: 0 })) });
+}
+const rArea = id => reachState().areas.find(a => a.id === id), rHere = (id, f) => reachState().bands.filter(b => !b.down && !b.to && b.at === id && b.f === f);
+const rForce = (id, f) => { const a = rArea(id); return (a.own === f ? a.g : 0) + rHere(id, f).reduce((t, b) => t + b.troops, 0); };
+const rFights = () => reachState().areas.filter(a => rForce(a.id, 'U') > 0 && rForce(a.id, 'C') > 0).map(a => a.id);
+function rTotals() { const s = reachState(), t = { U: 0, C: 0 }; for (const a of s.areas) if (a.own) t[a.own] += a.g; for (const b of s.bands) if (!b.down) t[b.f] += b.troops; return { U: Math.round(t.U), C: Math.round(t.C), share: t.U / Math.max(1, t.U + t.C) }; }
+function rHurt(id, f, n) {   // take n soldiers from a side at an area: the field armies first, then the garrison
+  for (const b of rHere(id, f)) { const k = Math.min(n, b.troops); b.troops -= k; n -= k; if (b.troops < 1) { b.troops = 0; b.down = 40; b.to = null; } }
+  const a = rArea(id); if (a.own === f) a.g = Math.max(0, a.g - n);
+}
+function rSettle(id) {   // an area with no defenders left goes to whoever is standing there
+  const a = rArea(id), u = rForce(id, 'U'), c = rForce(id, 'C'), w = u >= 1 && c < 1 ? 'U' : c >= 1 && u < 1 ? 'C' : '';
+  if (!w || a.own === w) return; const b = rHere(id, w)[0]; a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; rSay((w === 'U' ? 'UNSC' : 'The Covenant') + ' took ' + RAB[id].n + '.');
+}
+function rStep(dt) {
+  const s = reachState();
+  for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
+  const fights = rFights();
+  for (const b of s.bands) {
+    if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = 40; b.rest = 15; } else b.down = 20; } continue; }
+    if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = 7 * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
+    if (fights.includes(b.at)) continue; b.rest -= dt; if (b.rest > 0) continue;
+    const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f).sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
+    const to = help || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
+    if (to && to !== b.at) b.to = to; else b.rest = 10;
+  }
+  const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 800) own[d % own.length].g += f === 'C' ? 22 : 18; } }
+}
+function reachLeave(won) {
+  const n = WNB.reach; camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
+  camp.msg = won ? 'REACH IS FREE. Your Pelican climbs back to orbit.' : 'REACH HAS FALLEN. You evacuate to orbit in your Pelican.'; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+  reachHide(); campSave(); galShow();
+}
+function reachCheck() { const sh = rTotals().share; if (sh >= 0.9) reachLeave(true); else if (sh <= 0.1) reachLeave(false); else return false; return true; }
+// ---- joining a battle
+function reachBattle(id) {
+  const c = rForce(id, 'C'), u = rForce(id, 'U'); if (c < 1) return;
+  if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
+  camp.site = { kind: 'reach', area: id, id: 'reach_' + id, n: RAB[id].n, title: (u > 0 ? RAB[id].n + ' HELD' : RAB[id].n + ' CLEARED'), tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
+  camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
+}
+function reachEnd(st, win) {
+  const id = st.area; if (win) { rHurt(id, 'C', 80); rHurt(id, 'U', Math.round(rForce(id, 'U') * 0.15)); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } rSettle(id); }
+}
+function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
+  const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
+  e.held = false; e.until = (camp.t || 0) + ESC_DAYS * DAY; R3.tg = null; campSave();
+}
+// ---- the 3D view
+const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
+const rSay = t => { R3.msg = t; R3.msgT = 6; };
+function reachHide() { R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
+const rHt = (x, z) => {   // gentle hills, with mountains toward the edges and flat ground under the bases
+  let h = Math.max(0.2, 3.2 + Math.sin(x * 0.045) * Math.cos(z * 0.052) * 3 + Math.sin(x * 0.013 + 2) * Math.sin(z * 0.017) * 4); const edge = Math.max(Math.abs(x) / 190, Math.abs(z) / 140); if (edge > 0.82) h += (edge - 0.82) * 130 * (0.6 + 0.4 * Math.sin(x * 0.11) * Math.sin(z * 0.13));
+  let flat = 1; for (const a of RA) flat = Math.min(flat, Math.max(0, (Math.hypot(x - a[2], z - a[3]) - 16) / 16)); const riv = Math.abs(z - 30 - Math.sin(x * 0.03) * 18); if (riv < 7) return -2.5 * (1 - riv / 7) + h * flat * 0.2; return h * flat;
+};
+function rBuild() {
+  const cv = $('reachc'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 1, 1200); S.background = new THREE.Color(0x87a6c4); S.fog = new THREE.Fog(0x87a6c4, 220, 520);
+  const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4a30, 0.8), sun = new THREE.DirectionalLight(0xffe0b0, 0.95); sun.position.set(-1, 1.1, 0.6); S.add(hemi, sun);
+  const geo = new THREE.PlaneGeometry(440, 340, 150, 116); geo.rotateX(-Math.PI / 2); const P = geo.attributes.position, col = [], C = new THREE.Color();
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = rHt(x, z); P.setY(i, h); C.setHex(h < -0.8 ? 0x6a6248 : h > 24 ? 0xd8dde0 : h > 11 ? 0x6e675c : h > 3 ? 0x60683c : 0x56703a); const v = 0.92 + 0.14 * Math.abs(Math.sin(x * 12.9 + z * 4.1)); col.push(C.r * v, C.g * v, C.b * v); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); S.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(440, 340), new THREE.MeshLambertMaterial({ color: 0x2f6a8c, transparent: true, opacity: 0.85 })); water.rotation.x = -Math.PI / 2; water.position.y = -0.9; S.add(water);
+  const M = c => new THREE.MeshLambertMaterial({ color: c }), box = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  // forests
+  { const n = 1400, t = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 4.6, 6), M(0x2e4a2a), n), o = new THREE.Object3D(); let k = 0, seed = 7; const rn = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let c = 0; c < 70 && k < n; c++) { const cx = rn() * 380 - 190, cz = rn() * 280 - 140; for (let i = 0; i < 20 && k < n; i++) { const x = cx + (rn() - 0.5) * 30, z = cz + (rn() - 0.5) * 30, h = rHt(x, z); if (h < -0.3 || h > 14 || RA.some(a => Math.hypot(x - a[2], z - a[3]) < 20)) continue; o.position.set(x, h + 2.2, z); o.scale.setScalar(0.7 + rn() * 0.7); o.updateMatrix(); t.setMatrixAt(k++, o.matrix); } }
+    t.count = k; S.add(t); }
+  // the places
+  const wall = M(0x9a9c94), dark = M(0x4a5058), blue = M(0x3a78b8), pur = M(0x6b3f9c), lit = new THREE.MeshBasicMaterial({ color: 0xd07cff }), win = new THREE.MeshBasicMaterial({ color: 0xffdf9a });
+  for (const a of RA) { const g = new THREE.Group(); g.position.set(a[2], rHt(a[2], a[3]), a[3]);
+    if (a[0] === 'city') { let q = 3; for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { q = q * 31 % 97; if (q < 20) continue; const h = 4 + q % 13; box(g, 3.2, h, 3.2, q % 2 ? wall : dark, i * 4.6, h / 2, j * 4.6); box(g, 3.3, 0.4, 3.3, win, i * 4.6, h * 0.62, j * 4.6); } }
+    else if (a[0] === 'aszod') { box(g, 26, 0.6, 18, dark, 0, 0.3, 0); for (const x of [-8, 6]) { box(g, 9, 5, 7, wall, x, 3, -4); box(g, 9.4, 1, 7.4, blue, x, 5.8, -4); } box(g, 16, 2.4, 3.4, M(0x6a7078), 0, 4, 5); for (const x of [-7, 7]) box(g, 1, 8, 1, dark, x, 4, 5); }
+    else if (a[0] === 'sword') { box(g, 18, 4, 14, wall, 0, 2, 0); box(g, 10, 5, 8, dark, 0, 6.5, 0); box(g, 2.4, 14, 2.4, wall, 6, 11, -3); box(g, 7, 0.5, 7, blue, 6, 18, -3); for (const [x, z] of [[-11, -9], [11, -9], [-11, 9], [11, 9]]) box(g, 3, 6, 3, dark, x, 3, z); }
+    else if (a[0] === 'relay') { box(g, 14, 3, 10, dark, 0, 1.5, 0); box(g, 1.2, 18, 1.2, wall, 0, 10, 0); const d = new THREE.Mesh(new THREE.CylinderGeometry(5, 1.4, 1.6, 14), wall); d.position.set(0, 19, 0); d.rotation.x = 0.5; g.add(d); }
+    else if (a[0] === 'ridge') { for (let i = 0; i < 12; i++) { const an = i / 12 * Math.PI * 2; box(g, 4.6, 1.6, 1.6, M(0x8a7d5a), Math.cos(an) * 10, 0.8, Math.sin(an) * 10).rotation.y = -an + Math.PI / 2; } }
+    else { const c = new THREE.Mesh(new THREE.ConeGeometry(5, 34, 7), pur); c.position.y = 17; g.add(c); for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(7 - i * 1.6, 0.35, 6, 24), lit); t.rotation.x = Math.PI / 2; t.position.y = 10 + i * 9; g.add(t); } for (const x of [-12, 12]) { const d = new THREE.Mesh(new THREE.SphereGeometry(4, 14, 8), pur); d.scale.y = 0.5; d.position.set(x, 1.6, 6); g.add(d); } }
+    const flag = new THREE.Group(); box(flag, 0.4, 13, 0.4, dark, 0, 6.5, 0); const cloth = box(flag, 5, 3, 0.3, new THREE.MeshBasicMaterial({ color: 0x4fd0ff }), 2.7, 11.3, 0); flag.position.set(-13, 0, 11); g.add(flag);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(17, 19, 40), new THREE.MeshBasicMaterial({ color: 0xff4a4a, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.6; ring.visible = false; g.add(ring);
+    const flashes = [0, 1, 2, 3, 4].map(() => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd27a })); f.visible = false; g.add(f); return f; });
+    S.add(g); R3.marks[a[0]] = { cloth, ring, flashes };
+  }
+  // a Covenant cruiser hanging over the battlefield
+  { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(150, 62, -110); g.rotation.y = -0.7; S.add(g); }
+  // your ride and the field armies
+  const pel = buildPelican(); S.add(pel);
+  const bands = {}; for (const b of RB_) { const g = new THREE.Group(), body = b[2] === 'U' ? M(0x4b6b3a) : M(0x7a4aa8);
+    for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 2.6, z = (i < 3 ? -1.4 : 1.6) + (i % 2) * 0.5; box(g, 0.9, 1.7, 0.7, body, x, 0.85, z); box(g, 0.7, 0.6, 0.7, b[2] === 'U' ? M(0x2e3f26) : M(0xc78a3a), x, 2.0, z); }
+    box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
+  Object.assign(R3, { R, S, cam, pel, bands, hemi, sun });
+}
+function reachShow() {
+  let el = $('reach');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'reach'; el.style.cssText = 'position:fixed;inset:0;z-index:8900;background:#0a1220;touch-action:none;font:14px system-ui,sans-serif;color:#e6f4ff;user-select:none;-webkit-user-select:none;overflow:hidden';
+    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><div style="position:absolute;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
+    document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#reach .rb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;min-height:42px}#reach .rb.go{background:#7a2234;border-color:#ff6a86}#reach .lab{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:auto;padding:4px}'; document.head.appendChild(st);
+    $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
+    const cv = $('reachc');
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); R3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: R3.ptr.size > 0 }); R3.pd = 0; });
+    cv.addEventListener('pointermove', e => { const p = R3.ptr.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) p.mv = true; if (R3.ptr.size === 2) { const [a, b] = [...R3.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); a.mv = b.mv = true; if (R3.pd > 0 && d > 0) R3.zoom = clamp(R3.zoom * R3.pd / d, 0.55, 2.4); R3.pd = d; } });
+    const up = e => { const p = R3.ptr.get(e.pointerId); R3.ptr.delete(e.pointerId); if (p && !p.mv && R3.R) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, 1 - e.clientY / window.innerHeight * 2), R3.cam); const v = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v)) rFlyTo(v.x, v.z); } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => R3.ptr.delete(e.pointerId));
+    cv.addEventListener('wheel', e => { e.preventDefault(); R3.zoom = clamp(R3.zoom * (e.deltaY > 0 ? 1.12 : 1 / 1.12), 0.55, 2.4); }, { passive: false });
+  }
+  reachState(); el.style.display = 'block'; R3.on = true; R3.tg = null; camp.site = null; document.body.classList.add('hub');
+  { const g = $('gal'); if (g) g.style.display = 'none'; gal.on = false; }
+  if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
+  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to fly your Pelican. Red rings are fights: fly in and join them.'); }
+  if (!R3.R && THREE.WebGLRenderer) rBuild();
+  campSave(); if (camp.escape && camp.escape.held) captiveShow();
+  if (window.requestAnimationFrame && !R3.raf) { R3.last = performance.now(); R3.raf = requestAnimationFrame(rLoop); }
+}
+function rFlyTo(x, z) {   // tapping near a place or an army flies you right to it
+  let area = null; for (const a of RA) if (Math.hypot(x - a[2], z - a[3]) < 22) area = a[0];
+  R3.tgArea = area; R3.tg = area ? { x: RAB[area].x, z: RAB[area].z + 10 } : { x: clamp(x, -185, 185), z: clamp(z, -135, 135) };
+}
+const rBusy = () => ['pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
+function rNear() { const s = reachState(); let best = null, bd = 24; for (const a of RA) { const d = Math.hypot(s.x - a[2], s.z - a[3]); if (d < bd) { bd = d; best = a[0]; } } return best; }
+function rCard() {
+  const id = rNear(); let h = '';
+  if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
+    h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:#d9a0ff">Covenant ' + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">Enter base</button>' : '') + '</div></div>';
+  }
+  const el = $('rcard'); if (el._h === h) return; el._h = h; el.innerHTML = h;
+  if ($('rjoin')) $('rjoin').onclick = () => reachBattle(id);
+  if ($('rbase')) $('rbase').onclick = () => { reachHide(); campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); };
+}
+function rHud() {
+  const t = rTotals(), pc = Math.round(t.share * 100);
+  $('rinfo').innerHTML = 'Reach &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
+  $('rbar').innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#8fd0ff">UNSC ' + pc + '% (' + t.U + ' troops)</span><span style="color:#d9a0ff">Covenant ' + (100 - pc) + '% (' + t.C + ')</span></div><div style="height:6px;background:#8a4ab8;border-radius:3px;margin-top:3px"><div style="height:6px;width:' + pc + '%;background:#4fb8ff;border-radius:3px"></div></div>';
+  rCard();
+}
+function rTick(dt) {   // the planet's clock: your flight, the armies, the war
+  const s = reachState(); if (rBusy()) return false;
+  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0;
+  if (gp) { px = Math.abs(gp.axes[0]) > 0.2 ? gp.axes[0] : 0; pz = Math.abs(gp.axes[1]) > 0.2 ? gp.axes[1] : 0; const a = !!(gp.buttons[0] && gp.buttons[0].pressed), st = !!(gp.buttons[9] && gp.buttons[9].pressed); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
+  const V = fleeing() ? 16 : 28; let mx = 0, mz = 0;
+  if (px || pz) { R3.tg = null; mx = px; mz = pz; } else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { mx = dx / d * Math.min(1, d / 6 + 0.25); mz = dz / d * Math.min(1, d / 6 + 0.25); } }
+  if (mx || mz) { s.x = clamp(s.x + mx * V * dt, -185, 185); s.z = clamp(s.z + mz * V * dt, -135, 135); s.hd = Math.atan2(mx, mz); }
+  const w = dt * R3.spd * 0.5; camp.t = (camp.t || 0) + w; rStep(w); rankTick();
+  if (fleeing() && !camp.escape.held) { const id = rNear(); if (id && rArea(id).own === 'U' && !rForce(id, 'C')) { camp.escape = null; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } rSay('You made it to ' + RAB[id].n + '. You are given one Marine squad.'); campSave(); } else if (escCheck()) return false; }
+  if ((R3.saveT = (R3.saveT || 0) + dt) > 8) { R3.saveT = 0; campSave(); }
+  return !reachCheck();
+}
+function rLoop(now) {
+  R3.raf = 0; if (!R3.on) return; const dt = clamp((now - R3.last) / 1000, 0, 0.1); R3.last = now;
+  rTick(dt); if (!R3.on) return;
+  R3.hud -= dt; if (R3.hud <= 0) { R3.hud = 0.35; rHud(); }
+  if (R3.msgT > 0) R3.msgT -= dt; { const t = $('rtip'); t.style.display = R3.msgT > 0 ? 'block' : 'none'; t.textContent = R3.msg; }
+  rDraw(now / 1000); R3.raf = requestAnimationFrame(rLoop);
+}
+function rDraw(t) {
+  if (!R3.R) return; const s = reachState(), W = window.innerWidth, H = window.innerHeight, cam = R3.cam;
+  if (R3.w !== W || R3.h !== H) { R3.w = W; R3.h = H; R3.R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
+  const d = 118 * R3.zoom * (W < H ? 1.35 : 1); cam.position.set(s.x, d * 0.82, s.z + d * 0.7); cam.lookAt(s.x, 0, s.z - 6);
+  const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
+  R3.pel.position.set(s.x, Math.max(9, rHt(s.x, s.z) + 8) + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.y = s.hd; R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
+  const fights = rFights(), labs = [];
+  for (const a of RA) { const m = R3.marks[a[0]], own = rArea(a[0]).own, on = fights.includes(a[0]); m.cloth.material.color.setHex(own === 'U' ? 0x4fd0ff : own === 'C' ? 0xd07cff : 0x999999); m.ring.visible = on; m.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 5));
+    m.flashes.forEach((f, i) => { const k = (t * 2.3 + i * 0.37) % 1; f.visible = on && k < 0.35; if (f.visible) { const q = Math.floor(t * 2.3 + i * 0.37) * 7 + i * 13; f.position.set((q % 23) - 11, 1.5 + (q % 4), (q * 3 % 19) - 9); f.scale.setScalar(0.6 + k * 4); } });
+    const u = Math.round(rForce(a[0], 'U')), c = Math.round(rForce(a[0], 'C'));
+    labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + 22, a[3], '<b style="color:' + (on ? '#ff8a8a' : own === 'U' ? '#8fd0ff' : own === 'C' ? '#d9a0ff' : '#ddd') + '">' + (on ? '\u2694 ' : '') + a[1] + '</b><br>' + (on ? u + ' vs ' + c : (u || c) + ' troops'), () => rFlyTo(a[2], a[3])]); }
+  for (const b of s.bands) { const g = R3.bands[b.id]; g.visible = !b.down; const moving = !!b.to, off = moving ? [0, 0] : [b.f === 'U' ? -13 : 13, b.id.length % 3 * 6 - 4];
+    const x = b.x + off[0], z = b.z + off[1]; g.position.set(x, Math.max(0, rHt(x, z)) + (moving ? Math.abs(Math.sin(t * 6)) * 0.4 : 0), z); g.rotation.y = moving ? Math.atan2(RAB[b.to].x - b.x, RAB[b.to].z - b.z) : 0;
+    if (moving && !b.down) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span style="color:' + (b.f === 'U' ? '#8fd0ff' : '#d9a0ff') + '">' + b.n + ' ' + Math.round(b.troops) + '</span>', () => rFlyTo(x, z)]); }
+  labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<b style="color:#6bff9a">' + (fleeing() ? 'Old transport' : 'Your Pelican') + ' \u00b7 ' + myTroops() + '</b>', null]);
+  R3.R.render(R3.S, cam);
+  const box = $('rlabs'), v = new THREE.Vector3(), used = new Set();
+  for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
+  for (const k in R3.lab) if (!used.has(k)) R3.lab[k].style.display = 'none';
+}
+
 function galShow() {
+  if (onReach()) { reachShow(); return; }
+  reachHide();
   if (camp.gv !== 3) { camp.gv = 3; camp.lib = PLANETS.map((_, i) => i < camp.done); camp.gx = 420; camp.gy = 1200; camp.hd = 0; camp.tg = null; camp.trail = [[420, 1200]]; camp.disc = {}; camp.sel = 0; camp.intro = 0; }
   let el = $('gal');
   if (!el) {
