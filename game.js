@@ -217,13 +217,17 @@ const FPG = {
 function fpBox(p, w, h, d, c, x, y, z, rx) { return part(p, w, h, d, mat(c), x, y, z, rx); }
 function fpCyl(p, r, len, c, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat(c)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); p.add(m); return m; }
 function fpArmCols() { const m = STAGE[stageIx()].model; return m === 'spartan' ? { sl: 0x34482a, pl: 0x4a5f36, gl: 0x1c1f22 } : m === 'odst' ? { sl: 0x1c2025, pl: 0x2a2f36, gl: 0x121417 } : { sl: 0x35462a, pl: 0x46583a, gl: 0x2c261e }; }
-function fpHand(g, K, x, y, z, left) {   // gloved hand with fingers round the grip, and a sleeve running back out of view
+function fpRod(p, r0, r1, len, c, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 12), mat(c)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); p.add(m); return m; }   // r0 at the near end toward the hand, r1 further back
+function fpBall(p, r, c, x, y, z, sx, sy, sz) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(c)); m.position.set(x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); p.add(m); return m; }
+function fpHand(g, K, x, y, z, left) {   // gloved hand with jointed fingers round the grip, and a rounded sleeve running back out of view
   const h = new THREE.Group(); h.position.set(x, y, z); g.add(h); const sg = left ? -1 : 1;
-  fpBox(h, 0.066, 0.075, 0.075, K.gl, 0, 0, 0);
-  for (let i = 0; i < 4; i++) { const yy = 0.028 - i * 0.019; fpBox(h, 0.07, 0.016, 0.02, K.gl, -sg * 0.006, yy, -0.044); fpBox(h, 0.016, 0.016, 0.042, K.gl, -sg * 0.038, yy, -0.022); }
-  fpBox(h, 0.018, 0.02, 0.07, K.gl, -sg * 0.036, 0.042, -0.012);
-  const arm = new THREE.Group(); arm.position.set(sg * 0.012, -0.022, 0.04); arm.rotation.set(left ? 0.62 : 0.5, sg * (left ? 0.62 : 0.3), 0); h.add(arm);
-  fpBox(arm, 0.054, 0.054, 0.04, K.gl, 0, 0, 0.02); fpBox(arm, 0.064, 0.064, 0.2, K.sl, 0, 0, 0.14); fpBox(arm, 0.072, 0.034, 0.12, K.pl, 0, 0.024, 0.15); fpBox(arm, 0.072, 0.072, 0.025, K.pl, 0, 0, 0.24); fpBox(arm, 0.072, 0.072, 0.3, K.sl, 0, -0.004, 0.39);
+  fpBall(h, 0.042, K.gl, 0, 0, 0.004, 0.85, 1.05, 1.05); fpBall(h, 0.026, K.pl, sg * 0.026, 0.006, 0.006, 0.6, 1.2, 1.2);   // palm and knuckle plate
+  for (let i = 0; i < 4; i++) { const yy = 0.028 - i * 0.019; fpRod(h, 0.0095, 0.0095, 0.05, K.gl, sg * 0.014, yy, -0.026); fpBall(h, 0.0105, K.gl, sg * 0.014, yy, -0.052); const t = fpRod(h, 0.0085, 0.0085, 0.038, K.gl, -sg * 0.008, yy, -0.052); t.rotation.set(0, 0, Math.PI / 2); fpBall(h, 0.009, K.gl, -sg * 0.028, yy, -0.052); }
+  const th = fpRod(h, 0.011, 0.009, 0.062, K.gl, -sg * 0.026, 0.04, -0.016); th.rotation.x = Math.PI / 2 - 0.2;
+  const arm = new THREE.Group(); arm.position.set(sg * 0.01, -0.018, 0.036); arm.rotation.set(left ? 0.62 : 0.5, sg * (left ? 0.62 : 0.3), 0); h.add(arm);
+  fpRod(arm, 0.027, 0.031, 0.05, K.gl, 0, 0, 0.022); fpRod(arm, 0.033, 0.033, 0.012, K.pl, 0, 0, 0.05);   // glove cuff and strap
+  fpRod(arm, 0.031, 0.044, 0.19, K.sl, 0, 0, 0.15); fpBall(arm, 0.034, K.pl, 0, 0.02, 0.15, 0.95, 0.55, 2); fpRod(arm, 0.047, 0.047, 0.018, K.pl, 0, 0, 0.245); fpBall(arm, 0.046, K.sl, 0, 0, 0.26);
+  fpRod(arm, 0.044, 0.05, 0.3, K.sl, 0, -0.004, 0.41);
   h.userData.arm = arm; return h;
 }
 function fpGun(id) {
@@ -250,10 +254,17 @@ function fpGun(id) {
   else if (q.sight === 'holo') { sy = 0.108; fpBox(g, 0.05, 0.016, 0.07, D, 0, 0.072, 0.02); for (const x of [-0.028, 0.028]) fpBox(g, 0.006, 0.058, 0.028, D, x, 0.108, 0); fpBox(g, 0.062, 0.006, 0.028, D, 0, 0.139, 0); part(g, 0.005, 0.005, 0.002, glow(0xff4a3a), 0, sy, 0); }
   else { sy = 0.115; fpCyl(g, 0.03, 0.15, D, 0, sy, 0.02); fpCyl(g, 0.038, 0.045, D, 0, sy, -0.07); fpCyl(g, 0.036, 0.035, D, 0, sy, 0.11); for (const z of [-0.02, 0.06]) fpBox(g, 0.02, 0.04, 0.018, S, 0, 0.075, z); fpCyl(g, 0.012, 0.02, q.a, 0.035, sy, 0.02).rotation.set(0, 0, Math.PI / 2); }
   const bolt = fpBox(g, 0.018, 0.022, 0.05, S, 0.042, 0.022, 0.02);
+  if (!q.tube) {   // ejection port, screws, rounded top edges, sling loop, charging handle
+    fpBox(g, 0.003, 0.032, 0.085, D, 0.0345, 0.022, 0.015); for (const x of [-0.031, 0.031]) fpCyl(g, 0.009, L * 0.96, q.c, x, 0.036, 0);
+    for (const z of [-L / 2 + 0.05, 0.01, L / 2 - 0.05]) fpCyl(g, 0.0055, 0.004, S, -0.035, -0.014, z).rotation.set(0, 0, Math.PI / 2);
+    fpRod(g, 0.006, 0.006, 0.05, S, -0.044, 0.03, L / 2 - 0.09).rotation.set(0, 0, Math.PI / 2); fpBall(g, 0.01, D, -0.066, 0.03, L / 2 - 0.09);
+    if (!q.small) { fpRod(g, 0.012, 0.012, 0.06, D, 0, -0.052, front + 0.01).rotation.set(0, 0, 0); part(g, 0.002, 0.018, 0.04, glow(q.a), -0.0352, 0.016, L / 2 - 0.13); }
+  } else { for (let i = 0; i < 3; i++) fpCyl(g, q.br * 1.08, 0.012, D, 0, 0.02, -0.14 + i * 0.13); part(g, 0.004, 0.02, 0.07, glow(q.a), -q.br - 0.002, 0.03, 0.06); }
   const rh = fpHand(g, K, 0.006, -0.085, L / 2 - 0.055, false);
   const lz = q.small ? L / 2 - 0.075 : Math.max(front - 0.07, -0.27), lh = fpHand(g, K, q.small ? -0.03 : -0.012, q.small ? -0.11 : q.tube ? -0.06 : -0.064, lz, true); if (!q.small) lh.rotation.z = -0.25;
   const fl = new THREE.Group(); fl.position.set(0, q.tube ? 0.02 : 0.008, front - q.bar - 0.05); const fm = new THREE.MeshBasicMaterial({ color: id === 'smg' ? 0xb8ff9a : id === 'rail' ? 0x9af0ff : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); fl.visible = false; g.add(fl);
+  for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); if (glowTex) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: fm.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); fl.add(sp); }
+  fl.visible = false; g.add(fl);
   g.userData = { q, sy, rh, mag, magP: mag.position.clone(), lh, lhP: lh.position.clone(), bolt, boltP: bolt.position.clone(), fl };
   return g;
 }
@@ -263,9 +274,10 @@ function fpInit() {
   const fl = new THREE.PointLight(0xffc070, 0, 2.5); fl.position.set(0.15, -0.05, -0.8); S.add(hemi, sun, fl);
   const root = new THREE.Group(); S.add(root); Object.assign(FPV, { S, cam: cam2, root, light: fl });
 }
-const FPK = 0.56;   // how big the gun sits in view
+const FPK = 0.52;   // how big the gun sits in view
 const fpS = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function fpTick(dt) {
+  const fpv = FPV.show; if (document.body && document.body.classList) document.body.classList.toggle('fpv', !!fpv);
   const s = VW.man && fpOn && !VW.ride && VW.vb > 0.75 && !over ? cmdrSoldier() : null; FPV.show = !!s;
   let ov = $('fpScope'); if (!s) { if (ov) ov.style.display = 'none'; FPV.id = null; return; }
   if (!FPV.S) fpInit();
@@ -302,8 +314,8 @@ function fpTick(dt) {
   u.bolt.position.z = u.boltP.z + (FPV.flash > 0 ? 0.04 : 0) + rack * 0.06 + slide * 0.07; z += rack * 0.015;
   if (s.meleeT > 0) { const m = 1 - clamp(s.meleeT / 0.4, 0, 1), wind = fpS(0, 0.3, m), hit = fpS(0.3, 0.55, m), back = fpS(0.65, 1, m), sw = wind * (1 - hit); x += 0.1 * sw - 0.2 * (hit - back); z += 0.1 * sw - 0.22 * (hit - back); ry += -0.4 * sw + 1.1 * (hit - back); rz += -0.7 * (hit - back); }
   g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
-  u.rh.userData.arm.rotation.x = 0.5 + 0.45 * a; u.lh.userData.arm.rotation.x = 0.62 + 0.4 * a;   // elbows drop when you aim
-  FPV.flash -= dt; u.fl.visible = FPV.flash > 0 && !(q.sight === 'scope' && a > 0.8); FPV.light.intensity = FPV.flash > 0 ? 2.2 : 0;
+  u.rh.userData.arm.rotation.x = 0.5 + 0.75 * a; u.lh.userData.arm.rotation.x = 0.62 + 0.65 * a;   // elbows drop when you aim
+  FPV.flash -= dt; u.fl.visible = FPV.flash > 0 && !(q.sight === 'scope' && a > 0.8); FPV.light.intensity = FPV.flash > 0 ? 3 : 0;
   for (let i = FPV.cas.length - 1; i >= 0; i--) { const c = FPV.cas[i]; c.t -= dt; c.vy -= 4 * dt; c.m.position.x += c.vx * dt; c.m.position.y += c.vy * dt; c.m.rotation.x += 14 * dt; c.m.rotation.z += 9 * dt; if (c.t <= 0) { FPV.S.remove(c.m); FPV.cas.splice(i, 1); } }
   // scoped weapons: the scope fills your view when aiming
   const scoped = q.sight === 'scope' && a > 0.82 && s.reloadT <= 0; g.visible = !scoped;
@@ -2826,6 +2838,10 @@ function hurt(s, amt, fx, fz, by) {
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
   s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh) s.cd = Math.max(s.cd, 0.3);
+  if (VW.man && by && by.reg && by.reg.cmdr && amt > 0 && s.reg.side !== by.reg.side) {
+    s.flinchA = Math.min(1.8, s.flinchA * 1.35); const h = (s.def.hh || 1.8) * 0.65, l = Math.hypot(by.x - s.x, by.z - s.z) || 1;
+    fpSparks(s.x + (by.x - s.x) / l * 0.4, H(s.x, s.z) + (s.elv || 0) + h, s.z + (by.z - s.z) / l * 0.4, s.sh > 0 ? 0x7fd8ff : s.def.veh ? 0xffc070 : 0xb070ff, s.sh > 0 ? 6 : 8);
+  }
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; }
   else s.fc = [1, 0.25, 0.15];
@@ -3016,6 +3032,9 @@ function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,s
 }
 function prep(p) { // work out the real launch velocity so the path arrives at the aim point under gravity
   if (p.from && !p.from.dead) { p.sx = p.from.x; p.sz = p.from.z; }
+  const mine = fpOn && VW.man && !VW.ride && p.from && p.from.reg && p.from.reg.cmdr && !p.lob;
+  if (mine) { const r = 0.24 * (1 - VW.ads), fx = Math.sin(VW.hd), fz = Math.cos(VW.hd); p.sx += fx * 1.1 - fz * r; p.sz += fz * 1.1 + fx * r; p.sy -= 0.12 * (1 - VW.ads) - 0.1; }
+  if (p.mesh && p.mesh.scale && (p.kind === 'bullet' || p.kind === 'plasma')) p.mesh.scale.set(mine ? 1.3 : 1, mine ? 1.3 : 1, mine ? 1.8 : 1);
   const k = p.lob ? { spd: 19, g: 30 } : PK[p.kind], h = Math.hypot(p.tx - p.sx, p.tz - p.sz) || 0.01, T = Math.max(0.05, h / k.spd);
   p.vx = (p.tx - p.sx) / T; p.vz = (p.tz - p.sz) / T; p.vy = (p.ty - p.sy + 0.5 * k.g * T * T) / T; p.g = k.g; if (p.flat || (!p.lob && LINEAR[p.kind])) { p.vy = (p.ty - p.sy) / T; p.g = 0; }   // your own shots fly straight to the crosshair
   p.x = p.sx; p.y = p.sy; p.z = p.sz; p.t = 0; p.ox = p.sx; p.oz = p.sz;
@@ -3055,7 +3074,7 @@ function updateProjs(dt) {
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; puff(best.x, best.z); }   // energy shield soaks frontal shots
       else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
-    if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); nearMiss(p, p.x, p.z); } done = true; }
+    if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
     if (done) { releaseMesh(p.mesh); projs.splice(i, 1); continue; }
     p.mesh.position.set(p.x, p.y, p.z);
@@ -3075,6 +3094,12 @@ function detonate(p, x, z) {
     const dd = Math.hypot(e.x - x, e.z - z); if (dd >= p.splash) continue;
     hurt(e, p.dmg * (1 - dd / p.splash * 0.6) * (e.reg.wide ? 0.65 : 1), p.ox, p.oz, p.from); blastThrow(e, x, z, p.splash);
   }
+}
+const SPK = {};
+function fpSparks(x, y, z, col, n) {   // a spray of chips and light where your round lands
+  if (fxs.length > 150) return; const m = SPK[col] || (SPK[col] = new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  for (let i = 0; i < n; i++) { const o = new THREE.Mesh(boxG, m); o.position.set(x, y, z); o.scale.set(0.05, 0.05, 0.05); battle.add(o); const vx = (Math.random() - 0.5) * 7, vz = (Math.random() - 0.5) * 7; let vy = 1 + Math.random() * 4, last = 0;
+    fxs.push({ m: o, t: 0, life: 0.22 + Math.random() * 0.16, r: 0, shared: true, upd: (f, u) => { const d = f.t - last; last = f.t; vy -= 14 * d; f.m.position.x += vx * d; f.m.position.y += vy * d; f.m.position.z += vz * d; f.m.scale.setScalar(0.055 * (1 - u) + 0.008); } }); }
 }
 function puff(x, z) {  // a missed shot hitting the dirt
   if (fxs.length > 50) return;
@@ -6390,7 +6415,7 @@ function aimShot(s) {
   R.d.addScaledVector(rt, gauss() * sg * 0.4).addScaledVector(u2, gauss() * sg * 0.4).normalize();
   const hit = aimCast(R.o, R.d, 220, s.reg.side, s.reg, false);
   const sy = (1.4 * (d.scale || 1)) * (1 - 0.38 * (s.stc || 0)) * (1 - 0.74 * (s.stp || 0)) + H(s.x, s.z) + (s.elv || 0);
-  const off = fpOn && !VW.ride ? 0.22 * (1 - VW.ads) : 0, mx = s.x - Math.cos(VW.hd) * off + Math.sin(VW.hd) * off * 2, mz = s.z + Math.sin(VW.hd) * off + Math.cos(VW.hd) * off * 2; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
+  const mx = s.x, mz = s.z; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
   const len = Math.hypot(vx, vy, vz);
   for (let i = 0; i < (d.pellets || 1); i++) {   // a shotgun throws a cone of pellets
     const c = d.pellets ? len * 0.04 : 0;
@@ -6462,6 +6487,7 @@ function gunHud(on) {
     bar.innerHTML = 'RELOADING<div style="height:6px;margin-top:3px;background:#0b1220cc;border:1px solid #ffffff66;border-radius:4px;overflow:hidden"><div id="rlFill" style="height:100%;width:0;background:#48e0d0"></div></div>'; document.body.appendChild(bar);
   }
   const s = on && cmdrSoldier(), show = !!(s && s.wpn && !s.onVeh && !s.gat), rl = show && s.reloadT > 0;
+  const fpv = FPV.show; am.style.left = fpv ? 'auto' : 'calc(50% + 46px)'; am.style.top = fpv ? 'auto' : 'calc(50% + 26px)'; am.style.right = fpv ? 'max(8px,env(safe-area-inset-right))' : 'auto'; am.style.bottom = fpv ? '296px' : 'auto';
   am.style.display = show ? 'block' : 'none'; $('rlBar').style.display = rl ? 'block' : 'none';
   if (!show) return;
   const t = WPN[s.wpn].n + '  ' + (rl ? '--' : s.mag) + ' / ' + s.def.mag; if (am.textContent !== t) am.textContent = t;
