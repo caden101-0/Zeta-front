@@ -1715,7 +1715,7 @@ function buildTerrain() {
     const L = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(-(z2 - z1), x2 - x1);
     const m = part(T, L, h, 0.6, mat(MAP.theme === 'forest' ? 0x7a5634 : 0x8d8a82), (x1 + x2) / 2, h / 2, (z1 + z2) / 2); m.rotation.y = ang;
     const m2 = part(T, L * 0.4, h * 0.35, 0.7, mat(MAP.theme === 'forest' ? 0x5e4228 : 0x77746c), (x1 + x2) / 2 + (x2 - x1) * 0.15, h + h * 0.17, (z1 + z2) / 2 + (z2 - z1) * 0.15); m2.rotation.y = ang;
-    const n = Math.max(1, Math.round(L / 1.1)); for (let i = 0; i <= n; i++) addObs(x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n, 0.6, h, true);
+    const n = Math.max(1, Math.round(L / 1.1)); for (let i = 0; i <= n; i++) { addObs(x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n, 0.6, h, true); OBS[OBS.length - 1].hard = true; }
   };
   // soft-edged ground decals that follow the hills (dirt around the trenches, patches of earth)
   const dd = new Uint8Array(32 * 32 * 4); for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const u = (i - 15.5) / 15.5, v = (j - 15.5) / 15.5, q = Math.max(0, 1 - Math.hypot(u, v)), a = clamp(q * 2.2, 0, 1); const o = (j * 32 + i) * 4; dd[o] = dd[o + 1] = dd[o + 2] = 255; dd[o + 3] = a * a * (3 - 2 * a) * 255; }
@@ -3210,7 +3210,7 @@ function updateSoldier(s, dt) {
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
   if (!reg.gone && !d.fly) for (const o of OBS) {
-    if (!o.solid || (s.ghost > 0 && !o.water) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
+    if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
       const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
@@ -3219,6 +3219,9 @@ function updateSoldier(s, dt) {
       s.x += -nz * sg * sp * dt * 0.9; s.z += nx * sg * sp * dt * 0.9;
     } }
   }
+  if (MAP.boxes && !d.fly) { const pad = d.veh ? 1.8 : 0.45;   // buildings are solid boxes: whatever got inside is put back out of the nearest face
+    for (const q of MAP.boxes) { const a = s.x - (q[0] - pad), b = q[1] + pad - s.x, c = s.z - (q[2] - pad), e = q[3] + pad - s.z; if (a <= 0 || b <= 0 || c <= 0 || e <= 0) continue; const m = Math.min(a, b, c, e);
+      if (m === a) s.x = q[0] - pad; else if (m === b) s.x = q[1] + pad; else if (m === c) s.z = q[2] - pad; else s.z = q[3] + pad; hitSolid = true; } }
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
   if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
