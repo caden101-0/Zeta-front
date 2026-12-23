@@ -1002,20 +1002,38 @@ const BUILD = {
       part(rig.rT, 0.06, 0.18, 0.12, DK, 0.13, -0.2, 0.04); part(rig.rT, 0.03, 0.1, 0.05, DK, 0.13, -0.06, 0.04);   // pistol holster
       part(rig.lT, 0.06, 0.16, 0.12, mat(0x2b2f27), -0.13, -0.18, 0.05); part(rig.lT, 0.06, 0.16, 0.12, mat(0x2b2f27), -0.13, -0.18, -0.06);   // magazine pouches
     } }); },
-  grunt() { return humanoid({ fine: true, wide: 0.19, liftK: 0.75, drop: 0.01, legLen: 0.5, thigh: 0.28, shin: 0.28, legW: 0.14, hipW: 0.1, chestW: 0.46, chestD: 0.3, torsoH: 0.46, armW: 0.09, upArm: 0.24, foreArm: 0.22, hunch: 0.35,
-    armor: 0xee7c24, armor2: 0xa95318, under: 0x8a4a20, pants: 0xa0561f, boot: 0x4a2a14, skin: 0x86705a, glove: 0x8a4a20,
-    weapon(wp, rig) { rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.02, 0.2]; part(wp, 0.1, 0.14, 0.3, mat(0x2a2a35), 0, 0, 0.1); part(wp, 0.06, 0.06, 0.28, glow(0x4aff6a), 0, 0.09, 0.12); rig.muzzle = part(wp, 0.1, 0.1, 0.1, glow(0x9dffa8), 0, 0, 0.32); },
+  grunt() {
+  return humanoid({ fine: true, wide: 0.19, liftK: 0.75, drop: 0.01, legLen: 0.5, thigh: 0.28, shin: 0.28, legW: 0.15, hipW: 0.11, chestW: 0.48, chestD: 0.32, torsoH: 0.46, armW: 0.095, upArm: 0.24, foreArm: 0.22, hunch: 0.35,
+    armor: 0xd9741f, armor2: 0xa24f17, under: 0x3f3a44, pants: 0x6d5c4c, boot: 0x3a2a1e, skin: 0x8c7660, glove: 0x6d5c4c,
+    weapon(wp, rig) { rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.02, 0.2]; const P = mat(0x4a3a68), P2 = mat(0x6a5592);
+      ball(wp, 0.085, P, 0.0, 1, 0.95, 1.7, 0, 0.1); ball(wp, 0.06, P2, 0.06, 0.9, 0.7, 1.6, 0, 0.06); part(wp, 0.05, 0.14, 0.07, P, 0, -0.09, -0.01);
+      for (const y of [-0.045, 0.05]) part(wp, 0.045, 0.03, 0.17, P2, 0, y, 0.27); part(wp, 0.035, 0.035, 0.14, glow(0x4aff6a), 0, 0.1, 0.11);
+      rig.muzzle = part(wp, 0.1, 0.1, 0.1, glow(0x9dffa8), 0, 0, 0.36); },
     extra(rig, to, hd, bm, A2, SK) {
-      const DK = mat(0x5a4a3a), MK = mat(0x3a3a44), EY = mat(0x0a0a0a);
-      part(hd, 0.36, 0.2, 0.34, SK, 0, 0.2, 0.0); part(hd, 0.3, 0.12, 0.3, SK, 0, 0.34, -0.02);                                    // wide, low cranium
-      const brow = part(hd, 0.34, 0.07, 0.18, DK, 0, 0.29, 0.16); brow.rotation.x = 0.35;                                           // heavy brow ridge
-      for (const x of [-0.13, 0.13]) { part(hd, 0.08, 0.11, 0.05, EY, x, 0.22, 0.17); part(hd, 0.04, 0.04, 0.03, glow(0xffb040), x * 1.05, 0.21, 0.2); part(hd, 0.05, 0.16, 0.2, DK, x * 1.4, 0.2, 0.03); }   // big dark eyes, cheek ridges
-      part(hd, 0.22, 0.13, 0.14, MK, 0, 0.09, 0.19); part(hd, 0.1, 0.08, 0.06, mat(0x22222a), 0, 0.08, 0.28);                       // breather mask
-      for (const x of [-0.09, 0.09]) { part(hd, 0.04, 0.04, 0.34, MK, x, 0.1, 0.02); part(hd, 0.04, 0.04, 0.06, glow(0x4aff6a), x, 0.1, 0.27); }   // hoses to the tanks
-      part(to, 0.1, 0.4, 0.1, mat(0x30c0d0), -0.1, 0.34, -0.22); part(to, 0.1, 0.4, 0.1, mat(0x30c0d0), 0.1, 0.34, -0.22); part(to, 0.06, 0.06, 0.2, mat(0x333333), 0, 0.5, -0.14);
-      part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), -0.1, 0.78, -0.22); part(to, 0.14, 0.06, 0.14, mat(0x4a4a4a), 0.1, 0.78, -0.22);        // tank caps
-      part(to, 0.5, 0.05, 0.34, mat(0x5a3a1a), 0, 0.1, 0); for (const x of [-0.17, 0, 0.17]) part(to, 0.08, 0.1, 0.07, mat(0x3a3a3a), x, 0.06, 0.18); // belt and pouches
-      } }); },
+      const O = mat(0xd9741f), O2 = mat(0xa24f17), HI = mat(0xf29a3c), SKD = mat(0x6a5644), MK = mat(0x3d3f4a), MK2 = mat(0x5a5d6b), EY = mat(0x120c08), G = glow(0x4aff6a), AM = glow(0xffa624), T = mat(0x2f8f9e), T2 = mat(0x53bfca);
+      // head: low wide skull, heavy brow, deep-set eyes, mask with grille and hoses
+      ball(hd, 0.17, SK, 0.22, 1.1, 0.92, 1.0, 0, 0.0); ball(hd, 0.12, SK, 0.32, 1.15, 0.7, 1.1, 0, -0.05);
+      for (const s of [-1, 1]) { ball(hd, 0.062, SKD, 0.285, 1.35, 0.6, 1, s * 0.085, 0.135); ball(hd, 0.043, EY, 0.235, 1, 1, 0.6, s * 0.082, 0.16); ball(hd, 0.02, AM, 0.232, 1, 1, 0.6, s * 0.08, 0.186); ball(hd, 0.055, SKD, 0.17, 0.8, 1.3, 1, s * 0.155, 0.05); }
+      ball(hd, 0.105, MK, 0.1, 1.1, 0.85, 0.9, 0, 0.135); part(hd, 0.13, 0.085, 0.06, MK2, 0, 0.095, 0.22); for (const x of [-0.035, 0, 0.035]) part(hd, 0.014, 0.06, 0.012, EY, x, 0.092, 0.253);
+      for (const s of [-1, 1]) { ball(hd, 0.035, MK2, 0.085, 1, 1, 1, s * 0.105, 0.17); ball(hd, 0.014, G, 0.085, 1, 1, 1, s * 0.12, 0.2); const h = part(hd, 0.045, 0.045, 0.3, MK, s * 0.15, 0.08, 0.02); h.rotation.y = s * 0.2; }
+      // shell armour: humped carapace, collar, chest plate
+      ball(to, 0.25, O, 0.3, 1.08, 1.0, 0.72, 0, 0.045); ball(to, 0.16, O2, 0.17, 1.1, 0.7, 0.8, 0, 0.1); part(to, 0.03, 0.26, 0.02, O2, 0, 0.34, 0.228); ball(to, 0.035, G, 0.37, 1, 1, 0.5, 0.11, 0.215);
+      ball(to, 0.2, O2, 0.47, 1.2, 0.45, 1.0, 0, 0.0);
+      // methane tank: tall tapered cone with teal cells and caps
+      ball(to, 0.21, O, 0.36, 1.05, 1.15, 0.75, 0, -0.2);
+      tube(to, 0.05, 0.19, 0.36, O, 0.87, -0.27); ball(to, 0.058, HI, 0.87, 1, 1, 1, 0, -0.27); part(to, 0.3, 0.035, 0.06, O2, 0, 0.56, -0.38);
+      for (const s of [-1, 1]) { ball(to, 0.07, T, 0.38, 1, 1.9, 1, s * 0.13, -0.33); ball(to, 0.04, T2, 0.44, 1, 1.6, 1, s * 0.145, -0.375); part(to, 0.1, 0.03, 0.1, MK, s * 0.13, 0.52, -0.33); part(to, 0.1, 0.03, 0.1, MK, s * 0.13, 0.23, -0.33); }
+      part(to, 0.52, 0.05, 0.36, mat(0x4a3222), 0, 0.1, 0); for (const x of [-0.17, 0, 0.17]) { part(to, 0.09, 0.1, 0.07, MK, x, 0.06, 0.19); part(to, 0.095, 0.03, 0.075, MK2, x, 0.105, 0.192); }
+      // limbs: shoulder shells, bracers, knee plates, clawed feet
+      for (const s of [-1, 1]) {
+        const T0 = s < 0 ? rig.lT : rig.rT, S = s < 0 ? rig.lS : rig.rS, U = s < 0 ? rig.lU : rig.rU, L = s < 0 ? rig.lL : rig.rL, F = s < 0 ? rig.lF : rig.rF;
+        ball(U, 0.13, O, 0.03, 1.1, 0.85, 1.15, s * 0.04); ball(U, 0.08, HI, 0.1, 1.1, 0.5, 1.1, s * 0.055);
+        ball(L, 0.075, O, -0.14, 1.05, 1.35, 1.05); ball(T0, 0.09, O2, -0.1, 1.15, 1.2, 0.9, 0, 0.05);
+        ball(S, 0.085, O, -0.03, 1.1, 1.1, 0.8, 0, 0.07);
+        if (F) for (const x of [-0.055, 0, 0.055]) part(F, 0.035, 0.035, 0.08, mat(0xd8cbb0), x, -0.085, 0.24);
+      }
+    } });
+  },
   elite(L = ELOOKS.minor) { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
     armor: L.armor, armor2: L.armor2, under: 0x1e2a4a, pants: 0x2a3050, boot: L.armor2, skin: 0x4a4f66, glove: L.armor2,
     weapon(wp, rig) { rig.gripR = [0, -0.16, 0.0]; rig.gripL = [0, -0.08, 0.36]; part(wp, 0.14, 0.2, 0.6, mat(0x2c3350), 0, 0, 0.2); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), -0.08, 0.04, 0.22); part(wp, 0.04, 0.04, 0.55, glow(0x7fd0ff), 0.08, 0.04, 0.22);
@@ -2124,21 +2142,39 @@ let battle, regs, army, projs, fxs, corpses, sel, simT, armed, over, stats, time
 let started = false, paused = true, speed = 1;
 const SPEEDS = [1, 2, 3, 4];
 
-BUILD.jackal = () => {   // thin bird-like skirmisher; the energy shield sits on the gun arm, held toward the enemy
-  const b = humanoid({ fine: true, hock: 0.22, liftK: 1.35, drop: 0.04, legLen: 0.78, thigh: 0.4, shin: 0.52, legW: 0.1, hipW: 0.09, chestW: 0.36, chestD: 0.22, torsoH: 0.5, armW: 0.07, upArm: 0.26, foreArm: 0.24, hunch: 0.25,
-    armor: 0x6f93ae, armor2: 0x47606f, under: 0x3a4a58, pants: 0x4a5a68, boot: 0x2a3038, skin: 0x7a8f86, glove: 0x3a4a58,
+BUILD.jackal = () => {   // thin bird-like skirmisher; a round energy shield on the gun arm, held toward the enemy
+  const b = humanoid({ fine: true, hock: 0.22, liftK: 1.35, drop: 0.04, legLen: 0.78, thigh: 0.4, shin: 0.52, legW: 0.105, hipW: 0.09, chestW: 0.36, chestD: 0.22, torsoH: 0.5, armW: 0.072, upArm: 0.26, foreArm: 0.24, hunch: 0.25,
+    armor: 0x55788f, armor2: 0x38505f, under: 0x6f6a4c, pants: 0x8a8260, boot: 0x3a3428, skin: 0x8f8a62, glove: 0x6f6a4c,
     weapon(wp, rig) {
-      rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.06, 0.12]; part(wp, 0.08, 0.12, 0.26, mat(0x2a3040), 0, 0, 0.1); rig.muzzle = part(wp, 0.07, 0.07, 0.08, glow(0x9ffff0), 0, 0, 0.26);
-      const sm = new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide }), sh = part(wp, 0.9, 0.8, 0.03, sm, 0.12, 0.05, 0.5);
-      part(wp, 0.08, 0.08, 0.08, glow(0x9fe0ff), 0.12, 0.05, 0.45); rig.shield = sh;
+      rig.gripR = [0, -0.1, 0.0]; rig.gripL = [0, -0.06, 0.12]; const P = mat(0x4a3a68), P2 = mat(0x6a5592);
+      ball(wp, 0.065, P, 0.0, 0.9, 1, 1.9, 0, 0.09); part(wp, 0.04, 0.12, 0.055, P, 0, -0.08, -0.01); part(wp, 0.03, 0.025, 0.15, P2, 0, 0.05, 0.22); part(wp, 0.03, 0.025, 0.15, P2, 0, -0.04, 0.22);
+      rig.muzzle = part(wp, 0.07, 0.07, 0.08, glow(0x9ffff0), 0, 0, 0.3);
+      const see = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false });
+      const disc = new THREE.CylinderGeometry(0.47, 0.47, 0.015, 28); disc.rotateX && disc.rotateX(Math.PI / 2);
+      const sh = new THREE.Mesh(disc, see(0x2f8cff, 0.3)); sh.position.set(0.12, 0.05, 0.5); wp.add(sh); rig.shield = sh;
+      const ring = (r0, r1, c, o, z) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 28), see(c, o)); m.position.z = z; sh.add(m); };
+      ring(0.43, 0.48, 0x9fe4ff, 0.95, 0.012); ring(0.27, 0.285, 0x8fd4ff, 0.7, 0.012); ring(0.08, 0.13, 0xd8f6ff, 0.85, 0.012);
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, l = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.15), see(0x8fd4ff, 0.7)); l.position.set(Math.cos(a) * 0.355, Math.sin(a) * 0.355, 0.012); l.rotation.z = a + Math.PI / 2; sh.add(l); }
     },
     extra(rig, to, hd, bm, A2, SK) {
-      const DK = mat(0x3a4a58), BK = mat(0xb8a878);
-      part(hd, 0.16, 0.2, 0.26, SK, 0, 0.18, 0.0); part(hd, 0.1, 0.1, 0.16, SK, 0, 0.3, -0.08);                                    // narrow bird skull
-      part(hd, 0.08, 0.07, 0.34, BK, 0, 0.14, 0.26); part(hd, 0.05, 0.04, 0.16, BK, 0, 0.09, 0.4);                                  // long beak
-      for (const x of [-0.09, 0.09]) part(hd, 0.04, 0.05, 0.05, glow(0xffe060), x, 0.22, 0.12);                                      // yellow eyes
-      for (const x of [-0.04, 0, 0.04]) part(hd, 0.02, 0.18, 0.08, DK, x, 0.36 + (x ? 0 : 0.04), -0.12);                              // crest
-      part(to, 0.4, 0.07, 0.26, A2, 0, 0.5, 0); part(to, 0.12, 0.3, 0.1, DK, 0, 0.3, -0.18);
+      const SKD = mat(0x6a6646), BK = mat(0xc9b27a), BKD = mat(0x8a7648), Q = mat(0x9a3f2e), Q2 = mat(0xc9622f), DK = mat(0x2c3a46), AR = mat(0x55788f), AR2 = mat(0x38505f), EY = glow(0xffd23a), BL = mat(0x140e08), G = glow(0x8fe8ff);
+      // head: long skull, hooked beak with teeth, hard brow, quill crest
+      ball(hd, 0.105, SK, 0.2, 0.9, 1, 1.3, 0, 0.0); part(hd, 0.1, 0.08, 0.16, SK, 0, 0.17, 0.14); part(hd, 0.075, 0.055, 0.2, BK, 0, 0.175, 0.29); part(hd, 0.045, 0.05, 0.07, BKD, 0, 0.14, 0.4); part(hd, 0.03, 0.035, 0.03, BL, 0, 0.11, 0.425);
+      const jaw = part(hd, 0.06, 0.035, 0.24, BKD, 0, 0.095, 0.21); jaw.rotation.x = 0.16;
+      for (const s of [-1, 1]) { part(hd, 0.012, 0.025, 0.012, mat(0xf0e8d0), s * 0.028, 0.135, 0.33); part(hd, 0.012, 0.025, 0.012, mat(0xf0e8d0), s * 0.03, 0.135, 0.26);
+        ball(hd, 0.026, EY, 0.225, 1, 1, 0.8, s * 0.082, 0.095); part(hd, 0.008, 0.035, 0.008, BL, s * 0.09, 0.225, 0.119); const br = part(hd, 0.05, 0.03, 0.14, SKD, s * 0.075, 0.268, 0.09); br.rotation.x = 0.22; br.rotation.z = -s * 0.25; }
+      for (let i = 0; i < 6; i++) { const q = part(hd, 0.022, 0.2 - i * 0.012, 0.028, i % 2 ? Q2 : Q, 0, 0.35 - i * 0.034, -0.03 - i * 0.052); q.rotation.x = -0.5 - i * 0.2; }
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const q = part(hd, 0.014, 0.13, 0.018, Q, s * 0.085, 0.26 - i * 0.05, -0.09 - i * 0.02); q.rotation.x = -1.0 - i * 0.25; q.rotation.z = -s * 0.4; }
+      // harness and light armour
+      ball(to, 0.16, AR, 0.37, 1.15, 1.05, 0.72, 0, 0.04); part(to, 0.022, 0.18, 0.02, DK, 0, 0.36, 0.158); ball(to, 0.028, G, 0.42, 1, 1, 0.5, 0.075, 0.15);
+      for (const s of [-1, 1]) { const st = part(to, 0.045, 0.4, 0.03, DK, s * 0.09, 0.27, 0.125); st.rotation.z = s * 0.35; ball(to, 0.06, AR2, 0.5, 1.2, 0.7, 1.2, s * 0.17); }
+      part(to, 0.3, 0.07, 0.26, DK, 0, 0.08, 0); part(to, 0.09, 0.2, 0.025, AR2, 0, -0.03, 0.145); for (const x of [-0.12, 0.12]) part(to, 0.07, 0.09, 0.07, BKD, x, 0.07, 0.14);
+      part(to, 0.16, 0.24, 0.09, AR2, 0, 0.33, -0.15); part(to, 0.06, 0.06, 0.02, G, 0, 0.38, -0.2);
+      for (const s of [-1, 1]) {
+        const T = s < 0 ? rig.lT : rig.rT, S = s < 0 ? rig.lS : rig.rS, U = s < 0 ? rig.lU : rig.rU, L = s < 0 ? rig.lL : rig.rL;
+        ball(U, 0.072, AR, 0.01, 1.1, 0.9, 1.2, s * 0.022); part(L, 0.1, 0.13, 0.1, AR, 0, -0.14, 0); part(L, 0.105, 0.025, 0.105, DK, 0, -0.09, 0);
+        ball(T, 0.07, AR2, -0.12, 1, 1.5, 0.8, 0, 0.045); ball(S, 0.06, AR, -0.02, 1, 1.2, 0.8, 0, 0.055); const sp = part(S, 0.022, 0.1, 0.03, BK, 0, -0.04, -0.075); sp.rotation.x = -0.7;
+      }
     } });
   b.rig.shield.visible = true; return b;
 };
