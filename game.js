@@ -803,21 +803,33 @@ function animHuman(s, dt, aimOn) {
     const q = s.rl;
     r.torso.rotation.x += 0.12 * q;
   }
-  if (s.flinch > 0) {   // hit reaction: torso jerks back and to the side, head snaps
-    const f = s.flinch * s.flinch;
-    const bk = s.flinchBk ? -1 : 1; r.torso.rotation.x -= 0.55 * f * bk; r.torso.rotation.z = s.flinchDir * 0.38 * f; r.head.rotation.x = -0.45 * f * bk; r.head.rotation.z = -s.flinchDir * 0.25 * f; r.hips.position.y -= 0.14 * f; r.lS.rotation.x += 0.5 * f; r.rS.rotation.x += 0.3 * f; r.lU.rotation.z += 0.5 * f;
-  } else { r.torso.rotation.z = 0; r.head.rotation.set(0, 0, 0); }
+  if (s.flinch > 0) {   // hit reaction: three kinds, pushed away from the shot, harder hits move more; eases in so rapid fire does not snap
+    s.fz = (s.fz || 0) + (s.flinch * s.flinch - (s.fz || 0)) * Math.min(1, dt * 28);
+    const f = s.fz * (s.flinchA || 1) * (mine ? 0.6 : 1), bk = s.flinchBk ? -1 : 1, lat = Math.sin((s.hitA || 0) - s.ang), dr = s.flinchDir, v3 = s.flinchV || 0;
+    r.torso.rotation.x -= 0.5 * f * bk; r.torso.rotation.z = (lat * 0.32 + dr * 0.1) * f; r.head.rotation.x = -0.45 * f * bk; r.head.rotation.z = -dr * 0.22 * f; r.hips.position.y -= 0.1 * f;
+    if (v3 === 1) { r.torso.rotation.y += dr * 0.6 * f; r.head.rotation.y -= dr * 0.3 * f; (dr > 0 ? r.lU : r.rU).rotation.x -= 0.7 * f; }   // shoulder hit: spun round
+    else if (v3 === 2) { const lg = dr > 0 ? ['lT', 'lS'] : ['rT', 'rS']; r[lg[0]].rotation.x -= 0.55 * f; r[lg[1]].rotation.x += 1.15 * f; r.hips.position.y -= 0.14 * f; r.torso.rotation.x += 0.45 * f; }   // leg gives way
+    else { r.lS.rotation.x += 0.5 * f; r.rS.rotation.x += 0.3 * f; r.lU.rotation.z += 0.5 * f; }
+  } else { s.fz = 0; r.torso.rotation.z = 0; r.head.rotation.set(0, 0, 0); }
   if (s.flinch <= 0) {   // head: tracks the target while aiming; looks around when idle
     const idle = still && !tgt && !s.reg.routing; r.head.rotation.y = idle ? Math.sin(simT * 0.45 + s.id * 3) * 0.7 * clamp(Math.sin(simT * 0.17 + s.id) * 3, -1, 1) : 0; r.head.rotation.x = -s.pitch * 0.6 * a; r.head.rotation.y -= tw;
   }
   gait(s, r, mf, run, dt);
+  const trn = dt > 0 ? clamp(angDiff(s.ang0 === undefined ? s.ang : s.ang0, s.ang) / dt, -9, 9) : 0; s.ang0 = s.ang; s.trn = (s.trn || 0) + (trn - (s.trn || 0)) * Math.min(1, dt * 9);
+  const push = dt > 0 ? clamp((v - (s.v0 === undefined ? v : s.v0)) / dt, -20, 20) : 0; s.v0 = v;
+  s.brk = (s.brk || 0) + (clamp(-push * 0.09, 0, 1) - (s.brk || 0)) * Math.min(1, dt * 8);
   if (mine) {
     s.legYaw = (s.legYaw || 0) + (clamp(legDir, -1.1, 1.1) * mf * (1 - (s.stp || 0)) - (s.legYaw || 0)) * Math.min(1, dt * 10);
     r.hips.rotation.y += s.legYaw; r.torso.rotation.y -= s.legYaw;   // hips turn to where you run, chest and gun stay on target
-    const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), side = s.vx * Math.cos(s.ang) - s.vz * Math.sin(s.ang);
-    const push = dt > 0 ? (fwd - (s.fwd0 === undefined ? fwd : s.fwd0)) / dt : 0; s.fwd0 = fwd;
-    s.lnF = (s.lnF || 0) + (clamp(push * 0.014, -0.16, 0.18) - (s.lnF || 0)) * Math.min(1, dt * 7); s.lnS = (s.lnS || 0) + (clamp(-side * 0.022, -0.14, 0.14) - (s.lnS || 0)) * Math.min(1, dt * 7);
-    r.torso.rotation.x += s.lnF; r.torso.rotation.z += s.lnS * (1 - (s.stp || 0));
+  }
+  {   // lean into a start, rock back on a stop, bank into turns
+    const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), side = s.vx * Math.cos(s.ang) - s.vz * Math.sin(s.ang), up = 1 - (s.stp || 0);
+    const pf = mine ? (dt > 0 ? (fwd - (s.fwd0 === undefined ? fwd : s.fwd0)) / dt : 0) : push; s.fwd0 = fwd;
+    s.lnF = (s.lnF || 0) + (clamp(pf * 0.022, -0.2, 0.24) - (s.lnF || 0)) * Math.min(1, dt * 7);
+    s.lnS = (s.lnS || 0) + (clamp(-side * (mine ? 0.022 : 0) - s.trn * Math.min(v, 6) * 0.012, -0.18, 0.18) - (s.lnS || 0)) * Math.min(1, dt * 7);
+    r.torso.rotation.x += s.lnF * up; r.torso.rotation.z += s.lnS * up; r.hips.position.y -= 0.09 * s.brk * up;
+    const tn = clamp((Math.abs(s.trn) - 0.8) / 3, 0, 1) * (1 - mf) * up * (1 - (s.cr || 0));   // turning on the spot: step the feet round
+    if (tn > 0.01) { s.ph += Math.abs(s.trn) * dt * 1.6; const t = Math.sin(s.ph); r.lT.rotation.x -= Math.max(0, t) * 0.45 * tn; r.lS.rotation.x += Math.max(0, t) * 0.8 * tn; r.rT.rotation.x -= Math.max(0, -t) * 0.45 * tn; r.rS.rotation.x += Math.max(0, -t) * 0.8 * tn; }
   }
   if (r.shield) r.shield.visible = s.shE > 0;
   if (s.crack > 0) { const q = Math.min(1, s.crack * 4); r.torso.rotation.x += 0.28 * q; r.head.rotation.x += 0.2 * q; r.hips.position.y -= 0.07 * q; }   // duck as a round cracks past
@@ -870,6 +882,11 @@ function animVeh(s, dt, tg) {
   else r.ch.position.y = Math.sin(simT * 14 + s.id) * 0.03 * clamp(v / 4, 0, 1);
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 4);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
+}
+function deathBlend(s, f) {   // limbs go slack over the first part of the fall; the body is shoved away from the shot
+  const d = s.dp; if (!d) return; const u = clamp(f / 0.6, 0, 1), e = u * u * (3 - 2 * u);
+  d.J.forEach((j, i) => j.rotation.set(lerp(d.a[i][0], d.b[i][0], e), lerp(d.a[i][1], d.b[i][1], e), lerp(d.a[i][2], d.b[i][2], e)));
+  const sl = 1 - (1 - f) * (1 - f); s.g.position.x = d.x + d.kx * sl; s.g.position.z = d.z + d.kz * sl;
 }
 function deathPose(s) {
   const r = s.rig; if (r.muzzle) r.muzzle.visible = false;
@@ -2509,7 +2526,7 @@ function reactStep(s, dt) {   // true while he is in the air, diving or getting 
   const base0 = H(s.x, s.z);
   if (s.air) {
     const A = s.air; A.t += dt; A.vy -= 24 * dt; A.y += A.vy * dt; s.x += A.vx * dt; s.z += A.vz * dt;
-    if (A.y <= 0 && A.vy < 0) { s.air = null; puff(s.x, s.z); s.g.rotation.x = -1.57; s.g.position.set(s.x, base0 + 0.25, s.z); if (s.dead) { s.fall = 1; s.dStyle = 0; } else { s.getUp = 0.9; } return true; }
+    if (A.y <= 0 && A.vy < 0) { s.air = null; puff(s.x, s.z); s.g.rotation.x = -1.57; s.g.position.set(s.x, base0 + 0.25, s.z); if (s.dead) { s.fall = 1; s.dStyle = 0; if (s.dp) { s.dp.kx = s.dp.kz = 0; s.dp.x = s.x; s.dp.z = s.z; deathBlend(s, 1); } } else { s.getUp = 0.9; } return true; }
     s.g.position.set(s.x, base0 + A.y, s.z); s.g.rotation.x = -Math.min(1.57, A.t * Math.abs(A.spin)); if (s.rig.lU) { s.rig.lU.rotation.z = 1.6; s.rig.rU.rotation.z = -1.6; s.rig.lT.rotation.x = -0.7; s.rig.rT.rotation.x = 0.5; }
     return true;
   }
@@ -2541,10 +2558,11 @@ function updateSoldier(s, dt) {
     }
     if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.7); s.g.position.y = H(s.x, s.z) + 9 * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
     if (reg.cmdr && reg.cmDown && !d.veh) { downPose(s, dt); return; }
-    if (s.fall < 1) { s.fall = Math.min(1, s.fall + dt * (s.dStyle === 3 ? 1.8 : 3)); if (!d.veh) { const f = s.fall, st = s.dStyle || 0, q = st === 3 ? clamp((f - 0.45) / 0.55, 0, 1) : f;
+    if (s.fall < 1) { s.fall = Math.min(1, s.fall + dt * (s.dStyle === 3 ? 1.5 : 2.2)); if (!d.veh) { const f = s.fall, st = s.dStyle || 0, u = st === 3 ? clamp((f - 0.45) / 0.55, 0, 1) : f, q = u < 0.78 ? (u / 0.78) ** 2 : 1 - Math.sin((u - 0.78) / 0.22 * Math.PI) * 0.07;
+      deathBlend(s, f);
       if (st === 2) { s.g.rotation.z = (s.dSide || 1) * q * 1.55; s.g.rotation.x = -q * 0.15; } else s.g.rotation.x = (st === 0 ? -1 : 1) * q * 1.57;
       if (st === 3 && s.rig.lS) { const kn = Math.min(1, f / 0.45) * (1 - q * 0.6); s.rig.lS.rotation.x = 1.7 * kn; s.rig.rS.rotation.x = 1.7 * kn; s.rig.lT.rotation.x = -0.5 * kn; s.rig.rT.rotation.x = -0.4 * kn; }
-      s.g.position.y = q * 0.25 + H(s.x, s.z) + (s.elv || 0) - (st === 3 ? Math.min(1, f / 0.45) * (1 - q) * 0.5 : 0); } }
+      s.g.position.y = q * 0.25 + (s.dp ? Math.sin(Math.min(1, u / 0.78) * Math.PI) * s.dp.hop : 0) + H(s.x, s.z) + (s.elv || 0) - (st === 3 ? Math.min(1, f / 0.45) * (1 - q) * 0.5 : 0); } }
     return;
   }
   if (reg.gone) return;
@@ -2660,7 +2678,7 @@ function hurt(s, amt, fx, fz, by) {
   if (dot < -0.4 && !reg.struct) { amt *= 1.35; reg.morale -= 0.04; }       // flanked / hit from behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
-  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; if (!s.def.veh) s.cd = Math.max(s.cd, 0.3);
+  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh) s.cd = Math.max(s.cd, 0.3);
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; }
   else s.fc = [1, 0.25, 0.15];
@@ -2686,7 +2704,14 @@ function kill(s) {
   army[reg.side] = army[reg.side].filter(x => x !== s);
   if (reg.side === 'C' && !reg.rebel) lastKill = { x: s.x, z: s.z };
   reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++;
-  s.body.material.emissive.setRGB(0, 0, 0); deathPose(s);
+  s.body.material.emissive.setRGB(0, 0, 0);
+  if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
+    const J = ['lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'torso', 'head'].map(n => s.rig[n]).filter(j => j && j.rotation), get = () => J.map(j => [j.rotation.x, j.rotation.y, j.rotation.z]), from = get();
+    deathPose(s); if (s.rig.head) s.rig.head.rotation.set((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 0.6);
+    const big = (s.lastAmt || 0) >= 45, sp = big ? 2.2 : 0.5 + rnd() * 0.4;
+    s.dp = { J, a: from, b: get(), x: s.g.position.x, z: s.g.position.z, kx: -Math.sin(s.hitA || 0) * sp, kz: -Math.cos(s.hitA || 0) * sp, hop: big ? 0.8 : 0 };
+    deathBlend(s, 0);
+  } else { deathPose(s); s.dp = null; }
   if (!reg.def.veh && !reg.cmdr) { const front = Math.cos((s.hitA || 0) - s.ang) > 0, r = rnd(); s.dStyle = r < 0.2 ? 3 : r < 0.4 ? 2 : front ? 0 : 1; s.dSide = rnd() < 0.5 ? 1 : -1; s.g.rotation.order = 'YXZ'; }
   if (reg.def.veh) {
     explode(s.x, s.z, reg.key === 'scorpion' ? 6 : 4.5, 0xff8030); s.body.material.color.setHex(0x1b1a18);
