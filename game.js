@@ -487,6 +487,35 @@ function fpInit() {
 }
 const FPK = 0.52;   // how big the gun sits in view
 const fpS = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// how each gun feels in your hands: model kick back and up, sideways twist, camera jolt, how hard it shoves and staggers what it hits, low-end thump, rumble
+const FEEL = {
+  ar:      { kz: 1.2, kr: 1.1, roll: 0.5, shake: 0.14, push: 0.9, stag: 0.08, flash: 1,   thump: 0.7, rumble: 0.35 },
+  br:      { kz: 1.45, kr: 1.3, roll: 0.55, shake: 0.18, push: 1.1, stag: 0.1, flash: 1.15, thump: 0.85, rumble: 0.45 },
+  dmr:     { kz: 1.35, kr: 1.5, roll: 0.8, shake: 0.3,  push: 2.4, stag: 0.22, flash: 1.4, thump: 1.1, rumble: 0.7 },
+  pistol:  { kz: 1.3, kr: 1.8, roll: 0.7, shake: 0.16, push: 0.9, stag: 0.09, flash: 0.9, thump: 0.6, rumble: 0.35 },
+  smg:     { kz: 0.75, kr: 0.6, roll: 0.45, shake: 0.09, push: 0.45, stag: 0.04, flash: 0.8, thump: 0.45, rumble: 0.2 },
+  shotgun: { kz: 1.6, kr: 1.7, roll: 0.9, shake: 0.46, push: 1.3, stag: 0.1, flash: 1.8, thump: 1.4, rumble: 1 },
+  rail:    { kz: 1.8, kr: 1.9, roll: 1.0, shake: 0.55, push: 4.2, stag: 0.5,  flash: 1.6, thump: 1.5, rumble: 1 },
+  rl:      { kz: 1.9, kr: 1.8, roll: 1.0, shake: 0.6,  push: 3,   stag: 0.4,  flash: 1.9, thump: 1.5, rumble: 1 },
+  mg:      { kz: 0.95, kr: 0.75, roll: 0.6, shake: 0.13, push: 0.8, stag: 0.07, flash: 1.2, thump: 0.75, rumble: 0.35 }
+};
+const feelOf = s => FEEL[s && s.wpn] || FEEL.ar;
+const BLOOD = { grunt: 0x55e0ff, jackal: 0xc468ff, elite: 0x8a5cff, rebel: 0xd8382c, marine: 0xd8382c };
+const HEFT = { grunt: 1, jackal: 0.9, rebel: 0.85, elite: 0.4 };   // how easily each kind is shoved about
+function rumble(k, ms) {   // controller buzz, where the browser allows it
+  try { const p = [...navigator.getGamepads()].find(g => g && g.connected), a = p && p.vibrationActuator; if (a && a.playEffect) { const r = a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.6) }); r && r.catch && r.catch(() => {}); } } catch (e) {}
+}
+function playerHit(e, p, hadShield) {   // what your rounds do to whoever they hit
+  const F = feelOf(p.from), dx = e.x - p.ox, dz = e.z - p.oz, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, key = e.def.key;
+  const y = H(e.x, e.z) + (e.elv || 0) + (e.def.hh || 1.8) * 0.62, x = e.x - ux * 0.4, z = e.z - uz * 0.4;
+  VW.thud = (VW.thud || 0) + 1;
+  if (e.def.veh) { fpSparks(x, y, z, 0xffc070, 6); return; }
+  if (hadShield && e.sh <= 0 && !e.dead) { fpSparks(x, y, z, 0x8fe4ff, 22); glowAt(false, x, y, z, 0x6ad8ff, 2.6, 0.28, 0.95); snd('pop', e.x, e.z); e.stagT = 0.6; }
+  else if (e.sh > 0) { glowAt(false, x, y, z, 0x6ac8ff, 1.0, 0.1, 0.7); return; }
+  else { fpSparks(x, y, z, BLOOD[key] || 0xb070ff, e.dead ? 16 : 7); glowAt(false, x, y, z, BLOOD[key] || 0xb070ff, e.dead ? 1.7 : 0.85, e.dead ? 0.22 : 0.12, 0.85); }
+  const h = HEFT[key] === undefined ? 0.5 : HEFT[key];
+  if (!e.dead) { e.kbx = ux * F.push * h * 4; e.kbz = uz * F.push * h * 4; e.kbT = 0.12; e.stagT = Math.max(e.stagT || 0, F.stag * (0.5 + h)); e.cd = Math.max(e.cd, e.stagT + 0.1); e.flinchA = Math.min(2.2, (e.flinchA || 1) * (1 + F.push * h * 0.3)); }
+}
 function fpTick(dt) {
   const fpv = FPV.show; if (document.body && document.body.classList) document.body.classList.toggle('fpv', !!fpv);
   const s = VW.man && fpOn && !VW.ride && VW.vb > 0.75 && !over ? cmdrSoldier() : null; FPV.show = !!s;
@@ -498,9 +527,19 @@ function fpTick(dt) {
   FPV.t += dt; FPV.draw = Math.max(0, FPV.draw - dt * 3.2);
   if ((VW.shots || 0) !== FPV.shots) {   // a round went off: kick the gun, flash, throw the casing
     FPV.shots = VW.shots || 0; const heavy = q.pump || q.tube || id === 'rail' || id === 'dmr', k = (heavy ? 1.9 : 1) * (1 - 0.55 * a);
-    FPV.kzv += 1.5 * k; FPV.krv += 2.6 * k; FPV.flash = 0.055; u.fl.rotation.z = Math.random() * 3; u.fl.scale.setScalar(0.8 + Math.random() * 0.5); FPV.pump = 0;
+    const F = feelOf(s), calmK = 1 - 0.55 * a;
+    FPV.kzv += 1.6 * F.kz * calmK; FPV.krv += 2.7 * F.kr * calmK; FPV.kxv = (FPV.kxv || 0) + (Math.random() - 0.5) * 6 * F.roll * calmK; FPV.flash = 0.06; u.fl.rotation.z = Math.random() * 3; u.fl.scale.setScalar((0.8 + Math.random() * 0.5) * F.flash); FPV.pump = 0;
+    FPV.hot = Math.min(3, (FPV.hot || 0) + 0.35 * F.flash); jolt(F.shake * (1 - 0.5 * a)); rumble(F.rumble, 70 + F.rumble * 80);
+    if (THREE.Sprite && glowTex) {
+      if (!u.bloom) { u.bloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb060, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); u.bloom.scale.set(0.3, 0.3, 1); u.fl.add(u.bloom); }
+    }
     if (!q.tube && id !== 'rail') { const c = part(FPV.S, 0.012, 0.012, q.pump ? 0.05 : 0.03, mat(q.pump ? 0xc03a2a : 0xd9b24a), 0, 0, 0); c.position.copy(g.position); c.position.x += 0.04; FPV.cas.push({ m: c, vx: 0.7 + Math.random() * 0.5, vy: 0.6 + Math.random() * 0.4, t: 0.5 }); }
   }
+  FPV.kxv = (FPV.kxv || 0) + (-150 * (FPV.kx || 0) - 13 * (FPV.kxv || 0)) * dt; FPV.kx = (FPV.kx || 0) + FPV.kxv * dt;
+  // a hot barrel breathes smoke
+  FPV.hot = Math.max(0, (FPV.hot || 0) - dt * 1.6); FPV.puffs = FPV.puffs || [];
+  if (THREE.Sprite && glowTex && FPV.hot > 0.5 && (FPV.smk = (FPV.smk || 0) - dt) <= 0 && u.fl.getWorldPosition) { FPV.smk = 0.07; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9a948c, transparent: true, opacity: 0.22, depthWrite: false })); u.fl.getWorldPosition(m.position); FPV.S.add(m); FPV.puffs.push({ m, t: 0 }); }
+  for (let i = FPV.puffs.length - 1; i >= 0; i--) { const p = FPV.puffs[i]; p.t += dt; const q = p.t / 0.7; p.m.position.y += dt * 0.09; p.m.scale.set(0.04 + q * 0.14, 0.04 + q * 0.14, 1); p.m.material.opacity = 0.22 * (1 - q); if (q >= 1) { FPV.S.remove(p.m); p.m.material.dispose && p.m.material.dispose(); FPV.puffs.splice(i, 1); } }
   FPV.kzv += (-170 * FPV.kz - 17 * FPV.kzv) * dt; FPV.kz += FPV.kzv * dt; FPV.krv += (-170 * FPV.kr - 16 * FPV.krv) * dt; FPV.kr += FPV.krv * dt;
   const sp = Math.hypot(s.vx || 0, s.vz || 0), mf = Math.min(1, sp / 4.5); FPV.bob += dt * sp * 1.75; FPV.spr += ((VW.spr && sp > 4.5 && a < 0.2 && s.reloadT <= 0 ? 1 : 0) - FPV.spr) * Math.min(1, dt * 8);
   const dh = Math.atan2(Math.sin(VW.hd - FPV.hd), Math.cos(VW.hd - FPV.hd)), dp = VW.fpPit - FPV.pit; FPV.hd = VW.hd; FPV.pit = VW.fpPit;
@@ -524,9 +563,10 @@ function fpTick(dt) {
   FPV.pump += dt; const slide = q.pump ? fpS(0.14, 0.26, FPV.pump) - fpS(0.3, 0.44, FPV.pump) : 0; if (slide) u.lh.position.z += slide * 0.09;
   u.bolt.position.z = u.boltP.z + (FPV.flash > 0 ? 0.04 : 0) + rack * 0.06 + slide * 0.07; z += rack * 0.015;
   if (s.meleeT > 0) { const m = 1 - clamp(s.meleeT / 0.4, 0, 1), wind = fpS(0, 0.3, m), hit = fpS(0.3, 0.55, m), back = fpS(0.65, 1, m), sw = wind * (1 - hit); x += 0.1 * sw - 0.2 * (hit - back); z += 0.1 * sw - 0.22 * (hit - back); ry += -0.4 * sw + 1.1 * (hit - back); rz += -0.7 * (hit - back); }
+  rz += FPV.kx * 0.12; x += FPV.kx * 0.006;
   g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
   u.rh.userData.arm.rotation.x = 0.5 + 0.75 * a; u.lh.userData.arm.rotation.x = 0.62 + 0.65 * a;   // elbows drop when you aim
-  FPV.flash -= dt; u.fl.visible = FPV.flash > 0 && !(q.sight === 'scope' && a > 0.8); FPV.light.intensity = FPV.flash > 0 ? 3 : 0;
+  FPV.flash -= dt; u.fl.visible = FPV.flash > 0 && !(q.sight === 'scope' && a > 0.8); FPV.light.intensity = FPV.flash > 0 ? 3 + 2 * feelOf(s).flash : 0;
   for (let i = FPV.cas.length - 1; i >= 0; i--) { const c = FPV.cas[i]; c.t -= dt; c.vy -= 4 * dt; c.m.position.x += c.vx * dt; c.m.position.y += c.vy * dt; c.m.rotation.x += 14 * dt; c.m.rotation.z += 9 * dt; if (c.t <= 0) { FPV.S.remove(c.m); FPV.cas.splice(i, 1); } }
   // scoped weapons: the scope fills your view when aiming
   const scoped = q.sight === 'scope' && a > 0.82 && s.reloadT <= 0; g.visible = !scoped;
@@ -3184,6 +3224,8 @@ function updateSoldier(s, dt) {
   s.px = s.x; s.pz = s.z;
   if (d.struct) { s.x = tx; s.z = tz; s.vs = 0; }   // buildings never drive, slide or turn: they stay exactly where and how they were placed
   if (s.dodgeCd > 0) s.dodgeCd -= dt;
+  if (s.kbT > 0) { s.kbT -= dt; s.x += s.kbx * dt; s.z += s.kbz * dt; }   // shoved by a hit
+  if (s.stagT > 0) s.stagT -= dt;
   if (s.dodgeT > 0) { s.dodgeT -= dt; s.x += s.ddx * dt; s.z += s.ddz * dt; }
   if (s.lunge > 0) { s.lunge -= dt; if (s.swTg && !s.swTg.dead) { const lx = s.swTg.x - s.x, lz = s.swTg.z - s.z, ll = Math.hypot(lx, lz) || 1; if (ll > 1.4) { s.x += lx / ll * 3.5 * dt; s.z += lz / ll * 3.5 * dt; } } }
   if (s.swHit && s.swing < 0.55) { const t = s.swHit; s.swHit = null; if (!t.dead && Math.hypot(t.x - s.x, t.z - s.z) < d.melee.r + 1.4) hurt(t, d.melee.dmg, s.x, s.z, s); }
@@ -3205,7 +3247,7 @@ function updateSoldier(s, dt) {
     const since = reg.boundT === undefined ? 99 : simT - reg.boundT, hold = !reg.routing && since < 6 && reg.soldiers.indexOf(s) % 2 === 1;   // the second half of a bounding squad
     const goal = go && !(s.wait > 0) && !(hold && since < 1.5) ? Math.min(sp * (0.92 + u * 0.16) * (hold && dist > 3 ? 1.3 : 1), 1.1 + (dist - stopD) * 3.2) : 0;
     s.ws = (s.ws || 0) + clamp(goal - (s.ws || 0), -20 * dt, 11 * dt);
-    if (dist > stopD && s.ws > 0.05) { const st = Math.min(s.ws * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); }
+    if (dist > stopD && s.ws > 0.05) { const st = Math.min(s.ws * dt * (s.stagT > 0 ? 0.2 : 1), dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); }
   }
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
@@ -3312,7 +3354,7 @@ function kill(s) {
   if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
     const J = ['lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'torso', 'head'].map(n => s.rig[n]).filter(j => j && j.rotation), get = () => J.map(j => [j.rotation.x, j.rotation.y, j.rotation.z]), from = get();
     deathPose(s); if (s.rig.head) s.rig.head.rotation.set((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 0.6);
-    const big = (s.lastAmt || 0) >= 45, sp = big ? 2.2 : 0.5 + rnd() * 0.4;
+    const kp = s.killPush || 0, big = (s.lastAmt || 0) >= 45 || kp >= 2, sp = (big ? 2.2 : 0.5 + rnd() * 0.4) + kp * 0.8;
     s.dp = { J, a: from, b: get(), x: s.g.position.x, z: s.g.position.z, kx: -Math.sin(s.hitA || 0) * sp, kz: -Math.cos(s.hitA || 0) * sp, hop: big ? 0.8 : 0 };
     deathBlend(s, 0);
   } else { deathPose(s); s.dp = null; }
@@ -3382,9 +3424,9 @@ function musicTick() {   // a slow, low pad that changes chord every few seconds
 }
 function snd(kind, x, z, vol) {
   const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return;
-  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, br: 0.05, smg: 0.05, shotgun: 0.2, rail: 0.2, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
+  const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, br: 0.05, smg: 0.05, kick: 0.05, down: 0.08, pop: 0.1, shotgun: 0.2, rail: 0.2, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
   if (SND.last[kind] && now - SND.last[kind] < gap) return; if (SND.live > 22) return;
-  const dist = x === undefined ? 0 : Math.hypot(x - cam.x, z - cam.z), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
+  const me = VW.man && cmdrSoldier(), dist = x === undefined ? 0 : Math.hypot(x - (me ? me.x : cam.x), z - (me ? me.z : cam.z)), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
   SND.last[kind] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
   const out = c.createGain(); out.gain.value = att; out.connect(SND.master);
   const nz = (dur, ftype, f0, f1, g0, q) => { const s = c.createBufferSource(); s.buffer = SND.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; const f = c.createBiquadFilter(); f.type = ftype; f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur); if (q) f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); f.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + dur + 0.05); };
@@ -3410,6 +3452,9 @@ function snd(kind, x, z, vol) {
     case 'die': tone('triangle', 260, 90, 0.18, 0.1); nz(0.12, 'lowpass', 500, 150, 0.2); break;
     case 'build': tone('triangle', 520, 480, 0.06, 0.2); tone('triangle', 390, 360, 0.08, 0.2, 0.09); nz(0.05, 'highpass', 3000, 2500, 0.2); break;
     case 'done': tone('sine', 660, 660, 0.18, 0.18); tone('sine', 880, 880, 0.3, 0.16, 0.14); break;
+    case 'kick': tone('sine', 105, 36, 0.14, 0.75); nz(0.05, 'highpass', 3600, 1800, 0.3); nz(0.45, 'lowpass', 520, 90, 0.16); break;
+    case 'down': tone('sine', 190, 55, 0.16, 0.5); tone('triangle', 1500, 900, 0.07, 0.16); tone('triangle', 1900, 1300, 0.09, 0.14, 0.07); break;
+    case 'pop': tone('sine', 1800, 180, 0.32, 0.35); nz(0.3, 'highpass', 5000, 1200, 0.5); break;
     case 'ui': tone('sine', 700, 700, 0.05, 0.1); break;
   }
 }
@@ -3469,6 +3514,7 @@ function releaseMesh(m) { m.visible = false; pool[m.userData.key].push(m); }
 function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,side,wait
   const p = Object.assign({ wait: 0, ty: 0.9, sy: 1.3 }, o);
   if (o.from && o.from.def.snd) snd(o.from.def.snd, o.sx, o.sz); else if (o.kind !== 'bullet' || !o.from || o.from.def.key !== 'sniper') snd(SNDK[o.kind] || 'rifle', o.sx, o.sz); else snd('sniper', o.sx, o.sz);
+  if (VW.man && o.from && o.from.reg && o.from.reg.cmdr) snd('kick', undefined, undefined, feelOf(o.from).thump);
   p.col = o.col || ({ bullet: 0xffe9a0, shell: 0xffa040, mortar: 0xc070ff, grenade: 0xb8ff9a, rocket: 0xffa060 }[o.kind] || 0xffffff);
   p.mesh = projMesh(o.kind, p.col);
   if (p.wait > 0) p.mesh.visible = false; else prep(p);
@@ -3516,7 +3562,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; puff(best.x, best.z); }   // energy shield soaks frontal shots
-      else { hurt(best, p.dmg, p.ox, p.oz, p.from); if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); hurt(best, p.dmg, p.ox, p.oz, p.from); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
