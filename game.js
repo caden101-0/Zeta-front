@@ -77,12 +77,41 @@ function mapOpen() {   // can infantry and vehicles get from your side to every 
 }
 MAP = MAPS.valley;
 const camera = new THREE.PerspectiveCamera(48, 1, 1, 700);
-scene.add(new THREE.HemisphereLight(0xcfe0f4, 0x5a5636, 0.7));
+const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x5a5636, 0.7); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd9a0, 1.05);   // low warm sun, long shadows
 const SUNV = new THREE.Vector3(-55, 62, 38);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
 { const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 10; sc.far = 260; }
 scene.add(sun); scene.add(sun.target);
+// lighting mood per battlefield, and short-lived lights for gunfire and explosions
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const MOODS = {
+  day:    { sky: ['#4f7fb8', '#8fb0d0', '#f2d9a8', '#f6e2b8'], fog: 0xd8cdb0, sun: 0xffd29a, si: 1.55, dir: [-62, 46, 36], hs: 0xbcd4f4, hg: 0x55502e, hi: 0.62, ex: 1.12 },
+  grass:  { sky: ['#3f6fb0', '#88a8cc', '#ffd59a', '#ffe0a8'], fog: 0xd6c8a4, sun: 0xffc478, si: 1.75, dir: [-70, 36, 34], hs: 0xaecbf4, hg: 0x4c4a28, hi: 0.62, ex: 1.12 },
+  desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95 },
+  snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0 },
+  city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xff9a62, si: 1.35, dir: [-70, 30, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.66, ex: 1.18 }
+};
+function setMood(name) {
+  const m = MOODS[name] || MOODS.day;
+  if (!sun.color || !hemi.color || !hemi.groundColor) return;
+  sun.color.setHex(m.sun); sun.intensity = m.si; SUNV.set(m.dir[0], m.dir[1], m.dir[2]); hemi.color.setHex(m.hs); hemi.groundColor.setHex(m.hg); hemi.intensity = m.hi; renderer.toneMappingExposure = m.ex;
+  if (scene.fog.color) scene.fog.color.setHex(m.fog);
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; if (!c.getContext) return;
+  const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); [0, 0.45, 0.8, 1].forEach((t, i) => gr.addColorStop(t, m.sky[i])); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+  if (scene.background && scene.background.dispose) scene.background.dispose(); scene.background = new THREE.CanvasTexture(c);
+}
+const LAMPS = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(l); return { l, t: 0, life: 1, p: 0 }; });
+function lamp(x, y, z, col, power, dist, life) {   // takes the dimmest light; small flashes never steal from a big blast
+  let best = null; for (const s of LAMPS) if (!best || s.l.intensity < best.l.intensity) best = s;
+  if (!best.l.color || !best.l.color.setHex || best.l.intensity > power) return;
+  best.l.color.setHex(col); best.l.position.set(x, y, z); best.l.distance = dist; best.l.intensity = best.p = power; best.t = 0; best.life = life;
+}
+function lampTick(dt) { for (const s of LAMPS) if (s.l.intensity > 0) { s.t += dt; s.l.intensity = Math.max(0, s.p * (1 - s.t / s.life)); } }
+function flashAt(s) {   // the light thrown by one shot
+  if (!s.def || Math.hypot(s.x - cam.x, s.z - cam.z) > 90) return;
+  const veh = s.def.veh, f = veh ? 3.5 : 1.3; lamp(s.x + Math.sin(s.ang) * f, H(s.x, s.z) + (s.elv || 0) + (veh ? 2.6 : 1.7), s.z + Math.cos(s.ang) * f, s.def.side === 'C' ? 0xc08aff : 0xffc060, veh ? 3 : 1.6, veh ? 18 : 10, veh ? 0.18 : 0.1);
+}
 function shade(root, recv) { root.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.castShadow = true; if (recv) o.receiveShadow = true; } }); }
 
 let groundMesh = null;
@@ -2307,6 +2336,7 @@ function trailPuff(x, y, z, hot) {   // smoke behind a rocket or mortar bomb
   fxs.push({ m, t: 0, life: 0.8, r: 0, upd: (f, u) => { f.m.scale.setScalar(sz * (1 + 2.2 * u)); f.m.material.opacity = 0.5 * (1 - u); } });
 }
 function explode(x, z, r, col) {
+  lamp(x, H(x, z) + 2.5, z, col, clamp(2 + r * 0.8, 3, 8), clamp(r * 7, 14, 60), 0.55);
   snd('boom', x, z, clamp(r / 6, 0.4, 1.4));
   const gy = H(x, z), n = fxs.length, big = r >= 4, kk = clamp(r, 2, 12);
   const fb = (c, y, life, size, add) => {
@@ -2344,6 +2374,7 @@ function explode(x, z, r, col) {
   }
 }
 function updateFx(dt) {
+  lampTick(dt);
   for (let i = fxs.length - 1; i >= 0; i--) {
     const f = fxs[i]; f.t += dt; const u = f.t / f.life;
     if (u >= 1) { battle.remove(f.m); if (!f.shared) f.m.material.dispose(); fxs.splice(i, 1); continue; }
@@ -2374,7 +2405,7 @@ function shoot(s, tg, dd) {
   s.reg.fireT = simT;
   if (s.def.mag && --s.mag <= 0) { s.mag = s.def.mag; s.reloadT = s.def.reload * (0.9 + rnd() * 0.2); s.shots = 0; }   // empty: reload (Covenant: vent the plasma)
   if (s.rig && s.rig.muzzle) { s.rig.muzzle.scale.setScalar(0.8 + rnd() * 1.1); s.rig.muzzle.rotation.z = rnd() * 3; }
-  const d = s.def, k = PK[d.proj]; s.rec = 1; s.mz = 0.11;
+  const d = s.def, k = PK[d.proj]; s.rec = 1; s.mz = 0.11; flashAt(s);
   if (d.burst) {   // short bursts, then a pause; same overall rate of fire
     s.shots++;
     if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4) * (0.85 + rnd() * 0.3); }
@@ -4748,7 +4779,7 @@ function visuals() {
 const HB_MAX = 900; let hbM = null, hbD = null;
 function updateBars() {
   if (!hbM) {
-    const mk = ro => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false }), HB_MAX); m.frustumCulled = false; m.renderOrder = ro; if (m.setColorAt) m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; };   // colour buffer made at full size now: made later it would take the current (possibly 0) count and every bar would stay white
+    const mk = ro => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }), HB_MAX); m.frustumCulled = false; m.renderOrder = ro; if (m.setColorAt) m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; };   // colour buffer made at full size now: made later it would take the current (possibly 0) count and every bar would stay white
     hbM = { bg: mk(7), hp: mk(8), sh: mk(9) }; hbD = new THREE.Object3D(); hbD.rotation.order = 'YXZ';
   }
   if (!hbM.bg.setColorAt) return;
@@ -6498,7 +6529,7 @@ let curMap = null;
 function loadMap(id) {
   if (curMap === id) return; curMap = id; FLATC = null; FLATC2 = null; FLATX = []; MAP = MAPS[id]; setWorld(MAP.half || 150);
   const make = () => { if (terrainGroup) scene.remove(terrainGroup); OBS.length = 0; POSTS.length = 0; TREES = null; navReady = false; RIDGE.gaps = MAP.gaps.slice(); buildTerrain(); };
-  if (scene.fog.color) scene.fog.color.setHex(MAP.fog); buildGround(); make();
+  setMood(MAP.theme || 'day'); buildGround(); make();
   if (MAP.theme) for (MAP.retry = 0; !mapOpen() && MAP.retry < 5;) { MAP.retry++; make(); }   // never hand over a map that walls troops off
   buildShroud();
 }
