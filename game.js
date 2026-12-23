@@ -175,6 +175,10 @@ function updateCam() {
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
     const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.55 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.35 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    if (MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
+      const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
+      if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
+    }
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
     const fv = 48 + (10 - (22 + (VW.zm || 0)) * VW.ads + (VW.fvs || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? 0.5 : 1; camera.updateProjectionMatrix(); }
@@ -1078,7 +1082,7 @@ let terrainGroup = null;
 function buildTerrain() {
   const TH = MAP.theme ? THEMES[MAP.theme] : null;
   let seed = TH ? MAP.seed + MAP.retry * 977 + 11 : 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const T = new THREE.Group(); scene.add(T); terrainGroup = T;
+  const T = new THREE.Group(); scene.add(T); terrainGroup = T; MAP.boxes = null;
   const addObs = (x, z, r, h, solid) => OBS.push({ x, z, r, h: h + H(x, z), solid });
   const free = (x, z, rad) => {
     for (const p of SPAWNS) if (Math.hypot(x - p[0], z - p[1]) < rad + 9) return false;
@@ -1167,6 +1171,76 @@ function buildTerrain() {
     q.slots = [...arcSlots(cx, cz, 3.6, a0, a1, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a1 - 0.2, 6)];
     for (let i = 0; i < 7; i++) { const a = a0 - 0.2 + i * 0.4; rock(cx + Math.cos(a) * 5.4, cz + Math.sin(a) * 5.4, 1.5, true); } decal(cx, cz, 18, 18, 0x5a5444, 0.8); return q;
   };
+  function cityBuild() {   // a street grid: tower blocks and shelled houses, with cars, barriers and rubble to fight behind
+    MAP.boxes = [];
+    const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+    const block = (x, z, w, d, h, col, ry) => { const m = part(T, w, h, d, mat(col), x, h / 2, z); if (ry) m.rotation.y = ry; return m; };
+    const solid = (x, z, r, h) => { addObs(x, z, r, h, true); };
+    const road = (x, z, w, d, col, lift) => {
+      const geom = new THREE.PlaneGeometry(w, d, Math.ceil(w / 8), Math.ceil(d / 8)); geom.rotateX(-Math.PI / 2);
+      try { const q = geom.attributes.position, h0 = H(x, z); for (let i = 0; i < q.count; i++) q.setY(i, H(x + q.getX(i), z + q.getZ(i)) - h0 + lift); } catch (e) {}
+      const m = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ color: col, polygonOffset: true, polygonOffsetFactor: -3 })); m.position.set(x, 0, z); m.userData.decal = true; T.add(m);
+    };
+    for (const z of [-96, -64, -32, 0, 32, 64, 96]) { road(2, z, 250, 11, 0x3b3c3f, 0.07); for (let x = -115; x < 122; x += 9) road(x, z, 3.5, 0.3, 0xc9b96a, 0.11); }
+    for (const x of [-68, -34, 0, 36, 72, 108]) road(x, 0, 11, 232, 0x404144, 0.085);
+    const tower = (x, z, w, d) => {
+      const h = 5 + Math.floor(tr() * 4) * 2.4, col = [0x8f8a82, 0xa0937f, 0x77787e, 0x9c7a6a, 0x84887f][Math.floor(tr() * 5)];
+      block(x, z, w, d, h, col); block(x, z, w + 0.5, d + 0.5, 0.4, 0x5c5a56).position.y = h + 0.2;
+      for (let y = 2.6; y < h - 0.8; y += 2.4) {   // rows of windows on all four sides
+        for (let u = -w / 2 + 1.7; u <= w / 2 - 1.6; u += 2.7) for (const sz of [-1, 1]) block(x + u, z + sz * (d / 2 + 0.04), 1.3, 0.12, 1.3, tr() < 0.12 ? 0x141416 : 0x2e3d4e).position.y = y;
+        for (let u = -d / 2 + 1.7; u <= d / 2 - 1.6; u += 2.7) for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.04), z + u, 0.12, 1.3, 1.3, tr() < 0.12 ? 0x141416 : 0x2e3d4e).position.y = y;
+      }
+      for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.06), z, 0.14, 2.2, 1.6, 0x26211d).position.y = 1.1;
+      for (let i = 0; i < 5; i++) { const s = 0.8 + tr() * 2; block(x + (tr() - 0.5) * (w - 3), z + (tr() - 0.5) * (d - 3), s, s, s * (0.5 + tr()), tr() < 0.5 ? col : 0x55524e, tr() * 3).position.y = h + 0.6; }
+      const nx = Math.ceil(w / 4), nz = Math.ceil(d / 4), r = Math.max(w / nx, d / nz) * 0.64;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { solid(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h); OBS[OBS.length - 1].tall = true; }
+      MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h]);
+    };
+    const car = (x, z, a) => {
+      const col = [0x8a3a32, 0x35566e, 0xb7a54a, 0xc9c6bd, 0x2c2b29, 0x46624a][Math.floor(tr() * 6)], c = Math.cos(a), s = -Math.sin(a);
+      block(x, z, 4.2, 2, 0.75, col, a).position.y = 0.8; block(x - c * 0.3, z - s * 0.3, 2.2, 1.8, 0.7, col, a).position.y = 1.5; block(x - c * 0.3, z - s * 0.3, 2.25, 1.85, 0.34, 0x1c2630, a).position.y = 1.55;
+      for (const u of [-1.35, 1.35]) for (const v of [-1, 1]) block(x + c * u - s * v, z + s * u + c * v, 0.8, 0.3, 0.8, 0x151515, a).position.y = 0.4;
+      for (const u of [-1.1, 1.1]) solid(x + c * u, z + s * u, 1.2, 1.7);
+    };
+    const bus = (x, z, a) => {
+      const c = Math.cos(a), s = -Math.sin(a); block(x, z, 9, 2.6, 2.4, tr() < 0.5 ? 0xb98a2e : 0x4a6b7a, a).position.y = 1.6; block(x, z, 8.4, 2.66, 0.8, 0x1c2630, a).position.y = 2.1;
+      for (const u of [-3, 3]) for (const v of [-1.25, 1.25]) block(x + c * u - s * v, z + s * u + c * v, 1, 0.4, 1, 0x151515, a).position.y = 0.5;
+      for (const u of [-3, 0, 3]) solid(x + c * u, z + s * u, 1.6, 2.8);
+    };
+    const barrier = (x, z, a) => {   // concrete road block
+      const c = Math.cos(a), s = -Math.sin(a); block(x, z, 3.2, 0.9, 0.4, 0xaaa69c, a).position.y = 0.2; block(x, z, 3.1, 0.45, 0.9, 0xbdb9ae, a).position.y = 0.85; block(x + c * 1.1, z + s * 1.1, 0.5, 0.5, 0.3, 0xc78a2a, a).position.y = 1.05;
+      for (const u of [-1, 0, 1]) solid(x + c * u, z + s * u, 0.6, 1.25);
+    };
+    const dumpster = (x, z, a) => { block(x, z, 2.6, 1.5, 1.4, 0x3f5a46, a).position.y = 0.8; block(x, z, 2.7, 1.6, 0.14, 0x2b3a30, a).position.y = 1.57; solid(x, z, 1.35, 1.7); };
+    const rubble = (x, z) => { for (let i = 0; i < 9; i++) { const s = 0.5 + tr() * 1.3, m = block(x + (tr() - 0.5) * 3.6, z + (tr() - 0.5) * 3.6, s * 1.3, s, s * 0.8, tr() < 0.5 ? 0x8a857c : 0x6c675f, tr() * 3); m.rotation.z = (tr() - 0.5) * 0.6; m.position.y = s * 0.25; } solid(x, z, 1.9, 1.4); };
+    const lamp = (x, z) => { block(x, z, 0.22, 0.22, 5.2, 0x33363a); block(x + 0.5, z, 1.2, 0.22, 0.16, 0x33363a).position.y = 5.2; solid(x, z, 0.35, 5); };
+    let n = 0;
+    for (const [z0, z1] of [[-121, -103], [-89, -71], [-57, -39], [-25, -7], [7, 25], [39, 57], [71, 89], [103, 121]]) for (const [x0, x1] of [[-95, -75], [-61, -41], [-27, -7], [7, 29], [43, 65], [79, 101], [115, 135]]) {
+      const far = z0 < -60 || z1 > 60, x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+      if ((x0 < -70 || x0 > 110) && !far) continue;   // your start and the far end stay open
+      if (keep.some(p => p[0] > x0 - 3 && p[0] < x1 + 3 && p[1] > z0 - 3 && p[1] < z1 + 3)) { rubble(x - 4, z); barrier(x + 5, z + 3, Math.PI / 2); continue; }   // left as an open square
+      const pick = tr();
+      if (!far && pick < 0.34) house('Shell ' + (++n), x, z, tr() < 0.5 ? (x <= 0 ? 1 : -1) : 0);
+      else if (pick < 0.7) { const aw = w * (0.4 + tr() * 0.15); tower(x0 + aw / 2, z, aw, d - 2); tower(x1 - (w - aw - 4) / 2, z, w - aw - 4, d - 2); }
+      else tower(x, z, w - 3, d - 3);
+    }
+    // cover out in the streets
+    const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 4) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
+    for (let i = 0, made = 0; i < 900 && made < 95; i++) {
+      const along = tr() < 0.6, off = (tr() < 0.5 ? -1 : 1) * (1.5 + tr() * 2.5);
+      const x = along ? -62 + tr() * 178 : [-68, -34, 0, 36, 72, 108][Math.floor(tr() * 6)] + off, z = along ? [-64, -32, 0, 32, 64][Math.floor(tr() * 5)] + off : -76 + tr() * 152;
+      const k = tr(), r = k < 0.06 ? 5.5 : 3.2; if (!clear(x, z, r)) continue; made++;
+      const a = (along ? 0 : Math.PI / 2) + (tr() - 0.5) * 0.9;
+      if (k < 0.06) bus(x, z, a); else if (k < 0.45) car(x, z, a); else if (k < 0.72) barrier(x, z, a + Math.PI / 2); else if (k < 0.82) dumpster(x, z, a); else rubble(x, z);
+    }
+    // barricades you can order squads into
+    let p = 0;
+    for (const bx of [-34, 0, 36]) for (const bz of [-32, 0, 32]) {
+      const d = bx <= 0 ? 1 : -1, q = post('Barricade ' + (++p), bx, bz, 7); q.dir = d; q.slots = [...lineSlots(bx - d * 0.2, bz - 4, bz + 4, 6), ...lineSlots(bx - d * 1.8, bz - 4, bz + 4, 6)];
+      for (const o of [-3, 3]) if (clear(bx + d * 1.4, bz + o, 0.8)) barrier(bx + d * 1.4, bz + o, Math.PI / 2);
+    }
+    for (const z of [-48, -16, 16, 48]) for (const x of [-39.8, 5.8, 41.8]) if (clear(x, z, 0.6)) lamp(x, z);
+  }
   if (MAP.id === 'valley') {
   // --- defensive positions. West = UNSC side, covers face EAST; east = Covenant side, covers face WEST.
   // The pass trenches line the main gap and funnel the lane down to about 10 wide.
@@ -1218,6 +1292,8 @@ function buildTerrain() {
     rockRing('Hill NW', -75, -90, 1); rockRing('Hill NE', 75, -90, -1); rockRing('Hill SW', -75, 90, 1); rockRing('Hill SE', 75, 90, -1);
     house('Mill W', -118, 70, 1); house('Mill E', 118, -50, -1); house('Mill NW', -60, -45, 1); house('Mill SE', 60, 65, -1);
     wreck(-30, -60, 0.5); wreck(30, 70, -0.5); wreck(-35, 120, 0.2); wreck(35, -120, -0.3);
+  } else if (MAP.theme === 'city') {
+    cityBuild();
   } else if (TH) {
     // a grid of spots across the middle ground, each given one feature from the theme's kit, with room to walk between them
     const cover = (name, cx, cz, build) => { const d = cx <= 0 ? 1 : -1, q = post(name, cx, cz, 8), a0 = d > 0 ? -1.0 : Math.PI - 1.0; q.dir = d; q.slots = [...arcSlots(cx, cz, 3.6, a0, a0 + 2, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a0 + 1.8, 6)]; build(a0); decal(cx, cz, 17, 17, TH.dirt[0], 0.75); };
@@ -4901,7 +4977,7 @@ function visAt(x, z) { const c = vcell(x, z); return c >= 0 && visNow[c] === 1; 
 let shroudMesh = null;
 function buildShroud() {
   if (shroudMesh) scene.remove(shroudMesh);
-  visCliffs = OBS.filter(o => o.cliff);
+  visCliffs = OBS.filter(o => o.cliff || o.tall);
   const data = visData = new Uint8Array(VN * VN * 4);
   visTex = new THREE.DataTexture(data, VN, VN, THREE.RGBAFormat); visTex.magFilter = THREE.LinearFilter; visTex.minFilter = THREE.LinearFilter; visTex.needsUpdate = true;
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, VN, VN); g.rotateX(-Math.PI / 2);
