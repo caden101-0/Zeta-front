@@ -2694,7 +2694,7 @@ function kill(s) {
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
   }
   else { corpses.push(s); if (corpses.length > 160) battle.remove(corpses.shift().g); }
-  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); } }
+  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
 }
 
 // ---------------------------------------------------------------- projectiles + fx
@@ -2968,10 +2968,26 @@ function updateFx(dt) {
 function manualShot(s) {   // true aim: the shot goes where the crosshair points, with spread
   aimShot(s);
 }
-function cmdrDownTick(reg) {   // you fall: you're out of this battle, and your troops finish the fight on their own
-  if (!reg.soldiers[0]) return; reg.cmOut = true; reg.gone = true; regDown(reg);
+function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can revive him, medics faster
+  const s = reg.soldiers[0]; if (!s) return;
+  reg.cmT -= dt; reg.cmP = reg.cmP || 0;
+  const helpers = regs.filter(r => r.side === 'U' && !r.ally && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
+  if (!helpers.length) { cmdrOut(reg); return; }
+  let rate = 0; for (const r of helpers) for (const q of r.alive) if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < 36) { rate = Math.max(rate, q.def.heal ? 0.38 : 0.13); }
+  reg.cmP += rate * dt;
+  reg.cmCall = (reg.cmCall || 0) - dt; if (reg.cmCall <= 0) { reg.cmCall = 1; let nb = null, nd = 1e9; for (const r of helpers) { const dd = Math.hypot(r.x - s.x, r.z - s.z); if (dd < nd) { nd = dd; nb = r; } } if (nb && nd > 4 && (!nb.order || nb.order.type !== 'attack')) { nb.order = { type: 'move', x: s.x, z: s.z }; nb.postTo = null; } }
+  if (reg.cmP >= 1) {   // back on your feet
+    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.hp = s.def.hp * 0.5; s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
+    s.dn = 0; s.rise = 1; army.U.push(s); const ci = corpses.indexOf(s); if (ci >= 0) corpses.splice(ci, 1); if (!reg.ally) stats.U = Math.max(0, stats.U - 1); s.g.rotation.x = 0; reg.alive = [s]; reg.morale = Math.max(reg.morale, 60);
+    say('Back on your feet'); { const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; } } return;
+  }
+  if (reg.cmT <= 0) { cmdrOut(reg); return; }
+  const hh = $('hint'); if (hh) { hh.style.opacity = 1; hh.textContent = 'YOU ARE DOWN: ' + Math.ceil(reg.cmT) + 's. Get a squad (medics are faster) to reach you'; }
+}
+function cmdrOut(reg) {   // nobody got to you in time: you're out, and your troops finish the fight on their own
+  reg.cmOut = true; reg.gone = true; regDown(reg);
   for (const r of regs) if (r.side === 'U' && r !== reg && !r.gone && !r.struct && !(mis && mis.allies.includes(r))) { r.role = 'assault'; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.folA = null; r.ovT = 0; r.roleT = 0; }
-  say('You are out of the battle. Your troops fight on.');
+  say('You are out of the battle. Your troops fight on.'); const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; }
 }
 function shoot(s, tg, dd) {
   s.reg.fireT = simT;
