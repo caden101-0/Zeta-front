@@ -51,6 +51,30 @@ MAPS.highland = { id: 'highland', name: 'Highland Crossing', half: 270, skirm: t
     return h + (2.2 - h) * br;
   } };
 MAPS.plains = Object.assign({}, MAPS.valley, { id: 'plains', name: 'Open Plains', ridge: false, gaps: [], amp: 0.35, sc: { rocks: 6, trees: 8, bush: 40, tufts: 1100, rub: 0 } });
+// ground maps made per planet: same place = same map. Theme decides colours and what is built on it.
+const THEMES = {
+  grass: { n: 'grassland', amp: 0.8, fog: 0xc9d4c4, rockC: 0xffffff, tree: 0x3a6a34, bush: 0x3f6b2e, tuft: 0x7ea84e, dirt: [0x7a6a45, 0x8a8a4a], kit: ['outcrop', 'ring', 'house', 'bags'], sc: { rocks: 36, trees: 130, bush: 120, tufts: 1100, rub: 60 } },
+  desert: { n: 'desert', amp: 1.1, fog: 0xd9c4a0, rockC: 0xe8b080, tree: 0x6f6a34, bush: 0x8a7a40, tuft: 0xb89a58, dirt: [0x9a7a4a, 0xb08a56], kit: ['outcrop', 'outcrop', 'ring', 'wreck'], sc: { rocks: 70, trees: 0, bush: 50, tufts: 260, rub: 220 } },
+  snow: { n: 'snowfield', amp: 0.9, fog: 0xdde6ee, rockC: 0xc4d4ff, tree: 0x8fb4e0, bush: 0xcdd8e0, tuft: 0xaab4bc, dirt: [0xc4ccd6, 0xaeb8c4], kit: ['ring', 'outcrop', 'house', 'bags'], sc: { rocks: 40, trees: 90, bush: 60, tufts: 200, rub: 60 } },
+  city: { n: 'ruined city', amp: 0.12, fog: 0xb4b2ae, rockC: 0xb8b4ae, tree: 0x3a5a34, bush: 0x55604a, tuft: 0x767a64, dirt: [0x55524e, 0x6a6660], kit: ['house', 'house', 'house', 'bags', 'wreck'], sc: { rocks: 0, trees: 0, bush: 20, tufts: 120, rub: 320 } }
+};
+const PTHEME = { earth: 'grass', reach: 'grass', c0: 'grass', c5: 'grass', verdant: 'grass', meridian: 'grass',
+  mars: 'desert', arcadia: 'desert', c2: 'desert', c3: 'desert', freeport: 'desert', ironcove: 'desert', dust: 'desert', salt: 'desert',
+  c1: 'snow', c4: 'snow', coldanchor: 'snow', alexandria: 'city', c6: 'city', c7: 'city' };
+function genMap(node) {
+  const id = 'gen_' + node, th = PTHEME[node] || 'city', T = THEMES[th];   // anywhere that is not a planet fights among city-like ruins
+  if (!MAPS[id]) MAPS[id] = { id, theme: th, name: T.n, amp: T.amp, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: T.sc, seed: [...String(node)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7), retry: 0 };
+  return id;
+}
+function mapOpen() {   // can infantry and vehicles get from your side to every enemy start?
+  buildNav(); let ok = true;
+  for (const g of [navI, navV]) {
+    const s = nearestFree(g, -90, 0), seen = new Uint8Array(NN * NN), st = [s]; seen[s] = 1;
+    while (st.length) { const c = st.pop(), i = c % NN, j = (c / NN) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b, n = y * NN + x; if (x >= 0 && y >= 0 && x < NN && y < NN && !seen[n] && !g[n]) { seen[n] = 1; st.push(n); } } }
+    for (const [x, z] of [[-90, -26], [-90, 26], [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44]]) { const t = nearestFree(g, x, z); if (t < 0 || !seen[t]) ok = false; }
+  }
+  navReady = false; return ok;
+}
 MAP = MAPS.valley;
 const camera = new THREE.PerspectiveCamera(48, 1, 1, 700);
 scene.add(new THREE.HemisphereLight(0xcfe0f4, 0x5a5636, 0.7));
@@ -83,6 +107,13 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
       if (pa > 0.55) { r = mx(r, 0.52, (pa - 0.55) * 0.9); gg = mx(gg, 0.5, (pa - 0.55) * 0.9); b = mx(b, 0.24, (pa - 0.55) * 0.9); }   // dry straw
       else if (pa < -0.6) { r = mx(r, 0.2, (-pa - 0.6) * 0.9); gg = mx(gg, 0.46, (-pa - 0.6) * 0.9); b = mx(b, 0.17, (-pa - 0.6) * 0.9); }   // lush
       if (fl > 0.93 && rock < 0.3) { r = mx(r, 0.8, 0.5); gg = mx(gg, 0.75, 0.5); b = mx(b, 0.35, 0.5); } }
+    if (MAP.theme && MAP.theme !== 'grass') {
+      const n = big * 0.5 + mid * 0.5 + fine - 0.05;
+      if (MAP.theme === 'desert') { r = 0.66 + n * 0.09; gg = 0.5 + n * 0.08; b = 0.3 + n * 0.05; }
+      else if (MAP.theme === 'snow') { r = 0.8 + n * 0.07; gg = 0.84 + n * 0.07; b = 0.9 + n * 0.06; }
+      else { const road = Math.abs(((x + 300) % 32) - 16) > 12.5 || Math.abs(((z + 396) % 36) - 18) > 15; r = (road ? 0.22 : 0.42) + n * 0.05; gg = r; b = r + 0.015; }
+      if (rock > 0 && MAP.theme !== 'city') { const k = rock * 0.45; r += (0.42 - r) * k; gg += (0.36 - gg) * k; b += (0.32 - b) * k; }
+    }
     c.setRGB(r, gg, b);
     cols.push(c.r, c.g, c.b);
   }
@@ -876,7 +907,8 @@ function tactics(reg, dt) {
 }
 let terrainGroup = null;
 function buildTerrain() {
-  let seed = 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const TH = MAP.theme ? THEMES[MAP.theme] : null;
+  let seed = TH ? MAP.seed + MAP.retry * 977 + 11 : 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const T = new THREE.Group(); scene.add(T); terrainGroup = T;
   const addObs = (x, z, r, h, solid) => OBS.push({ x, z, r, h: h + H(x, z), solid });
   const free = (x, z, rad) => {
@@ -896,7 +928,7 @@ function buildTerrain() {
     for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 0.78 + hsh(+x.toFixed(3), +y.toFixed(3), +z.toFixed(3)) * 0.42; q.setXYZ(i, x * k, y * k, z * k); }
     for (let i = 0; i < q.count; i++) { const y = q.getY(i), t = clamp((y + 0.8) / 1.6, 0, 1), n = hsh(q.getX(i) * 3, q.getY(i) * 3, q.getZ(i) * 3) * 0.08; c.setRGB(0.36 + t * 0.2 + n, 0.35 + t * 0.2 + n + (t > 0.78 ? 0.05 : 0), 0.32 + t * 0.15 + n); col.push(c.r, c.g, c.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; } catch (e) { return new THREE.DodecahedronGeometry(1, 0); } })();
-  const rockM = new THREE.MeshLambertMaterial({ vertexColors: !!rockGeo.attributes.color, color: rockGeo.attributes.color ? 0xffffff : 0x7d7a72, flatShading: true });
+  const rockM = new THREE.MeshLambertMaterial({ vertexColors: !!rockGeo.attributes.color, color: TH ? TH.rockC : rockGeo.attributes.color ? 0xffffff : 0x7d7a72, flatShading: true });
   const rock = (x, z, sc, solid) => {
     const m = new THREE.Mesh(rockGeo, rockM); m.scale.set(sc, sc * 0.75, sc * (0.8 + tr() * 0.5)); m.position.set(x, sc * 0.3, z); m.rotation.y = tr() * 6; T.add(m);
     addObs(x, z, sc * 0.85, sc * 0.7, solid !== false); OBS[OBS.length - 1].m = m;
@@ -1017,6 +1049,19 @@ function buildTerrain() {
     rockRing('Hill NW', -75, -90, 1); rockRing('Hill NE', 75, -90, -1); rockRing('Hill SW', -75, 90, 1); rockRing('Hill SE', 75, 90, -1);
     house('Mill W', -118, 70, 1); house('Mill E', 118, -50, -1); house('Mill NW', -60, -45, 1); house('Mill SE', 60, 65, -1);
     wreck(-30, -60, 0.5); wreck(30, 70, -0.5); wreck(-35, 120, 0.2); wreck(35, -120, -0.3);
+  } else if (TH) {
+    // a grid of spots across the middle ground, each given one feature from the theme's kit, with room to walk between them
+    const cover = (name, cx, cz, build) => { const d = cx <= 0 ? 1 : -1, q = post(name, cx, cz, 8), a0 = d > 0 ? -1.0 : Math.PI - 1.0; q.dir = d; q.slots = [...arcSlots(cx, cz, 3.6, a0, a0 + 2, 6), ...arcSlots(cx, cz, 2.2, a0 + 0.2, a0 + 1.8, 6)]; build(a0); decal(cx, cz, 17, 17, TH.dirt[0], 0.75); };
+    let k = 0;
+    for (const bz of [-108, -72, -18, 18, 72, 108]) for (const bx of [-32, 0, 32]) {
+      const cx = bx + (tr() - 0.5) * 6, cz = bz + (tr() - 0.5) * 8, pick = TH.kit[Math.floor(tr() * TH.kit.length)], skip = tr() < (MAP.theme === 'city' ? 0.12 : 0.3), nm = 'Cover ' + (++k);
+      if (skip || [[-38, -30], [-38, 30], [8, -40], [-6, 44]].some(p => Math.abs(cx - p[0]) < 13 && Math.abs(cz - p[1]) < 11)) continue;   // militia and rebels start on open ground
+      if (pick === 'house') house(nm, cx, cz, tr() < 0.5 ? (cx <= 0 ? 1 : -1) : 0);
+      else if (pick === 'ring') cover(nm, cx, cz, a0 => { for (let i = 0; i < 6; i++) { const a = a0 - 0.1 + i * 0.44; rock(cx + Math.cos(a) * 5.4, cz + Math.sin(a) * 5.4, 1.5); } });
+      else if (pick === 'bags') cover(nm, cx, cz, a0 => bagArc(cx, cz, 5, a0, a0 + 2));
+      else if (pick === 'wreck') { wreck(cx, cz, tr() * 3); wreck(cx + 7, cz + 5, tr() * 3); decal(cx + 3, cz + 2, 16, 14, 0x3e3a34, 0.8); }
+      else { rock(cx, cz, 4 + tr() * (MAP.theme === 'desert' ? 2 : 1)); for (let i = 0; i < 3; i++) { const a = i * 2.1 + tr(); rock(cx + Math.cos(a) * 4.6, cz + Math.sin(a) * 4.6, 1.6 + tr()); } }
+    }
   } else if (MAP.id === 'ruins') {
     house('Ruin W1', -30, -32, 1); house('Ruin W2', -30, 34, 1); house('Ruin W3', -62, 2, 1);
     house('Ruin E1', 30, 34, -1); house('Ruin E2', 30, -32, -1); house('Ruin E3', 62, -2, -1);
@@ -1045,12 +1090,12 @@ function buildTerrain() {
   // random boulders
   for (let i = 0, n = 0; i < 200 && n < MAP.sc.rocks; i++) { const x = (tr() - 0.5) * HALF * 2, z = (tr() - 0.5) * HALF * 2, sc = 1 + tr() * 3.2; if (free(x, z, sc + 2)) { rock(x, z, sc); n++; } }
   // dirt and dry-grass patches (soft edged, following the ground)
-  for (let i = 0; i < 46; i++) { const px = (tr() - 0.5) * HALF * 2.2, pz = (tr() - 0.5) * HALF * 2.2; if (Math.abs(px) < 3) continue; const w = 8 + tr() * 16; decal(px, pz, w, w * (0.6 + tr() * 0.5), tr() < 0.55 ? 0x7a6a45 : 0x8a8a4a, 0.5 + tr() * 0.25); }
+  for (let i = 0; i < 46; i++) { const px = (tr() - 0.5) * HALF * 2.2, pz = (tr() - 0.5) * HALF * 2.2; if (Math.abs(px) < 3) continue; const w = 8 + tr() * 16; decal(px, pz, w, w * (0.6 + tr() * 0.5), tr() < 0.55 ? (TH ? TH.dirt[0] : 0x7a6a45) : (TH ? TH.dirt[1] : 0x8a8a4a), 0.5 + tr() * 0.25); }
   // trees (instanced), bushes, rubble
   const dm = new THREE.Object3D(), NT = MAP.sc.trees, cones = new THREE.InstancedMesh((() => {   // three stacked skirts, darker below and lighter on top
       try { const parts = [[1.75, 2.5, -1.35], [1.35, 2.4, 0.0], [0.95, 2.3, 1.2]], pos = [], nor = [], col = [], cc = new THREE.Color();
       parts.forEach(([r, h, y], k) => { const g = new THREE.ConeGeometry(r, h, 8).toNonIndexed(); g.translate(0, y, 0); g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); const t = (p.getY(i) - y) / h + 0.5; cc.setRGB(0.55 + t * 0.35 + k * 0.08, 0.7 + t * 0.3 + k * 0.06, 0.5 + t * 0.2); col.push(cc.r, cc.g, cc.b); } });
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return G; } catch (e) { return new THREE.ConeGeometry(1.5, 5, 7); } })(), new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x3a6a34 }), NT), trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.32, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x5a4028 }), NT);
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return G; } catch (e) { return new THREE.ConeGeometry(1.5, 5, 7); } })(), new THREE.MeshLambertMaterial({ vertexColors: true, color: TH ? TH.tree : 0x3a6a34 }), NT), trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.32, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x5a4028 }), NT);
   let nt = 0;
   for (let i = 0; i < 900 && nt < NT; i++) {
     const x = (tr() - 0.5) * HALF * 2.1, z = (tr() - 0.5) * HALF * 2.1; if (!free(x, z, 2)) continue;
@@ -1058,14 +1103,14 @@ function buildTerrain() {
     const sc = 0.8 + tr() * 0.8;
     dm.position.set(x, 0.9 * sc + H(x, z), z); dm.scale.setScalar(sc); dm.rotation.set(0, 0, 0); dm.updateMatrix(); trunks.setMatrixAt(nt, dm.matrix);
     dm.position.set(x, 1.8 * sc + 2.3 * sc + H(x, z), z); dm.updateMatrix(); cones.setMatrixAt(nt, dm.matrix);
-    if (cones.setColorAt) cones.setColorAt(nt, new THREE.Color().setHSL(0.27 + tr() * 0.07, 0.42 + tr() * 0.18, 0.78 + tr() * 0.4)); addObs(x, z, 0.5 * sc, 7, true); OBS[OBS.length - 1].tree = true; OBS[OBS.length - 1].ti = nt; nt++;
+    if (cones.setColorAt && !(TH && MAP.theme !== 'grass')) cones.setColorAt(nt, new THREE.Color().setHSL(0.27 + tr() * 0.07, 0.42 + tr() * 0.18, 0.78 + tr() * 0.4)); addObs(x, z, 0.5 * sc, 7, true); OBS[OBS.length - 1].tree = true; OBS[OBS.length - 1].ti = nt; nt++;
   }
   cones.count = trunks.count = nt; T.add(cones); T.add(trunks); TREEM = { cones, trunks };
-  const NB = MAP.sc.bush, bushes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.8, 6, 5), new THREE.MeshLambertMaterial({ color: 0x3f6b2e }), NB);
-  for (let i = 0; i < NB; i++) { const sc = 0.6 + tr() * 0.9, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.3 * sc + H(bx, bz), bz); dm.scale.set(sc, sc * 0.6, sc); dm.updateMatrix(); bushes.setMatrixAt(i, dm.matrix); if (bushes.setColorAt) bushes.setColorAt(i, new THREE.Color().setHSL(0.24 + tr() * 0.1, 0.4 + tr() * 0.2, 0.7 + tr() * 0.5)); }
+  const NB = MAP.sc.bush, bushes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.8, 6, 5), new THREE.MeshLambertMaterial({ color: TH ? TH.bush : 0x3f6b2e }), NB);
+  for (let i = 0; i < NB; i++) { const sc = 0.6 + tr() * 0.9, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.3 * sc + H(bx, bz), bz); dm.scale.set(sc, sc * 0.6, sc); dm.updateMatrix(); bushes.setMatrixAt(i, dm.matrix); if (bushes.setColorAt && !(TH && MAP.theme !== 'grass')) bushes.setColorAt(i, new THREE.Color().setHSL(0.24 + tr() * 0.1, 0.4 + tr() * 0.2, 0.7 + tr() * 0.5)); }
   T.add(bushes);
-  const NG = MAP.sc.tufts, tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 4), new THREE.MeshLambertMaterial({ color: 0x7ea84e }), NG);
-  for (let i = 0; i < NG; i++) { const gx = (tr() - 0.5) * HALF * 2.1, gz = (tr() - 0.5) * HALF * 2.1, sc = 0.6 + tr() * 0.9; dm.position.set(gx, 0.3 * sc + H(gx, gz), gz); dm.scale.set(sc, sc * (0.8 + tr() * 0.7), sc); dm.rotation.set(0, tr() * 6, 0); dm.updateMatrix(); tufts.setMatrixAt(i, dm.matrix); if (tufts.setColorAt) tufts.setColorAt(i, new THREE.Color().setHSL(0.2 + tr() * 0.1, 0.4 + tr() * 0.3, 0.7 + tr() * 0.5)); }
+  const NG = MAP.sc.tufts, tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 4), new THREE.MeshLambertMaterial({ color: TH ? TH.tuft : 0x7ea84e }), NG);
+  for (let i = 0; i < NG; i++) { const gx = (tr() - 0.5) * HALF * 2.1, gz = (tr() - 0.5) * HALF * 2.1, sc = 0.6 + tr() * 0.9; dm.position.set(gx, 0.3 * sc + H(gx, gz), gz); dm.scale.set(sc, sc * (0.8 + tr() * 0.7), sc); dm.rotation.set(0, tr() * 6, 0); dm.updateMatrix(); tufts.setMatrixAt(i, dm.matrix); if (tufts.setColorAt && !(TH && MAP.theme !== 'grass')) tufts.setColorAt(i, new THREE.Color().setHSL(0.2 + tr() * 0.1, 0.4 + tr() * 0.3, 0.7 + tr() * 0.5)); }
   dm.rotation.set(0, 0, 0); T.add(tufts);
   const NR = MAP.sc.rub, rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), rockM, NR);
   for (let i = 0; i < NR; i++) { const sc = 0.5 + tr() * 1.2, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.1 + H(bx, bz), bz); dm.scale.setScalar(sc); dm.updateMatrix(); rub.setMatrixAt(i, dm.matrix); }
@@ -6119,7 +6164,7 @@ function galDraw() {
 // ---------------------------------------------------------------- main menu: the first screen, leads to the map
 
 // ---------------------------------------------------------------- admin: test any combat setup without touching the campaign
-const ADMMAPS = [['plains', 'Open Plains'], ['valley', 'Valley Pass'], ['ruins', 'Ashfall Ruins'], ['river', 'Highland Crossing']];
+const ADMMAPS = [['plains', 'Open Plains'], ['valley', 'Valley Pass'], ['ruins', 'Ashfall Ruins'], ['river', 'Highland Crossing'], [genMap('earth'), 'Grassland'], [genMap('mars'), 'Desert'], [genMap('coldanchor'), 'Snowfield'], [genMap('alexandria'), 'Ruined city']];
 function admShow() {
   let el = $('admin');
   if (!el) {
@@ -6254,7 +6299,7 @@ function cineStep(rdt) {
   }
 }
 function startMission2() {
-  { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : (mm && mm.map) || 'valley'); }
+  { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? genMap(camp.site.id) : (mm && mm.map) || 'valley'); }
   initBattle(); if (LO.mission === 'clash' && !fleetSkip) cineStart('open'); else introBegin();
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
   started = true; paused = false; refreshButtons();
@@ -6451,9 +6496,10 @@ function setWorld(h) {   // maps can be different sizes: nav grid, fog-of-war gr
 let curMap = null;
 function loadMap(id) {
   if (curMap === id) return; curMap = id; FLATC = null; FLATC2 = null; FLATX = []; MAP = MAPS[id]; setWorld(MAP.half || 150);
-  if (terrainGroup) scene.remove(terrainGroup);
-  OBS.length = 0; POSTS.length = 0; TREES = null; navReady = false; RIDGE.gaps = MAP.gaps.slice();
-  if (scene.fog.color) scene.fog.color.setHex(MAP.fog); buildGround(); buildTerrain(); buildShroud();
+  const make = () => { if (terrainGroup) scene.remove(terrainGroup); OBS.length = 0; POSTS.length = 0; TREES = null; navReady = false; RIDGE.gaps = MAP.gaps.slice(); buildTerrain(); };
+  if (scene.fog.color) scene.fog.color.setHex(MAP.fog); buildGround(); make();
+  if (MAP.theme) for (MAP.retry = 0; !mapOpen() && MAP.retry < 5;) { MAP.retry++; make(); }   // never hand over a map that walls troops off
+  buildShroud();
 }
 loadMap('valley');
 initBattle();
