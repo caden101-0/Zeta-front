@@ -94,7 +94,7 @@ const MOODS = {
   desert: { sky: ['#6a8fc0', '#c3b9a8', '#f0b878', '#f6c48a'], fog: 0xe0b888, sun: 0xffbe78, si: 1.45, dir: [-52, 50, 28], hs: 0xc0b8e0, hg: 0x8a5a30, hi: 0.5, ex: 0.95 },
   snow:   { sky: ['#31507e', '#7b98bc', '#d6dfe8', '#f4dccb'], fog: 0xc6d4e6, sun: 0xffd8c0, si: 1.0, dir: [-72, 30, 20], hs: 0x9cc0ff, hg: 0x8090a8, hi: 0.62, ex: 1.0 },
   forest: { sky: ['#4a78a8', '#8fb0b8', '#d8e0b8', '#e6e8c0'], fog: 0xa8bca4, sun: 0xffe0a0, si: 1.6, dir: [-55, 55, 30], hs: 0xbfdcd0, hg: 0x33421f, hi: 0.7, ex: 1.12 },
-  city:   { sky: ['#1c2140', '#4a3f62', '#c96a4a', '#e8945a'], fog: 0x6a5460, sun: 0xffa066, si: 1.85, dir: [-70, 34, 44], hs: 0x7f8fd0, hg: 0x3a2c30, hi: 0.55, ex: 1.18 }
+  city:   { sky: ['#355b9c', '#7f9fc8', '#e9bd93', '#f4d3a4'], fog: 0xbfa794, sun: 0xffc184, si: 1.75, dir: [-64, 40, 42], hs: 0xb4c8ee, hg: 0x6e5a4a, hi: 0.78, ex: 1.1, dome: true }
 };
 const clockHour = () => adm.on ? (adm.hour === undefined ? 12 : adm.hour) : (((camp.t || 0) / DAY) * 24 + 8) % 24;   // a campaign starts at 08:00
 const clockDay = () => 1 + Math.floor((((camp.t || 0) / DAY) * 24 + 8) / 24);
@@ -104,6 +104,33 @@ function applyTime(h) {   // over the battlefield's own mood: night is blue and 
   const day = Math.max(0, Math.min(1, Math.min(h - 5, 19.5 - h) / 2)), edge = Math.max(0, 1 - Math.min(Math.abs(h - 6.2), Math.abs(h - 18.3)) / 1.5), N = 1 - day;
   sun.color.lerp(new THREE.Color(0xff8a48), edge * 0.6); sun.color.lerp(new THREE.Color(0x8aa6e8), N * 0.9); sun.intensity *= 1 - 0.6 * N; hemi.color.lerp(new THREE.Color(0x5a74b8), N * 0.8); hemi.intensity *= 1 - 0.15 * N; scene.fog.color.lerp(new THREE.Color(0x121a30), N * 0.85);
   const c = scene.background && scene.background.image; if (c && c.getContext) { const x = c.getContext('2d'); x.fillStyle = 'rgba(255,128,64,' + edge * 0.35 + ')'; x.fillRect(0, 140, 4, 116); x.fillStyle = 'rgba(8,14,34,' + N * 0.85 + ')'; x.fillRect(0, 0, 4, 256); scene.background.needsUpdate = true; }
+  if (skyDome && skyDome.material.color && skyDome.material.color.setRGB) skyDome.material.color.setRGB(1 - 0.82 * N, 1 - 0.8 * N - 0.18 * edge, 1 - 0.68 * N - 0.32 * edge);   // the painted sky follows the clock
+}
+// a painted sky that surrounds the battlefield: clouds, the sun where the light comes from, a hazy skyline and smoke far off
+let skyDome = null;
+function paintSky(m) {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const x = c.getContext('2d'); if (!x.createRadialGradient) return null;
+  let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647, W = 2048, hz = 512, hex = v => '#' + v.toString(16).padStart(6, '0');
+  const g = x.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, m.sky[0]); g.addColorStop(0.55, m.sky[1]); g.addColorStop(0.88, m.sky[2]); g.addColorStop(1, m.sky[3]); x.fillStyle = g; x.fillRect(0, 0, W, hz);
+  const blob = (px, py, rx, ry, col, a) => { for (const ox of [-W, 0, W]) { x.save(); x.translate(px + ox, py); x.scale(rx, ry); const q = x.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(' + col + ',' + a + ')'); q.addColorStop(1, 'rgba(' + col + ',0)'); x.fillStyle = q; x.fillRect(-1, -1, 2, 2); x.restore(); } };
+  const u = ((Math.atan2(m.dir[2], -m.dir[0]) / (Math.PI * 2)) % 1 + 1) % 1, sy = hz * (1 - Math.atan2(m.dir[1], Math.hypot(m.dir[0], m.dir[2])) / (Math.PI / 2) * 0.75);
+  blob(u * W, sy, 300, 200, '255,214,150', 0.55); blob(u * W, sy, 70, 70, '255,236,200', 0.9); blob(u * W, sy, 20, 20, '255,255,240', 1);
+  for (let i = 0; i < 90; i++) { const px = r() * W, py = 90 + r() * 360, k = 0.35 + (py / hz) * 0.8, rx = (50 + r() * 130) * k;   // cloud banks: soft shadow underneath, lit tops
+    for (let j = 0; j < 5; j++) { const ox = (r() - 0.5) * rx * 1.4, oy = (r() - 0.5) * 16 * k; blob(px + ox, py + oy + 7, rx * 0.55, 13 * k + 4, '120,116,150', 0.2); blob(px + ox, py + oy - 3, rx * 0.5, 11 * k + 3, '255,228,205', 0.3); } }
+  for (const [col, hmin, hvar] of [['150,135,140', 14, 46], ['112,100,112', 6, 30]]) for (let px = 0; px < W; ) {   // two rows of broken towers in the haze
+    const w = 12 + r() * 34, h = hmin + r() * r() * hvar; x.fillStyle = 'rgb(' + col + ')'; x.beginPath(); x.moveTo(px, hz + 6); x.lineTo(px, hz - h); x.lineTo(px + w * 0.45, hz - h - r() * 7); x.lineTo(px + w * 0.6, hz - h + r() * 8); x.lineTo(px + w, hz - h * (0.8 + r() * 0.2)); x.lineTo(px + w, hz + 6); x.fill(); px += w + r() * 14; }
+  for (let i = 0; i < 5; i++) { let px = r() * W, py = hz - 14; for (let j = 0; j < 16; j++) { const t = j / 16; blob(px + t * t * 90, py - j * 11, 11 + t * 40, 11 + t * 24, '62,52,58', 0.62 * (1 - t * 0.75)); } }   // smoke columns
+  const low = x.createLinearGradient(0, hz - 26, 0, hz + 40), f = m.fog, rgb = (f >> 16) + ',' + ((f >> 8) & 255) + ',' + (f & 255);
+  low.addColorStop(0, 'rgba(' + rgb + ',0)'); low.addColorStop(0.55, 'rgba(' + rgb + ',0.75)'); low.addColorStop(1, hex(f)); x.fillStyle = low; x.fillRect(0, hz - 26, W, 66); x.fillStyle = hex(f); x.fillRect(0, hz + 40, W, 1024 - hz - 40);
+  return new THREE.CanvasTexture(c);
+}
+function setSky(m) {
+  if (skyDome) skyDome.visible = !!m.dome;
+  if (!m.dome || !THREE.SphereGeometry) return;
+  if (!skyDome) { const t = paintSky(m); if (!t) return;
+    skyDome = new THREE.Mesh(new THREE.SphereGeometry(600, 40, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+    skyDome.renderOrder = -10; skyDome.frustumCulled = false; skyDome.onBeforeRender = (rn, sc, cm) => { skyDome.position.copy(cm.position); skyDome.updateMatrixWorld(); }; scene.add(skyDome); }
+  skyDome.visible = true;
 }
 function setMood(name) {
   const m = MOODS[name] || MOODS.day;
@@ -113,6 +140,7 @@ function setMood(name) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; if (!c.getContext) return;
   const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); [0, 0.45, 0.8, 1].forEach((t, i) => gr.addColorStop(t, m.sky[i])); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
   if (scene.background && scene.background.dispose) scene.background.dispose(); scene.background = new THREE.CanvasTexture(c);
+  setSky(m);
 }
 const LAMPS = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 10, 1.6); scene.add(l); return { l, t: 0, life: 1, p: 0 }; });
 // cheap light you can see: soft additive glows on the ground and in the air (the real lights barely show on big flat ground)
