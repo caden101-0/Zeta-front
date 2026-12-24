@@ -669,6 +669,14 @@ function flameFrames() {   // eight looping frames of churning flame, painted fr
   }
   return (FLAMES = out);
 }
+let PUFFT, PUFFG = null;
+function puffTex() { return PUFFT === undefined ? (PUFFT = canvasTex(128, 128, (g, r) => { for (let i = 0; i < 26; i++) { const a = r() * 6.3, d = r() * 30, q = 14 + r() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,0.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); } })) : PUFFT; }
+function softPuff(color, opacity, add) {   // one soft cloud: smoke, dust and explosion fire. Sized like a ball of radius 1
+  const o = { color, transparent: true, opacity, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending };
+  if (!THREE.Sprite || !THREE.SpriteMaterial || !THREE.InterleavedBuffer || !puffTex()) return new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial(o));
+  if (!PUFFG) { const k = 1.35, b = new THREE.InterleavedBuffer(new Float32Array([-k, -k, 0, 0, 0, k, -k, 0, 1, 0, k, k, 0, 1, 1, -k, k, 0, 0, 1]), 5); PUFFG = new THREE.BufferGeometry(); PUFFG.setIndex([0, 1, 2, 0, 2, 3]); PUFFG.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0, false)); PUFFG.setAttribute('uv', new THREE.InterleavedBufferAttribute(b, 2, 3, false)); }
+  const m = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign(o, { map: puffTex(), rotation: Math.random() * 6.3 }))); m.geometry = PUFFG; return m;
+}
 // Smoke, flames, glows and embers: hundreds of small pictures that always face the camera, packed into one shape per picture
 function flameSheet() {
   const F = flameFrames(); if (!F || !F[0].image) return null; if (flameSheet.t) return flameSheet.t;
@@ -704,7 +712,7 @@ function atmoBuild() {
   const G = new THREE.Group(); scene.add(G);
   const A = ATMO = { G, map: curMap, t: 0, smoke: [], fire: [], ships: [], flash: [], nextShip: 3, nextFlash: 1 };
   if (!THREE.Sprite || !THREE.SpriteMaterial || !glowTex) return;
-  const puff = canvasTex(128, 128, (g, r) => { for (let i = 0; i < 26; i++) { const a = r() * 6.3, d = r() * 30, q = 14 + r() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,0.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); } });
+  const puff = puffTex();
   const sheet = flameSheet(); if (!puff || !sheet || !THREE.DynamicDrawUsage) return;
   const smokeB = new Puffs(G, puff, false), flameB = new Puffs(G, sheet, false, 8), flameA = new Puffs(G, sheet, true, 8), glowB = new Puffs(G, glowTex, true), junk = new THREE.Group(); G.add(junk); A.bat = [smokeB, flameB, flameA, glowB];
   let n = [...String(curMap)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7) + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -899,8 +907,31 @@ function rocksJoin() {
 }
 function rocksSplit() { if (!ROCKS) return; if (ROCKS.T === terrainGroup) { for (const o of ROCKS.src) o.visible = true; for (const m of ROCKS.big) { ROCKS.T.remove(m); m.geometry.dispose(); } } ROCKS = null; }
 function part(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(geo(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
-const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12); wheelGeo.rotateZ(Math.PI / 2);
-const wheelGeoS = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 10); wheelGeoS.rotateZ(Math.PI / 2);
+const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 18); wheelGeo.rotateZ(Math.PI / 2);
+const wheelGeoS = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 14); wheelGeoS.rotateZ(Math.PI / 2);
+// shaped vehicle pieces, kept and shared between vehicles. hull: a side outline [forward, height, half width], listed bottom back to front, then top front to back
+const SHAPES = {};
+function shaped(k, make) { if (!SHAPES[k]) { const q = make(); if (q.userData) q.userData.k = k; SHAPES[k] = q; } return SHAPES[k]; }
+function hull(g, m, pts, x, y, z) {
+  let q = null;
+  try { q = shaped('h' + pts.join(';'), () => {
+    const P = [], v = (p, sd) => P.push(-p[2] * sd, p[1], p[0]), n = pts.length;
+    for (let i = 1; i < n - 1; i++) { v(pts[0], 1); v(pts[i], 1); v(pts[i + 1], 1); v(pts[0], -1); v(pts[i + 1], -1); v(pts[i], -1); }
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; v(a, 1); v(a, -1); v(b, -1); v(a, 1); v(b, -1); v(b, 1); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); return G;
+  }); } catch (e) { q = geo(1, 1, 1); }
+  const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o;
+}
+function rod(g, m, r0, r1, len, x, y, z, ax, n) {   // round bar: r0 at the back or bottom, r1 at the far end; ax 'x', 'z' or upright
+  const q = shaped(['r', r0, r1, len, ax, n].join(','), () => { const G = new THREE.CylinderGeometry(r1, r0, len, n || 12); if (ax === 'z') G.rotateX(Math.PI / 2); else if (ax === 'x') G.rotateZ(Math.PI / 2); return G; });
+  const o = new THREE.Mesh(q, m); o.position.set(x, y, z); g.add(o); return o;
+}
+function seatMan(p, x, y, z, k) {   // a driver in his seat: a light model, since only the top half shows
+  const man = grp(p, x, y, z), fat = mat(0x56623c), vest = mat(0x33392a), helm = mat(0x6c7a4a), skin = mat(0xc08a64); man.scale.setScalar(k || 1);
+  part(man, 0.5, 0.6, 0.32, fat, 0, 0.36, 0); part(man, 0.56, 0.4, 0.4, vest, 0, 0.44, 0.02); part(man, 0.28, 0.3, 0.3, skin, 0, 0.86, 0.02); part(man, 0.4, 0.2, 0.42, helm, 0, 1.0, 0); part(man, 0.42, 0.12, 0.2, helm, 0, 0.88, -0.12); part(man, 0.3, 0.08, 0.05, mat(0x35d0e8), 0, 0.88, 0.18);
+  for (const sd of [-1, 1]) { part(man, 0.15, 0.15, 0.36, fat, sd * 0.3, 0.46, 0.14).rotation.x = 0.35; part(man, 0.12, 0.12, 0.28, vest, sd * 0.2, 0.38, 0.4).rotation.y = -sd * 0.5; part(man, 0.18, 0.16, 0.5, fat, sd * 0.13, 0.08, 0.22); }
+  return man;
+}
 const glowM = {};
 const glow = c => glowM[c] || (glowM[c] = new THREE.MeshBasicMaterial({ color: c }));
 function grp(parent, x, y, z) { const q = new THREE.Group(); q.position.set(x, y, z); parent.add(q); return q; }
@@ -928,7 +959,7 @@ function dome(p, m, rx, ry, rz, y, z) { if (!domeG) return; const o = new THREE.
 const JG = new Map();
 let vcL = null, vcB = null;   // shared vertex-colour materials: plates of any colour can then be one shape
 function joinGeo(list, near, paint) {   // bake a joint's plates into one shape; identical soldiers share it
-  const key = (near ? 'n' : 'f') + list.map(o => { const q = o.userData.lo || o.geometry; return q.id + (paint ? '#' + o.material.color.getHex() : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
+  const key = (near ? 'n' : 'f') + list.map(o => { const q = o.userData.lo || o.geometry; return ((q.userData && q.userData.k) || q.id) + (paint ? '#' + o.material.color.getHex() : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
   let bg = JG.get(key); if (bg) return bg;
   const P = [], N = [], C = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const o of list) {
@@ -955,6 +986,10 @@ function joinSoldier(s) {
       for (const o of L) nd.remove(o); nd.add(mm);
     }
   }
+}
+function joinVeh(b) {   // vehicles: one shape per moving part, edges bevelled
+  if (!b.rig || b.rig.vj) return b; b.rig.vj = true; joinSoldier({ g: b.g, rig: b.rig, body: b.body });
+  if (b.g.traverse) b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); return b;
 }
 function lodSoldier(s, near) {
   if (s.lod === near || !s.rig || !s.rig.head || !s.g.traverse) return; s.lod = near; joinSoldier(s);
@@ -1250,24 +1285,36 @@ const BUILD = {
   hog() {
     const g = new THREE.Group(), bm = bmat(0x5a6a3a), D = mat(0x222222), G2 = mat(0x4a5a2e), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const body = part(ch, 2.1, 0.55, 3.5, bm, 0, 0.95, 0);
-    part(ch, 2.0, 0.35, 1.2, G2, 0, 1.35, 1.2); part(ch, 1.7, 0.5, 0.9, G2, 0, 1.4, 0.15); part(ch, 1.6, 0.5, 0.06, mat(0x3a5a6a), 0, 1.7, 0.55);
-    part(ch, 1.4, 0.35, 0.6, D, 0, 1.3, -0.5); part(ch, 2.0, 0.25, 1.2, G2, 0, 1.15, -1.4); part(ch, 2.1, 0.2, 0.2, D, 0, 0.8, 1.8);
-    for (const x of [-0.9, 0.9]) { part(ch, 0.3, 0.12, 1.0, G2, x * 1.2, 1.05, 1.2); part(ch, 0.1, 1.1, 0.1, D, x, 1.7, -0.8); }
-    part(ch, 1.9, 0.1, 0.1, D, 0, 2.25, -0.8);
-    const tur = grp(ch, 0, 1.5, -1.1); rig.tur = tur; part(tur, 0.15, 0.7, 0.15, D, 0, 0.35, 0);
-    const brl = grp(tur, 0, 0.8, 0); rig.brl = brl; part(brl, 0.18, 0.18, 1.2, D, 0, 0, 0.6); part(brl, 0.7, 0.5, 0.08, bm, 0, 0, 0.1);
-    rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 0, 0, 1.3); rig.muzzle.visible = false;
-    part(ch, 1.9, 0.12, 0.3, D, 0, 0.62, 2.05); for (const x of [-0.7, 0.7]) part(ch, 0.28, 0.18, 0.1, glow(0xfff2b0), x, 1.0, 1.82);      // bumper and headlights
-    part(ch, 0.9, 0.9, 0.4, mat(0x2b2b2b), 0, 1.0, -1.95); part(ch, 0.12, 0.12, 0.05, glow(0xff4030), -0.9, 1.15, -1.78); part(ch, 0.12, 0.12, 0.05, glow(0xff4030), 0.9, 1.15, -1.78); // spare wheel, tail lights
-    for (const x of [-1.15, 1.15]) { part(ch, 0.08, 0.3, 0.12, D, x * 0.97, 1.55, 0.75); part(ch, 0.1, 0.18, 0.22, mat(0x1b1b1b), x * 1.05, 1.62, 0.75); } // mirrors
-    part(ch, 0.45, 0.28, 0.5, mat(0x3a4a28), 0.55, 1.45, -1.55); part(ch, 0.08, 0.7, 0.08, D, -0.9, 2.0, 0.45); part(ch, 1.8, 0.07, 0.07, D, 0, 2.3, 0.45); // ammo crate, windshield frame
+    const glass = mat(0x4a7088), M = mat(0x6f7568);
+    const body = hull(ch, bm, [[-1.9, 0.66, 0.8], [1.6, 0.66, 0.8], [2.0, 0.92, 0.78], [1.92, 1.2, 0.8], [0.7, 1.36, 0.98], [0.1, 1.12, 1.02], [-1.75, 1.18, 1.02], [-1.98, 1.02, 0.95]]);
+    hull(ch, G2, [[0.62, 1.3, 0.72], [1.84, 1.16, 0.6], [1.78, 1.3, 0.52], [0.62, 1.56, 0.7]]);   // hood
+    hull(ch, D, [[0.95, 1.46, 0.3], [1.6, 1.28, 0.26], [1.55, 1.36, 0.24], [0.95, 1.54, 0.28]]);   // vent
+    hull(ch, G2, [[0.36, 1.28, 0.96], [0.74, 1.3, 0.94], [0.66, 1.56, 0.86], [0.36, 1.5, 0.9]]);   // dash
+    { const w = part(ch, 1.6, 0.56, 0.04, glass, 0, 1.86, 0.5); w.rotation.x = -0.32; for (const sx of [-0.84, 0.84]) part(ch, 0.07, 0.64, 0.08, D, sx, 1.86, 0.5).rotation.x = -0.32; const t = part(ch, 1.75, 0.07, 0.08, D, 0, 2.14, 0.41); t.rotation.x = -0.32; }   // raked windscreen
+    for (const sx of [-0.45, 0.45]) { part(ch, 0.5, 0.16, 0.5, D, sx, 1.2, -0.12); const b = part(ch, 0.5, 0.6, 0.12, D, sx, 1.5, -0.4); b.rotation.x = -0.12; }   // seats
+    seatMan(ch, -0.45, 1.26, -0.14, 0.82); { const w = rod(ch, D, 0.17, 0.17, 0.04, -0.45, 1.6, 0.26, 'z', 12); w.rotation.x = -0.5; }   // driver and wheel
+    for (const sx of [-1, 1]) {
+      for (const z of [1.2, -1.2]) hull(ch, G2, [[-0.72, -0.12, 0.23], [-0.6, -0.12, 0.23], [-0.42, 0.14, 0.23], [0.42, 0.14, 0.23], [0.6, -0.12, 0.23], [0.72, -0.12, 0.23], [0.48, 0.24, 0.23], [-0.48, 0.24, 0.23]], sx * 1.15, 1.06, z);   // arched fenders
+      part(ch, 0.24, 0.1, 1.1, D, sx * 1.02, 0.66, 0);   // step
+      rod(ch, D, 0.05, 0.05, 1.15, sx * 0.92, 1.72, -0.62, '', 8); { const b = rod(ch, D, 0.05, 0.05, 1.3, sx * 0.92, 1.75, -1.2, '', 8); b.rotation.x = 0.8; }   // roll cage
+      const mr = part(ch, 0.1, 0.2, 0.16, D, sx * 1.12, 1.66, 0.62); mr.rotation.y = sx * 0.25;
+      rod(ch, glow(0xfff2b0), 0.13, 0.13, 0.06, sx * 0.62, 1.03, 1.98, 'z', 12); rod(ch, D, 0.17, 0.17, 0.08, sx * 0.62, 1.03, 1.95, 'z', 12); part(ch, 0.14, 0.1, 0.05, glow(0xff4030), sx * 0.8, 1.02, -1.98);   // lamps
+      rod(ch, D, 0.05, 0.05, 0.5, sx * 0.55, 0.78, 2.12, '', 8);
+    }
+    rod(ch, D, 0.05, 0.05, 1.84, 0, 2.28, -0.62, 'x', 8);
+    for (const y of [0.66, 0.9]) rod(ch, D, 0.06, 0.06, 1.5, 0, y, 2.14, 'x', 8); part(ch, 0.7, 0.16, 0.06, D, 0, 1.0, 1.98); rod(ch, M, 0.12, 0.12, 0.4, 0, 0.74, 2.02, 'x', 10);   // brush guard, grille, winch
+    part(ch, 1.8, 0.06, 1.2, D, 0, 1.2, -1.3); part(ch, 0.45, 0.28, 0.5, mat(0x3a4a28), 0.6, 1.36, -1.62); part(ch, 0.46, 0.05, 0.52, M, 0.6, 1.42, -1.62);
+    rod(ch, mat(0x1b1b1b), 0.42, 0.42, 0.26, -0.35, 1.1, -2.08, 'z', 16); rod(ch, M, 0.2, 0.2, 0.3, -0.35, 1.1, -2.08, 'z', 10); { const an = part(ch, 0.03, 1.5, 0.03, D, 0.92, 1.95, -1.75); an.rotation.x = 0.12; }   // spare wheel, whip aerial
+    const tur = grp(ch, 0, 1.5, -1.1); rig.tur = tur; rod(tur, D, 0.14, 0.09, 0.8, 0, 0.35, 0, '', 10); rod(tur, M, 0.42, 0.42, 0.08, 0, -0.24, 0, '', 16);
+    const brl = grp(tur, 0, 0.8, 0); rig.brl = brl; part(brl, 0.2, 0.22, 0.6, D, 0, 0, 0.2); for (let i = 0; i < 3; i++) { const a = i * 2.094; rod(brl, M, 0.035, 0.035, 1.0, Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0.95, 'z', 6); } for (const z of [0.6, 1.35]) rod(brl, D, 0.12, 0.12, 0.08, 0, 0, z, 'z', 10);
+    for (const sx of [-1, 1]) { const p = part(brl, 0.36, 0.56, 0.05, bm, sx * 0.3, 0.02, 0.34); p.rotation.y = sx * 0.3; } part(brl, 0.22, 0.24, 0.36, mat(0x3a4a28), 0.24, -0.08, 0.05);   // split shield, ammo box
+    rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 0, 0, 1.55); rig.muzzle.visible = false;
     const gn = BUILD.marine(), gr = gn.rig;   // standing gunner, turns with the turret
     gn.g.scale.setScalar(0.85); gn.g.position.set(0, -0.3, -0.32); tur.add(gn.g);
     gr.wp.visible = false; gr.rU.rotation.set(-1.25, 0, -0.15); gr.rL.rotation.x = -0.2; gr.lU.rotation.set(-1.2, 0, 0.25); gr.lL.rotation.x = -0.4;
     gr.lT.rotation.z = 0.12; gr.rT.rotation.z = -0.12; gr.lS.rotation.x = 0.12; gr.rS.rotation.x = 0.12; gr.torso.rotation.x = 0.12; rig.gunner = gn.g;
     for (const [x, z] of [[-1.15, 1.2], [1.15, 1.2], [-1.15, -1.2], [1.15, -1.2]]) {
-      const st = grp(g, x, 0.55, z), sp = grp(st, 0, 0, 0); const w = new THREE.Mesh(wheelGeo, mat(0x1b1b1b)); sp.add(w); part(sp, 0.42, 0.1, 0.12, mat(0xdddddd), 0, 0.5, 0);
+      const st = grp(g, x, 0.55, z), sp = grp(st, 0, 0, 0); const w = new THREE.Mesh(wheelGeo, mat(0x1b1b1b)); sp.add(w); rod(sp, M, 0.31, 0.31, 0.43, 0, 0, 0, 'x', 14); rod(sp, D, 0.12, 0.12, 0.47, 0, 0, 0, 'x', 8); for (let k = 0; k < 3; k++) { const b = part(sp, 0.45, 0.07, 0.52, D, 0, 0, 0); b.rotation.x = k * 1.047; } for (let k = 0; k < 9; k++) { const t = part(sp, 0.42, 0.07, 0.1, mat(0x101010), 0, 0, 0), a = k * 0.698; t.position.set(0, Math.cos(a) * 0.55, Math.sin(a) * 0.55); t.rotation.x = a; }
       rig.wheels.push({ spin: sp, steer: st, front: z > 0, r: 0.55 });
     }
     return { g, body, rig };
@@ -1277,10 +1324,10 @@ const BUILD = {
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
     const wedge = (p, w, h, d, m, x, y, z, fw, fh, fy) => {   // a block that narrows toward +z
       const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position;
-      if (v && v.getX) { for (let i = 0; i < v.count; i++) if (v.getZ(i) > 0) v.setXYZ(i, v.getX(i) * fw, v.getY(i) * fh + fy, v.getZ(i)); if (G.computeVertexNormals) G.computeVertexNormals(); }
+      if (v && v.getX) { for (let i = 0; i < v.count; i++) if (v.getZ(i) > 0) v.setXYZ(i, v.getX(i) * fw, v.getY(i) * fh + fy, v.getZ(i)); if (G.computeVertexNormals) G.computeVertexNormals(); } G.parameters = undefined; if (G.userData) G.userData.k = ['w', w, h, d, fw, fh, fy].join(',');
       const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o;
     };
-    const cyl = (p, r1, r2, len, m, x, y, z, n) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, n || 12), m); o.position.set(x, y, z); p.add(o); return o; };
+    const cyl = (p, r1, r2, len, m, x, y, z, n) => { const o = new THREE.Mesh(shaped(['c', r1, r2, len, n || 12].join(','), () => new THREE.CylinderGeometry(r1, r2, len, n || 12)), m); o.position.set(x, y, z); p.add(o); return o; };
     // troop bay: floor, roof and bulkheads, both sides open
     const body = part(ch, 2.7, 0.32, 3.4, bm, 0, -0.95, 0); wedge(ch, 2.2, 0.3, 3.4, D, 0, -1.25, 0, 0.9, 1, 0);
     part(ch, 2.5, 0.45, 3.5, bm, 0, 1.15, 0); part(ch, 1.7, 0.25, 3.2, P2, 0, 1.48, -0.1);
@@ -1334,7 +1381,7 @@ const BUILD = {
   shrike() {   // Covenant light flyer: swept purple hull, two wing pods, twin plasma cannons
     const g = new THREE.Group(), bm = bmat(0x6a3f9e), D = mat(0x2c1a48), L = mat(0x9468cc), E = glow(0x55ff9a), P = glow(0xd07cff), rig = { wheels: [], jet: true };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const taper = (p, w, h, d, m, x, y, z, fw, fh, bw) => { const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position; if (v && v.getX) { for (let i = 0; i < v.count; i++) { const f = v.getZ(i) > 0; v.setXYZ(i, v.getX(i) * (f ? fw : bw || 1), v.getY(i) * (f ? fh : 1), v.getZ(i)); } if (G.computeVertexNormals) G.computeVertexNormals(); } const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o; };
+    const taper = (p, w, h, d, m, x, y, z, fw, fh, bw) => { const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position; if (v && v.getX) { for (let i = 0; i < v.count; i++) { const f = v.getZ(i) > 0; v.setXYZ(i, v.getX(i) * (f ? fw : bw || 1), v.getY(i) * (f ? fh : 1), v.getZ(i)); } if (G.computeVertexNormals) G.computeVertexNormals(); } G.parameters = undefined; if (G.userData) G.userData.k = ['t', w, h, d, fw, fh, bw].join(','); const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o; };
     const body = taper(ch, 1.7, 0.85, 2.6, bm, 0, 0, 0.3, 0.45, 0.5); taper(ch, 1.7, 0.85, 1.5, bm, 0, 0, -1.7, 1, 1, 0.35);
     taper(ch, 1.0, 0.5, 2.0, L, 0, 0.55, -0.1, 0.4, 0.4, 0.6); taper(ch, 0.6, 0.25, 0.7, P, 0, 0.72, 0.6, 0.4, 0.5);   // hump and canopy
     for (const sx of [-1, 1]) {
@@ -1352,29 +1399,50 @@ const BUILD = {
   scorpion() {
     const g = new THREE.Group(), bm = bmat(0x4a5a35), D = mat(0x1e1e1e), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const body = part(ch, 3.0, 0.9, 5.0, bm, 0, 1.0, 0); part(ch, 2.6, 0.4, 1.2, bm, 0, 1.15, 2.5); part(ch, 3.0, 0.3, 1.0, mat(0x3f4f2c), 0, 0.6, -2.2);
-    for (const sd of [-1, 1]) { part(ch, 0.85, 0.8, 5.4, D, sd * 1.85, 0.5, 0); part(ch, 0.9, 0.12, 5.0, mat(0x3a4a2a), sd * 1.85, 0.98, 0);
-      for (let i = 0; i < 5; i++) { const sp = grp(g, sd * 2.3, 0.4, -2 + i), w = new THREE.Mesh(wheelGeoS, mat(0x2b2b2b)); sp.add(w); part(sp, 0.32, 0.08, 0.1, mat(0x999999), 0, 0.34, 0); rig.wheels.push({ spin: sp, r: 0.36 }); } }
-    const tur = grp(ch, 0, 1.5, -0.3); rig.tur = tur; part(tur, 2.0, 0.8, 2.4, mat(0x3f4f2c), 0, 0.4, 0); part(tur, 0.7, 0.3, 0.7, D, 0.5, 0.95, -0.3); part(tur, 1.6, 0.3, 0.8, mat(0x3f4f2c), 0, 0.35, -1.4);
-    const brl = grp(tur, 0, 0.55, 1.2); rig.brl = brl; part(brl, 0.36, 0.36, 3.4, D, 0, 0, 1.7); part(brl, 0.5, 0.5, 0.4, D, 0, 0, 3.4); part(brl, 0.5, 0.5, 0.7, mat(0x3f4f2c), 0, 0, 0.3);
+    const P = mat(0x3f4f2c), P2 = mat(0x354426), M = mat(0x6a6e62), K = mat(0x2a3520);
+    const body = hull(ch, bm, [[-2.5, 0.55, 1.3], [2.2, 0.5, 1.3], [3.05, 0.95, 1.2], [2.5, 1.26, 1.15], [1.0, 1.52, 1.25], [-2.5, 1.52, 1.25], [-2.8, 1.05, 1.3]]);
+    hull(ch, P, [[1.15, 1.5, 0.5], [2.35, 1.3, 0.42], [2.25, 1.42, 0.38], [1.2, 1.66, 0.45]]); part(ch, 0.6, 0.08, 0.06, mat(0x35d0e8), 0, 1.5, 1.86).rotation.x = -0.2;   // driver's hatch and slit
+    for (const sd of [-1, 1]) {
+      for (const [z, f] of [[1.5, 1], [-1.5, -1]]) {   // four track pods, as separate legs
+        const o = f > 0 ? [[-1.2, 0.04, 0.42], [0.9, 0.04, 0.42], [1.5, 0.5, 0.42], [1.35, 0.92, 0.42], [-1.05, 0.92, 0.42], [-1.32, 0.45, 0.42]] : [[-0.9, 0.04, 0.42], [1.2, 0.04, 0.42], [1.32, 0.45, 0.42], [1.05, 0.92, 0.42], [-1.35, 0.92, 0.42], [-1.5, 0.5, 0.42]];
+        hull(ch, D, o, sd * 1.85, 0, z);
+        hull(ch, P, f > 0 ? [[-1.1, 0.72, 0.5], [1.5, 0.66, 0.5], [1.35, 1.06, 0.46], [-1.0, 1.14, 0.46]] : [[-1.5, 0.66, 0.5], [1.1, 0.72, 0.5], [1.0, 1.14, 0.46], [-1.35, 1.06, 0.46]], sd * 1.87, 0, z);   // armoured cover
+        for (let i = 0; i < 6; i++) part(ch, 0.9, 0.07, 0.12, M, sd * 1.85, 0.05, z - 1 + i * 0.36);   // tread bars
+        part(ch, 0.7, 0.3, 0.5, P2, sd * 1.35, 0.9, z);
+        for (const dz of [-0.75, 0, 0.75]) { const sp = grp(g, sd * 2.24, 0.4, z + dz * 0.95), w = new THREE.Mesh(wheelGeoS, mat(0x2b2b2b)); sp.add(w); rod(sp, M, 0.17, 0.17, 0.34, 0, 0, 0, 'x', 10); for (let k = 0; k < 2; k++) part(sp, 0.32, 0.07, 0.5, K, 0, 0, 0).rotation.x = k * 1.57; rig.wheels.push({ spin: sp, r: 0.36 }); }
+      }
+      part(ch, 0.34, 0.1, 0.12, glow(0xfff2c0), sd * 0.85, 1.12, 2.86); part(ch, 0.5, 0.34, 0.8, K, sd * 0.85, 1.68, -2.2); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.95, 1.2, -2.76);
+      for (let i = 0; i < 4; i++) part(ch, 0.7, 0.05, 0.08, D, sd * 0.45, 1.54, -1.75 - i * 0.16);   // engine grille
+    }
+    const tur = grp(ch, 0, 1.5, -0.3); rig.tur = tur; rod(tur, D, 1.0, 1.0, 0.12, 0, 0.04, 0, '', 20);
+    hull(tur, P, [[-1.7, 0.1, 0.85], [1.15, 0.1, 1.05], [1.7, 0.34, 0.6], [1.0, 0.84, 0.72], [-1.3, 0.9, 0.82], [-1.95, 0.55, 0.75]]);
+    for (const sd of [-1, 1]) { hull(tur, bm, [[-1.1, 0.16, 0.12], [0.9, 0.16, 0.12], [0.62, 0.72, 0.08], [-1.0, 0.76, 0.08]], sd * 1.04, 0, 0); for (let i = 0; i < 3; i++) { const t = rod(tur, D, 0.07, 0.07, 0.24, sd * 1.12, 0.62, -0.85 + i * 0.2, '', 8); t.rotation.z = -sd * 0.7; } }   // cheek armour, smoke tubes
+    rod(tur, D, 0.36, 0.33, 0.16, 0.42, 0.96, -0.35, '', 16); rod(tur, K, 0.3, 0.3, 0.1, -0.45, 0.92, 0.15, '', 16);   // hatches
+    const brl = grp(tur, 0, 0.55, 1.2); rig.brl = brl; hull(brl, P, [[-0.1, -0.26, 0.36], [0.5, -0.2, 0.26], [0.5, 0.2, 0.26], [-0.1, 0.28, 0.36]]); rod(brl, D, 0.2, 0.15, 3.2, 0, 0, 1.75, 'z', 14); rod(brl, M, 0.23, 0.23, 0.5, 0, 0, 1.5, 'z', 14); rod(brl, D, 0.25, 0.25, 0.42, 0, 0, 3.35, 'z', 14); part(brl, 0.56, 0.1, 0.14, D, 0, 0, 3.35);
     rig.muzzle = part(brl, 0.5, 0.5, 0.4, glow(0xffb040), 0, 0, 3.8); rig.muzzle.visible = false;
-    for (const sd of [-1, 1]) { part(ch, 0.12, 0.55, 4.6, mat(0x354426), sd * 2.3, 0.85, 0); part(ch, 0.5, 0.3, 0.8, mat(0x2a3520), sd * 1.5, 1.6, -2.3);   // side skirts, rear stowage
-      for (let i = 0; i < 3; i++) part(tur, 0.14, 0.14, 0.14, D, sd * 0.9, 0.55, -0.9 + i * 0.25); }                                              // smoke dischargers
-    part(tur, 0.55, 0.12, 0.55, mat(0x2a3520), -0.5, 0.88, 0.4); part(tur, 0.05, 1.4, 0.05, D, -0.8, 1.6, -1.2);                                      // commander hatch, antenna
-    part(tur, 0.28, 0.24, 0.3, glow(0xdfe8ff), 0.5, 1.15, 0.2); part(ch, 0.9, 0.1, 0.1, mat(0x6a6a5a), 0, 1.4, 3.1); part(ch, 2.4, 0.08, 0.5, D, 0, 1.6, 2.9);   // searchlight, tow cable, fender
+    part(tur, 1.3, 0.34, 0.5, K, 0, 0.5, -2.1); part(tur, 0.04, 1.5, 0.04, D, -0.75, 1.6, -1.3); part(tur, 0.3, 0.24, 0.26, D, 0.42, 1.18, 0.1); part(tur, 0.24, 0.18, 0.05, glow(0xdfe8ff), 0.42, 1.18, 0.24);   // stowage, aerial, searchlight
+    rod(ch, M, 0.05, 0.05, 1.9, 0, 0.86, 2.98, 'x', 8);
     return { g, body, rig };
   },
   wraith() {
     const g = new THREE.Group(), bm = bmat(0x5b3f8a), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const body = part(ch, 3.0, 1.0, 4.2, bm, 0, 1.3, 0); part(ch, 2.2, 0.7, 1.4, bm, 0, 1.2, 2.4); part(ch, 1.6, 0.6, 1.6, mat(0x7a56b0), 0, 1.95, -0.3);
-    part(ch, 0.5, 0.5, 4.8, mat(0x8a6ac0), -1.8, 0.9, 0); part(ch, 0.5, 0.5, 4.8, mat(0x8a6ac0), 1.8, 0.9, 0); part(ch, 2.4, 0.1, 3.6, glow(0xb070ff), 0, 0.6, 0);
-    const tur = grp(ch, 0, 2.1, -1.0); rig.tur = tur; part(tur, 1.0, 0.5, 1.0, mat(0x3a2860), 0, 0, 0);
-    const brl = grp(tur, 0, 0.3, 0); brl.rotation.x = -0.8; rig.brl = brl; rig.brlRest = -0.8; part(brl, 0.55, 0.55, 2.4, mat(0x2a1a44), 0, 0, 1.2);
+    const L = mat(0x7a56b0), L2 = mat(0x9a78d0), D = mat(0x2a1a44), P = glow(0xb070ff), W = glow(0xd9a0ff);
+    const body = hull(ch, bm, [[-2.2, 0.8, 1.0], [1.8, 0.68, 0.95], [3.5, 0.95, 0.3], [2.4, 1.6, 0.62], [0.6, 2.05, 0.9], [-1.6, 2.1, 0.95], [-2.7, 1.45, 0.9]]);
+    hull(ch, L, [[-1.7, 2.02, 0.62], [0.7, 1.98, 0.6], [2.3, 1.58, 0.3], [0.7, 2.24, 0.42], [-1.3, 2.36, 0.46]]); hull(ch, W, [[0.95, 1.98, 0.26], [1.95, 1.72, 0.18], [1.8, 1.86, 0.14], [1.0, 2.2, 0.2]]);   // spine and canopy
+    for (const sd of [-1, 1]) {
+      hull(ch, L, [[-2.5, 0.55, 0.36], [1.5, 0.42, 0.5], [3.1, 0.75, 0.12], [1.5, 1.2, 0.4], [-1.7, 1.32, 0.42], [-2.9, 0.95, 0.3]], sd * 1.72, 0, 0);   // side floats, swept to a point
+      hull(ch, L2, [[-1.8, 1.24, 0.24], [1.3, 1.12, 0.26], [2.5, 0.9, 0.06], [1.2, 1.3, 0.14], [-1.5, 1.46, 0.16]], sd * 1.72, 0, 0);
+      hull(ch, bm, [[-1.5, 0.75, 0.4], [1.2, 0.7, 0.4], [0.9, 1.35, 0.4], [-1.3, 1.5, 0.4]], sd * 1.15, 0, 0);   // braces
+      { const f = hull(ch, L, [[-1.0, 0, 0.1], [0.5, 0, 0.1], [-0.55, 1.15, 0.03], [-1.25, 1.35, 0.03]], sd * 0.95, 1.85, -1.5); f.rotation.z = -sd * 0.42; }   // tail fins
+      rod(ch, D, 0.36, 0.42, 0.5, sd * 1.72, 0.95, -2.75, 'z', 14); rod(ch, glow(0x9a60ff), 0.3, 0.3, 0.1, sd * 1.72, 0.95, -3.0, 'z', 14);   // thrusters
+      part(ch, 0.06, 0.07, 2.4, P, sd * 2.17, 0.86, -0.3); part(ch, 0.05, 0.05, 1.1, W, sd * 0.72, 1.52, 1.9).rotation.set(0.32, sd * -0.18, 0); part(ch, 0.5, 0.08, 3.2, P, sd * 1.7, 0.42, -0.4);   // light lines and hover glow
+    }
+    part(ch, 1.5, 0.08, 3.2, P, 0, 0.64, -0.2);
+    const tur = grp(ch, 0, 2.1, -1.0); rig.tur = tur; rod(tur, D, 0.72, 0.5, 0.42, 0, 0.08, 0, '', 16); rod(tur, W, 0.6, 0.6, 0.05, 0, 0.3, 0, '', 16);
+    const brl = grp(tur, 0, 0.3, 0); brl.rotation.x = -0.8; rig.brl = brl; rig.brlRest = -0.8; rod(brl, D, 0.34, 0.26, 2.0, 0, 0, 1.05, 'z', 14); rod(brl, L, 0.42, 0.4, 0.5, 0, 0, 0.5, 'z', 14); rod(brl, P, 0.31, 0.31, 0.08, 0, 0, 1.4, 'z', 14); rod(brl, L, 0.3, 0.4, 0.5, 0, 0, 2.15, 'z', 14); rod(brl, P, 0.2, 0.2, 0.04, 0, 0, 2.41, 'z', 12);
+    for (const sd of [-1, 1]) hull(brl, L2, [[0.1, -0.1, 0.06], [1.9, -0.06, 0.04], [1.6, 0.16, 0.04], [0.2, 0.26, 0.06]], sd * 0.42, 0, 0);
     rig.muzzle = part(brl, 0.6, 0.6, 0.5, glow(0xd9a0ff), 0, 0, 2.6); rig.muzzle.visible = false;
-    for (const sd of [-1, 1]) { part(ch, 0.7, 0.3, 1.2, glow(0x9a60ff), sd * 1.8, 0.55, -2.5); part(ch, 0.12, 0.8, 1.6, mat(0x7a56b0), sd * 1.3, 2.0, -1.8);   // thrusters and tail fins
-      part(ch, 0.3, 0.3, 1.5, mat(0x4a3070), sd * 1.1, 1.8, 2.0); part(ch, 0.12, 0.12, 0.9, glow(0xb070ff), sd * 1.4, 1.2, 2.5); }                   // prow ridges, running light strips
-    part(ch, 1.4, 0.1, 1.0, glow(0xd9a0ff), 0, 1.78, 1.2); part(ch, 2.4, 0.2, 0.5, mat(0x3a2860), 0, 1.6, 2.9);
     return { g, body, rig };
   }
 };
@@ -1636,7 +1704,14 @@ function animVeh(s, dt, tg) {
   if (tg) want = angDiff(0, Math.atan2(tg.x - s.x, tg.z - s.z) - s.ang);
   r.tur.rotation.y = turnToward(r.tur.rotation.y, want, (s.def.tspd || 2.6) * dt);
   s.turErr = Math.abs(angDiff(r.tur.rotation.y, want));
-  for (const w of r.wheels) { w.spin.rotation.x += v / w.r * dt; if (w.steer) w.steer.rotation.y = 0; }
+  const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), k5 = Math.min(1, dt * 5), yaw = dt > 0 ? clamp(angDiff(s.vA === undefined ? s.ang : s.vA, s.ang) / dt, -2.5, 2.5) : 0, acc = dt > 0 ? clamp((fwd - (s.vF || 0)) / dt, -9, 9) : 0; s.vA = s.ang; s.vF = fwd;
+  s.vY = (s.vY || 0) + (yaw - (s.vY || 0)) * k5; s.vP = (s.vP || 0) + (acc - (s.vP || 0)) * k5;
+  for (const w of r.wheels) { w.spin.rotation.x += (w.steer ? fwd : fwd + (w.spin.position.x > 0 ? -1 : 1) * s.vY * 1.8) / w.r * dt; if (w.steer) w.steer.rotation.y = w.front ? clamp(s.vY * 0.5, -0.55, 0.55) : 0; }   // front wheels steer; tank tracks turn against each other
+  if (!s.def.fly) {   // rock back when pulling away, dip when braking, lean in turns, and sit on the slope of the ground
+    const hv = key === 'wraith' ? 0.6 : key === 'scorpion' ? 0.5 : 1; r.ch.rotation.x = -s.vP * 0.012 * hv - (key === 'scorpion' ? s.rec * 0.035 : 0); r.ch.rotation.z = clamp(s.vY * Math.min(v, 7) * 0.012, -0.09, 0.09) * (key === 'wraith' ? -1.4 : 1);
+    const a = Math.sin(s.ang), b = Math.cos(s.ang), gx = Math.atan2(H(s.x - a * 1.8, s.z - b * 1.8) - H(s.x + a * 1.8, s.z + b * 1.8), 3.6), gz = Math.atan2(H(s.x + b * 1.3, s.z - a * 1.3) - H(s.x - b * 1.3, s.z + a * 1.3), 2.6);
+    s.gX = (s.gX || 0) + (clamp(gx, -0.35, 0.35) - (s.gX || 0)) * k5; s.gZ = (s.gZ || 0) + (clamp(gz, -0.3, 0.3) - (s.gZ || 0)) * k5; s.g.rotation.order = 'YXZ'; s.g.rotation.x = s.gX; s.g.rotation.z = s.gZ;
+  }
   if (r.brl) r.brl.position.z = (key === 'scorpion' ? 1.2 : key === 'hog' ? 0 : 0) - s.rec * (key === 'scorpion' ? 0.6 : 0.15);
   if (r.fans) { for (const f of r.fans) f.rotation.y += dt * 38; for (const p of r.pods) p.rotation.x = lerp(p.rotation.x, -clamp(v * 0.05, 0, 0.35), Math.min(1, dt * 4)); }
   if (key === 'falcon') r.ch.position.y = Math.sin(simT * 1.9 + s.id) * 0.25;
@@ -1868,7 +1943,6 @@ function exarchBuild(L) {   // the Vhal: tall robed lords with long pale skulls 
   return b;
 }
 const heroElite = key => ELOOKS[key.startsWith('r_') ? key.slice(2) : key];
-const hasHero = key => !!(HERO[key] || (heroElite(key) && heroElite(key).crest));
 function heroGun(rig, type, acc) {   // swap the issue rifle for their own weapon
   const wp = rig.wp; if (wp.children) for (const o of wp.children.slice()) wp.remove(o);
   const D = mat(0x1d1f20), M = mat(0x454a45), W = mat(0x6a4426), A = mat(acc); let tip = 0.8;
@@ -2671,7 +2745,7 @@ function buildTerrain() {
     const log = (x, z, a) => {
       const L = 5 + tr() * 4, c = Math.cos(a), s = -Math.sin(a), rad = 0.55 + tr() * 0.25;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.1, L, 8).rotateZ(Math.PI / 2), mat(0x5a4028)); m.position.set(x, rad * 0.85, z); m.rotation.y = a; T.add(m);
-      for (const u of [-L / 2 - 0.03, L / 2 + 0.03]) { const e = part(T, 0.08, rad * 1.5, rad * 1.5, mat(0xb8976a), x + c * u, rad * 0.85, z + s * u); e.rotation.y = a; }
+      for (const u of [-L / 2 - 0.03, L / 2 + 0.03]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.9, rad * 0.9, 0.08, 8).rotateZ(Math.PI / 2), mat(0xb8976a)); e.position.set(x + c * u, rad * 0.85, z + s * u); e.rotation.y = a; T.add(e); }
       for (let i = 0; i < 3; i++) { const u = (tr() - 0.5) * L * 0.7, k = part(T, 1.2, 0.16, rad * 1.3, mat(0x4e7a30), x + c * u, rad * 1.8, z + s * u); k.rotation.y = a; }   // moss
       for (let u = -L / 2 + 0.6; u <= L / 2 - 0.4; u += 1.2) addObs(x + c * u, z + s * u, 0.7, 1.4, true);
     };
@@ -3013,6 +3087,7 @@ function makeReg(key, x, z, dOver, roles) {
     b.g.scale.setScalar(sd.scale || 1);
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
+    if (sd.veh && !sd.struct) joinVeh(b);
     const s = { shE: sd.shield || 0, shT: 0, reg, def: sd, hp: sd.hp, sh: sd.sh || 0, maxSh: sd.sh || 0, x, z, slotX: x, slotZ: z, cd: rnd() * sd.cd, tgt: null, near: null,
       tT: rnd() * 0.4, dead: false, fall: 0, flash: 0, fc: [1, 1, 1], lastHit: -99, g: b.g, body: b.body, ang: reg.facing, crushed: null, id: i + rnd() * 6, px: x, pz: z, vx: 0, vz: 0, moving: false, slide: (i % 2) ? 1 : -1, stuck: 0, cr: 0, aimT: 0, aimTg: null, bloom: 0, shots: 0, mag: sd.mag || 0, reloadT: 0, rl: 0, flinch: 0, flinchDir: 1, rig: b.rig, ph: rnd() * 6, aim: 0, rec: 0, swing: 0, mz: 0, turErr: 0 };
     reg.soldiers.push(s); army[d.side].push(s);
@@ -3261,7 +3336,6 @@ let rw = null; const RWCAP = 30;
 const rwAlive = side => regs.reduce((n, r) => n + (r.side === side && !r.gone && !r.routing && !r.struct && !r.rebel && !r.def.veh ? r.alive.length : 0), 0);
 const rwLeft = side => (side === 'U' ? rw.u : rw.c) + rw.pend[side];   // still to come
 // ---- friendly troops that aren't yours: you can't order them, they follow their own directive
-const DIRTXT = { push: 'pushing the enemy', flank: 'swinging round the flank', hold: 'holding their ground', hunt: 'going after the biggest threat' };
 let dirK = 0;
 function freeUnit(q, dir) { q.ally = true; q.dir = dir || ['push', 'flank', 'hold'][dirK++ % 3]; q.home = { x: q.x, z: q.z }; q.dirT = 0; q.side0 = dirK % 2 ? 1 : -1; return q; }
 function dirTick() {
@@ -4373,6 +4447,7 @@ function updateSoldier(s, dt) {
   if (s.dead) {
     if (d.veh && s.burn > 0) {   // burning wreck: turret blown off, smoke and flames for a while
       vehicleFx(s, dt);
+      if (d.key === 'wraith') { const c = s.rig.ch; c.position.y += (-0.38 - c.position.y) * Math.min(1, dt * 3); c.rotation.z += (0.09 - c.rotation.z) * Math.min(1, dt * 3); }   // no power, no hover: it drops and lists
       if (s.rig.tur && s.turV !== undefined) { s.turV -= 22 * dt; s.rig.tur.position.y = Math.max(s.turY0 - 1.2, s.rig.tur.position.y + s.turV * dt); s.rig.tur.rotation.z += s.turSpin * dt * (s.rig.tur.position.y > s.turY0 - 1.2 ? 1 : 0); }
     }
     if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.55); s.spinV = (s.spinV || 0) + dt * 6; s.g.rotation.y += s.spinV * dt; s.x += (s.vx || 0) * dt * 0.5; s.z += (s.vz || 0) * dt * 0.5; s.g.position.x = s.x; s.g.position.z = s.z; if (s.rig.fans) for (const f of s.rig.fans) f.rotation.y += dt * 30 * (1 - s.fall); s.g.position.y = H(s.x, s.z) + (9 + (s.elv || 0)) * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
@@ -4576,7 +4651,7 @@ function vsmoke(x, y, z, fire) {
   if (fxs.length > 150) return;
   if (fire && THREE.SpriteMaterial && flameFrames()) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLAMES[rnd() * 8 | 0], transparent: true, depthWrite: false })); m.center.set(0.5, 0.15); m.position.set(x + (rnd() - 0.5) * 0.9, y - 0.4, z + (rnd() - 0.5) * 0.9); battle.add(m); const h = 1.4 + rnd() * 1.1, p = rnd() * 8;
     fxs.push({ m, t: 0, life: 0.45, r: 0, upd: (f, u) => { f.m.material.map = FLAMES[(p + f.t * 16 | 0) % 8]; f.m.scale.set(h * 0.62 * (1 - u * 0.3), h * (0.8 + u * 0.5), 1); f.m.material.opacity = Math.min(1, (1 - u) * 1.8); } }); return; }
-  const m = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial(fire ? { color: 0xff9a30, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false } : { color: 0x2c2b2a, transparent: true, opacity: 0.6, depthWrite: false }));
+  const m = fire ? softPuff(0xff9a30, 0.9, true) : softPuff(0x2c2b2a, 0.6);
   m.position.set(x + (rnd() - 0.5) * 0.5, y, z + (rnd() - 0.5) * 0.5); battle.add(m);
   const life = fire ? 0.5 : 1.8 + rnd() * 0.8, rise = fire ? 2.2 : 2.6, sz = fire ? 0.55 : 0.5, gr = fire ? -0.3 : 1.6, drift = (rnd() - 0.5) * 0.8, y0 = y;
   fxs.push({ m, t: 0, life, r: 0, upd: (f, u) => { f.m.position.y = y0 + rise * u * life * 0.5; f.m.position.x += drift * 0.01; f.m.scale.setScalar(sz * (1 + gr * u)); f.m.material.opacity = (fire ? 0.9 : 0.55) * (1 - u); } });
@@ -4820,7 +4895,6 @@ function hitZone(e, ox, oy, oz, ex, ey, ez, r) {
   return { t: t0, f, lat, sd, z: d.veh || d.struct ? 'body' : f > 0.8 ? 'head' : f > 0.42 && Math.abs(lat) > r * 0.5 ? 'arm' : f < 0.42 && Math.abs(lat) > r * 0.12 ? 'leg' : 'body' };
 }
 // ---------------------------------------------------------------- energy shields: a skin that flares where it is hit
-const SHG = {};
 function shieldSkin(s) {   // a second skin: a glowing copy laid over every armour plate and limb (not the gun)
   if (!THREE.ShaderMaterial || !s.g || !s.g.traverse) return null;
   const col = s.reg.side === 'U' ? 0xffc75a : 0x4fb6ff;
@@ -4915,7 +4989,7 @@ function fpSparks(x, y, z, col, n) {   // a spray of chips and light where your 
 }
 function puff(x, z) {  // a missed shot hitting the dirt
   if (fxs.length > 50) return;
-  const m = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: 0xc8b48a, transparent: true, opacity: 0.7 }));
+  const m = softPuff(0xc8b48a, 0.7);
   m.position.set(x, 0.3 + H(x, z), z); m.scale.setScalar(0.3); battle.add(m);
   fxs.push({ m, t: 0, life: 0.3, r: 0.9 });
 }
@@ -4923,7 +4997,7 @@ const boxG = new THREE.BoxGeometry(1, 1, 1), ringG = new THREE.RingGeometry(0.82
 const debrisM = [new THREE.MeshBasicMaterial({ color: 0x3b3226 }), new THREE.MeshBasicMaterial({ color: 0x6b5a3e }), new THREE.MeshBasicMaterial({ color: 0x2a2a2a })];
 function trailPuff(x, y, z, hot) {   // smoke behind a rocket or mortar bomb
   if (fxs.length > 130) return;
-  const m = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: hot ? 0xd8d4cc : 0x8a8a86, transparent: true, opacity: 0.55, depthWrite: false }));
+  const m = softPuff(hot ? 0xd8d4cc : 0x8a8a86, 0.55);
   m.position.set(x, y, z); battle.add(m); const sz = hot ? 0.3 : 0.22;
   fxs.push({ m, t: 0, life: 0.8, r: 0, upd: (f, u) => { f.m.scale.setScalar(sz * (1 + 2.2 * u)); f.m.material.opacity = 0.5 * (1 - u); } });
 }
@@ -4933,7 +5007,7 @@ function explode(x, z, r, col) {
   snd('boom', x, z, clamp(r / 6, 0.4, 1.4));
   const gy = H(x, z), n = fxs.length, big = r >= 4, kk = clamp(r, 2, 12);
   const fb = (c, y, life, size, add) => {
-    const m = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false }));
+    const m = softPuff(c, 1, add);
     m.position.set(x, gy + y, z); battle.add(m);
     fxs.push({ m, t: 0, life, r, upd: (f, u) => { const e = 1 - (1 - u) * (1 - u); f.m.scale.set(size * (0.25 + e * 0.95), size * (0.2 + e * 0.8), size * (0.25 + e * 0.95)); f.m.position.y = gy + y + size * 0.35 * e; f.m.material.opacity = (1 - u * u); } });
   };
@@ -4948,7 +5022,7 @@ function explode(x, z, r, col) {
   if (n > 120) return;
   const ns = big ? 2 : 1;                                                   // smoke column
   for (let i = 0; i < ns; i++) {
-    const m = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: i ? 0x3a3835 : 0x242322, transparent: true, opacity: 0.7, depthWrite: false }));
+    const m = softPuff(i ? 0x3a3835 : 0x242322, 0.7);
     const ox = (rnd() - 0.5) * kk * 0.4, oz = (rnd() - 0.5) * kk * 0.4, life = 1.0 + rnd() * 0.7 + kk * 0.04, y0 = 0.8 + i * 0.8, sz = kk * (0.13 + rnd() * 0.06);
     m.position.set(x + ox, gy + y0, z + oz); battle.add(m);
     fxs.push({ m, t: 0, life, r, upd: (f, u) => { f.m.position.y = gy + y0 + (2 + kk * 0.5) * u * life * 0.6; f.m.position.x = x + ox + u * 1.2; f.m.scale.setScalar(sz * (0.6 + 1.3 * Math.sqrt(u))); f.m.material.opacity = 0.5 * (1 - u) * Math.min(1, u * 6); } });
@@ -4961,9 +5035,9 @@ function explode(x, z, r, col) {
     fxs.push({ m, t: 0, life: 0.95, r: 0, shared: true, upd: (f, u) => { const dt = 0.016; vy -= 22 * dt; px += vx * dt; pz += vz * dt; py = Math.max(H(px, pz) + 0.05, py + vy * dt); f.m.position.set(px, py, pz); f.m.rotation.x += sp * dt; f.m.rotation.z += sp * dt * 0.7; if (u > 0.75) f.m.scale.setScalar(sz * (1 - (u - 0.75) * 4)); } });
   }
   if (r >= 3 && fxs.filter(f => f.scorch).length < 14) {                    // scorch mark that fades slowly
-    const sc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.75, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0907, transparent: true, opacity: 0.5, depthWrite: false }));
+    const pt = puffTex(), sc = new THREE.Mesh(pt ? new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(r * 0.75, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial(Object.assign({ color: 0x0a0907, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }, pt ? { map: pt } : {})));
     sc.position.set(x, 0.1 + gy, z); battle.add(sc);
-    fxs.push({ m: sc, t: 0, life: 14, r: 0, scorch: true, upd: (f, u) => { f.m.material.opacity = 0.5 * (1 - u); } });
+    fxs.push({ m: sc, t: 0, life: 14, r: 0, scorch: true, upd: (f, u) => { f.m.material.opacity = 0.75 * (1 - u); } });
   }
 }
 function updateFx(dt) {
@@ -7672,7 +7746,7 @@ function visuals() {
     if (sunDisc.visible) { const l = Math.hypot(SUNV.x, SUNV.y, SUNV.z) || 1; sunDisc.position.set(camera.position.x + SUNV.x / l * 480, camera.position.y + SUNV.y / l * 480, camera.position.z + SUNV.z / l * 480); sunDisc.scale.set(110, 110, 1); sunDisc.material.color.copy(sun.color); sunDisc.material.opacity = 0.95; }
   }
   for (const q of POSTS) {
-    q.ring.material.color.setHex(q.occ === 'both' ? 0xffb347 : q.occ === 'U' ? 0x6bff9a : q.occ === 'C' ? 0xb04cff : 0xffffff); q.ring.material.opacity = q.occ ? 0.6 : 0.3;
+    q.ring.material.color.setHex(q.occ === 'both' ? 0xffb347 : q.occ === 'U' ? 0x6bff9a : q.occ === 'C' ? 0xb04cff : 0xffffff); q.ring.material.opacity = q.occ ? 0.6 : 0.3; q.ring.visible = !VW.man;   // ground markings are for commanding from above
   }
   // off-screen soldiers are hidden (skips their ~40 meshes in culling/render) and their pose animation is skipped
   camera.updateMatrixWorld(); VF_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); VF.setFromProjectionMatrix(VF_M);
@@ -8523,15 +8597,9 @@ const skSquads = () => {   // Drilled and Armourer go into your own squads as th
   const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms'); if (h === 1 && m === 1) return;
   for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && !q.def.veh && q.sqId && !q.skd) { q.skd = 1; q.def = Object.assign({}, q.def, { hp: Math.round(q.def.hp * h), dmg: +(q.def.dmg * m).toFixed(2) }); for (const o of q.soldiers) { o.def = o.def === undefined ? o.def : Object.assign({}, o.def, { hp: Math.round(o.def.hp * h), dmg: +(o.def.dmg * m).toFixed(2) }); o.hp = o.def.hp; } }
 };
-const SKSOON = [['Tactics', 'Faster ship abilities and a longer order range.'], ['Spartan', 'Armor, melee, grenades and overshield.']];
 const skv = id => (camp.sk && camp.sk[id]) || 0;
 const skSpent = tid => SK.find(t => t.id === tid).sk.reduce((a, s) => a + skv(s.id), 0);
 const skTotal = () => (campLvl() - 1) * 2, skFree = () => skTotal() - SK.reduce((a, t) => a + skSpent(t.id), 0);
-let skTab = 'mark';
-function skStatsTxt() {
-  const t = skv('tough'), hp = Math.round(110 * (1 + 0.08 * t)), sh = Math.round(170 * (1 + 0.08 * t));
-  return 'Health ' + hp + ' &middot; Shield ' + sh + ' &middot; Damage +' + 6 * skv('sharp') + '% &middot; Reload -' + 8 * skv('hands') + '% &middot; Stamina ' + (100 + 20 * skv('stam')) + ' &middot; Army slots ' + campSlots();
-}
 function skShow() {
   let el = $('skills');
   if (!el) { el = document.createElement('div'); el.id = 'skills'; el.style.cssText = 'position:fixed;inset:0;z-index:9200;background:#070c16;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px'; document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#skills button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 12px;min-height:40px}#skills button.on{border-color:#6bff9a;background:#1d4a44}#skills button[disabled]{opacity:.4}#skills .skr{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0e1626;border:1px solid #2b3a5a;border-radius:10px;padding:10px 12px;width:100%;box-sizing:border-box}'; document.head.appendChild(st); }
@@ -9963,7 +10031,7 @@ const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson'
   ['lantern', 'Lyko Six', 'U', 'highpoint', 40], ['warden', 'The Warden', 'U', 'aszod', 30]];
 const HDAY = { warden: 8 };   // friendly legends who arrive later
 // the five Exarchs of the Vhal: they arrive one at a time, and only the one holding the Writ marches on you
-const EXL = ['ovaun', 'sethra', 'ilu', 'maru', 'quor'], EXDAY = { ovaun: 2, sethra: 5, ilu: 8, maru: 11, quor: 14 };
+const EXDAY = { ovaun: 2, sethra: 5, ilu: 8, maru: 11, quor: 14 };
 const mkBand = (b, i) => Object.assign({ id: b[0], n: b[1], f: b[2], x: RAB[b[3]].x, z: RAB[b[3]].z, at: b[3], to: null, troops: b[4], rest: 6 + i * 7, down: 0 }, HDAY[b[0]] ? { wait: (typeof clockDay === 'function' ? clockDay() : 1) + HDAY[b[0]] - 1, down: 1 } : {}, EXDAY[b[0]] ? { ex: 1, wait: (typeof clockDay === 'function' ? clockDay() : 1) + EXDAY[b[0]] - 1, down: 1, rest: 8 } : {});
 const exUp = () => reachState().bands.filter(b => b.ex && !b.wait && !b.dead);
 const exWrit = () => { const l = exUp(); return l.length ? l[Math.floor(clockDay() / 3) % l.length].id : null; };
@@ -9978,7 +10046,7 @@ function rideModel(id, f) {
     const base = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.8, 1.2, 12), mat(0xc9a23a)), glowr = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.6, 0.6, 12), glow(ELOOKS[id].gunC)); glowr.position.y = -0.9; base.add(disc, glowr); base.position.y = 0.9; g.add(base);
     [[-4, 1], [4, 0], [0, -4.5]].forEach(([px, pz], i) => add(BUILD.elite(ELOOKS.major), 1.5, px, pz, i + 1));
   } else if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
-  else if (r === 'drive') { if (f === 'U') add(BUILD.hog(), 1.5, 0, 0, 0); else [[-2.5, 2], [3, -4]].forEach(([x, z], i) => add(BUILD.wraith(), 1.05, x, z, i)); }   // one Warthog per friendly group keeps the map readable
+  else if (r === 'drive') { if (f === 'U') add(joinVeh(BUILD.hog()), 1.5, 0, 0, 0); else [[-2.5, 2], [3, -4]].forEach(([x, z], i) => add(joinVeh(BUILD.wraith()), 1.05, x, z, i)); }   // one Warthog per friendly group keeps the map readable
   else [[-1.6, 2.2], [1.8, 0.8], [-0.6, -1.2], [1.2, -3]].forEach(([x, z], i) => add(f === 'U' ? BUILD.marine() : BUILD.elite(), 1.6, x, z, i));
   return g;
 }
@@ -10345,7 +10413,7 @@ function evModel(e) {
     u.ring = add(new THREE.RingGeometry(27, 30, 48), B(0xff4a36, 0.85), 0, 1.4, 0); u.ring.rotation.x = -Math.PI / 2;
     add(new THREE.CylinderGeometry(0.4, 1, 7, 6), L(0x3f2462), 6, 3.5, 30); add(new THREE.SphereGeometry(1.2, 8, 6), B(0xff5a46), 6, 8, 30);
   } else if (e.k === 'convoy') {
-    u.cars = [0, 1, 2].map(i => { let o; if (e.side === 'U') { o = BUILD.hog().g; o.scale.setScalar(1.4); } else { o = BUILD.wraith().g; o.scale.setScalar(1); } o.position.set(0, 0, 0); g.add(o); return o; });
+    u.cars = [0, 1, 2].map(i => { let o; if (e.side === 'U') { o = joinVeh(BUILD.hog()).g; o.scale.setScalar(1.4); } else { o = joinVeh(BUILD.wraith()).g; o.scale.setScalar(1); } o.position.set(0, 0, 0); g.add(o); return o; });
   } else if (e.k === 'crash') {
     const hull = add(new THREE.BoxGeometry(6, 4, 16), L(0x6a7078), 0, 1.6, 0); hull.rotation.set(0.18, 0.5, 0.35); add(new THREE.BoxGeometry(12, 0.6, 4), L(0x50565e), 2, 1, -2).rotation.set(0.1, 0.5, -0.3);
     add(new THREE.CircleGeometry(9, 20), B(0x1a1612, 0.8), 0, 0.5, 0).rotation.x = -Math.PI / 2;
@@ -10570,7 +10638,7 @@ function rBuild() {
   { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(225, 66, -150); g.rotation.y = -0.7; S.add(g); }
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
-  R3.hogs = [0, 1, 2].map(() => { const g = new THREE.Group(), v = BUILD.hog(); v.g.scale.setScalar(1.5); g.add(v.g); g.userData.rig = v.rig; g.visible = false; S.add(g); return g; });
+  R3.hogs = [0, 1, 2].map(() => { const g = new THREE.Group(), v = joinVeh(BUILD.hog()); v.g.scale.setScalar(1.5); g.add(v.g); g.userData.rig = v.rig; g.visible = false; S.add(g); return g; });
   const bands = {}; for (const b of RB_) { const g = rideModel(b[0], b[2]); box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
   Object.assign(R3, { R, S, cam, pel, bands, hemi, sun, war: rWarBuild(S) });
 }
