@@ -943,6 +943,82 @@ function atmoTick(dt) {
     m.position.set(Math.cos(a) * q, 4 + Math.random() * 14, Math.sin(a) * q); m.scale.set(size, size * 0.6, 1); A.G.add(m); A.flash.push({ m, t: 0, life: 0.25 + Math.random() * 0.5 }); }
   for (let i = A.flash.length - 1; i >= 0; i--) { const f = A.flash[i]; f.t += dt; f.m.material.opacity = Math.max(0, 1 - f.t / f.life); if (f.t >= f.life) { A.G.remove(f.m); f.m.material.dispose && f.m.material.dispose(); A.flash.splice(i, 1); } }
 }
+// ---------------------------------------------------------------- the war in the sky: fleets hanging in orbit and trading fire, a Covenant flagship over the horizon burning the ground, wrecks coming down, battles beyond the hills
+let SW = null, SWKIT = null;
+function swShip(side, kind) {   // a far-off ship baked into one hull shape and one shape of lights, thinned by the haze
+  if (!SWKIT) SWKIT = { K: SHIPKIT(THREE, { gamma: 1, h: new THREE.MeshLambertMaterial({ vertexColors: true }), c: new THREE.MeshLambertMaterial({ vertexColors: true }), g: new THREE.MeshBasicMaterial({ vertexColors: true }) }), T: {} };
+  const key = side + kind, T = SWKIT.T[key] || (SWKIT.T[key] = (() => {
+    const g = SWKIT.K.build(side, kind), b = { l: [[], [], []], g: [[], []] }, v = new THREE.Vector3(), N = new THREE.Matrix3(); g.updateMatrixWorld(true);
+    g.traverse(o => { if (!o.isMesh || !o.visible) return; const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = q.attributes.position, C = q.attributes.color, M = q.attributes.normal, B = o.material.isMeshBasicMaterial ? b.g : b.l; N.getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); B[0].push(v.x, v.y, v.z); const c = o.material.color; B[1].push((C ? C.getX(i) : 1) * c.r, (C ? C.getY(i) : 1) * c.g, (C ? C.getZ(i) : 1) * c.b); if (B[2]) { v.fromBufferAttribute(M, i).applyMatrix3(N).normalize(); B[2].push(v.x, v.y, v.z); } } });
+    const mk = (B, n) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B[0], 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(B[1], 3)); if (n) q.setAttribute('normal', new THREE.Float32BufferAttribute(B[2], 3)); return q; };
+    return [mk(b.l, true), mk(b.g)]; })());
+  const G = new THREE.Group(), h = new THREE.Mesh(T[0], side === 'U' ? SW.mu : SW.mc), l = new THREE.Mesh(T[1], SW.ml); for (const m of [h, l]) { m.frustumCulled = true; m.renderOrder = -7; G.add(m); } return G;
+}
+const swDir = (a, e, d) => [Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d];
+function swSprite(col, o) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); m.visible = false; m.renderOrder = o || -5; SW.G.add(m); return m; }
+function swBuild() {
+  if (SW && SW.G) { scene.remove(SW.G); SW.G.traverse(o => { if (o.material && o.isSprite) o.material.dispose(); }); }
+  const G = new THREE.Group(), H1 = o => new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, transparent: true, fog: false }, o)); let n = ((MAP.seed || 5) * 7919 + (curMap || '').length * 131 + 17) % 2147483646 + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  SW = { map: curMap, G, t: 0, mu: H1({ opacity: 0.68 }), mc: H1({ opacity: 0.72, side: THREE.DoubleSide }), ml: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, opacity: 0.95 }), ships: [], bolts: [], fl: [], r, nF: 1, nB: 14 + r() * 20, nW: 25 + r() * 30, nG: 2, spots: [], wrecks: [] };
+  G.renderOrder = -7; scene.add(G); const E = Math.PI / 2, W = -Math.PI / 2, sd = r() < 0.5 ? 1 : -1;
+  // a: bearing, e: height above the horizon, d: distance, k: size, h: heading. Ours to the west and overhead, theirs over the east
+  const put = (side, kind, a, e, d, k, h, tilt) => { const g = swShip(side, kind); g.scale.setScalar(k); g.rotation.order = 'YZX'; g.rotation.y = h; g.rotation.z = tilt || 0; G.add(g); SW.ships.push({ g, side, kind, a, e, d, k, h, p: r() * 6, hit: 0, burn: 0 }); };
+  put('U', 'cmd', E + sd * 0.66, 0.4, 540, 66, 0.15 * sd, 0.03); put('U', 'frig', E + sd * 0.2, 0.5, 560, 32, -0.1, -0.02); put('U', 'frig', E + sd * 1.75, 0.36, 560, 36, 0.3 * sd, 0); put('U', 'dest', E + sd * 0.42, 0.29, 520, 20, 0.1, 0.02); put('U', 'dest', W + 0.5, 0.62, 560, 19, 0.5, 0); put('U', 'dest', E + sd * 1.45, 0.78, 560, 17, -0.3, 0);
+  put('C', 'flag', E - sd * 0.42, 0.235, 555, 98, Math.PI + 0.5 * sd, 0.02); put('C', 'heavy', E - sd * 0.95, 0.52, 560, 46, Math.PI - 0.3 * sd, 0.03); put('C', 'esc', E - sd * 0.05, 0.62, 560, 27, Math.PI + 0.2, -0.03); put('C', 'esc', E - sd * 1.35, 0.33, 555, 30, Math.PI - 0.6 * sd, 0);
+  const bg = new THREE.BoxGeometry(1, 1, 1); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; m.renderOrder = -5; G.add(m); SW.bolts.push({ m, on: false }); }
+  for (let i = 0; i < 18; i++) SW.fl.push({ m: swSprite(0xffffff), t: 1, life: 1 });
+  // the burning beam: a hot core in a wide sheath, with light pooling where it lands
+  const cy = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), bm = (c, o) => { const m = new THREE.Mesh(cy, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = o; G.add(m); return m; };
+  SW.beam = { t: -1, core: bm(0xf4e8ff, -5), sh: bm(0xa060ff, -6), top: swSprite(0xc090ff), pool: swSprite(0xc070ff), ash: swSprite(0xff7a30, -8), hot: 0 };
+  for (let i = 0; i < 3; i++) SW.spots.push({ a: E + (i - 1) * 0.85 + (r() - 0.5) * 0.5, b: 0, n: r() * 4, up: r() * 5 });   // places beyond the hills where somebody else is fighting
+  if (THREE.CanvasTexture) for (const q of SW.spots) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: SW.smk || (SW.smk = swSmoke()), transparent: true, depthWrite: false, fog: false, opacity: 0.62, side: THREE.DoubleSide })); const p = swDir(q.a, 0, 575); m.position.set(p[0], 78, p[2]); m.scale.set(95 + r() * 50, 180, 1); m.rotation.y = q.a + Math.PI; m.renderOrder = -8; G.add(m); q.sm = m; }
+}
+function swSmoke() { return canvasTex(128, 256, (g, r) => { g.clearRect(0, 0, 128, 256); for (let i = 0; i < 90; i++) { const u = i / 90, y = 250 - u * 235, x = 64 + Math.sin(u * 5) * 9 * u + u * u * 26 + (r() - 0.5) * 22 * u, q = 5 + u * 27, c = 42 + r() * 34 | 0, h = g.createRadialGradient(x, y, 0, x, y, q), a = 0.34 * (1 - u) + 0.03; h.addColorStop(0, 'rgba(' + c + ',' + (c - 4) + ',' + c + ',' + a + ')'); h.addColorStop(1, 'rgba(' + c + ',' + c + ',' + c + ',0)'); g.fillStyle = h; g.fillRect(x - q, y - q, q * 2, q * 2); } }); }
+function swFlash(p, col, size, life) { let f = SW.fl[0]; for (const q of SW.fl) { if (q.t >= q.life) { f = q; break; } if (q.t / q.life > f.t / f.life) f = q; } f.t = 0; f.life = life; f.sz = size; f.m.position.set(p[0], p[1], p[2]); f.m.material.color.setHex(col); f.m.visible = true; }
+function swBolt(a, b, col, w, len, dur, done) { const q = SW.bolts.find(o => !o.on); if (!q) return; q.on = true; q.a = a; q.b = b; q.t = 0; q.dur = dur; q.done = done; q.m.material.color.setHex(col); q.m.material.opacity = 0.95; q.m.scale.set(w, w, len); q.m.position.set(a[0], a[1], a[2]); q.m.lookAt(SW.G.position.x + b[0], SW.G.position.y + b[1], SW.G.position.z + b[2]); q.m.visible = true; }
+function swNoise(kind, a, vol) { const c = cmdrSoldier(), x = c ? c.x : cam.x, z = c ? c.z : cam.z; snd(kind, x + Math.sin(a) * 70, z + Math.cos(a) * 70, vol); }
+const swSpot = (o, u) => { const p = o.g.position, c = Math.cos(o.g.rotation.y), s = -Math.sin(o.g.rotation.y); return [p.x + c * u * o.k, p.y + (Math.random() - 0.5) * 0.2 * o.k, p.z + s * u * o.k]; };
+function skyWar(dt) {
+  if (!curMap || !glowTex || !THREE.Matrix3 || typeof SHIPKIT !== 'function' || SW === false) return;
+  const on = started && !(typeof raid !== 'undefined' && raid && !raid.alarm) && !document.body.classList.contains('hub'); if (SW && SW.G) SW.G.visible = on && (VW.vb > 0.15 || !!cine); if (!on) return;
+  if (!SW || SW.map !== curMap) { try { swBuild(); } catch (e) { SW = false; return; } SW.foe = 0; }
+  if (!SW.G.visible) return; const S = SW; S.t += dt; S.G.position.set(camera.position.x, 0, camera.position.z);
+  if ((S.foe -= dt) <= 0) { S.foe = 3; S.cov = regs.some(r => r.side === 'C' && !r.rebel); S.reb = !S.cov; const hz = scene.fog.color, nt = sun.intensity; S.ml.opacity = 0.95; for (const m of [S.mu, S.mc]) { m.emissive.copy(hz).multiplyScalar(nt < 0.8 ? 0.12 : 0.2); } for (const q of S.spots) if (q.sm) q.sm.material.color.copy(hz).lerp(new THREE.Color(0xffffff), nt < 0.8 ? 0 : 0.35); }
+  for (const o of S.ships) { o.g.visible = S.cov || o.side === 'U'; const a = o.a + Math.sin(S.t * 0.006 + o.p) * 0.05, p = swDir(a, o.e + Math.sin(S.t * 0.05 + o.p) * 0.003, o.d); o.g.position.set(p[0], p[1], p[2]); if (o.burn > 0) { o.burn -= dt; if (Math.random() < dt * 3) swFlash(swSpot(o, o.bu), Math.random() < 0.6 ? 0xff8030 : 0xffc060, o.k * (0.3 + Math.random() * 0.25), 0.5 + Math.random() * 0.4); } }
+  const up = s => S.ships.filter(o => o.side === s && o.g.visible), any = L => L[Math.random() * L.length | 0];
+  if (S.cov && (S.nF -= dt) <= 0) {   // somebody up there opens fire
+    S.nF = 0.5 + Math.random() * 1.7; const us = up('U'), them = up('C'), k = Math.random();
+    if (k < 0.5) { const f = any(us), t = any(them); f.sal = { n: 5 + (Math.random() * 5 | 0), t: 0, to: t, u: Math.random() * 1.2 - 0.6 }; }
+    else if (k < 0.62) { const f = us[0], t = any(them), a = swSpot(f, 1), b = swSpot(t, Math.random() * 1.4 - 0.7); swFlash(a, 0xfff0d0, 46, 0.25); swBolt(a, b, 0xffffff, 1.5, 120, 0.22, () => { swFlash(b, 0xffe0b0, t.k * 0.9, 0.8); t.burn = 9; t.bu = Math.random() * 1.2 - 0.6; }); swNoise('shell', f.a, 0.35); }   // the big coil gun
+    else { const f = any(them), t = any(us), a = swSpot(f, 0.6 - Math.random()), u = Math.random() * 1.4 - 0.7, b = swSpot(t, u); swFlash(a, 0xb070ff, 24, 0.4); swBolt(a, b, 0x8fb0ff, 2.6, 11, 2.2 + Math.random(), () => { swFlash(b, 0x9fc0ff, t.k * 0.7, 0.7); if (Math.random() < 0.5) { t.burn = 12; t.bu = u; } }); }
+  }
+  for (const o of S.ships) if (o.sal && (o.sal.t -= dt) <= 0) { const q = o.sal; q.t = 0.09; if (--q.n <= 0) o.sal = null; const a = swSpot(o, q.u), b = swSpot(q.to, Math.random() * 1.6 - 0.8); swBolt(a, b, 0xffd070, 0.8, 13, 0.9, () => { if (Math.random() < 0.6) swFlash(b, 0x90b8ff, q.to.k * 0.28, 0.22); }); }
+  for (const q of S.bolts) if (q.on) { q.t += dt / q.dur; const u = Math.min(1, q.t); q.m.position.set(lerp(q.a[0], q.b[0], u), lerp(q.a[1], q.b[1], u), lerp(q.a[2], q.b[2], u)); if (q.t >= 1) { q.on = false; q.m.visible = false; if (q.done) q.done(); } }
+  for (const f of S.fl) if (f.m.visible) { f.t += dt; const u = f.t / f.life; if (u >= 1) { f.m.visible = false; continue; } f.m.material.opacity = (u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88) * 0.95; const z = f.sz * (0.7 + 0.5 * u); f.m.scale.set(z, z, 1); }
+  // ---- the flagship burns a line of ground beyond the hills
+  const B = S.beam, F = S.ships.find(o => o.kind === 'flag');
+  if (S.cov && B.t < 0 && (S.nB -= dt) <= 0) { B.t = 0; S.nB = 45 + Math.random() * 45; B.da = (Math.random() - 0.5) * 0.09; swNoise('lance', F.a, 0.45); }
+  if (B.t >= 0 && F.g.visible) {
+    B.t += dt; const t = B.t, p = F.g.position, y1 = p.y - 0.11 * F.k, ch = clamp(t / 1.6, 0, 1), f = t < 1.6 ? 0 : t < 1.8 ? (t - 1.6) / 0.2 : t < 5.4 ? 1 : Math.max(0, 1 - (t - 5.4) / 0.6), fl = 0.86 + 0.14 * Math.sin(S.t * 47), sl = Math.max(0, t - 1.6) * B.da, ex = p.x * Math.cos(sl) + p.z * Math.sin(sl), ez = p.z * Math.cos(sl) - p.x * Math.sin(sl);
+    B.top.visible = true; B.top.position.set(p.x * 0.99, y1, p.z * 0.99); B.top.material.opacity = t < 1.6 ? ch : f; { const z = 26 + 20 * ch + 26 * f; B.top.scale.set(z, z, 1); }
+    for (const [m, w, o] of [[B.core, 2.6, 0.95], [B.sh, 7.5, 0.42]]) { m.visible = f > 0; m.material.opacity = o * f * fl; m.scale.set(w * fl * f, 1, w * fl * f); const dx = ex - p.x, dy = -12 - y1, dz = ez - p.z, L = Math.hypot(dx, dy, dz); m.scale.y = L; m.position.set((ex + p.x) / 2, (y1 - 12) / 2, (ez + p.z) / 2); m.quaternion.setFromUnitVectors(SWUP || (SWUP = new THREE.Vector3(0, 1, 0)), new THREE.Vector3(dx / L, dy / L, dz / L)); }
+    B.pool.visible = f > 0; B.pool.position.set(ex * 0.985, 8, ez * 0.985); B.pool.material.opacity = 0.85 * f * fl; B.pool.scale.set(230 * f, 92 * f, 1); if (f > 0) { B.hot = 1; B.ash.position.set(ex * 0.99, 4, ez * 0.99); if (!B.rm && t > 1.7) { B.rm = 1; swNoise('bigboom', F.a, 0.5); if (VW.man) VW.shake = Math.max(VW.shake || 0, 0.35); } }
+    if (t > 6.1) { B.t = -1; B.rm = 0; B.top.visible = B.core.visible = B.sh.visible = B.pool.visible = false; }
+  }
+  if (B.hot > 0) { B.hot = Math.max(0, B.hot - dt / 26); B.ash.visible = B.hot > 0; B.ash.material.opacity = 0.55 * B.hot * (0.85 + 0.15 * Math.sin(S.t * 5)); B.ash.scale.set(170, 46, 1); }
+  // ---- a wreck comes down burning
+  if (S.cov && (S.nW -= dt) <= 0) { S.nW = 40 + Math.random() * 50; const a = Math.PI / 2 + (Math.random() - 0.5) * 2.4, d = Math.random() < 0.5 ? 1 : -1; S.wrecks.push({ t: 0, T: 5.5 + Math.random() * 2, a0: a, a1: a + d * (0.35 + Math.random() * 0.4), e0: 0.75, c: 0, m: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => swSprite(i < 3 ? 0xffd890 : i < 6 ? 0xff8a3a : 0xb85a34)) }); }
+  for (let i = S.wrecks.length - 1; i >= 0; i--) { const w = S.wrecks[i]; w.t += dt / w.T; w.m.forEach((m, j) => { const u = clamp(w.t - j * 0.022, 0, 1), p = swDir(lerp(w.a0, w.a1, u), Math.max(-0.02, w.e0 * (1 - u ** 1.35)), 550); m.visible = u > 0 && w.t < 1 + j * 0.022; m.position.set(p[0], p[1], p[2]); const z = (j ? 15 - j * 0.6 : 19) * (0.85 + 0.3 * Math.random()); m.scale.set(z, z, 1); m.material.opacity = (j ? 0.62 * (1 - j / 11) : 1) * Math.min(1, u * 8); });
+    if (w.t >= 1 && !w.c) { w.c = 1; const p = swDir(w.a1, 0.02, 545); swFlash(p, 0xffb060, 190, 1.6); swFlash(p, 0xffffff, 80, 0.5); setTimeout(() => { if (started && !paused) { swNoise('bigboom', w.a1, 0.55); if (VW.man) VW.shake = Math.max(VW.shake || 0, 0.3); } }, 1300); }
+    if (w.t > 1.3) { for (const m of w.m) { S.G.remove(m); m.material.dispose(); } S.wrecks.splice(i, 1); } }
+  // ---- fighting beyond the hills: flickers along the skyline and streams of tracer going up
+  for (const q of S.spots) {
+    if ((q.n -= dt) <= 0) { q.b = q.b > 0 ? q.b - 1 : 3 + (Math.random() * 6 | 0); q.n = q.b > 0 ? 0.08 + Math.random() * 0.3 : 3 + Math.random() * 7; const big = Math.random() < 0.2, p = swDir(q.a + (Math.random() - 0.5) * 0.16, 0.012 + Math.random() * 0.012, 560); swFlash(p, S.cov && Math.random() < 0.35 ? 0x90b0ff : 0xffb468, big ? 85 : 26 + Math.random() * 24, big ? 0.7 : 0.18); if (big) swNoise('boom', q.a, 0.3); }
+    if ((q.up -= dt) <= 0) { q.k = (q.k || 0) <= 0 ? 7 : q.k - 1; if (q.k === 7) q.ua = q.a + (Math.random() - 0.5) * 0.5; q.up = q.k > 0 ? 0.11 : 4 + Math.random() * 8; const p = swDir(q.a, 0.005, 555), b = swDir(q.ua + (Math.random() - 0.5) * 0.02, 0.36 + q.k * 0.006, 550); swBolt(p, b, 0xffa050, 0.75, 9, 2.0); }
+  }
+}
+let SWUP = null;
 function viewStep(dt) {
   VW.cdt = dt; VW.shake = Math.max(0, (VW.shake || 0) - dt * 2.6);
   if (VW.dmg > 0) { VW.dmg = Math.max(0, VW.dmg - dt * 3); const el = $('dmgFx'); if (el) el.style.opacity = VW.man ? VW.dmg : 0; }
@@ -9233,7 +9309,7 @@ function visuals() {
   for (const r of regs) {
     if (!r.pinM) { r.pinM = new THREE.Mesh(geo(1.3, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); battle.add(r.pinM); }
     r.pinM.visible = !r.struct && !r.gone && !r.routing && r.pin && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;
-    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !(VW.ride && VW.ride.reg === r) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
+    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !(VW.vb > 0.3 && (r.x - camera.position.x) ** 2 + (r.z - camera.position.z) ** 2 < 625) && !(VW.ride && VW.ride.reg === r) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
     if (r.cmdr) { if (!r.cmM) { r.cmM = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9 })); battle.add(r.cmM); } r.cmM.visible = !r.gone && VW.vb < 0.5; r.cmM.position.set(r.x, H(r.x, r.z) + 0.25, r.z); r.cmM.rotation.y = simT * 1.5; }
     const on = sel.includes(r); r.ring.visible = on && !r.gone; r.ring.position.x = r.x; r.ring.position.z = r.z; r.ring.position.y = H(r.x, r.z) + 0.15;
     let m = false;
@@ -13840,7 +13916,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); engTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
+  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); engTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt); skyWar(paused && started ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
