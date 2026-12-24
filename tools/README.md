@@ -21,6 +21,11 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | ft | fitting room: every armor piece on all three suits, buying, bonuses, first-person arms |
 | veh | vehicle line-up from four sides: `node veh.js wraith,carap` |
 | dr | doorways: a squad clears a building through its door, both sides, on two maps |
+| wl | every planet's map from above and close up: roads, bases and armies on dry ground |
+| wb | battles on Arcadia and Freeport, rebels as the enemy, named commanders on the field |
+| lf | the flight up and down, step by step, with stills; skipping lands in the same place |
+| wd | the background war for many days with nobody helping: pushes, calls, falls |
+| wo | bases on the new planets, losing, retaking and winning a planet, saves old and new |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 

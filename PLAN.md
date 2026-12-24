@@ -16,10 +16,13 @@
 
 ## Then: the world
 7. **Ground to space.** Swap between Warthog and Pelican, climb through the atmosphere into orbit with no hard cut.
-   - Done (Dec 24): Warthog and Pelican swap on Reach, once you have the Pelican (button or X). Still to do: the climb into space.
+   - Done (Dec 24): Warthog and Pelican swap on Reach, once you have the Pelican (button or X). The climb is in: one flight through a cloud layer to the curve of the planet and out to the star map, and the same back down with re-entry glow. Button or D-pad up; tap, A or B skips.
 8. **Arcadia.** Jungle planet under attack, working the way Reach does.
+   - Done (Dec 24): 11 places, 6 named commanders, 13 captains, jungle battle maps, jungle bases.
 9. **Freeport.** Rebel-run desert planet.
+   - Done (Dec 24): 10 places, 6 named commanders, 14 captains. The enemy here is the rebels, with full armies, gun trucks and stolen Pelicans. Covenant raiders roam the roads.
 10. **All planets at once.** The war goes on everywhere, with news and calls for help. A planet can fall while you are away.
+   - Done (Dec 24) for Reach, Arcadia and Freeport: they fight on at half speed, either side can launch a big push, a distress call gives you 10 days, relief may come, a lost planet can be retaken with a 600 credit landing, a freed one can be attacked again. Fleets that win a siege over these three land 150 troops instead of taking the planet outright.
 11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones. *All three done (Dec 24).*
 
 ## Done lately (Dec 24)

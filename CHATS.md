@@ -21,10 +21,10 @@ Almost everything is in one file, `game.js` (about 14,000 lines). Two chats chan
 
 | Chat | Owns | Next on its list |
 |---|---|---|
-| 1. Combat and AI | Guns, damage, injuries, enemy thinking, squads, pathfinding, animations | Doorways, balance from play feedback |
-| 2. Models and maps | Soldiers, aliens, vehicles, battle maps, sky, lighting | Covenant vehicles (Wraith, Shrike, Carapace), new armor slots |
-| 3. Soldier, skills and menus | Skills, gun customization, shops, HUD, pause menu, controls | Bigger skills screen, then gun customization |
-| 4. Galaxy and campaign | Star map, planets, hubs, captains, story, space battles | Ground to space with no hard cut, then Arcadia, then Freeport |
+| 1. Combat and AI | Guns, damage, injuries, enemy thinking, squads, pathfinding, animations | Doorways are in (Dec 24). Next: balance from play feedback |
+| 2. Models and maps | Soldiers, aliens, vehicles, battle maps, sky, lighting | Covenant vehicles and armor slots are in (Dec 24). Next: whatever looks weakest while playing |
+| 3. Soldier, skills and menus | Skills, gun customization, shops, HUD, pause menu, controls | Skills screen, gunsmith and fitting room are in (Dec 24). Next: from play feedback |
+| 4. Galaxy and campaign | Star map, planets, hubs, captains, story, space battles | Ground to space, Arcadia, Freeport and the background war are in (Dec 24). Next: more of the 11 other planets, if wanted |
 | 5. Bugs and testing | Crashes, slowdowns, anything broken while playing | Whatever comes up on the iPad. May fix bugs in any area |
 
 ## Things already decided
@@ -35,9 +35,8 @@ Almost everything is in one file, `game.js` (about 14,000 lines). Two chats chan
 - Never remove a game feature without saying so.
 - Short, plain replies. "Go" means do the next step, ship it and report.
 
-## Bigger skills screen: planned, no code written yet
-- Keep the current skill tree as its own tab.
-- Add a Skills tab: 6 attributes with 3 skills each (18 skills). Skills go from 0 to 100 by using them.
-- Attribute and focus points raise how fast and how far a skill can grow.
-- Perks at level 25 and 60, pick one of two. Every perk must really do something.
-- Guns need a rank, a purchase and a skill level. Guns already owned in old saves stay usable.
+## How the planets work (Dec 24)
+- `WLD` in `game.js` holds the three planets you can walk on: places, commanders, captains, roads, colours. `worldUse(id)` points every planet-side system at one of them.
+- `camp.planet` is where you are and `camp.reach` is that planet's war. The others wait in `camp.worlds` and move on by themselves (`worldsTick`). `worldIn(id, fn)` runs something as if you were there.
+- Side codes stay `U`, `C`, `R`. On Freeport `C` means the rebels and `R` means Covenant raiders, so use `foeRb()`, `foeA()` and `foeT()` for words and colours.
+- The flight between ground and space is `liftUp` / `liftDown` (`LFT`).

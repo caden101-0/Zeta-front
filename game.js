@@ -61,7 +61,7 @@ const THEMES = {
 };
 const PTHEME = { earth: 'grass', reach: 'grass', c0: 'grass', c5: 'forest', verdant: 'forest', meridian: 'grass',
   mars: 'desert', arcadia: 'desert', c2: 'desert', c3: 'desert', freeport: 'desert', ironcove: 'desert', dust: 'desert', salt: 'desert',
-  reach_docks: 'city', reach_harmony: 'grass', reach_dam: 'forest', reach_highpoint: 'snow', reach_flats: 'desert', reach_lz: 'desert', reach_convoy: 'grass', reach_crash: 'forest', reach_evac: 'grass',
+  reach_ac_haven: 'city', reach_fp_city: 'desert', reach_docks: 'city', reach_harmony: 'grass', reach_dam: 'forest', reach_highpoint: 'snow', reach_flats: 'desert', reach_lz: 'desert', reach_convoy: 'grass', reach_crash: 'forest', reach_evac: 'grass',
   c1: 'snow', c4: 'snow', coldanchor: 'snow', alexandria: 'city', c6: 'city', c7: 'city' };
 // three winding trails run from your side to theirs; trees stay off them so squads and vehicles can get through
 const forestTrail = (x, z) => Math.min(Math.abs(z - 7 * Math.sin(x / 27)), Math.abs(z - 46 - 9 * Math.sin(x / 33 + 2)), Math.abs(z + 46 - 9 * Math.sin(x / 31 + 4)));
@@ -271,13 +271,16 @@ function layTree(leaf) {   // [crown shape, trunk height scale]: round crowns, p
 // ---- which layouts and climates suit a place
 const LRUR = ['fort', 'farm', 'gorge', 'village', 'river', 'quarry', 'ridges'];
 const LPLACE = { reach_city: ['canal', 'oldtown', 'suburb', 'city'], reach_aszod: ['works', 'quarry', 'works', 'suburb'], reach_sword: ['fort', 'ridges', 'works', 'gorge'], reach_ridge: ['ridges', 'fort', 'gorge'], reach_relay: ['ridges', 'fort', 'village'], reach_spire: ['gorge', 'ridges', 'quarry'], reach_docks: ['works', 'canal', 'suburb'], reach_harmony: ['farm', 'village', 'river'], reach_dam: ['river', 'quarry', 'works'], reach_highpoint: ['ridges', 'fort', 'gorge'], reach_flats: ['quarry', 'gorge', 'ridges'], reach_lz: ['ridges', 'quarry', 'gorge'],
+  reach_ac_haven: ['canal', 'suburb', 'oldtown', 'works'], reach_ac_calder: ['fort', 'ridges', 'gorge'], reach_ac_port: ['works', 'canal', 'river'], reach_ac_orch: ['farm', 'village', 'river'], reach_ac_canopy: ['ridges', 'river', 'gorge'], reach_ac_falls: ['river', 'gorge', 'works'], reach_ac_stones: ['ridges', 'fort', 'gorge'], reach_ac_dig: ['quarry', 'gorge', 'ridges'], reach_ac_nest: ['gorge', 'ridges', 'quarry'], reach_ac_burn: ['quarry', 'ridges', 'village'], reach_ac_drop: ['river', 'ridges', 'farm'],
+  reach_fp_sierra: ['fort', 'ridges', 'works'], reach_fp_field: ['works', 'quarry', 'suburb'], reach_fp_mesa: ['ridges', 'fort', 'gorge'], reach_fp_saint: ['farm', 'village', 'ridges'], reach_fp_mine: ['quarry', 'gorge', 'works'], reach_fp_well: ['works', 'quarry', 'ridges'], reach_fp_bazaar: ['oldtown', 'village', 'suburb'], reach_fp_city: ['oldtown', 'suburb', 'works'], reach_fp_redoubt: ['fort', 'gorge', 'ridges'], reach_fp_yard: ['works', 'quarry', 'village'],
   earth: ['canal', 'suburb', 'oldtown', 'city'], alexandria: ['canal', 'oldtown', 'city', 'works'], mars: ['quarry', 'works', 'gorge'], freeport: ['works', 'oldtown', 'village'], c7: ['city', 'oldtown', 'canal'] };
 const LSKIN = { reach_city: ['grass', 'grass', 'autumn'], reach_aszod: ['desert', 'grass', 'ash'], reach_sword: ['grass', 'autumn'], reach_ridge: ['autumn', 'grass'], reach_relay: ['snow'], reach_spire: ['ash', 'desert'], reach_docks: ['grass'], reach_harmony: ['grass', 'autumn'], reach_dam: ['jungle', 'grass'], reach_highpoint: ['snow'], reach_flats: ['ash'], reach_lz: ['desert', 'ash'],
   earth: ['grass', 'autumn'], mars: ['desert'], arcadia: ['jungle'], c0: ['grass', 'autumn'], c5: ['jungle'], verdant: ['jungle'], meridian: ['grass'], c2: ['desert'], c3: ['ash'], freeport: ['desert'], ironcove: ['ash'], dust: ['desert'], salt: ['desert', 'snow'], c1: ['snow'], c4: ['snow'], coldanchor: ['snow'], alexandria: ['grass', 'autumn'], c6: ['ash'], c7: ['ash'] };
 const LOLD = { grass: 'earth', autumn: 'earth', desert: 'mars', ash: 'mars', snow: 'coldanchor', jungle: 'verdant' };
 const layId = (lay, skin, seed) => { const id = 'lay_' + lay + '_' + skin + '_' + seed; if (!MAPS[id]) { const S = SKIN[skin], T = THEMES[S.th]; MAPS[id] = { id, lay, skin, theme: S.th, mood: S.mood, urb: LURB[lay] ? 1 : 0, half: 210, name: LAYN[lay], amp: 1, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: {}, seed, retry: 0 }; } return id; };
 function pickMap(site) {   // a fresh battlefield: suits the place, and never one you have just fought on
-  const id = String(site.id), area = id.replace(/_(convoy|crash|evac)$/, ''), rec = camp.maps || (camp.maps = []), road = !!(site.pat || site.rf || site.ev && !site.area), S = kPick(LSKIN[id] || LSKIN[area] || ['grass', 'autumn', 'desert', 'jungle']);
+  const id = String(site.id), area = id.replace(/_(convoy|crash|evac)$/, ''), rec = camp.maps || (camp.maps = []), road = !!(site.pat || site.rf || site.ev && !site.area); let S = kPick(LSKIN[id] || LSKIN[area] || (onReach() && wl().look.jungle ? ['jungle'] : onReach() && wl().look.desert ? ['desert'] : ['grass', 'autumn', 'desert', 'jungle']));
+  if (RAB[area.slice(6)] && !LSKIN[area] && onReach()) S = wl().look.jungle ? (/_(burn|nest)$/.test(area) && Math.random() < 0.5 ? 'ash' : 'jungle') : wl().look.desert ? 'desert' : S;
   let L = road ? LRUR : LPLACE[id] || LPLACE[area] || LRUR.concat(['suburb', 'oldtown', 'works', 'classic']); if (!road && L !== LRUR && L.length < 5) L = L.concat(kPick(LRUR)); const fresh = L.filter(q => !rec.includes(q)), lay = kPick(fresh.length ? fresh : L); rec.unshift(lay); if (rec.length > 4) rec.length = 4;
   for (const k in MAPS) if (k.startsWith('lay_') && k !== curMap && !MAPS[k].adm) delete MAPS[k];
   if (lay === 'city') return genMap('alexandria'); if (lay === 'classic') return genMap(LOLD[S]); return layId(lay, S, 1 + Math.floor(Math.random() * 90000));
@@ -2479,6 +2482,15 @@ const HERO = {
   doyle: { c: [0x34302a, 0x25221e, 0x1a1815, 0x2c2924], skin: 0xb98a6a, hair: 0x9a968e, hat: 'bare', beard: 'full', patch: true, coat: 'long', gun: 'shotgun', acc: 0xa8322c },
   r_jackson: { c: [0x5c6b36, 0x424e27, 0x2c3122, 0x4d5733], skin: 0x6e4630, hair: 0x17120e, hat: 'cap', capC: 0x4a552c, beard: 'mustache', gun: 'sniper', acc: 0xe0b030, stripe: 3 },
   r_kane: { c: [0x57684a, 0x3e4c34, 0x262d20, 0x4a5640], skin: 0xc89a76, hair: 0x8d8a84, hat: 'beret', capC: 0x1f3a5a, gun: 'rifle', acc: 0x9fc4ff, stripe: 2 },
+  r_cole: { c: [0x4c5a34, 0x36432a, 0x23291c, 0x3f4b30], skin: 0x7a5238, hair: 0x1a1510, hat: 'cap', capC: 0x3a4a28, beard: 'short', gun: 'rifle', acc: 0xe8c04a, stripe: 3 },
+  r_fern: { c: [0x34482c, 0x26361f, 0x181f14, 0x2e3d26], skin: 0xb98a68, hair: 0x3a2a1a, hat: 'bandana', capC: 0x2f5a2c, gun: 'sniper', silencer: true, acc: 0x7ad04a, stripe: 1 },
+  r_moreau: { c: [0x3a4858, 0x2a3542, 0x181d24, 0x35414e], skin: 0xc69a78, hair: 0x2a1e16, hat: 'headset', beard: 'mustache', coat: 'jacket', gun: 'pistol', acc: 0x53c8e8, stripe: 2 },
+  r_brandt: { c: [0x8a7448, 0x6a5836, 0x3a3224, 0x74623e], skin: 0xc8a080, hair: 0xb8b2a6, hat: 'beret', capC: 0x5a2a1e, beard: 'mustache', gun: 'rifle', acc: 0xd8b04a, stripe: 3 },
+  r_sparrow: { c: [0x6a5c42, 0x4e4431, 0x262219, 0x5b4f39], skin: 0x8a5e42, hair: 0x14100c, hat: 'visor', capC: 0x7a6a4a, gun: 'smg', silencer: true, acc: 0xffb04a, stripe: 1 },
+  r_rourke: { c: [0x4a4636, 0x34322a, 0x1c1c1a, 0x3f3c30], skin: 0xd2a684, hair: 0x8a4a22, hat: 'headset', coat: 'jacket', gun: 'pistol', acc: 0x7fd0ff, stripe: 2 },
+  r_marrok: { c: [0x5a2e1e, 0x3e2016, 0x1e1410, 0x4a3426], skin: 0x9a6a4a, hair: 0x17120e, hat: 'bare', beard: 'full', patch: true, coat: 'long', gun: 'shotgun', acc: 0xff7a2a },
+  r_sands: { c: [0xa08a62, 0x7c6a4a, 0x3a3226, 0x8a7652], skin: 0xb08260, hair: 0xe0dcd2, hat: 'bandana', capC: 0xd8c8a0, beard: 'full', coat: 'long', gun: 'sniper', acc: 0xe0c08a },
+  r_crow: { c: [0x2a2622, 0x1e1b18, 0x121110, 0x34302a], skin: 0xc09070, hair: 0x100e0c, hat: 'cap', capC: 0x17140f, beard: 'short', coat: 'jacket', gun: 'rifle', acc: 0xc0392b },
   r_lantern: { gun: 'rifle', acc: 0xe0262c, spar: { lyko: 'lead' } },
   x_brask: { gun: 'shotgun', acc: 0xe0262c, spar: { lyko: 'heavy' } },
   x_ysolde: { gun: 'sniper', acc: 0xe0262c, spar: { lyko: 'sniper' } },
@@ -2493,6 +2505,10 @@ Object.assign(ELOOKS, {
   kesa: { lv: 3, armor: 0x7a1418, armor2: 0x3c0a0c, trim: 0x20181a, cape: 0x14080a, crest: 'blade', gun: 'heavy', gunC: 0xff5a2a },   // Shipmaster Rho 'Kesa
   murai: { lv: 3, armor: 0x1c2f6a, armor2: 0x101c42, trim: 0xc9d6ea, cape: 0x14202e, crest: 'fan', gun: 'long', gunC: 0xb46aff }   // Fleetmaster Tavo 'Murai
 });
+Object.assign(ELOOKS, {   // the Covenant's commanders on Arcadia
+  ythek: { lv: 3, armor: 0x2e6a34, armor2: 0x17381c, trim: 0xe8d060, cape: 0x4a3a14, crest: 'blade', gun: 'sword' },
+  brakk: { brute: 'chief' },
+  orosa: { lv: 3, armor: 0xa84a24, armor2: 0x642a14, trim: 0xf4ead0, cape: 0x2a1a3a, crest: 'fan', gun: 'long', gunC: 0xffa04a } });
 Object.assign(ELOOKS.vorak, { gun: 'sword' }); Object.assign(ELOOKS.ruun, { gun: 'heavy', gunC: 0xff7a22 }); Object.assign(ELOOKS.tel, { gun: 'long', gunC: 0x6fffe0 });
 Object.assign(ELOOKS, {
   ovaun: { exarch: 1, lv: 4, armor: 0x2a3a6a, armor2: 0x1a2444, trim: 0xd8c070, robe: 0x23305c, skin: 0xb8c4b0, gunC: 0x6fd8ff, crest: 'fan' },
@@ -2683,7 +2699,7 @@ function lykoBuild(H_) {   // Lyko Six: one black rounded armour and red visor, 
 }
 function heroBuild(key) {
   const L = heroElite(key);
-  if (L && L.exarch && !HERO[key]) return exarchBuild(L);
+  if (L && L.exarch && !HERO[key]) return exarchBuild(L); if (L && L.brute && !HERO[key]) return BUILD.brute(BLOOKS[L.brute]);
   if (!HERO[key]) {
     const b = BUILD.elite(L), r = b.rig, C = glow(L.gunC || 0x7fd0ff);
     if (L.gun === 'sword' && r.hilt) { r.blade.visible = true; r.hilt.visible = true; }
@@ -3949,7 +3965,8 @@ BUILD.jackal = () => {   // thin bird-like skirmisher; a round energy shield on 
 const BLOOKS = {
   shag:    { name: 'Brute', skin: 0x7a675c, fur: 0x8d8074, fur2: 0x5b5048, plate: 0x5b6672, plate2: 0x3a424b, cloth: 0x4a4038, trim: 0x8d9498, ar: 85, hp: 1.1, shag: 1 },
   guard:   { name: 'Brute Guard', skin: 0x7d6656, fur: 0x4a3c34, fur2: 0x2f2621, plate: 0x3f6c9c, plate2: 0x274766, cloth: 0x55504a, trim: 0x93a0aa, ar: 125, hp: 1 },
-  captain: { name: 'Brute Captain', skin: 0x6e584c, fur: 0x9a9088, fur2: 0x6a625c, plate: 0x6c4a9e, plate2: 0x432d68, cloth: 0x3f3a3a, trim: 0xd0a444, ar: 180, hp: 1.25, crest: 1 }
+  captain: { name: 'Brute Captain', skin: 0x6e584c, fur: 0x9a9088, fur2: 0x6a625c, plate: 0x6c4a9e, plate2: 0x432d68, cloth: 0x3f3a3a, trim: 0xd0a444, ar: 180, hp: 1.25, crest: 1 },
+  chief:   { name: 'War Chief', skin: 0x5e4c42, fur: 0x2c2622, fur2: 0x4a2018, plate: 0x8a1f1c, plate2: 0x4e1210, cloth: 0x2a2420, trim: 0xe8c060, ar: 320, hp: 1.5, crest: 1 }
 };
 let TUFT = null;
 function furOn(p, L, rx, rz, y, n, len, w, o) {   // a ring of shaggy tufts hanging down and out. o: x, z, tilt, a0, arc
@@ -4495,7 +4512,7 @@ function markRegs(list) {
   return list.map(() => { const m = new THREE.Mesh(geo(1.6, 1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); m.rotation.x = 0.6; battle.add(m); return m; });
 }
 // ---- wave battles on Reach: both armies are the real numbers from the map; about 30 a side fight at once and the rest drop in
-let rw = null; const RWCAP = 30;
+let rw = null; const RWCAP = 30, batR = () => !adm.on && !!camp.site && camp.site.foe === 'R', foeWords = t => batR() ? String(t).replace(/The last of the Covenant/g, 'The last of the rebels').replace(/The Covenant/g, 'The rebels').replace(/the Covenant/g, 'the rebels').replace(/Covenant/g, 'Rebel') : t;
 const rwAlive = side => regs.reduce((n, r) => n + (r.side === side && !r.gone && !r.routing && !r.struct && !r.rebel && !r.def.veh ? r.alive.length : 0), 0);
 const rwLeft = side => (side === 'U' ? rw.u : rw.c) + rw.pend[side];   // still to come
 // ---- friendly troops that aren't yours: you can't order them, they follow their own directive
@@ -4887,8 +4904,13 @@ function cptStep(dt) {
   cptT += dt; if (cptT < 6) return; cptT = 0;
   if (rw) for (const [side, foe, k] of [['U', 'c', 'c'], ['C', 'u', 'u']]) if (cptCount(side) >= 2 && rw[foe] > 0) { rw[foe]--; if (!cptDrain++) say('Holding two points drains their reserves'); }
 }
+const REBN = ['Rebel fighters', 'Rebel gunmen', 'Rebel militia', 'Rebel veterans'];
+function rebSquad(x, z, n) {   // rebels: no shields, plenty of nerve. One squad in four is hardened
+  const vet = rnd() < 0.25, D = DEFS.rebel; return makeReg('rebel', x, z, Object.assign({}, D, { n, mLoss: 130 / n, name: vet ? REBN[3] : REBN[(rnd() * 3) | 0], hp: Math.round((vet ? 78 : 52) + 6 * campP), dmg: +(D.dmg * (vet ? 1.2 : 1)).toFixed(2), range: D.range + (vet ? 4 : 0) }));
+}
 function rwSquad(side, x, z, n) {
   if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return freeUnit(r); }
+  if (batR()) return rebSquad(x, z, n);
   if (n >= 5 && rnd() < 0.28) return brutePack(x, z, n);
   const e = n >= 5 ? 1 + (rnd() < 0.35 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
   return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant Lance' }), [].concat(Array(Math.min(e, n)).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt')));
@@ -4901,22 +4923,25 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
 }
 // ---- armour: in the bigger battles vehicles drive in partway through. UNSC crews pick their own targets
 function gvPlan(u, c) {
-  rw.gv = [];
+  rw.gv = []; const R = batR();
   if (u >= 20 && u + c >= 60) rw.gv.push({ t: 20, side: 'U', key: 'hog' });
   if (u >= 40 && u + c >= 100) rw.gv.push({ t: 50, side: 'U', key: 'scorpion' });
-  if (c >= 70) rw.gv.push({ t: 45, side: 'C', key: 'wraith' });
+  if (c >= (R ? 30 : 70)) rw.gv.push({ t: R ? 24 : 45, side: 'C', key: R ? 'hog' : 'wraith' });
   if (u >= 35 && u + c >= 80) rw.gv.push({ t: 32, side: 'U', key: 'anvil' });
   if (u >= 30 && c >= 60) rw.gv.push({ t: 14, side: 'U', key: 'hail' });
-  if (c >= 45) rw.gv.push({ t: 28, side: 'C', key: 'carap' });
+  if (c >= (R ? 80 : 45)) rw.gv.push({ t: R ? 48 : 28, side: 'C', key: R ? 'hog' : 'carap' });
 }
 function gvSpawn(side, key) {
   if (!navReady) buildNav(); const U = side === 'U'; let x = U ? -HALF + 8 : HALF - 8, z = (rnd() - 0.5) * 50;
   if (nblocked(navV, x, z)) { const c = nearestFree(navV, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
-  const name = U ? ({ hog: 'Allied Warthog', scorpion: 'Allied Scorpion', anvil: 'Allied Anvil', hail: 'Allied Hailstorm' }[key]) : DEFS[key].name.replace(/s$/, '');
-  const q = makeReg(key, x, z, Object.assign({}, DEFS[key], { name }));
+  const name = U ? ({ hog: 'Allied Warthog', scorpion: 'Allied Scorpion', anvil: 'Allied Anvil', hail: 'Allied Hailstorm' }[key]) : batR() ? 'Rebel gun truck' : DEFS[key].name.replace(/s$/, '');
+  const q = makeReg(key, x, z, Object.assign({}, DEFS[key], { name }, !U && key === 'hog' ? { side: 'C', tag: 'Rebels', n: 1, hp: 220 } : {})); if (!U && batR()) rustUp(q);
   if (U) { q.ally = true; q.gv = true; q.gvT = 0; } else q.ai.alert = true;
-  if (rw && SEATS[key] && rw[U ? 'u' : 'c'] >= 8) { const n = Math.min(4, seatsOn(q)); rw[U ? 'u' : 'c'] -= n; const r = U ? rwSquad('U', x, z, n) : makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant riders' })); if (!U) r.ai.alert = true; if (canRide(r, q)) mountUp(r, q, true); }
-  say(U ? name + ' rolling in' : 'Covenant ' + name + ' moving up'); return q;
+  if (rw && SEATS[key] && rw[U ? 'u' : 'c'] >= 8) { const n = Math.min(4, seatsOn(q)); rw[U ? 'u' : 'c'] -= n; const r = U ? rwSquad('U', x, z, n) : batR() ? rebSquad(x, z, n) : makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant riders' })); if (!U) r.ai.alert = true; if (canRide(r, q)) mountUp(r, q, true); }
+  say(U ? name + ' rolling in' : (batR() ? '' : 'Covenant ') + name + ' moving up'); return q;
+}
+function rustUp(q) {   // a stolen vehicle: sun-bleached, rusted, with a red hand painted on
+  const seen = new Map(); for (const s of q.soldiers) s.g.traverse(o => { if (!o.isMesh || !o.material || !o.material.color || o.material.isMeshBasicMaterial) return; let m = seen.get(o.material); if (!m) { m = o.material.clone(); const c = m.color, g = (c.r + c.g + c.b) / 3; if (c.g >= c.b && g > 0.08) c.setRGB(Math.min(1, g * 1.75), g * 1.05, g * 0.62); seen.set(o.material, m); } o.material = m; });
 }
 function gvDrive(q) {   // close in until there is a clear shot, then stop and fire
   const tank = q.key === 'scorpion'; let e = null, bs = 1e9;
@@ -4935,13 +4960,15 @@ function gvStep(dt) {
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const road = camp.site.rf, at = road ? { x: 0, z: 0 } : RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
   const here = b => road ? b.id === road.u || b.id === road.c : Math.hypot(b.x - at.x, b.z - at.z) <= 15;
-  for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || !here(b)) continue;
+  for (const b of camp.reach.bands) { if (b.f !== 'C' || !(b.troops > 0) || !here(b)) continue;
+    if (batR() ? !!HERO['r_' + b.id] : !!(ELOOKS[b.id] || {}).brute) { const K = batR() ? 'rebel' : 'brute', D = DEFS[K], sp = spots[k % spots.length] || [40, 0], m = mCombat('r_' + b.id), r = makeReg(K, sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, D, { hero: 'r_' + b.id, n: 1, name: b.n, mLoss: 130, hp: Math.round(D.hp * (K === 'rebel' ? 7 : 2) * m), dmg: +(D.dmg * (K === 'rebel' ? 1.8 : 1.3) * m).toFixed(2) })); r.boss = true; freeUnit(r, 'hunt'); say(b.n + ' is on the field'); continue; }
+    if (!ELOOKS[b.id]) continue;
     const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; freeUnit(r, 'hunt'); say(b.n + ' is on the field'); if (b.ex) { (camp.site.ex || (camp.site.ex = [])).push(b.id); for (const q of r.soldiers) { q.hp *= 4; q.def = Object.assign({}, q.def, { hp: q.hp, scale: 1.3 }); q.g.scale.setScalar(1.3); q.sh = q.maxSh = 260; q.shE = 260; } } }
   let j = 0;
   for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || !here(b)) continue;
     if (HERO[key].spar) { const S2 = DEFS.spartan, team = b.id === 'lantern', n = team ? 6 : 1, hp2 = Math.round((team ? 150 : 320) * mCombat(key)), sh = team ? 160 : 320;
       const r2 = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, heroes: team ? ['r_lantern', 'x_brask', 'x_ysolde', 'x_tamsin', 'x_orin', 'x_nyx'] : null, n, name: b.n, mLoss: 130 / n, hp: hp2, sh, shield: sh, scale: S2.scale, hr: S2.hr, hh: S2.hh, aimY: S2.aimY, dmg: DEFS.marine.dmg * (team ? 1.5 : 2.4) * mCombat(key) })); r2.boss = true; freeUnit(r2, 'hunt'); say(b.n + ' is with you'); continue; }
-    const n = b.id === 'echo' ? 4 : 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
+    const n = RTEAM[b.id] || 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
 }
 function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct), ux = mine.length ? mine.reduce((a, r) => a + r.x, 0) / mine.length : -50, uz = mine.length ? mine.reduce((a, r) => a + r.z, 0) / mine.length : 0;
@@ -4950,7 +4977,7 @@ function rwSpot(side) {   // open ground: your side lands behind your line, thei
   return [x, z];
 }
 function rwLand(side, x, z, n, ship) {
-  if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n); if (ship) { if (side === 'U') rampOut(r.soldiers, ship); else { r.soldiers.forEach((s, i) => { s.seat = { k: 'lift', t: -i * 0.24, at: [x + (s.x - x) * 0.45, z + (s.z - z) * 0.45] }; }); if (THREE.CylinderGeometry) { const y = H(x, z), b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 9, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xb06aff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); b.position.set(x, y + 4.5, z); battle.add(b); fxs.push({ m: b, t: 0, life: 1.4 + r.soldiers.length * 0.24, r: 0, upd: (f, u) => { f.m.material.opacity = 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** 0.5; f.m.rotation.y = f.t * 3; } }); } } }
+  if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n); if (ship) { if (side === 'U' || batR()) rampOut(r.soldiers, ship); else { r.soldiers.forEach((s, i) => { s.seat = { k: 'lift', t: -i * 0.24, at: [x + (s.x - x) * 0.45, z + (s.z - z) * 0.45] }; }); if (THREE.CylinderGeometry) { const y = H(x, z), b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 9, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xb06aff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); b.position.set(x, y + 4.5, z); battle.add(b); fxs.push({ m: b, t: 0, life: 1.4 + r.soldiers.length * 0.24, r: 0, upd: (f, u) => { f.m.material.opacity = 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** 0.5; f.m.rotation.y = f.t * 3; } }); } } }
   if (side === 'U') { r.role = VW.cmdr && VW.cmdr.cmOut ? 'assault' : 'follow'; r.roleT = 0; } else r.ai.alert = true;
   buildCards();
 }
@@ -4959,7 +4986,9 @@ function shipSpot(x, z, U) {   // a real ship needs real room: the clearest patc
   return best;
 }
 function rwDrop(side, n) {   // drop pods and dropships take turns
-  let [x, z] = rwSpot(side); const pods = rw.way[side]++ % 2 === 0, U = side === 'U'; rw.pend[side] += n; if (!pods) [x, z] = shipSpot(x, z, U);
+  let [x, z] = rwSpot(side); const U = side === 'U', rb = !U && batR(), way = rw.way[side]++, pods = way % 2 === 0 && !rb, P = U || rb; rw.pend[side] += n;
+  if (rb && way % 3 !== 2) { x = HALF - 10; z = clamp(z + (rnd() - 0.5) * 60, -HALF + 14, HALF - 14); const c = nblocked(navI, x, z) ? nearestFree(navI, x, z) : -1; if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } rwLand(side, x, z, n); return; }
+  if (!pods) [x, z] = shipSpot(x, z, P);
   const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: U ? 0x4fd0ff : 0xd07cff, transparent: true, opacity: 0.9 }));
   ring.position.set(x, H(x, z) + 0.3, z); battle.add(ring); fxs.push({ m: ring, t: 0, life: 3, r: 0, upd: f => { f.m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(f.t * 6)); } });
   if (pods) {
@@ -4969,8 +4998,8 @@ function rwDrop(side, n) {   // drop pods and dropships take turns
       timers.push({ t: fall, fn: () => explode(px, pz, 3, U ? 0xffd080 : 0xb080ff) }); }
     timers.push({ t: 2.7, fn: () => rwLand(side, x, z, n) });
   } else {
-    const g = U ? buildPelican() : buildPhantom(), from = U ? -HALF - 45 : HALF + 45; g.scale.setScalar(U ? 0.8 : 0.75); shade(g, true); g.position.set(from, 40, z); battle.add(g);
-    const lo = U ? dropLow(x, z, 2.32) : 9, stay = U ? 3.2 + n * 0.3 : 3.6; if (U) pelSeats(g, n); let sank = false;
+    const g = P ? buildPelican() : buildPhantom(), from = U ? -HALF - 45 : HALF + 45; g.scale.setScalar(P ? 0.8 : 0.75); if (rb) rustUp({ soldiers: [{ g }] }); shade(g, true); g.position.set(from, 40, z); battle.add(g);
+    const lo = P ? dropLow(x, z, 2.32) : 9, stay = P ? 3.2 + n * 0.3 : 3.6; if (U) pelSeats(g, n); let sank = false;
     fxs.push({ m: g, t: 0, life: 2.6 + stay + 2.3, r: 0, shared: true, upd: f => { const t = f.t, inn = clamp(t / 2.6, 0, 1), out = clamp((t - 2.6 - stay) / 2.3, 0, 1), e = 1 - (1 - inn) * (1 - inn), px = from + (x - from) * e + (from - x) * out * out, dn = clamp((t - 0.7) / 2.1, 0, 1), dz = dn * dn * (3 - 2 * dn);
       g.position.set(px, H(x, z) + 24 - (24 - lo) * dz + 24 * out * out + (U && !out ? Math.sin(t * 1.7) * 0.05 : 0), z); g.rotation.y = U ? Math.PI / 2 : -Math.PI / 2; g.rotation.x = U ? -0.12 * Math.sin(Math.PI * clamp((t - 1.3) / 1.6, 0, 1)) + 0.1 * Math.sin(Math.PI * out) : 0; if (out > 0) g.rotation.y += Math.PI * Math.min(1, out * 1.6) * (U ? 1 : -1); if (U && dn > 0.7 && !out && fxs.length < 40 && rnd() < 0.3) { const a = rnd() * 6.28; puff(px + Math.sin(a) * 5, z + Math.cos(a) * 5); } } });
     timers.push({ t: 2.75, fn: () => rwLand(side, x, z, n, g) });
@@ -5009,14 +5038,14 @@ function misSetup() {
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     cptSetup(); hbExtra(); rocksJoin();
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
-    const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
+    const waves = !adm.on && camp.site && camp.site.kind === 'reach' && (!foeR || !camp.site.pat);
     if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), camp.site.pat.k ? 'Allied Marines' : 'UNSC patrol', -38, z), 'hold');
     if (waves) rwStart(camp.site.u, camp.site.c, spots);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'Allied militia', -38, z), 'hold');
     { const hasF = camp.roster.some(id => SQ[id].b === 'falcon'), big = waves && camp.site.c >= 40; if (!foeR && (hasF || big)) for (let i = 0; i < (waves && camp.site.c >= 90 ? 2 : 1); i++) { const k = makeReg('shrike', HALF - 8, i ? 30 : -30); k.ai.cmd = true; k.ai.alert = true; } }
     const kp = !adm.on && camp.site && camp.site.pat && camp.site.pat.k; if (kp) kField();
-    if (foeR) for (let i = 0; i < (kp ? clamp(Math.round(camp.site.c / 5), 1, 8) : 4 + p); i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
-    else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
+    if (foeR && !waves) for (let i = 0; i < (kp ? clamp(Math.round(camp.site.c / 5), 1, 8) : 4 + p); i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
+    else if (!waves && !foeR) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
     if (adm.on) { for (let i = 0; i < (adm.cr || 0); i++) makeReg('carap', 112 + i * 6, 12 - i * 20); for (let i = 0; i < (adm.sk || 0); i++) admShrike(i); } else if (!foeR && !waves && !(camp.site && camp.site.pat) && p >= 1) makeReg('carap', 112, 12);
     for (const [x, z] of (foeR || (adm.on && !adm.reb) || (!adm.on && camp.site && camp.site.kind === 'reach') ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
@@ -7243,7 +7272,7 @@ function knownTarget(reg) {   // the nearest UNSC squad the Covenant know about 
 
 // ---------------------------------------------------------------- auto specials: your squads use their own special when it clearly pays off (movement is still only what you order)
 let autoSp = true, autoT = 0;
-function say(t) { const h = $('hint'); if (!h) return; h.textContent = t; h.style.opacity = 1; h.style.top = VW.man ? '86px' : ''; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
+function say(t) { const h = $('hint'); if (!h) return; h.textContent = foeWords(t); h.style.opacity = 1; h.style.top = VW.man ? '86px' : ''; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
 function autoSpecials() {
   for (const r of regs) {
     if (r.side !== 'U' || r.gone || r.routing || !r.def.ab || r.abCd > 0) continue;
@@ -7513,7 +7542,7 @@ function checkEnd() {
   if (win && ob.stars > oldSt) { save.stars[m.id] = ob.stars; if (!tut) save.war = Math.min(100, save.war + Math.max(0, ob.stars - Math.max(1, oldSt)) * 2); }
   save.xp += xpF; save.credits += crF; save.last = { name: m.name, win, xp: xpF, cr: crF, stars: ob.stars, kills: stats.C, surv }; let shipUp = false; if (win && m.unlockTier && save.tier < m.unlockTier) { save.tier = m.unlockTier; shipUp = true; } if (win) { save.done[m.id] = true; save.war = Math.min(100, save.war + (m.war || 0)); } else if (!tut) save.war = Math.max(0, save.war - 4); writeSave();
   const after = rankOf(save.xp);
-  $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? 'VICTORY' : 'DEFEAT') + '</h1><p>UNSC losses: ' + stats.U + ' &nbsp; Covenant losses: ' + stats.C + '</p>' +
+  $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? 'VICTORY' : 'DEFEAT') + '</h1><p>UNSC losses: ' + stats.U + ' &nbsp; ' + (batR() ? 'Rebel' : 'Covenant') + ' losses: ' + stats.C + '</p>' +
     '<p style="font-size:18px">+' + xpF + ' XP &nbsp; <span style="color:#ffd9a0">+' + crF + ' credits</span></p>' + (bsc ? '<p style="font-size:13px;opacity:.85;margin:0 0 6px">Supplies earned: ' + Math.round(base.earned) + ' &rarr; +' + bsc + ' credits for upgrades</p>' : '') +
     (win && ob.n ? '<p style="font-size:26px;margin:2px 0;color:#ffd24a">' + '&#9733;'.repeat(ob.stars) + '<span style="opacity:.3">' + '&#9733;'.repeat(3 - ob.stars) + '</span></p>' : '') +
     (ob.items.length ? '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + ob.items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + '</div>').join('') + (ob.xp ? '<div style="color:#ffd9a0;margin-top:3px">Objective bonus: +' + ob.xp + ' XP, +' + ob.cr + ' credits</div>' : '') + '</div>' : '') +
@@ -8200,7 +8229,7 @@ function pmBody() {
     body = '<div class="two"><div class="col">' + mindKeys().sort((a, b) => b.startsWith('v_') - a.startsWith('v_')).map(k => '<button data-auto="1" data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '><b>' + mindName(k) + '</b><small>' + (k.startsWith('v_') ? (vetRec(k).fallen ? 'Fallen' : 'Your squad') : mindBand(k) ? 'Reach' : 'Fleet') + ', level ' + mindOf(k).lv + '</small></button>').join('') + '</div><div style="position:sticky;top:0">' + box(mindHtml(pm.who)) + '</div></div>';
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
-    body = '<div class="col" style="gap:10px">' + box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') : '') + (camp.quests || []).map(q => box('<b>Clear ' + RAB[q.area].n + '</b><small>For ' + q.from + '. Pays ' + q.pay + ' credits.</small>')).join('') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No distress signals</b><small>Calls for help show up here.</small>') + '</div>';
+    body = '<div class="col" style="gap:10px">' + box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + (onReach() ? box('<b>Liberate ' + wl().n + '</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') : '') + (camp.quests || []).map(q => box('<b>Clear ' + RAB[q.area].n + '</b><small>For ' + q.from + '. Pays ' + q.pay + ' credits.</small>')).join('') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No distress signals</b><small>Calls for help show up here.</small>') + '</div>';
   } else {
     const i = rankIx(), next = CRANK[i + 1];
     body = '<div class="col" style="gap:10px">' + box('<b style="font-size:24px">' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ', ' + camp.xp + ' XP' + (next ? '. ' + next[0] + ' at ' + next[1] : '') + '</small>') + '<button data-go="skills"><b>Skills and talents</b><small>' + (sxTodo() + Math.max(0, skFree()) || 'No') + ' points and perks waiting. Changes apply from your next battle.</small></button>' + (clsSlot() ? '<div class="hd" style="margin-top:8px">' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</div>' + CLS.map(c => '<button data-cls="' + c[0] + '" class="' + (clsNow() === c[0] ? 'eq' : '') + '"><b>' + c[1] + '</b><small>' + (clsNow() === c[0] ? 'Active. ' : '') + c[2] + '</small></button>').join('') : '') + '</div>';
@@ -11034,19 +11063,32 @@ const MIND = {
   r_tel: { tr: [4, 8, 7, 3, 2], st: [8, 4, 9, 5], foe: 'r_kane', bio: 'A schemer who lets others bleed first.' },
   r_lantern: { tr: [6, 5, 4, 9, 8], st: [7, 9, 8, 8], foe: 'r_ilu', bio: 'Six Spartans who grew up in one barracks. They hunt as a pack and nobody gets left behind.' },
   r_warden: { tr: [6, 6, 3, 10, 3], st: [5, 10, 7, 10], foe: 'r_sethra', bio: 'The last of the first Spartan class. Says little and has never left a post.' },
+  r_cole: { tr: [5, 6, 4, 9, 7], st: [8, 6, 7, 8], foe: 'r_brakk', bio: 'Has held Haven City for a year with half the men he asked for.' },
+  r_fern: { tr: [4, 7, 2, 8, 6], st: [4, 8, 8, 7], foe: 'r_ythek', bio: 'Jungle rangers. The Covenant say the trees shoot back.' },
+  r_moreau: { tr: [7, 4, 6, 6, 8], st: [7, 5, 6, 5], foe: 'r_orosa', bio: 'Flies too low, talks too much and always brings the ammunition.' },
+  r_ythek: { tr: [8, 3, 8, 9, 1], st: [6, 9, 5, 8], foe: 'r_fern', bio: 'Guards the Great Dig and believes a god is under it.' },
+  r_brakk: { tr: [10, 1, 7, 6, 2], st: [6, 9, 3, 8], foe: 'r_cole', bio: 'A Brute who earned his hammer by breaking three walls with his hands.' },
+  r_orosa: { tr: [5, 7, 8, 3, 3], st: [8, 5, 8, 5], foe: 'r_moreau', bio: 'Wants the prize from the dig for his own ship, not for the prophets.' },
+  r_brandt: { tr: [6, 6, 8, 8, 3], st: [8, 5, 7, 8], foe: 'r_marrok', bio: 'Twenty years fighting on Freeport. Has stopped asking why.' },
+  r_sparrow: { tr: [4, 8, 3, 8, 6], st: [4, 7, 9, 6], foe: 'r_sands', bio: 'Four scouts and one canteen. They know every dune by name.' },
+  r_rourke: { tr: [8, 3, 7, 6, 6], st: [7, 6, 5, 6], foe: 'r_crow', bio: 'Runs the airfield like a card game and usually wins.' },
+  r_marrok: { tr: [9, 3, 8, 4, 2], st: [7, 8, 5, 8], foe: 'r_brandt', bio: 'Took the redoubt with forty men and a mining charge. Rules by fear.' },
+  r_sands: { tr: [3, 9, 5, 7, 7], st: [7, 6, 9, 9], foe: 'r_sparrow', bio: 'Oldest rebel on Freeport. Would settle for being left alone.' },
+  r_crow: { tr: [7, 5, 7, 2, 4], st: [7, 6, 8, 4], foe: 'r_rourke', bio: 'Smuggler with a stolen Pelican. Fights for whoever is winning, slightly early.' },
   r_ovaun: { tr: [3, 9, 7, 5, 2], st: [9, 4, 9, 6], foe: 'r_sethra', bio: 'Eldest of the Exarchs. Has outlived every rival by waiting.' },
   r_sethra: { tr: [9, 2, 8, 4, 1], st: [6, 7, 5, 8], foe: 'r_ovaun', bio: 'Believes a world is only pure once it is glass.' },
   r_ilu: { tr: [5, 5, 10, 2, 2], st: [7, 5, 6, 4], foe: 'r_maru', bio: 'Wants a statue on every world, this one first.' },
   r_maru: { tr: [5, 6, 6, 8, 9], st: [8, 3, 6, 8], foe: 'r_ilu', bio: 'A gentle voice that sends thousands to die for the faith.' },
   r_quor: { tr: [6, 7, 5, 3, 3], st: [7, 5, 8, 7], foe: 'r_sethra', bio: 'Watches the other four and keeps a list.' }
 };
+const RTEAM = { echo: 4, fern: 4, sparrow: 4 };   // small teams rather than one man
 const MPERK = {
   drive: ['Forced March', 'Travels 20% faster', m => m.tr[0] + 1, m => !m.k.startsWith('v_')],
   siege: ['Siege Master', 'Takes besieged worlds faster', m => m.tr[0] + m.tr[2] / 2, m => !m.k.startsWith('r_') && !m.k.startsWith('v_')],
   tough: ['Hard to Kill', 'Recovers from defeat much sooner', m => (10 - m.tr[1]) / 2 + (m.beaten || 0) * 5, m => !m.k.startsWith('v_')],
   tact: ['Tactician', 'Wins more of the fights they take on', m => m.tr[1] + 1, m => !m.k.startsWith('r_') && !m.k.startsWith('v_')],
   rally: ['Rallying Voice', 'Loses fewer soldiers', m => m.tr[4] + (m.beaten || 0) * 2, m => m.k.startsWith('r_')],
-  duel: ['Veteran Fighter', 'Much tougher when met on the battlefield', m => m.tr[2] + (m.vsYou || 0) * 3, m => m.k.startsWith('r_') && m.k !== 'r_echo'],
+  duel: ['Veteran Fighter', 'Much tougher when met on the battlefield', m => m.tr[2] + (m.vsYou || 0) * 3, m => m.k.startsWith('r_') && !RTEAM[m.k.slice(2)]],
   eye: ['Dead Eye', 'Hits harder', m => m.tr[0], m => m.k.startsWith('v_')],
   grit: ['Grit', 'Shrugs off more damage', m => m.tr[1], m => m.k.startsWith('v_')],
   luck: ['Cheats Death', 'Survives even when a battle is lost', m => m.tr[3] - 2, m => m.k.startsWith('v_')],
@@ -11112,8 +11154,8 @@ function vetEnd(win) {
 }
 const mindKeys = () => Object.keys(MIND).filter(k => !k.startsWith('v_')).concat((camp.named || []).map(r => r.key));
 const mindBand = key => key.startsWith('r_') ? key.slice(2) : null;
-const mindName = key => { if (key === 'player') return 'the Spartan'; if (key.startsWith('v_')) { const v = vetRec(key); return v ? v.name : 'a soldier'; } const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[1] : NPCB[key].n; };
-const mindSide = key => { if (key.startsWith('v_')) return 'U'; const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[2] : NPCB[key].f; };
+const mindName = key => { if (key === 'player') return 'the Spartan'; if (key.startsWith('v_')) { const v = vetRec(key); return v ? v.name : 'a soldier'; } const b = mindBand(key); return b ? RBX.find(x => x[0] === b)[1] : NPCB[key].n; };
+const mindSide = key => { if (key.startsWith('v_')) return 'U'; const b = mindBand(key); return b ? RBX.find(x => x[0] === b)[2] : NPCB[key].f; };
 function mindOf(key) {
   if (key.startsWith('v_')) { const v = vetRec(key); if (!v) return null; MIND[key] = v.def; }
   if (!MIND[key]) return null; const all = camp.minds || (camp.minds = {});
@@ -11122,11 +11164,13 @@ function mindOf(key) {
   return m;
 }
 const mPick = (m, list, salt) => list[gHash(m.k + ':' + clockDay() + ':' + (salt || '') + ':' + m.mem.length) % list.length];
-function mindPlace(id) { return RAB[id] ? RAB[id].n : WNB[id] ? WNB[id].n : id; }
+const mindHue = key => { const b = mindBand(key), f = mindSide(key); return GCOL[b && f === 'C' && WLD[mindWorld(b)].foe === 'R' ? 'R' : f]; };
+const mindWorld = b => WORDER.find(w => WLD[w].RB.some(x => x[0] === b)) || 'reach';
+function mindPlace(id) { return RAW[id] ? RAW[id].n : WNB[id] ? WNB[id].n : id; }
 function mindGoal(m) {   // choose what they want next; the traits decide which wishes weigh most
   const d = MIND[m.k], side = mindSide(m.k), band = mindBand(m.k), [aggr, caut, pride, loyal, warm] = m.tr, opts = [];
   if (m.k.startsWith('v_')) opts.push({ k: 'kills', need: 6 + m.done * 3, w: aggr + 2 }, { k: 'with', need: 3 + m.done, w: loyal + 1 });
-  else if (band) { const at = camp.reach ? camp.reach.areas.filter(a => a.own !== side && a.own !== 'X') : []; const list = at.length ? at.map(a => a.id) : RA.filter(a => a[4] !== side).map(a => a[0]);
+  else if (band) { const mw = mindWorld(band), st = camp.planet === mw ? camp.reach : (camp.worlds || {})[mw], at = st ? st.areas.filter(a => a.own !== side && a.own !== 'X') : []; const list = at.length ? at.map(a => a.id) : WLD[mw].RA.filter(a => a[4] !== side).map(a => a[0]);
     if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length], need: 1, w: aggr + 2 }); }
   else if (!(m.k === 'vance' || m.k === 'kane')) { const list = WN.filter(n => gOwn(n) !== side && n.id !== CAPS.U && n.id !== CAPS.C && n.id !== CAPS.R && !(side === 'U' && gOwn(n) === 'R')).sort((a, b) => ndist(a, WNB[NPCB[m.k].at]) - ndist(b, WNB[NPCB[m.k].at])).slice(0, 3); if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length].id, need: 1, w: aggr + 2 }); }
   if (d.foe !== 'player' && d.foe !== 'none') opts.push({ k: 'rival', id: d.foe, need: 1, w: pride });
@@ -11188,14 +11232,14 @@ function mindThink(m) {   // what is on their mind right now, built from their m
   if (!m.th[0] || m.th[0].t !== t) { m.th.unshift({ d: clockDay(), t }); if (m.th.length > 4) m.th.length = 4; }
 }
 // ---------------------------------------------------------------- the living war: major orders, who follows them, and the arguments that follow
-const FRIENDS = ['vance', 'okoro', 'singh', 'r_jackson', 'r_kane', 'r_echo', 'r_lantern', 'r_warden'];
+const FRIENDS = ['vance', 'okoro', 'singh', 'r_jackson', 'r_kane', 'r_echo', 'r_lantern', 'r_warden', 'r_cole', 'r_fern', 'r_moreau', 'r_brandt', 'r_sparrow', 'r_rourke'];
 const bondKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const bond = (a, b) => (camp.bonds || {})[bondKey(a, b)] || 0;
 const bondAdd = (a, b, v) => { (camp.bonds || (camp.bonds = {}))[bondKey(a, b)] = Math.max(-3, Math.min(3, bond(a, b) + v)); };
-const liveNews = t => { warNews(t, false); if (typeof R3 !== 'undefined' && R3.on) rSay(t); };
+const liveNews = t => { if (BGW) { if (BGW !== camp.planet) { const w = warInit(); w.news.unshift({ d: campDay(), t: WLD[BGW].n + ': ' + t }); w.news.length = Math.min(w.news.length, 30); } return; } warNews(t, false); if (typeof R3 !== 'undefined' && R3.on) rSay(t); };
 const moPlace = o => o.reach ? RAB[o.where].n : WNB[o.where].n;
 const moText = o => (o.type === 'take' ? 'Take ' : 'Hold ') + moPlace(o);
-const moPool = o => FRIENDS.filter(k => (!!mindBand(k)) === !!o.reach && !(mindBand(k) && camp.reach && (camp.reach.bands.find(b => b.id === mindBand(k)) || {}).wait) && !(!o.reach && warInit().broken[mindSide(k)]));
+const moPool = o => FRIENDS.filter(k => (!!mindBand(k)) === !!o.reach && (!mindBand(k) || mindWorld(mindBand(k)) === camp.planet) && !(mindBand(k) && camp.reach && (camp.reach.bands.find(b => b.id === mindBand(k)) || {}).wait) && !(!o.reach && warInit().broken[mindSide(k)]));
 function moStance(key, o) {   // loyal ones march; proud or hungry ones chase their own goal
   const m = mindOf(key), [aggr, , pride, loyal] = m.tr, g = m.goal;
   const score = loyal - (pride - 5) * 0.6 - (g && g.k === 'take' && g.id !== o.where ? aggr * 0.45 : 0) + (g && g.id === o.where ? 4 : 0) + (gHash(o.start + ':' + o.where + ':' + key) >> 3) % 9 - 5;
@@ -11248,7 +11292,7 @@ function argue(a, b, o, kind) {
 }
 const AEX = { bold: ['The Writ is mine. Your caution shames the Vhal.', 'I will burn this world while you count your guards.'], careful: ['Spend your own legions. Mine stay where they are.', 'Haste is how lesser houses die.'], proud: ['You were not born high enough to command me.', 'The council will carve my name, not yours.'], warm: ['My faithful will not bleed for your vanity.', 'We were sent as five. Why do you act as one?'], plain: ['I did not come here to take your orders.'] };
 function exTick(day) {
-  if (!camp.reach || !onReach()) return; const l = exUp(), w = exWrit(); if (!w || l.length < 2) return;
+  if (!camp.reach || camp.planet !== 'reach' || !onReach()) return; const l = exUp(), w = exWrit(); if (!w || l.length < 2) return;
   if (camp.writ !== w) { camp.writ = w; liveNews(mindName('r_' + w) + ' has seized the Writ. Only that army advances.'); const o = l.filter(b => b.id !== w); argue('r_' + o[day % o.length].id, 'r_' + w, null, 'ex'); }
   else if (day % 2 === 0) argue('r_' + l[day % l.length].id, 'r_' + l[(day + 1) % l.length].id, null, 'ex');
 }
@@ -11290,7 +11334,7 @@ const mOdds = key => 1 + (mHas(key, 'tact') ? 0.25 : 0) + mStat(key, 2) * 0.06;
 const mCombat = key => 1 + (mHas(key, 'duel') ? 0.2 : 0) + mStat(key, 1) * 0.05;
 const mGuard = key => Math.max(0.6, 1 - (mHas(key, 'rally') ? 0.15 : 0) - mStat(key, 0) * 0.03);
 function mindHtml(key) {
-  const m = mindOf(key), d = MIND[key], col = GCOL[mindSide(key)], g = m.goal, side = mindSide(key);
+  const m = mindOf(key), d = MIND[key], col = mindHue(key), g = m.goal, side = mindSide(key);
   const sec = (t, h) => '<div style="margin-top:10px;clear:both"><div style="font-size:11px;letter-spacing:2px;opacity:.6">' + t + '</div>' + h + '</div>';
   const vr = key.startsWith('v_') ? vetRec(key) : null, traits = m.tr.map((v, i) => v >= 7 ? MTRAIT[i][0] : v <= 3 ? MTRAIT[i][1] : '').filter(Boolean).join(' \u00b7 ') || 'Hard to read';
   const moods = ['Grim', 'Bitter', 'Uneasy', 'Steady', 'Hopeful', 'Confident', 'Elated'];
@@ -11426,14 +11470,14 @@ function warInit() {
   return w;
 }
 const warDay = () => Math.max(0, ((camp.t || 0) - warInit().start) / DAY);
-function warNews(t, big) { const w = warInit(); w.news.unshift({ d: campDay(), t }); w.news.length = Math.min(w.news.length, 20); if (gal.on) galTip(t, big ? 8 : 4.5); }
+function warNews(t, big) { const w = warInit(); w.news.unshift({ d: campDay(), t }); w.news.length = Math.min(w.news.length, 30); if (gal.on) galTip(t, big ? 8 : 4.5); else if (big && typeof R3 !== 'undefined' && R3.on && !BGW) rSay(t); }
 function setOwner(n, f) { const w = warInit(); w.own[n.id] = f; if (n.tier !== undefined) camp.lib[n.tier] = f === 'U'; }
 const ndist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function canReach(f, n) { return WN.some(m => m !== n && gOwn(m) === f && ndist(m, n) < REACH); }
 function warTargets(p) {
   const w = warInit(), day = warDay(), out = [];
   for (const n of WN) {
-    const o = gOwn(n); if (o === p.f || !canReach(p.f, n)) continue;
+    const o = gOwn(n); if (o === p.f || !canReach(p.f, n)) continue; if (WLD[n.id] && p.f !== 'U' && p.f !== WLD[n.id].foe) continue;
     if (w.siege[n.id] && w.siege[n.id].f !== p.f) continue;
     if (p.f === 'C' && o === 'U' && day < 8) continue;                                   // a quiet first week for the player
     if (p.f === 'U' && (o !== 'C' && o !== 'N')) continue;                              // UNSC command does not attack the rebels
@@ -11490,7 +11534,7 @@ function warStep(dt) {
     if (!S) { w.siege[n.id] = { f: p.f, by: p.id, t: 0, need: warSiegeTime(n) }; if (own === 'U' || n.id === 'earth') warNews(n.id === 'earth' ? 'EARTH IS UNDER SIEGE. ' + p.n + ' has arrived. Get home.' : p.n + ' is besieging ' + n.n + '.', true); }
     else if (S.f !== p.f) { s.goal = null; s.rest = DAY; }
     else { if (S.by !== p.id && !w.npc[S.by].down && w.npc[S.by].goal === n.id) continue; S.by = p.id; S.t += dt * mSiege(p.id);
-      if (S.t >= S.need) { warCapture(n, p.f, p); s.goal = null; s.rest = (p.f === 'C' ? 1 + Math.random() * 2 : p.f === 'U' ? 5 + Math.random() * 3 : 4 + Math.random() * 3) * DAY; } }
+      if (S.t >= S.need) { if (WLD[n.id]) worldLanding(n, p); else warCapture(n, p.f, p); s.goal = null; s.rest = (p.f === 'C' ? 1 + Math.random() * 2 : p.f === 'U' ? 5 + Math.random() * 3 : 4 + Math.random() * 3) * DAY; } }
   }
   for (const id in w.siege) { const S = w.siege[id], q = w.npc[S.by]; if (!q || q.down > 0 || q.goal !== id) delete w.siege[id]; }
 }
@@ -11584,20 +11628,20 @@ function gCounts() {
 }
 function gCard(html) { const el = $('galcard'); if (!el) return; if (html && el.style.display === 'block' && el._h === html) return; el._h = html; el.style.display = html ? 'block' : 'none'; el.innerHTML = html || ''; const x = el.querySelector('.gcx'); if (x) x.onclick = () => { gal.sel = null; gCard(''); }; }
 function gSelCard() {
-  const s = gal.sel; if (!s) return gCard(''); if (s.cap) return sCard(s.cap);
+  const s = gal.sel; if (!s) return gCard(''); if (s.world) return; if (s.cap) return sCard(s.cap);
   const days = (d => Math.max(0.1, d / galSpd() / 20).toFixed(1));
   if (s.npc) { const p = s.npc, pos = gNpcPos(p, gal.t); gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[p.f] + ';font-size:16px">' + p.n + '</b><br><span style="opacity:.8">' + p.t + ' &middot; ' + GNAME[p.f] + ' &middot; ' + p.ship + '</span><br><span style="font-size:13px">Objective: ' + p.obj + '</span><br><span style="font-size:13px;color:#ffd9a0">' + (() => { const s = warInit().npc[p.id]; return !s.goal ? 'Holding near home.' : (warInit().siege[s.goal] && warInit().siege[s.goal].by === p.id ? 'Besieging ' : 'Heading to ') + WNB[s.goal].n + '.'; })() + '</span><br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(pos[0] - camp.gx, pos[1] - camp.gy)) + ' days away</span><div style="display:flex;gap:8px;margin-top:8px">' + mindBtn(p.id, 'Thoughts & file') + '<button class="gb on" id="npcGo">' + (npcDist(p) < 230 ? 'Talk' : 'Fly to meet') + '</button></div>'); const go = $('npcGo'); if (go) go.onclick = () => { if (npcDist(p) < 230) talkShow(p); else npcMeet(p); }; return; } mindWire($('galcard'));
   const n = s.node, ow = gOwn(n), tier = n.tier;
-  const S = warInit().siege[n.id], sg = S ? '<br><span style="font-size:13px;color:#ff8a8a">Under siege by the ' + GNAME[S.f] + ': falls in ' + Math.max(0.1, (S.need - S.t) / DAY).toFixed(1) + ' days</span>' : '';
+  const S = warInit().siege[n.id], sg = S ? '<br><span style="font-size:13px;color:#ff8a8a">Under siege by the ' + GNAME[S.f] + (WLD[n.id] ? ': lands troops in ' : ': falls in ') + Math.max(0.1, (S.need - S.t) / DAY).toFixed(1) + ' days</span>' : '';
   const st = sg + (ow === 'C' && tier !== undefined ? '<br><span style="font-size:13px;color:#ffb0b0">Covenant strength ' + Math.round((1.1 + 0.12 * tier) * 100) + '%' + (tier >= 5 ? ' &middot; very dangerous' : tier >= 3 ? ' &middot; dangerous' : '') + '</span>' : tier !== undefined ? ow === 'U' ? '<br><span style="font-size:13px;color:#6bff9a">Liberated</span>' : '' : '');
-  gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[ow] + ';font-size:16px">' + n.n + '</b> <span style="opacity:.8;font-size:12px">' + GNAME[ow] + (n.k === 'p' ? ' planet' : ' station') + '</span><br><span style="font-size:13px">' + n.d + '</span>' + (n.k === 'p' && n.pop && ow !== 'C' ? '<br><span style="font-size:12px;opacity:.75">Population ' + n.pop + '</span>' : '') + st + '<br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(n.x - camp.gx, n.y - camp.gy)) + ' days away</span>');
+  gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[ow] + ';font-size:16px">' + n.n + '</b> <span style="opacity:.8;font-size:12px">' + GNAME[ow] + (n.k === 'p' ? ' planet' : ' station') + '</span><br><span style="font-size:13px">' + n.d + '</span>' + (n.k === 'p' && n.pop && ow !== 'C' ? '<br><span style="font-size:12px;opacity:.75">Population ' + n.pop + '</span>' : '') + st + (WLD[n.id] ? worldLine(n.id) : '') + '<br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(n.x - camp.gx, n.y - camp.gy)) + ' days away</span>');
 }
 // ---------------------------------------------------------------- the 3D star map (tilted camera). The flat map stays as a switch.
 const M3 = { want: true, R: null, fail: false, nodes: {}, ships: {}, tex: {}, PIT: 0.93, FOV: 40, gsc: 1.5 };   // PIT: camera pitch from the map plane, radians
 try { M3.want = localStorage.getItem('zeta.map3d') !== '0'; } catch (e) { }
 const g3on = () => M3.want && !M3.fail;
 const gRad = n => g3on() && n.k === 'p' ? n.r * M3.gsc : n.r;
-const M3TYPE = { earth: 'ocean', mars: 'desert', reach: 'rock', arcadia: 'jungle', meridian: 'ocean', alexandria: 'rock', c7: 'lava' };
+const M3TYPE = { earth: 'ocean', mars: 'desert', reach: 'rock', arcadia: 'jungle', freeport: 'desert', meridian: 'ocean', alexandria: 'rock', c7: 'lava' };
 function m3Mat(o) { return new THREE.MeshLambertMaterial(o); }
 function m3Canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function m3Blob(c, x, y, r, col, W, rnd2) {   // ragged patch, wrapped around the seam
@@ -11712,6 +11756,10 @@ function m3Station(n, ow) {
   for (const sd of [-1, 1]) m3Add(g, m3Box(s * 0.9, s * 0.02, s * 0.4), m3Mat({ color: 0x24427a, emissive: 0x0c1c3c }), sd * s * 0.7, -s * 0.45, 0);
   g.userData.spin = spin; return g;
 }
+function m3Ring(g, n, R) {
+  if (!n.ring && gHash(n.id + 'r') % 7) return null; const rg = new THREE.Group(); rg.rotation.x = 0.28; rg.rotation.z = -0.22; g.add(rg);
+  for (const [a, b, col, op] of [[1.4, 1.6, 0xd8c090, 0.6], [1.66, 1.92, 0xa8906c, 0.45], [1.96, 2.02, 0xe8d8b0, 0.35]]) m3Add(rg, new THREE.RingGeometry(R * a, R * b, 72), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false })).rotation.x = -Math.PI / 2; return rg;
+}
 function m3World(n, ow) {
   const g = new THREE.Group(); g.position.set(n.x, 0, n.y); g.userData.ow = ow;
   if (n.k !== 'p') { g.add(m3Station(n, ow)); g.userData.spin = g.children[0].userData.spin; return g; }
@@ -11721,7 +11769,7 @@ function m3World(n, ow) {
   const atm = ow === 'C' ? 0xb04cff : ow === 'R' ? 0xff9a40 : ow === 'N' ? 0x8fa0b8 : 0x5aa8ff;
   m3Add(g, new THREE.SphereGeometry(R * 1.07, 56, 40), new THREE.MeshBasicMaterial({ color: atm, transparent: true, opacity: 0.2, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   const halo = m3Spr(atm, R * 3.2, 0.3); halo.position.y = -R * 0.6; g.add(halo);
-  if (n.ring || gHash(n.id + 'r') % 7 === 0) { const rg = new THREE.Group(); rg.rotation.x = 0.28; rg.rotation.z = -0.22; g.add(rg); for (const [a, b, col, op] of [[1.4, 1.6, 0xd8c090, 0.6], [1.66, 1.92, 0xa8906c, 0.45], [1.96, 2.02, 0xe8d8b0, 0.35]]) m3Add(rg, new THREE.RingGeometry(R * a, R * b, 72), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false })).rotation.x = -Math.PI / 2; }
+  m3Ring(g, n, R);
   g.userData.orbit = [];
   const orbit = (o, rr, sp, ph, inc, face) => { g.add(o); g.userData.orbit.push({ o, rr, sp, ph, inc, face }); };
   for (let m = 0; m < (n.moons || 0); m++) { const moon = new THREE.Group(); m3Add(moon, new THREE.SphereGeometry(R * (0.13 + 0.035 * m), 16, 12), m3Mat({ color: 0xb8bcc4 })); for (let k = 0; k < 5; k++) m3Add(moon, new THREE.SphereGeometry(R * 0.035, 6, 5), m3Mat({ color: 0x80848e }), Math.cos(k * 2) * R * 0.11, Math.sin(k * 3) * R * 0.08, Math.sin(k * 2) * R * 0.11); orbit(moon, R * (1.75 + m * 0.45), 0.2 + m * 0.1, gHash(n.id) % 7 + m * 2.5, 0.25); }
@@ -12094,9 +12142,25 @@ const HUBLOOK = {
   relay: { sky: 0x26344e, gnd: 0xc4d0da, road: 0x5a6470, plaza: 0x8a96a4, sun: 0xaec4ff, d: 'The Visgrad relay station.' },
   spire: { sky: 0x3a2248, gnd: 0x3c3048, road: 0x564468, plaza: 0x6a5684, sun: 0xd9a6ff, d: 'A UNSC camp under the captured Spire.' }
 };
-const HUB_AS = { docks: 'aszod', harmony: 'sword', dam: 'sword', highpoint: 'relay', flats: 'spire', lz: 'spire' };
-const hubLook = () => HUB_AS[HUB.id] || HUB.id;
-const hubKind = () => HUB.id === 'city' ? 'city' : 'base';
+const HUB_AS = { canopy: 'ridge', ruin: 'ridge', dig: 'spire', bazaar: 'souk', well: 'aszod', mine: 'aszod', docks: 'aszod', harmony: 'sword', dam: 'sword', highpoint: 'relay', flats: 'spire', lz: 'spire' };
+const hubLook = () => { const a = RA.find(q => q[0] === HUB.id), k = a ? rKind(a) : HUB.id; return HUB_AS[k] || k; };
+const hubKind = () => { const a = RA.find(q => q[0] === HUB.id), k = a && rKind(a); return k === 'city' || k === 'souk' ? 'city' : 'base'; };
+const hubCity = () => hubLook() === 'city';
+const HUBPAL = { jungle: { sky: 0x9cc8c4, gnd: 0x4a5a36, road: 0x5c5242, plaza: 0x7c8066, sun: 0xfff0c8 }, desert: { sky: 0xe0bc90, gnd: 0xb08450, road: 0x86643e, plaza: 0xc09a68, sun: 0xffdca0 } };   // the other planets keep their own light and soil in every base
+const hubPal = () => { const k = wl().look, L = HUBLOOK[hubLook()] || HUBLOOK.city, P = k.jungle ? HUBPAL.jungle : k.desert ? HUBPAL.desert : null; return P && hubLook() !== 'spire' ? Object.assign({}, L, P) : L; };
+function hubWild(S, box, lit, walls) {   // what grows round the edge of a base on this planet
+  const L = wl().look, r = gRnd(gHash(HUB.id)), mesh = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, mat(c)); o.position.set(x, y, z); S.add(o); return o; };
+  if (L.jungle) {
+    for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28 + r() * 0.12, d = 43 + r() * 20, x = Math.cos(a) * d, z = Math.sin(a) * d - 4, h = 13 + r() * 12, w = 0.8 + r() * 0.7; mesh(new THREE.CylinderGeometry(w * 0.6, w * 1.5, h, 7), 0x5c4a36, x, h / 2, z); const c = mesh(new THREE.IcosahedronGeometry(6 + r() * 3.5, 1), i % 3 ? 0x2c6428 : 0x3f7a2e, x, h + 1.5, z); c.scale.y = 0.62; c.rotation.y = r() * 6; }
+    for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = 36 + r() * 9, q = mesh(new THREE.IcosahedronGeometry(1.4 + r() * 1.8, 0), [0x4a8630, 0x2c6428, 0x5fa03a][i % 3], Math.cos(a) * d, 0.8, Math.sin(a) * d - 3); q.scale.y = 0.7; }
+    for (const [x, z] of [[-7.4, -6.6], [7.4, -6.6], [-7.4, 5.8], [7.4, 5.8], [-9.5, 25], [9.5, 25]]) { const lean = (r() - 0.5) * 0.25, t = mesh(new THREE.CylinderGeometry(0.13, 0.22, 5.4, 6), 0x7a6446, x, 2.7, z); t.rotation.z = lean; const tx = x - Math.sin(lean) * 2.6; for (let k = 0; k < 7; k++) { const g = grp(S, tx, 5.3, z); g.userData.st = 1; g.rotation.y = k * 0.9 + r(); const f = part(g, 0.5, 0.05, 2.4, mat(k % 2 ? 0x5fa03a : 0x4a8630), 0, -0.12, 1.1); f.rotation.x = 0.42; } walls.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); }
+    for (let i = 0; i < 5; i++) { const a = -2.4 + i * 0.42, q = mesh(new THREE.CylinderGeometry(3 + r() * 3, 6 + r() * 4, 34 + r() * 20, 7), 0x6a6a5c, Math.cos(a) * 95, 17, Math.sin(a) * 95); q.rotation.y = r() * 3; mesh(new THREE.IcosahedronGeometry(6, 0), 0x3f7a2e, Math.cos(a) * 95, 36 + r() * 8, Math.sin(a) * 95).scale.y = 0.4; }
+  } else if (L.desert) {
+    for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 + r() * 0.3, d = 82 + r() * 24, w = 9 + r() * 14, h = 10 + r() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d; for (let k = 0; k < 3; k++) mesh(new THREE.CylinderGeometry(w * (0.86 - k * 0.1), w * (1.06 - k * 0.14), h / 3, 9), k % 2 ? 0xa0502e : 0xc07848, x, h / 6 + k * h / 3, z).rotation.y = i; }
+    for (let i = 0; i < 24; i++) { const a = r() * 6.28, d = 37 + r() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d - 3; if (i % 3 === 0) { const h = 2.4 + r() * 2; mesh(new THREE.CylinderGeometry(0.32, 0.38, h, 7), 0x5a7a3c, x, h / 2, z); mesh(new THREE.CylinderGeometry(0.2, 0.22, 1.2, 6), 0x5a7a3c, x + 0.6, h * 0.66, z); box(0.5, 0.36, 0.36, 0x5a7a3c, x + 0.36, h * 0.5, z); } else if (i % 3 === 1) { const q = mesh(new THREE.DodecahedronGeometry(0.8 + r() * 1.6, 0), 0xa0613a, x, 0.5, z); q.rotation.set(r() * 3, r() * 3, 0); } else { const q = mesh(new THREE.SphereGeometry(3 + r() * 4, 10, 6), 0xc09058, x, -0.7, z); q.scale.y = 0.28; } }
+    for (const [x, z, c] of [[-10.4, -10, 0xc0452e], [10.4, -10, 0x2f6f8a], [-10.4, 9, 0xd8a040], [10.4, 9, 0xc0452e]]) { const g = grp(S, x, 3.7, z); g.userData.st = 1; g.rotation.z = x < 0 ? -0.1 : 0.1; part(g, 4.2, 0.06, 6.4, mat(c), 0, 0, 0); for (let k = -1; k <= 1; k++) part(g, 4.24, 0.07, 0.7, mat(0xe8dcc0), 0, 0.01, k * 2.1); for (const e of [-1, 1]) box(0.12, 3.9, 0.12, 0x6a4a30, x + (x < 0 ? 2 : -2), 1.9, z + e * 3); }
+  }
+}
 function hubScene(S, box, lit, house, walls) {
   const mesh = (geo, c, x, y, z, m) => { const o = new THREE.Mesh(geo, m || mat(c)); o.position.set(x, y, z); S.add(o); return o; };
   const cyl = (rt, rb, h, c, x, y, z, n) => mesh(new THREE.CylinderGeometry(rt, rb, h, n || 12), c, x, y, z), dome = (r, c, x, y, z) => mesh(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, x, y, z);
@@ -12113,7 +12177,7 @@ function hubScene(S, box, lit, house, walls) {
     house(0, -35, 18, 8, 9, 0x9aa0a0); cyl(0.5, 0.7, 6, 0x777777, 8, 11, -35); const d = dome(3.4, 0xd0d4d8, 8, 15, -35); d.rotation.x = -2.2;
     for (let x = -34; x <= 34; x += 4) { box(0.2, 2.6, 0.2, 0x44484c, x, 1.3, -32.5); if (Math.abs(x) > 8) box(4, 0.12, 0.12, 0x6a7076, x, 2.2, -32.5); }
     for (const [x, z] of [[-35, -28], [35, -28], [-35, 22], [35, 22]]) { for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.25, 8, 0.25, 0x555a50, x + a * 1.2, 4, z + b * 1.2); box(3.4, 1.8, 3.4, 0x6c7460, x, 9, z); box(4, 0.3, 4, 0x4c5444, x, 10.4, z); }
-    for (const [x, z, r] of [[-55, -55, 18], [-10, -70, 26], [45, -58, 20], [60, 5, 16], [-62, 20, 15]]) mesh(new THREE.ConeGeometry(r, r * 0.9, 7), 0x6a7256, x, r * 0.42, z);
+    for (const [x, z, r] of [[-55, -55, 18], [-10, -70, 26], [45, -58, 20], [60, 5, 16], [-62, 20, 15]]) if (!wl().look.desert && !wl().look.jungle) mesh(new THREE.ConeGeometry(r, r * 0.9, 7), 0x6a7256, x, r * 0.42, z);
     plinth(); box(0.3, 9, 0.3, 0xc8ccd0, 0, 5, -0.5); lit(2.6, 1.6, 0.1, 0x4fd0ff, 1.4, 8.6, -0.5);
   } else if (hubLook() === 'ridge') {   // field camp: ridge tents, sandbags, rocks, a campfire
     for (const [x, z] of SPOTS) { const t = cyl(5, 5, 9, 0x6a7048, x, 0.6, z, 3); t.rotation.x = -Math.PI / 2; box(0.1, 2.6, 2, 0x2c2e20, x - Math.sign(x) * 3.9, 1.3, z); solid(x, z, 5, 5); }
@@ -12121,11 +12185,17 @@ function hubScene(S, box, lit, house, walls) {
     for (let x = -30; x <= 30; x += 2.2) if (Math.abs(x) > 6) { box(2, 0.6, 1.1, 0xa89268, x, 0.3, -31.6); box(1.8, 0.6, 1, 0x97825c, x + 0.9, 0.9, -31.6); }
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28, r = 40 + (i * 7) % 9, q = mesh(new THREE.DodecahedronGeometry(3 + (i * 5) % 5), 0x7a6650, Math.cos(a) * r, 1.4, Math.sin(a) * r); q.rotation.set(i, i * 2, 0); }
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; box(0.6, 0.4, 0.6, 0x55504a, Math.cos(a) * 1.3, 0.2, -0.5 + Math.sin(a) * 1.3); } lit(0.7, 0.9, 0.7, 0xff8a2a, 0, 0.55, -0.5); lit(0.35, 1.4, 0.35, 0xffd25a, 0, 0.8, -0.5);
+  } else if (hubLook() === 'souk') {   // a rebel town in UNSC hands: mud-brick blocks, painted domes, a well in the square
+    const mud = [0xc89a68, 0xb98654, 0xd8b080, 0xa87448], dm = [0x3f7f86, 0xb0532e, 0xe0c89a];
+    const block = (x, z, w, h, d, i, sol) => { box(w, h, d, mud[i % 4], x, h / 2, z); box(w * 0.55, 2, d * 0.5, mud[(i + 1) % 4], x + (i % 2 ? 1 : -1), h + 1, z); if (i % 3 === 0) { dome(Math.min(w, d) * 0.34, dm[i % 3 === 0 ? (i / 3) % 3 | 0 : 0], x - (i % 2 ? 1.6 : -1.6), h, z); } for (let y = 1.8; y < h - 0.8; y += 2.6) for (let k = -w / 2 + 1.6; k < w / 2 - 1; k += 2.8) for (const s2 of [-1, 1]) lit(0.8, 1.2, 0.06, (k * 5 + y * 3 + x) % 4 > 1.5 ? 0xffc870 : 0x3a2c22, x + k, y, z + s2 * (d / 2 + 0.03)); for (let k = -w / 2 + 1; k < w / 2; k += 1.6) box(0.18, 0.18, 0.7, 0x5a3e28, x + k, h - 0.5, z + d / 2 + 0.3); if (sol) solid(x, z, w / 2 + 0.5, d / 2 + 0.5); };
+    SPOTS.forEach(([x, z], i) => block(x, z, 10, 5 + i, 9, i, 1)); block(0, -36, 18, 9, 9, 6, 1); [[-36, -34, 9], [-20, -38, 7], [20, -38, 10], [36, -34, 12], [-38, -2, 8], [38, -2, 9], [-36, 28, 6], [36, 28, 8], [-18, 37, 5], [18, 37, 6]].forEach(([x, z, h], i) => block(x, z, 10, h, 9, i + 4, 1));
+    cyl(2, 3.2, 20, 0xd8b080, 13, 10, -42, 10); cyl(3.6, 2.6, 2, 0xb98654, 13, 20.6, -42, 12); dome(2.6, 0x3f7f86, 13, 21.6, -42);
+    cyl(1.7, 1.9, 1, 0x9a7a52, 0, 0.5, -0.5, 14); cyl(1.4, 1.4, 0.06, 0x2c688c, 0, 1.02, -0.5, 14); for (const e of [-1, 1]) box(0.16, 2.6, 0.16, 0x5a3e28, e * 1.5, 1.9, -0.5); box(3.6, 0.16, 0.5, 0x5a3e28, 0, 3.2, -0.5);
   } else if (hubLook() === 'relay') {   // relay station at night in the snow: domes, dishes, a lit mast
     for (const [x, z] of SPOTS) { cyl(5, 5, 2.4, 0x8d9aab, x, 1.2, z, 16); dome(5, 0xdfe6ee, x, 2.4, z); lit(0.1, 1.6, 2, 0x7fd0ff, x - Math.sign(x) * 5, 1.2, z); solid(x, z, 5.2, 5.2); }
     house(0, -35, 18, 6, 9, 0x8d9aab); for (const x of [-30, 30]) { cyl(0.7, 1, 8, 0x77808c, x, 4, -38); const d = mesh(new THREE.SphereGeometry(6, 18, 8, 0, 6.29, 0, 0.95), 0xe4eaf0, x, 13.6, -37); d.material = new THREE.MeshLambertMaterial({ color: 0xe4eaf0, side: THREE.DoubleSide }); d.rotation.x = Math.PI - 0.7; }
     cyl(0.2, 1.4, 26, 0x6a7280, 12, 13, -46, 4); for (let y = 8; y <= 26; y += 6) lit(0.5, 0.5, 0.5, 0xff4a4a, 12, y, -46);
-    for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (37 + (i * 3) % 8), z = -30 + (i * 11) % 62; cyl(0.25, 0.3, 1.2, 0x4a3828, x, 0.6, z); mesh(new THREE.ConeGeometry(1.8, 4.5, 7), 0x2f4a44, x, 3.2, z); }
+    if (RWD === 'reach') for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (37 + (i * 3) % 8), z = -30 + (i * 11) % 62; cyl(0.25, 0.3, 1.2, 0x4a3828, x, 0.6, z); mesh(new THREE.ConeGeometry(1.8, 4.5, 7), 0x2f4a44, x, 3.2, z); }
     plinth(); cyl(0.25, 0.25, 5, 0x6a7280, 0, 3.4, -0.5); lit(1.1, 1.1, 1.1, 0x7fd0ff, 0, 6.3, -0.5);
   } else {   // under the Spire: alien towers, glowing crystals, UNSC crates and prefabs
     for (const [x, z] of SPOTS) { box(9, 3.6, 8, 0x6c7460, x, 1.8, z); box(9.4, 0.3, 8.4, 0x4c5444, x, 3.75, z); lit(0.1, 1.8, 1.6, 0xffd38a, x - Math.sign(x) * 4.55, 1, z); solid(x, z, 5, 4.5); }
@@ -12137,18 +12207,19 @@ function hubScene(S, box, lit, house, walls) {
 }
 const hubOfficer = () => rHere(HUB.id, 'U')[0] || null;
 function hubBuild() {
-  const L = HUBLOOK[hubLook()] || HUBLOOK.city, S = new THREE.Scene(); S.background = new THREE.Color(L.sky); S.fog = new THREE.Fog(L.sky, 60, 150);
+  const L = hubPal(), S = new THREE.Scene(); S.background = new THREE.Color(L.sky); S.fog = new THREE.Fog(L.sky, 60, 150);
   const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4438, 0.75), sun = new THREE.DirectionalLight(L.sun, 0.85); sun.position.set(-30, 40, 18); S.add(hemi, sun);
   const box = (w, h, d, c, x, y, z) => part(S, w, h, d, mat(c), x, y, z), lit = (w, h, d, c, x, y, z) => part(S, w, h, d, glow(c), x, y, z);
   box(160, 1, 160, L.gnd, 0, -0.5, 0); box(9, 0.06, 64, L.road, 0, 0.03, 0); box(46, 0.06, 7, L.road, 0, 0.04, -0.5); box(17, 0.08, 17, L.plaza, 0, 0.05, -0.5);
-  if (HUB.id === 'city') { for (let z = -28; z < 30; z += 6) lit(0.25, 0.02, 2.4, 0xd8cfa0, 0, 0.11, z);
+  if (hubCity()) { for (let z = -28; z < 30; z += 6) lit(0.25, 0.02, 2.4, 0xd8cfa0, 0, 0.11, z);
     box(2.6, 1, 2.6, 0x9a958a, 0, 0.5, -0.5); box(0.7, 4, 0.7, 0xb4ae9e, 0, 3, -0.5); lit(1, 0.5, 1, 0x7fd0ff, 0, 5.3, -0.5); }   // plaza beacon
   const walls = [];
   const house = (x, z, w, h, d, c) => { box(w, h, d, c, x, h / 2, z); box(w + 0.6, 0.4, d + 0.6, 0x55504a, x, h + 0.2, z); for (let y = 2.2; y < h - 1; y += 2.4) for (let k = -w / 2 + 1.4; k < w / 2 - 0.8; k += 2.2) for (const sg of [-1, 1]) lit(0.9, 1.1, 0.05, (k * 7 + y * 3 + x) % 5 > 2 ? 0xffd38a : 0x2c3a48, x + k, y, z + sg * (d / 2 + 0.03)); walls.push([x - w / 2 - 0.5, x + w / 2 + 0.5, z - d / 2 - 0.5, z + d / 2 + 0.5]); };
-  if (HUB.id === 'city') {
+  if (hubCity()) {
     house(-25, -13, 10, 8, 10, 0xb6a58c); house(25, -13, 10, 7, 10, 0x9ea6ac); house(-25, 10, 10, 6, 9, 0xa89a86); house(25, 10, 10, 9, 9, 0xb0a494); house(0, -35, 18, 10, 9, 0xaab0b4);
   for (const [x, z, h] of [[-36, -34, 16], [-20, -37, 12], [20, -37, 14], [36, -34, 18], [-38, -2, 12], [38, -2, 14], [-36, 28, 10], [36, 28, 12], [-18, 36, 7], [18, 36, 8]]) house(x, z, 10, h, 9, 0x8d8a86);
   } else hubScene(S, box, lit, house, walls);
+  hubWild(S, box, lit, walls);
   const stall = (k) => { const [x, z, , c] = HUBAT[k]; if (k === 'gate') return; const bx = x + (x < 0 ? -3.2 : x > 0 ? 3.2 : 0), bz = z + (x === 0 ? -3.2 : 0), w = x === 0 ? 6 : 1.4, d = x === 0 ? 1.4 : 6;
     box(w, 1.1, d, 0x3c4148, bx, 0.55, bz); lit(w + 0.05, 0.14, d + 0.05, c, bx, 1.16, bz); box(0.25, 3.6, 0.25, 0x2a2e33, bx, 1.8, bz); lit(x === 0 ? 3 : 0.12, 1, x === 0 ? 0.12 : 3, c, bx, 3.8, bz);
     walls.push([bx - w / 2 - 0.3, bx + w / 2 + 0.3, bz - d / 2 - 0.3, bz + d / 2 + 0.3]); };
@@ -12170,7 +12241,7 @@ function hubBuild() {
     const market = (x, z, c, goods) => { box(3, 0.9, 1.3, 0x6b5038, x, 0.45, z); box(3.1, 0.07, 1.4, 0x4a3626, x, 0.93, z); for (const a of [-1.45, 1.45]) for (const b of [-0.65, 0.65]) box(0.08, 2.5, 0.08, 0x3a3026, x + a, 1.25, z + b); for (let i = 0; i < 6; i++) { const q = box(0.52, 0.06, 1.9, i % 2 ? 0xe8e4d4 : c, x - 1.3 + i * 0.52, 2.55, z); q.rotation.x = 0.12; } for (let i = 0; i < 8; i++) { const gx = x - 1.2 + (i % 4) * 0.8, gz = z - 0.3 + Math.floor(i / 4) * 0.6; box(0.62, 0.16, 0.46, 0x7a5c3a, gx, 1.04, gz); for (let k = 0; k < 4; k++) box(0.17, 0.17, 0.17, goods[(i + k) % goods.length], gx - 0.2 + (k % 2) * 0.24 + 0.08, 1.18, gz - 0.09 + (k >> 1) * 0.2, 0); } walls.push([x - 1.9, x + 1.9, z - 1.1, z + 1.1]); };
     market(-9.5, 18.4, 0xb0402a, [0xc0392b, 0xd8a62c, 0x5a8a3a]); market(10.4, 21.4, 0x2a6a8a, [0x8a939c, 0x4a5a66, 0xc9a24a]); market(-10, -18, 0x3a7a4a, [0xd8c090, 0xa87a4a, 0xc87a3a]);
     if (hubLook() !== 'relay') for (const [x, z] of [[13.4, 15.6], [15.8, 17.4]]) { const c0 = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 16), mat(0x6b5038)); c0.position.set(x, 0.76, z); S.add(c0); box(0.08, 0.75, 0.08, 0x2a2e33, x, 0.38, z); const u = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 8), mat(0xb0503a)); u.position.set(x, 2.5, z); S.add(u); box(0.06, 2.4, 0.06, 0xc8ccd0, x, 1.2, z); for (const a of [-0.95, 0.95]) box(0.42, 0.45, 0.42, 0x4a5058, x + a, 0.23, z); walls.push([x - 1.2, x + 1.2, z - 0.8, z + 0.8]); }
-    for (let i = 0; i < 14; i++) { const x = (i % 2 ? 1 : -1) * (6.4 + (i * 3.7) % 9), z = [-27, -25, -7.2, 6.8, 23.5, 25, 15][i % 7] + (i % 3) * 0.3; if (HUB.id === 'city') { box(0.8, 0.02, 0.8, 0x5a564e, x, 0.05, z); } } }
+    for (let i = 0; i < 14; i++) { const x = (i % 2 ? 1 : -1) * (6.4 + (i * 3.7) % 9), z = [-27, -25, -7.2, 6.8, 23.5, 25, 15][i % 7] + (i % 3) * 0.3; if (hubCity()) { box(0.8, 0.02, 0.8, 0x5a564e, x, 0.05, z); } } }
   for (const [x, z] of [[-6, -6], [6, -6], [-6, 5.5], [6, 5.5], [-6, 20], [6, 20]]) { box(0.16, 4.6, 0.16, 0x2a2e33, x, 2.3, z); box(1.2, 0.1, 0.16, 0x2a2e33, x - Math.sign(x) * 0.5, 4.6, z); lit(0.6, 0.08, 0.24, 0xffe8b8, x - Math.sign(x) * 0.9, 4.52, z); }   // street lamps
   for (const sg of [-1, 1]) { box(2, 5, 2, 0x6a665e, sg * 6, 2.5, 30); lit(2.1, 0.3, 2.1, 0xffd25a, sg * 6, 5.1, 30); walls.push([sg * 6 - 1.4, sg * 6 + 1.4, 28.6, 31.4]); box(12, 1.6, 0.8, 0x6a665e, sg * 13, 0.8, 30); walls.push([sg * 13 - 6.3, sg * 13 + 6.3, 29.3, 30.7]); }
   for (const [x, z] of [[-6, 14], [7, 16], [-7, -16], [8, -18]]) { box(1.3, 1.1, 1.3, 0x6b5a38, x, 0.55, z); box(0.9, 0.8, 0.9, 0x7a6a44, x + 0.3, 1.5, z - 0.2); walls.push([x - 1, x + 1, z - 1, z + 1]); }
@@ -12185,7 +12256,7 @@ function hubBuild() {
   HUB.cam = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 300); HUB.w = 0;
 }
 function hubEnter(id) {
-  if (!R3.R) { campShow({ n: RAB[id].n, d: 'A UNSC base on Reach.' }); return; }
+  if (!R3.R) { campShow({ n: RAB[id].n, d: 'A UNSC base on ' + wl().n + '.' }); return; }
   HUB.id = id; HUB.room = HUB.ins = HUB.fire = null; hubBuild(); HUB.on = true; HUB.padA = true; HUB.padB = true; R3.tg = null; R3.vx = R3.vz = 0; R3.ptr.clear();
   let el = $('hubui'); if (!el) {
     el = document.createElement('div'); el.id = 'hubui'; el.style.cssText = 'position:absolute;inset:0;z-index:6;touch-action:none';
@@ -12204,7 +12275,7 @@ function hubEnter(id) {
   if (typeof mindOf === 'function') hubCrowd(HUB.mkP);
 }
 function hubLeave() { HUB.on = false; HUB.room = HUB.ins = null; if (HUB.fire) { HUB.cam.remove(HUB.fire.H); HUB.fire = null; $('hfire').style.display = 'none'; } if ($('hins')) $('hins').style.display = 'none'; if (HUB.S) HUB.S.traverse(o => { if (o.geometry) o.geometry.dispose(); }); HUB.S = null; const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }
-function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: HUBLOOK[hubLook()].d, back: () => { } }); }
+function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: RWD === 'reach' ? HUBLOOK[hubLook()].d : 'A UNSC base on ' + wl().n + '.', back: () => { } }); }
 function hubPanel(title, body) {
   const el = $('hpan'); el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">' + title + '</b><button class="rb" id="hx">Close</button></div>' + body; el.style.display = 'block'; $('hx').onclick = () => { el.style.display = 'none'; };
 }
@@ -12221,7 +12292,13 @@ const HELLO = {
   r_kane: ['At ease. I can spare a few minutes.', 'Good to see you in one piece. Come, tell me what you have seen.'],
   r_lantern: ['Lykaon, Lyko lead. You are standing in Ajax\'s spot.', 'Pull up a crate. Ajax saved you the burnt half.'],
   r_warden: ['Report.', 'You held. That counts for something.'],
-  r_echo: ['Keep your voice down. What is it?', 'You are all right. Pull up a crate.']
+  r_echo: ['Keep your voice down. What is it?', 'You are all right. Pull up a crate.'],
+  r_cole: ['Welcome to Haven. It rains, it bites, and it shoots at you. What do you need?', 'Good. Somebody I can count on. Come out of the rain.'],
+  r_fern: ['You walk loud. We heard you from the river.', 'Better. We only heard you from the gate this time.'],
+  r_moreau: ['You are standing on my landing pad, friend.', 'My favourite passenger! Sit. Not there, that is live ammunition.'],
+  r_brandt: ['Another volunteer. They all volunteer once.', 'You are still alive. That puts you ahead of most.'],
+  r_sparrow: ['Water first. Talk after.', 'You did not get lost this time. Good.'],
+  r_rourke: ['If this is about the fuel, I never saw it.', 'There is my best pilot. Second best. What is the plan?']
 };
 // their memories and thoughts, said to your face
 const tYou = t => t.replace(/The Spartan\? I would follow that one anywhere\./g, 'And you? I would follow you anywhere.').replace(/The Spartan is /g, 'You are ').replace(/The Spartan was /g, 'You were ').replace(/The Spartan /g, 'You ').replace(/the Spartan/g, 'you');
@@ -12301,7 +12378,7 @@ function tOptions() {
 function talkDraw() {
   const T = TALKING; if (!T) return; let el = $('talkui');
   if (!el) { el = document.createElement('div'); el.id = 'talkui'; el.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;background:radial-gradient(circle at 30% 35%,#1b2a48ee,#05080ff5);color:#eef4ff;font-family:system-ui;overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(el); }
-  const m = T.m, col = GCOL[mindSide(T.key)], pic = portrait(T.key), opts = tOptions(); T.sel = Math.min(T.sel, opts.length - 1);
+  const m = T.m, col = mindHue(T.key), pic = portrait(T.key), opts = tOptions(); T.sel = Math.min(T.sel, opts.length - 1);
   const view = m.op >= 40 ? 'Devoted' : m.op >= 20 ? 'Friendly' : m.op > -10 ? 'Undecided' : m.op > -35 ? 'Distrustful' : 'Hostile';
   el.innerHTML = '<div style="max-width:860px;margin:0 auto;min-height:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box">' +
     '<div style="flex:0 0 auto;text-align:center">' + (pic ? '<img src="' + pic + '" alt="" style="width:min(260px,38vw);border-radius:16px;border:2px solid ' + col + ';background:radial-gradient(circle at 50% 35%,#33487a,#0c1424)">' : '') + '<div style="font-weight:700;font-size:18px;color:' + col + '">' + mindName(T.key) + '</div><div style="font-size:12px;opacity:.7">' + (T.place ? T.place + ' \u00b7 ' : '') + view + '</div></div>' +
@@ -12320,7 +12397,7 @@ function talkPad() {   // controller: d-pad or left stick to choose, A to say it
   requestAnimationFrame(step);
 }
 // ---------------------------------------------------------------- serving under a commander: earn renown, join them, follow orders, rise or fall in their eyes
-const JOIN_NEED = { r_jackson: 10, r_echo: 40, r_kane: 70, singh: 50, okoro: 90, vance: 160, kane: 40, doyle: 70, r_lantern: 120, r_warden: 200 };
+const JOIN_NEED = { r_cole: 60, r_fern: 40, r_moreau: 30, r_brandt: 90, r_sparrow: 30, r_rourke: 50, r_jackson: 10, r_echo: 40, r_kane: 70, singh: 50, okoro: 90, vance: 160, kane: 40, doyle: 70, r_lantern: 120, r_warden: 200 };
 const SRANK = ['Recruit', 'Trusted', 'Veteran', 'Right hand'];
 const renown = () => camp.renown || 0;
 const addRenown = v => { camp.renown = renown() + v; };
@@ -12347,7 +12424,7 @@ function serveLeave(sacked) {
 function serveOrder() {   // their next order comes from what they are trying to do
   const S = serving(); if (!S) return null; const m = mindOf(S.key), band = mindBand(S.key); S.order = null;
   if (band) {
-    if (!camp.reach) return null; const b = camp.reach.bands.find(q => q.id === band), want = m.goal && m.goal.k === 'take' && camp.reach.areas.find(a => a.id === m.goal.id && a.own === 'C');
+    if (!camp.reach || mindWorld(band) !== camp.planet) return null; const b = camp.reach.bands.find(q => q.id === band), want = m.goal && m.goal.k === 'take' && camp.reach.areas.find(a => a.id === m.goal.id && a.own === 'C');
     const at = b && RAB[b.at], hot = rFights()[0], near = camp.reach.areas.filter(a => a.own === 'C').sort((p, q) => at ? Math.hypot(RAB[p.id].x - at.x, RAB[p.id].z - at.z) - Math.hypot(RAB[q.id].x - at.x, RAB[q.id].z - at.z) : 0)[0];
     const id = hot || (want && want.id) || (near && near.id); if (!id) return null;
     S.order = { where: id, until: campDay() + 8, text: (hot === id ? 'Get to ' + RAB[id].n + '. Our people are in a firefight there.' : 'We are taking ' + RAB[id].n + '. Win the fight there.') };
@@ -12409,7 +12486,7 @@ function hubUse(k) {
     mindWire($('hpan')); $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('work'); }); return;
   }
   const t = rTotals(), hot = rFights().map(id => RAB[id].n);
-  hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say the Covenant have ' + t.C + ' troops on Reach now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
+  hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say ' + (foeRb() ? 'the rebels' : 'the Covenant') + ' have ' + t.C + ' troops on ' + wl().n + ' now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
 }
 // ---------------------------------------------------------------- people in the hubs: named commanders and troopers walk in, shop, recruit, take jobs and talk. What named people do here is real: they spend their own money and march on the job they took
 const NBUY = { armory: ['a rifle upgrade', 90, 14], motor: ['parts for the Warthogs', 70, 9], barracks: ['fresh recruits', 110, 6] };
@@ -12699,7 +12776,7 @@ function roomUse(k) {
   if (r === 'armory') { if (k === 'range') fireOpen(loadPick().p); else if (k === 'suit') ftOpen(true); else hubShop('armory'); return; }
   if (r === 'motor') { if (k === 'counter') hubShop('ship'); else hubShop('armory'); return; }
   if (r === 'barracks') { if (k === 'board') { const v = vets().slice(0, 6); hubPanel('Notice board', '<div style="margin-bottom:8px">' + camp.roster.length + ' of ' + campSlots() + ' squads in your army.</div>' + (v.length ? v.map(q => hubRow(mindName(q.key), q.fallen ? 'Killed in action' : 'Serving with you', '')).join('') : '<div>No names on the wall yet.</div>')); } else hubShop('troops'); return; }
-  if (k === 'juke') { snd('ui'); const t = rTotals(); hubPanel('Radio', '<div>&ldquo;This is Reach Command. We hold ' + Math.round(t.share * 100) + ' percent of the line. ' + (rFights().length ? 'Fighting reported at ' + RAB[rFights()[0]].n + '.' : 'No contact in the last hour.') + ' Stay by your sets.&rdquo;</div>'); return; }
+  if (k === 'juke') { snd('ui'); const t = rTotals(); hubPanel('Radio', '<div>&ldquo;This is ' + wl().n + ' Command. We hold ' + Math.round(t.share * 100) + ' percent of the line. ' + (rFights().length ? 'Fighting reported at ' + RAB[rFights()[0]].n + '.' : 'No contact in the last hour.') + ' Stay by your sets.&rdquo;</div>'); return; }
   hubUse('news');
 }
 function roomTick(dt) {
@@ -12777,11 +12854,41 @@ function hubTick(dt) {
   R3.R.render(HUB.S, c);
 }
 // ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
-const RA = [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230],
-  ['docks', 'Saltmarsh Docks', -205, 150, 'U', 80], ['harmony', 'Harmony Farms', -60, 160, 'U', 60], ['dam', 'Kessel Dam', 160, 40, '', 0], ['highpoint', 'Highpoint Array', -205, -130, '', 0], ['flats', 'Black Glass Flats', 100, -160, 'C', 70], ['lz', 'Phantom Landing', 225, -140, 'C', 80]];
-const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70],
+// ---- every planet you can walk on. Areas: [id, name, x, z, who holds it at the start, garrison, what it looks like]. foe 'R' means the other side are rebels
+const WLD = {
+  reach: { n: 'Reach', foe: 'C', at: [-105, 45], ht: 'reach', d: 'A fortress world. The Covenant are taking it apart one base at a time.',
+    look: { sky: 0x87a6c4, day: 0xffe0b0, g: [0x4a6434, 0x78763e, 0x35522e], bank: [0x4a4634, 0x8a7a56], hi: 0x6a6054, rock: 0x55504a, cap: 0x8d98a4, capY: 31, road: 0x9a8d70, water: 0x2c688c, mini: ['#35492c', '#55504a', '#77716a'] },
+    RA: [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230],
+  ['docks', 'Saltmarsh Docks', -205, 150, 'U', 80], ['harmony', 'Harmony Farms', -60, 160, 'U', 60], ['dam', 'Kessel Dam', 160, 40, '', 0], ['highpoint', 'Highpoint Array', -205, -130, '', 0], ['flats', 'Black Glass Flats', 100, -160, 'C', 70], ['lz', 'Phantom Landing', 225, -140, 'C', 80]],
+    RB: [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70],
   ['ovaun', 'Exarch Ovaun', 'C', 'relay', 110], ['sethra', 'Exarch Sethra', 'C', 'lz', 110], ['ilu', 'Exarch Ilu', 'C', 'spire', 110], ['maru', 'Exarch Maru', 'C', 'flats', 110], ['quor', 'Exarch Quor', 'C', 'lz', 110],
-  ['lantern', 'Lyko Six', 'U', 'highpoint', 40], ['warden', 'The Warden', 'U', 'aszod', 30]];
+  ['lantern', 'Lyko Six', 'U', 'highpoint', 40], ['warden', 'The Warden', 'U', 'aszod', 30]],
+    roads: [['aszod', 'sword'], ['sword', 'ridge'], ['ridge', 'city'], ['ridge', 'relay'], ['relay', 'spire'], ['ridge', 'spire'], ['aszod', 'docks'], ['aszod', 'harmony'], ['harmony', 'city'], ['city', 'dam'], ['dam', 'spire'], ['sword', 'highpoint'], ['highpoint', 'relay'], ['relay', 'flats'], ['flats', 'lz'], ['lz', 'spire']], camps: [[-166, 4], [106, 122], [66, -114]] },
+  arcadia: { n: 'Arcadia', foe: 'C', at: [-150, 100], ht: 'jungle', d: 'Jungle, stone towers and warm seas. The Covenant came here to dig for something.',
+    look: { sky: 0x9cc8c4, day: 0xfff0c8, g: [0x2f5a26, 0x5a7a2e, 0x1f4420], bank: [0x3a4a34, 0xb8a878], hi: 0x5c6a4c, rock: 0x6a6a5c, cap: 0x7a8a66, capY: 30, road: 0x8a6a48, water: 0x1f8a92, mini: ['#2a5226', '#4c5a3e', '#7a8a6c'], jungle: 1 },
+    RA: [['ac_haven', 'Haven City', -150, 62, 'U', 150, 'city'], ['ac_calder', 'Fort Calder', -95, -92, 'U', 130, 'sword'], ['ac_port', 'Tidewater Port', -62, 146, 'U', 80, 'docks'], ['ac_orch', 'Sunfall Orchards', -214, -28, 'U', 60, 'harmony'], ['ac_canopy', 'Canopy Station', -24, 26, '', 0, 'canopy'], ['ac_falls', 'Halloway Dam', 40, -128, '', 0, 'dam'],
+      ['ac_stones', 'The Old Stones', 78, 96, '', 0, 'ruin'], ['ac_dig', 'The Great Dig', 112, -24, 'C', 150, 'dig'], ['ac_nest', 'Covenant Spire', 196, -112, 'C', 210, 'spire'], ['ac_burn', 'Cinder Clearing', 176, 42, 'C', 80, 'flats'], ['ac_drop', 'Carrier Landing', 214, 138, 'C', 110, 'lz']],
+    RB: [['cole', 'Major Dane Cole', 'U', 'ac_haven', 70], ['fern', 'Ranger Team Fern', 'U', 'ac_calder', 40], ['moreau', 'Captain Luc Moreau', 'U', 'ac_port', 60], ['ythek', 'Zealot Ythek', 'C', 'ac_dig', 70], ['brakk', 'War Chief Brakkar', 'C', 'ac_drop', 75], ['orosa', 'Shipmaster Orosa', 'C', 'ac_nest', 80]],
+    roads: [['ac_haven', 'ac_orch'], ['ac_haven', 'ac_calder'], ['ac_haven', 'ac_port'], ['ac_haven', 'ac_canopy'], ['ac_calder', 'ac_falls'], ['ac_canopy', 'ac_calder'], ['ac_port', 'ac_stones'], ['ac_canopy', 'ac_stones'], ['ac_canopy', 'ac_dig'], ['ac_falls', 'ac_dig'], ['ac_falls', 'ac_nest'], ['ac_dig', 'ac_nest'], ['ac_dig', 'ac_burn'], ['ac_stones', 'ac_burn'], ['ac_burn', 'ac_drop'], ['ac_stones', 'ac_drop']],
+    camps: [[-196, 128], [30, -58], [134, 150]],
+    caps: [['ferris', 'Noah Ferris', 'U', 'marine', 'hunt', 17, 2, 'Grew up in these trees. Never uses a map.'], ['boyd', 'Curtis Boyd', 'U', 'marine', 'guard', 18, 1, 'Orchard foreman. Armed his whole crew in one night.'], ['ito', 'Kenji Ito', 'U', 'odst', 'raid', 11, 3, 'Landed four miles off target and made it work.'], ['lund', 'Aksel Lund', 'U', 'marine', 'prowl', 14, 1, 'River pilot. Knows every sandbar.'], ['tate', 'Marlon Tate', 'U', 'odst', 'prowl', 12, 2, 'Says he likes the rain. Nobody believes him.'],
+      ['vesk', 'Vesk Tuharan', 'C', 'elite', 'hunt', 16, 3, 'Collects the names of men who got away.'], ['olun', 'Olun Dral', 'C', 'elite', 'guard', 18, 2, 'Guards the dig and will not say what is in it.'], ['mawgr', 'Mawgrim', 'C', 'brute', 'raid', 20, 2, 'Pulls down trees to make a point.'], ['tikk', 'Tikk Longsight', 'C', 'jackal', 'prowl', 12, 2, 'Can wait in one branch for a week.'], ['gibbo', 'Gibbok', 'C', 'grunt', 'guard', 24, 1, 'Terrified of the wildlife.'],
+      ['sable', 'Rory Sable', 'R', 'rebel', 'prowl', 15, 2, 'Smuggles fruit and rifles in the same crates.'], ['dunne', 'Patrick Dunne', 'R', 'rebel', 'guard', 16, 1, 'His valley voted to leave. He took it seriously.'], ['quill', 'Isaac Quill', 'R', 'rebel', 'raid', 13, 1, 'Used to teach school.']] },
+  freeport: { n: 'Freeport', foe: 'R', at: [-168, 78], ht: 'dunes', d: 'Red dunes and old mines. The rebels have run it for thirty years and do not want you here.',
+    look: { sky: 0xd8b48a, day: 0xffe2b0, g: [0xb0824c, 0xc89a5c, 0x9a6a3e], bank: [0x8a6038, 0xa87a48], hi: 0xa0613a, rock: 0x86482c, cap: 0xb87a4a, capY: 40, road: 0x6e543a, water: 0, mini: ['#a87c48', '#8a5232', '#b07040'], desert: 1 },
+    RA: [['fp_sierra', 'Outpost Sierra', -168, 40, 'U', 140, 'sword'], ['fp_field', 'Dustbowl Airfield', -128, -92, 'U', 100, 'aszod'], ['fp_mesa', 'Mesa Relay', -214, -140, 'U', 60, 'relay'], ['fp_saint', 'Saint\u2019s Crossing', -66, 124, 'U', 50, 'harmony'], ['fp_mine', 'Red Mine', -8, -6, '', 0, 'mine'], ['fp_well', 'Deepwell', 52, -118, 'C', 80, 'well'],
+      ['fp_bazaar', 'The Bazaar', 60, 104, 'C', 90, 'bazaar'], ['fp_city', 'Freeport City', 150, 12, 'C', 200, 'souk'], ['fp_redoubt', 'Marrok\u2019s Redoubt', 206, -128, 'C', 160, 'ridge'], ['fp_yard', 'Breaker Yard', 212, 136, 'C', 110, 'docks']],
+    RB: [['brandt', 'Colonel Viktor Brandt', 'U', 'fp_sierra', 70], ['sparrow', 'Recon Team Sparrow', 'U', 'fp_field', 40], ['rourke', 'Wing Commander Ellis Rourke', 'U', 'fp_field', 60], ['marrok', 'Boss Marrok', 'C', 'fp_redoubt', 80], ['sands', 'Old Man Sands', 'C', 'fp_bazaar', 60], ['crow', 'Captain Elias Crow', 'C', 'fp_city', 70]],
+    roads: [['fp_mesa', 'fp_field'], ['fp_field', 'fp_sierra'], ['fp_sierra', 'fp_saint'], ['fp_field', 'fp_mine'], ['fp_sierra', 'fp_mine'], ['fp_saint', 'fp_mine'], ['fp_saint', 'fp_bazaar'], ['fp_mine', 'fp_well'], ['fp_mine', 'fp_bazaar'], ['fp_well', 'fp_redoubt'], ['fp_well', 'fp_city'], ['fp_bazaar', 'fp_city'], ['fp_city', 'fp_redoubt'], ['fp_city', 'fp_yard'], ['fp_bazaar', 'fp_yard']],
+    camps: [[-20, -150], [116, -62], [130, 156]],
+    caps: [['hale', 'Jonas Hale', 'U', 'marine', 'hunt', 17, 2, 'Lost two brothers on this rock.'], ['pruitt', 'Gene Pruitt', 'U', 'marine', 'guard', 19, 1, 'Runs the water convoys. Has never lost a tanker.'], ['vance2', 'Cole Vancer', 'U', 'odst', 'raid', 11, 3, 'Volunteered for the desert. Regrets it daily.'], ['osei', 'Kofi Osei', 'U', 'marine', 'prowl', 14, 1, 'Navigates by the stars and the smell of fuel.'],
+      ['reyes', 'Tomas Reyes', 'C', 'rebel', 'hunt', 16, 3, 'Fought the UNSC before the Covenant ever came.'], ['bohn', 'Augustus Bohn', 'C', 'rebel', 'guard', 20, 2, 'Owns half the wells and guards all of them.'], ['slate', 'Wendell Slate', 'C', 'rebel', 'raid', 15, 2, 'Blows up pumps and sends a bill.'], ['cato', 'Cato Finch', 'C', 'rebel', 'prowl', 13, 2, 'Fastest truck on the planet, or so he says.'], ['hobb', 'Silas Hobb', 'C', 'rebel', 'guard', 18, 1, 'Quiet. The other gangs are afraid of him.'], ['yarrow', 'Ben Yarrow', 'C', 'rebel', 'raid', 14, 1, 'Only here for the money. Says so.'], ['stoll', 'Rutger Stoll', 'C', 'rebel', 'hunt', 17, 2, 'Keeps a tally on his hood.'],
+      ['ksar', 'Ksar Velun', 'R', 'elite', 'prowl', 12, 3, 'Scouting ahead of a fleet nobody else believes in.'], ['chirr', 'Chirruk', 'R', 'jackal', 'raid', 13, 2, 'Sells salvage to the rebels and shoots them afterwards.'], ['nub', 'Nubbix', 'R', 'grunt', 'guard', 20, 1, 'Lost. Will not admit it.']] }
+};
+const WORDER = Object.keys(WLD), RBX = [].concat(...WORDER.map(w => WLD[w].RB)), RAW = {}; for (const w of WORDER) { WLD[w].id = w; for (const a of WLD[w].RA) RAW[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3], w }; }
+let RWD = 'reach', RA = WLD.reach.RA, RB_ = WLD.reach.RB, RROADS = WLD.reach.roads, RCAMP = WLD.reach.camps;   // the planet being looked at right now
+const rKind = a => a[6] || a[0], wl = () => WLD[RWD], foeRb = () => wl().foe === 'R';
+const foeA = () => foeRb() ? 'Rebel' : 'Covenant', foeT = () => foeRb() ? 'The rebels' : 'The Covenant', foeC = () => foeRb() ? '#ffb07a' : '#d9a0ff', foeH = () => foeRb() ? 0xff9a4a : 0xd07cff, siteFoe = f => (f === 'R') === foeRb() ? 'C' : 'R';
 const HDAY = { warden: 8 };   // friendly legends who arrive later
 // the five Exarchs of the Vhal: they arrive one at a time, and only the one holding the Writ marches on you
 const EXDAY = { ovaun: 2, sethra: 5, ilu: 8, maru: 11, quor: 14 };
@@ -12789,8 +12896,8 @@ const mkBand = (b, i) => Object.assign({ id: b[0], n: b[1], f: b[2], x: RAB[b[3]
 const exUp = () => reachState().bands.filter(b => b.ex && !b.wait && !b.dead);
 const exWrit = () => { const l = exUp(); return l.length ? l[Math.floor(clockDay() / 3) % l.length].id : null; };
 // rank decides the ride: top commanders fly, mid ranks drive, small teams walk
-const RRIDE = { kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk', lantern: 'drive', warden: 'air', ovaun: 'throne', sethra: 'throne', ilu: 'throne', maru: 'throne', quor: 'throne' }, RSPD = { air: 11, drive: 7.5, walk: 5, throne: 6 };
-const rRideName = b => RRIDE[b.id] === 'throne' ? 'grav throne' : RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : 'Wraith');
+const RRIDE = { cole: 'drive', fern: 'walk', moreau: 'air', ythek: 'walk', brakk: 'drive', orosa: 'air', brandt: 'drive', sparrow: 'walk', rourke: 'air', marrok: 'drive', sands: 'walk', crow: 'air', kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk', lantern: 'drive', warden: 'air', ovaun: 'throne', sethra: 'throne', ilu: 'throne', maru: 'throne', quor: 'throne' }, RSPD = { air: 11, drive: 7.5, walk: 5, throne: 6 };
+const rRideName = b => RRIDE[b.id] === 'throne' ? 'grav throne' : RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : foeRb() ? 'stolen Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : foeRb() ? 'gun truck' : 'Wraith');
 function rideModel(id, f) {
   const g = new THREE.Group(), r = RRIDE[id], units = g.userData.units = [];
   const add = (b, sc, x, z, k) => { const o = b.g || b; o.scale.setScalar(sc); o.position.set(x || 0, 0, z || 0); g.add(o); units.push({ o, rig: b.rig, x: x || 0, z: z || 0, sc, k, ph: k * 2.1 }); };
@@ -12798,7 +12905,8 @@ function rideModel(id, f) {
     const x = exarchBuild(ELOOKS[id]); add({ g: x.g }, 3, 0, 0, 0); x.g.position.y = 1.6;
     const base = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.8, 1.2, 12), mat(0xc9a23a)), glowr = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.6, 0.6, 12), glow(ELOOKS[id].gunC)); glowr.position.y = -0.9; base.add(disc, glowr); base.position.y = 0.9; g.add(base);
     [[-4, 1], [4, 0], [0, -4.5]].forEach(([px, pz], i) => add(BUILD.elite(ELOOKS.major), 1.5, px, pz, i + 1));
-  } else if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
+  } else if (f !== 'U' && foeRb()) { if (r === 'air') { const q = buildPelican(); q.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(1.15, 0.78, 0.5)); } }); add(q, 0.6, 0, 0, 0); } else if (r === 'drive') { add(joinVeh(BUILD.troop()), 1.4, 0, 0, 0); add(BUILD.rebel(), 1.6, -4, -2, 1); } else [[-1.6, 2.2], [1.8, 0.8], [-0.6, -1.2], [1.2, -3]].forEach(([x, z], i) => add(BUILD.rebel(), 1.6, x, z, i)); }
+  else if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
   else if (r === 'drive') { if (f === 'U') add(joinVeh(BUILD.hog()), 1.5, 0, 0, 0); else [[-2.5, 2], [3, -4]].forEach(([x, z], i) => add(joinVeh(BUILD.wraith()), 1.05, x, z, i)); }   // one Warthog per friendly group keeps the map readable
   else [[-1.6, 2.2], [1.8, 0.8], [-0.6, -1.2], [1.2, -3]].forEach(([x, z], i) => add(f === 'U' ? BUILD.marine() : BUILD.elite(), 1.6, x, z, i));
   return g;
@@ -12836,13 +12944,38 @@ function mapGroup(g, x, z, face, t, dt) {   // animate one other group by how it
   }
 }
 const RAB = {}; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3] });
-const onReach = () => camp.planet === 'reach' && !adm.on;
+const onReach = () => !!WLD[camp.planet] && !adm.on;   // standing on a planet you can explore, whichever it is
+let BGW = null;   // set while a planet you are not on is being worked out in the background
+function worldUse(id) {   // point every planet-side system at this world
+  if (RWD === id || !WLD[id]) return; const W = WLD[id]; RWD = id; RA = W.RA; RB_ = W.RB; RROADS = W.roads; RCAMP = W.camps;
+  for (const k in RAB) delete RAB[k]; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3] }); worldSides();
+}
+function worldSides() {   // the second side is the Covenant or the rebels, and the raiders on the roads are the other one
+  const r = foeRb(), sw = (o, c, b) => { o.C = r ? b : c; o.R = r ? c : b; }; sw(KCOL, '#d9a0ff', '#ff9a5a'); sw(KHEX, 0xb45cff, 0xff7a2a); sw(PFN, { patrol: 'Covenant patrol', convoy: 'Covenant convoy' }, { patrol: r ? 'Rebel patrol' : 'Rebel raiders', convoy: 'Rebel convoy' }); sw(KRNK, ['Minor', 'Major', 'Ultra', 'Warlord'], ['Raider', 'Boss', 'Captain', 'Warlord']);
+}
+const kPool = f => KNEW[f === 'U' ? 'U' : siteFoe(f)];   // who can step up on this side
+const mkWorld = () => ({ x: wl().at[0], z: wl().at[1], hd: 0, day: 0, areas: RA.map(a => ({ id: a[0], own: a[4], g: a[5] })), bands: RB_.map(mkBand) });
 function reachState() {
+  if (!BGW && camp.planet && WLD[camp.planet] && RWD !== camp.planet) worldUse(camp.planet);
   if (camp.reach && camp.reach.areas.length < RA.length) for (const a of RA) if (!camp.reach.areas.some(q => q.id === a[0])) camp.reach.areas.push({ id: a[0], own: a[4], g: a[5] });
   if (camp.reach) for (const b of camp.reach.bands) if (b.id === 'lantern') b.n = 'Lyko Six';
   if (camp.reach) RB_.forEach((b, i) => { if (!camp.reach.bands.some(q => q.id === b[0])) camp.reach.bands.push(mkBand(b, i)); });
-  return camp.reach || (camp.reach = { x: -105, z: 45, hd: 0, day: 0, areas: RA.map(a => ({ id: a[0], own: a[4], g: a[5] })), bands: RB_.map(mkBand) });
+  if (!camp.reach && !camp.planet && !BGW) return worldOf(RWD);   // up in space: look at the last planet without landing on it
+  return camp.reach || (camp.reach = mkWorld());
 }
+// the war on every planet you are not on is kept here, and moves on by itself
+function worldOf(id) { if (camp.planet === id && camp.reach) return camp.reach; const W = camp.worlds || (camp.worlds = {}); if (!W[id]) { const was = RWD, o = camp.reach, b = BGW; BGW = id; worldUse(id); W[id] = mkWorld(); worldAge(id, W[id]); worldUse(was); BGW = b; camp.reach = o; } return W[id]; }
+function worldIn(id, f) {   // run something as if you were on that planet, then put everything back
+  if (camp.planet === id && !BGW) return f(camp.reach || reachState()); const st = worldOf(id), was = RWD, o = [camp.reach, camp.rev, camp.quests, BGW]; BGW = id; worldUse(id); camp.reach = st; camp.rev = st.rev || null; camp.quests = [];
+  try { return f(st); } finally { st.rev = camp.rev; [camp.reach, camp.rev, camp.quests, BGW] = o; worldUse(was); }
+}
+function worldLeave() {   // stepping off: this planet's war goes into the drawer
+  const id = camp.planet; if (!WLD[id]) return; const st = camp.reach; if (st) { st.rev = camp.rev; st.quests = camp.quests; (camp.worlds || (camp.worlds = {}))[id] = st; } camp.reach = null; camp.rev = null; camp.quests = []; camp.planet = null; if (camp.mo && camp.mo.reach) camp.mo = null; worldUse('reach');
+}
+function worldLand(id) {   // and stepping on
+  if (camp.planet) worldLeave(); const st = worldOf(id); worldUse(id); camp.planet = id; camp.reach = st; camp.rev = st.rev || null; camp.quests = st.quests || []; delete st.rev; delete st.quests; delete camp.worlds[id]; return st;
+}
+const worldShare = id => worldIn(id, () => rTotals().share);
 const rArea = id => reachState().areas.find(a => a.id === id), rHere = (id, f) => reachState().bands.filter(b => !b.down && !b.to && b.at === id && b.f === f);
 const rForce = (id, f) => { const a = rArea(id); return (a.own === f ? a.g : 0) + rHere(id, f).reduce((t, b) => t + b.troops, 0); };
 const rFights = () => reachState().areas.filter(a => a.own !== 'X' && rForce(a.id, 'U') > 0 && rForce(a.id, 'C') > 0).map(a => a.id);
@@ -12853,7 +12986,7 @@ function rHurt(id, f, n) {   // take n soldiers from a side at an area: the fiel
 }
 function rSettle(id) {   // an area with no defenders left goes to whoever is standing there
   const a = rArea(id), u = rForce(id, 'U'), c = rForce(id, 'C'), w = u >= 1 && c < 1 ? 'U' : c >= 1 && u < 1 ? 'C' : '';
-  if (a.own === 'X' || !w || a.own === w) return; const b = rHere(id, w)[0]; for (const q of rHere(id, w)) mindDid('r_' + q.id, 'took', { at: id }); for (const q of reachState().bands) if (q.at === id && q.f === a.own) mindDid('r_' + q.id, 'lost', { at: id }); a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; rSay((w === 'U' ? 'UNSC' : 'The Covenant') + ' took ' + RAB[id].n + '.');
+  if (a.own === 'X' || !w || a.own === w) return; const b = rHere(id, w)[0]; for (const q of rHere(id, w)) mindDid('r_' + q.id, 'took', { at: id }); for (const q of reachState().bands) if (q.at === id && q.f === a.own) mindDid('r_' + q.id, 'lost', { at: id }); a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; const big = (w === 'U' ? 'The UNSC' : foeT()) + ' took ' + RAB[id].n + '.'; if (BGW) liveNews(big); else rSay(big);
 }
 // ---- road fights: armies that run into each other between towns stop and have it out
 function rPos(b) {   // where a marching army really is (on the road, not the straight line)
@@ -12886,13 +13019,13 @@ function rfBeat(b, w) {
   liveNews(w.n + ' routed ' + b.n + ' on the road.');
 }
 function rfCard(f) {
-  return '<div style="background:#0a1220ee;border:1px solid #ff5a7a;border-radius:10px;padding:10px 12px"><b style="color:#ff8a9a">Road battle</b><div style="font-size:12px;opacity:.9"><span style="color:#8fd0ff">' + f.u.n + ' ' + Math.ceil(f.u.troops) + '</span> vs <span style="color:#d9a0ff">' + f.c.n + ' ' + Math.ceil(f.c.troops) + '</span></div><div style="margin-top:8px"><button class="rb go" id="rjoin">Join the fight</button></div></div>';
+  return '<div style="background:#0a1220ee;border:1px solid #ff5a7a;border-radius:10px;padding:10px 12px"><b style="color:#ff8a9a">Road battle</b><div style="font-size:12px;opacity:.9"><span style="color:#8fd0ff">' + f.u.n + ' ' + Math.ceil(f.u.troops) + '</span> vs <span style="color:' + foeC() + '">' + f.c.n + ' ' + Math.ceil(f.c.troops) + '</span></div><div style="margin-top:8px"><button class="rb go" id="rjoin">Join the fight</button></div></div>';
 }
 function rfBattle(uid) {
   const f = rfList().find(q => q.u.id === uid); if (!f) return;
   if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
   const u = Math.ceil(f.u.troops), c = Math.ceil(f.c.troops), near = RA.slice().sort((a, b) => Math.hypot(a[2] - f.x, a[3] - f.z) - Math.hypot(b[2] - f.x, b[3] - f.z))[0][0], name = 'Road near ' + RAB[near].n;
-  camp.site = { kind: 'reach', rf: { u: f.u.id, c: f.c.id }, u, c, area: null, id: 'reach_' + near, n: name, title: 'ROAD CLEARED', tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
+  camp.site = { kind: 'reach', rf: { u: f.u.id, c: f.c.id }, u, c, area: null, id: 'reach_' + near, n: name, title: 'ROAD CLEARED', tier: c > 200 ? 1 : 0, foe: siteFoe('C'), cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
   camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function rfSettle(st, win, u, c) {   // what walked off your battlefield goes back onto the road
@@ -12945,14 +13078,14 @@ function pfNear() {   // an enemy group within reach: fighting one of yours, or 
   return null;
 }
 function pfCard(h) {
-  const e = h.e, col = e.f === 'R' ? '#ff9a5a' : '#d9a0ff';
+  const e = h.e, col = KCOL[e.f];
   return '<div style="background:#0a1220ee;border:1px solid ' + col + ';border-radius:10px;padding:10px 12px"><b style="color:' + col + '">' + (h.ally ? 'Skirmish' : pfName(e)) + '</b><div style="font-size:12px;opacity:.9">' + (h.ally ? '<span style="color:#8fd0ff">' + pfName(h.ally) + ' ' + Math.ceil(h.ally.troops) + '</span> vs ' : '') + '<span style="color:' + col + '">' + pfName(e) + ' ' + Math.ceil(e.troops) + '</span></div><div style="margin-top:8px"><button class="rb go" id="rjoin">' + (h.ally ? 'Help them' : e.k === 'convoy' ? 'Ambush convoy' : 'Attack') + '</button></div></div>';
 }
 function pfBattle(n) {
   const e = pfGet(n); if (!e) return;
   if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
   const o = e.foe ? pfGet(e.foe) : null, ally = o && o.f === 'U' ? o : null, u = ally ? Math.ceil(ally.troops) : 0, c = Math.ceil(e.troops), near = pfTown(e.x, e.z)[0], name = 'Road near ' + RAB[near].n;
-  camp.site = { kind: 'reach', pat: { e: e.n, a: ally ? ally.n : 0 }, u, c, area: null, id: 'reach_' + near, n: name, title: e.k === 'convoy' ? 'CONVOY TAKEN' : 'ROAD CLEARED', tier: 0, foe: e.f === 'R' ? 'R' : 'C', cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
+  camp.site = { kind: 'reach', pat: { e: e.n, a: ally ? ally.n : 0 }, u, c, area: null, id: 'reach_' + near, n: name, title: e.k === 'convoy' ? 'CONVOY TAKEN' : 'ROAD CLEARED', tier: 0, foe: siteFoe(e.f), cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
   camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function pfSettle(st, win, u, c) {
@@ -12961,11 +13094,11 @@ function pfSettle(st, win, u, c) {
   if (a) { a.troops = Math.min(a.troops, u); a.foe = 0; if (a.troops < 1) pfDrop(a); }
   if (!e) return;
   if (!win) { e.troops = Math.max(1, Math.min(e.troops, c)); e.foe = 0; if (a) a.foe = 0; return; }
-  const pay = e.k === 'convoy' ? [300, 6] : e.f === 'R' ? [200, 5] : [150, 4]; camp.cr += pay[0]; addRenown(pay[1]); rSay(pfName(e) + ' beaten: +' + pay[0] + ' credits, +' + pay[1] + ' renown.'); wrAdd(e.x, e.z); pfDrop(e);
+  const pay = e.k === 'convoy' ? [300, 6] : siteFoe(e.f) === 'R' ? [200, 5] : [150, 4]; camp.cr += pay[0]; addRenown(pay[1]); rSay(pfName(e) + ' beaten: +' + pay[0] + ' credits, +' + pay[1] + ' renown.'); wrAdd(e.x, e.z); pfDrop(e);
 }
 // ---- their models on the map
 function pfModel(g, K) {
-  const o = new THREE.Group(), body = g.f === 'U' ? K.u : g.f === 'C' ? K.c : K.r, add = (m, sx, sy, sz, x, y, z) => { const q = new THREE.Mesh(K.box, m); q.scale.set(sx, sy, sz); q.position.set(x, y, z); o.add(q); return q; };
+  const o = new THREE.Group(), body = g.f === 'U' ? K.u : siteFoe(g.f) === 'C' ? K.c : K.r, add = (m, sx, sy, sz, x, y, z) => { const q = new THREE.Mesh(K.box, m); q.scale.set(sx, sy, sz); q.position.set(x, y, z); o.add(q); return q; };
   if (g.k === 'convoy') for (const z of [3, -3.4]) { add(body, 2.6, 1.4, 4.6, 0, 1.5, z); add(body, 2.4, 1.3, 1.5, 0, 2.8, z + 1.3); add(K.dark, 2, 1.2, 2.6, 0, 2.8, z - 0.8); for (const x of [-1.4, 1.4]) for (const w of [1.5, -1.5]) add(K.dark, 0.6, 1.1, 1.1, x, 0.6, z + w); }
   o.userData.shots = [0, 1, 2].map(() => add(g.f === 'C' ? K.cs : K.us, 0.2, 0.2, 2, 0, 1.8, 0));
   o.scale.setScalar(1.15); return o;
@@ -12977,7 +13110,7 @@ function pfDraw(t, labs) {
     if (foe) { face = g.n < foe.n ? 1.57 : -1.57; const mx = (g.x + foe.x) / 2; x = mx - Math.sin(face) * 9; z = (g.z + foe.z) / 2; gap = 18; }
     o.position.set(x, Math.max(0, rHt(x, z)), z); o.rotation.y = face;
     o.userData.shots.forEach((q, i) => { q.visible = !!foe; if (foe) { const k = (t * 1.6 + i * 0.33 + g.n * 0.17) % 1; q.position.set((i - 1) * 1.3, 1.8, k * gap / 1.15); } });
-    if (R3.zoom <= 1.45 && (foe || Math.hypot(x - s.x, z - s.z) < 90) && !g.held && !(foe && g.n > foe.n)) labs.push(['p_' + g.n, foe ? (g.x + foe.x) / 2 : x, o.position.y + 7, z, foe ? '<span class="tag F">\u2694 ' + Math.ceil(g.troops) + ' vs ' + Math.ceil(foe.troops) + '</span>' : '<span class="tag ' + (g.f === 'R' ? '' : g.f) + '"' + (g.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + pfName(g) + ' ' + Math.ceil(g.troops) + '</span>', () => rFlyTo(x, z)]); }
+    if (R3.zoom <= 1.45 && (foe || Math.hypot(x - s.x, z - s.z) < 90) && !g.held && !(foe && g.n > foe.n)) labs.push(['p_' + g.n, foe ? (g.x + foe.x) / 2 : x, o.position.y + 7, z, foe ? '<span class="tag F">\u2694 ' + Math.ceil(g.troops) + ' vs ' + Math.ceil(foe.troops) + '</span>' : '<span class="tag ' + (g.f === 'R' ? '' : g.f) + '"' + (g.f === 'U' ? '' : ' style="color:' + KCOL[g.f] + '"') + '>' + pfName(g) + ' ' + Math.ceil(g.troops) + '</span>', () => rFlyTo(x, z)]); }
   for (const n in D.m) if (!seen.has(n)) { S.remove(D.m[n]); delete D.m[n]; }
 }
 // ---------------------------------------------------------------- captains: low-ranking named leaders with a small warband each. They patrol, raid, hunt, run, hold grudges and climb the ranks
@@ -13013,7 +13146,6 @@ const KNEW = {   // people who step up when a captain is gone for good
 const KRNK = { U: ['Corporal', 'Sergeant', 'Lieutenant', 'Captain'], C: ['Minor', 'Major', 'Ultra', 'Warlord'], R: ['Raider', 'Boss', 'Captain', 'Warlord'] };
 const KCOL = { U: '#8fd0ff', C: '#d9a0ff', R: '#ff9a5a' }, KHEX = { U: 0x3fa8ff, C: 0xb45cff, R: 0xff7a2a };
 const KSPD = { marine: 7, odst: 7.6, rebel: 7.2, elite: 7.6, brute: 6.8, jackal: 8, grunt: 6.4 };
-const RCAMP = [[-166, 4], [106, 122], [66, -114]];   // rebel camps hidden in the hills
 const kMax = c => 12 + c.lv * 4, kStr = o => o.troops * (1 + 0.08 * ((o.lv || 1) - 1)) * (o.id && o.f === 'R' ? 1.25 : 1), kHere = c => !c.dead && !c.cell && !(c.down > 0), kPick = l => l[Math.floor(Math.random() * l.length)];
 const kName = c => KRNK[c.f][Math.min(3, Math.floor((c.lv - 1) / 2))] + ' ' + c.n;
 const kMem = (c, t) => { c.mem.unshift({ d: clockDay(), t }); if (c.mem.length > 6) c.mem.length = 6; };
@@ -13024,7 +13156,7 @@ function kHome(c) {   // the nearest place that would take them in
 }
 function kList() {
   const s = reachState(); if (s.caps) return s.caps;
-  const n = { U: 0, C: 0, R: 0 }; s.caps = KDEF.map(d => { const i = n[d[2]]++, own = s.areas.filter(a => a.own === d[2]), h = d[2] === 'R' || !own.length ? RCAMP[i % 3] : [RAB[own[i % own.length].id].x, RAB[own[i % own.length].id].z];
+  const n = { U: 0, C: 0, R: 0 }; s.caps = (wl().caps || KDEF).map(d => { const i = n[d[2]]++, own = s.areas.filter(a => a.own === d[2]), h = d[2] === 'R' || !own.length ? RCAMP[i % 3] : [RAB[own[i % own.length].id].x, RAB[own[i % own.length].id].z];
     return { id: d[0], n: d[1], f: d[2], sp: d[3], t: d[4], troops: d[5], lv: d[6], bio: d[7], x: h[0] + (i % 3 - 1) * 9, z: h[1] + 20 + (i % 2) * 6, hd: 0, st: 'rest', rest: 1 + i * 2, xp: 0, w: 0, l: 0, op: d[2] === 'U' ? 10 : d[2] === 'C' ? -30 : -5, mem: [], calm: 0 }; });
   return s.caps;
 }
@@ -13107,12 +13239,12 @@ function kWalk(c, x, z, v, dt, near) {   // true once they are close enough
 function kMeet(c, o) {   // blades out
   if (o.me) { c.st = 'rest'; c.rest = 3; reachState().kcool = 70; if (!R3.on || HUB.on) return; kAsk({ k: 'catch', id: c.id }); return; }
   if (o.foe || o.held || o.st === 'with') { c.st = 'rest'; c.rest = 2; c.calm = 8; return; }
-  { const x = (c.x + o.x) / 2, z = (c.z + o.z) / 2, r = rRiver(x); if (Math.abs(z - r) < 19) { const to = r + (z < r ? -20 : 20); c.z += to - z; if (o.id) o.z += to - z; else c.z += to - z; } }   // nobody stands and shoots in the river: they take it to the bank
+  { const x = (c.x + o.x) / 2, z = (c.z + o.z) / 2, r = rRivD(x, z); if (r < 19) { const gx = rRivD(x + 0.5, z) - rRivD(x - 0.5, z), gz = rRivD(x, z + 0.5) - rRivD(x, z - 0.5), l = Math.hypot(gx, gz) || 1, k = 20 - r; c.x += gx / l * k; c.z += gz / l * k; if (o.id) { o.x += gx / l * k; o.z += gz / l * k; } } }   // nobody stands and shoots in the river: they take it to the bank
   c.st = 'rest'; c.t0 = c.troops; if (o.id) { o.foe = 'k' + c.id; o.t0 = o.troops; o.st = 'rest'; o.go = null; delete KP[o.id]; c.foe = 'k' + o.id; } else { o.held = c.id; c.foe = 'p' + o.n; }
   kNews(c.n + ' attacks ' + (o.id ? o.n : 'a ' + pfName(o)) + ' near ' + kTown(c.x, c.z) + '.', c.x, c.z);
 }
 function kNext(c) {   // somebody new steps up in a dead man's place
-  const s = reachState(), K = KNEW[c.f], used = kList().map(q => q.n).concat(s.kgone || []), n = K[0].find(q => !used.includes(q)) || kPick(['Rolf', 'Anton', 'Cole', 'Dax', 'Finn', 'Hector', 'Jonah', 'Liam', 'Omar', 'Wade']) + ' ' + kPick(VLAST), sp = c.f === 'C' ? ({ Vulgrath: 'brute', Bracktus: 'brute', 'Rikk Sharptongue': 'jackal', Chaleth: 'jackal', Zuzak: 'grunt', 'Pipyap the Bold': 'grunt' }[n] || 'elite') : kPick(K[1]);
+  const s = reachState(), K = kPool(c.f), used = kList().map(q => q.n).concat(s.kgone || []), n = K[0].find(q => !used.includes(q)) || kPick(['Rolf', 'Anton', 'Cole', 'Dax', 'Finn', 'Hector', 'Jonah', 'Liam', 'Omar', 'Wade']) + ' ' + kPick(VLAST), sp = c.f !== 'U' && siteFoe(c.f) === 'C' ? ({ Vulgrath: 'brute', Bracktus: 'brute', 'Rikk Sharptongue': 'jackal', Chaleth: 'jackal', Zuzak: 'grunt', 'Pipyap the Bold': 'grunt' }[n] || 'elite') : kPick(K[1]);
   Object.assign(c, { id: 'n' + (s.kn = (s.kn || 0) + 1), n, sp, t: kPick(['hunt', 'raid', 'guard', 'prowl']), lv: 1, xp: 0, w: 0, l: 0, troops: 12, dead: 0, cell: 0, down: 1, foe: null, riv: null, calm: 0, vs: 0, mem: [], op: c.f === 'U' ? 10 : c.f === 'C' ? -30 : -10, st: 'rest', bio: 'Took over when ' + c.n + ' was killed.' }); kNews('A new leader has stepped up: ' + kName(c) + '.', 0, 0, true);
 }
 // ---- meeting you
@@ -13149,12 +13281,12 @@ function kBattle(id) {
   const e = kGet(id); if (!e || !kHere(e)) return; if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
   const s = reachState(), o = e.foe && kA(e.foe), al = []; if (o && o.f === 'U') al.push(e.foe); for (const c of kList()) if (c.st === 'with' && kHere(c) && Math.hypot(c.x - s.x, c.z - s.z) < 60) al.push('k' + c.id);
   const u = al.reduce((n, k) => n + Math.ceil(kA(k).troops), 0), c = Math.max(4, Math.ceil(e.troops)), near = pfTown(e.x, e.z)[0]; mindHide(); if ($('kstory')) $('kstory').style.display = 'none';
-  camp.site = { kind: 'reach', pat: { k: e.id, a: al }, u, c, area: null, id: 'reach_' + near, n: 'Road near ' + RAB[near].n, title: e.n.toUpperCase() + ' BEATEN', tier: 0, foe: e.f === 'R' ? 'R' : 'C', cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
+  camp.site = { kind: 'reach', pat: { k: e.id, a: al }, u, c, area: null, id: 'reach_' + near, n: 'Road near ' + RAB[near].n, title: e.n.toUpperCase() + ' BEATEN', tier: 0, foe: siteFoe(e.f), cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
   camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function kField() {   // he fights at the front of his own men, and so do the captains who came with you
   const st = camp.site.pat, e = kGet(st.k); if (!e) return; const add = (c, x, z) => { const D = DEFS[c.sp] || DEFS.marine, k = 2.2 + c.lv * 0.3, r = makeReg(c.sp, x, z, Object.assign({}, D, { n: 1, name: kName(c), hp: Math.round(D.hp * k), dmg: D.dmg * (1.15 + c.lv * 0.04), mLoss: 130 })); r.boss = true; for (const q of r.soldiers) q.g.scale.setScalar((D.scale || 1) * 1.15); return r; };
-  const r = add(e, 66, 4); r.ai.alert = true; if (e.f === 'R') r.ai.cmd = true; else freeUnit(r, 'hunt'); say(kName(e) + ' is on the field');
+  const r = add(e, 66, 4); r.ai.alert = true; if (e.sp === 'rebel') r.ai.cmd = true; else freeUnit(r, 'hunt'); say(kName(e) + ' is on the field');
   st.a.filter(k => k[0] === 'k').forEach((k, i) => { const c = kGet(k.slice(1)); if (c) { freeUnit(add(c, -36, -16 + i * 30), 'push'); say(kName(c) + ' is with you'); } });
 }
 function kSettle(st, win, u, c) {
@@ -13174,10 +13306,10 @@ function kBox(c, name, text, O) {   // a moment that stops the clock and waits f
 function kAsk(q) { const s = reachState(); s.kask = q; kAskShow(); }
 function kAskShow() {   // two moments that stop the clock: he has caught you, or you have caught him
   const s = reachState(), q = s.kask, c = q && kGet(q.id); if (!c || c.dead) { s.kask = null; return; }
-  const toll = 80 + 40 * c.lv, deal = c.f === 'R' || c.sp === 'jackal', shut = () => { s.kask = null; $('kask').style.display = 'none'; campSave(); if (R3.on) rHud(); };
+  const toll = 80 + 40 * c.lv, deal = c.sp === 'rebel' || c.sp === 'jackal', shut = () => { s.kask = null; $('kask').style.display = 'none'; campSave(); if (R3.on) rHud(); };
   const O = q.k === 'catch' ? [['Fight', 'Your ' + myTroops() + ' against his ' + Math.ceil(c.troops), () => { shut(); kBattle(c.id); }], ['Break away', 'You might not make it', () => { shut(); if (Math.random() < 0.65) { c.calm = 45; rSay('You lose them in the dust.'); } else { kBattle(c.id); } }]].concat(deal ? [['Pay ' + toll + ' credits', camp.cr >= toll ? 'He lets you through' : 'You cannot afford it', () => { if (camp.cr < toll) return; camp.cr -= toll; c.calm = 80; c.op += 8; kMem(c, 'Took a toll from the Spartan.'); shut(); rSay(c.n + ' waves you through.'); }]] : [])
     : kFate(c, 200 + 80 * c.lv, 'any UNSC base', () => { (s.brig || (s.brig = [])).push(c.id); shut(); rSay(c.n + ' is your prisoner. Bring him to a UNSC base.'); }, () => { shut(); rSay(c.n + ' limps away. He will not forget this.'); }, () => { (s.kgone || (s.kgone = [])).push(c.n); for (const o of kList()) if (o !== c && o.f === c.f && !o.dead) { o.op = Math.max(-100, o.op - 12); kMem(o, 'Heard what the Spartan did to ' + c.n + '.'); } shut(); kNews('You executed ' + c.n + '. Word is spreading.', 0, 0, true); });
-  kBox(c, kName(c), q.k === 'catch' ? 'He has run you down with ' + Math.ceil(c.troops) + ' troops. ' + (deal ? '\u201cToll road, friend. Pay or bleed.\u201d' : c.f === 'C' ? '\u201cDemon. Stand and die.\u201d' : '') : 'Beaten and on his knees, with nobody left to help him. What do you do?', O);
+  kBox(c, kName(c), q.k === 'catch' ? 'He has run you down with ' + Math.ceil(c.troops) + ' troops. ' + (deal ? '\u201cToll road, friend. Pay or bleed.\u201d' : c.f !== 'U' && siteFoe(c.f) === 'C' ? '\u201cDemon. Stand and die.\u201d' : '') : 'Beaten and on his knees, with nobody left to help him. What do you do?', O);
 }
 function kAskPad(gp) {   // A, X and B pick an answer; whatever was held down when it opened has to be let go first
   const el = $('kask'); if (!el || el.style.display === 'none' || !el.style.display || !gp) return; const on = [0, 2, 1].findIndex(i => gp.buttons[i] && gp.buttons[i].pressed); if (on < 0) { el._w = false; return; } if (el._w) return; el._w = true; R3.padA = true; if (el._o[on]) el._o[on][2]();
@@ -13208,13 +13340,13 @@ function kDraw(t, labs) {
   let X = R3.kx; if (!X) { const bx = new THREE.BoxGeometry(1, 1, 1), I = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; if (q.setColorAt) q.setColorAt(0, new THREE.Color(1, 1, 1)); q.count = 0; S.add(q); return q; }; X = R3.kx = { pole: I(bx, new THREE.MeshLambertMaterial({ color: 0x3a3a3a }), 40), flag: I(bx, new THREE.MeshBasicMaterial({ color: 0xffffff }), 40), shot: I(bx, new THREE.MeshBasicMaterial({ color: 0xffffff }), 160) }; kCamps(S); }
   const n = { pole: 0, flag: 0, shot: 0 }, C = new THREE.Color(), put = (k, x, y, z, rx, ry, sx, sy, sz, c) => { const m = X[k]; if (n[k] >= m.instanceMatrix.count) return; O.rotation.order = 'YXZ'; O.position.set(x, y, z); O.rotation.set(rx, ry, 0); O.scale.set(sx, sy, sz); O.updateMatrix(); m.setMatrixAt(n[k], O.matrix); if (c != null && m.setColorAt) m.setColorAt(n[k], C.setHex(c)); n[k]++; };
   const L = []; for (const c of kList()) if (kHere(c)) L.push({ key: 'k' + c.id, c, f: c.f, sp: c.sp, x: c.x, z: c.z, hd: c.hd, n: c.troops, o: c.foe && kA(c.foe) });
-  for (const g of pfList()) if (g.k === 'patrol') L.push({ key: 'p' + g.n, g, f: g.f, sp: g.f === 'U' ? 'marine' : g.f === 'R' ? 'rebel' : 'elite', x: g.x, z: g.z, hd: g.hd, n: g.troops, o: g.foe ? pfGet(g.foe) : g.held ? kGet(g.held) : null });
+  for (const g of pfList()) if (g.k === 'patrol') L.push({ key: 'p' + g.n, g, f: g.f, sp: g.f === 'U' ? 'marine' : siteFoe(g.f) === 'R' ? 'rebel' : 'elite', x: g.x, z: g.z, hd: g.hd, n: g.troops, o: g.foe ? pfGet(g.foe) : g.held ? kGet(g.held) : null });
   const far = 150 * Math.max(0.8, R3.zoom); let tot = 0; L.sort((a, b) => Math.hypot(a.x - R3.fx, a.z - R3.fz) - Math.hypot(b.x - R3.fx, b.z - R3.fz));
   for (const q of L) { const dist = Math.hypot(q.x - R3.fx, q.z - R3.fz); if (dist > far) continue; seen.add(q.key); const me = q.c || q.g; let face = q.hd || 0, x = q.x, z = q.z;
     if (q.o) { const first = q.g ? (q.g.foe ? q.g.n < q.g.foe : false) : q.o.id ? q.c.id < q.o.id : true; face = first ? 1.57 : -1.57; x = (q.x + q.o.x) / 2 - Math.sin(face) * 9; z = (q.z + q.o.z) / 2; }
     let U = KG[q.key]; if (!U || Math.hypot(U.x - x, U.z - z) > 60) U = KG[q.key] = { x, z, tr: [[x, z]], m: [], go: 0 }; const d = Math.hypot(x - U.x, z - U.z), v = dt > 0 ? d / dt : 0; U.x = x; U.z = z; if (d > 0.001) U.lt = t; const mov = !q.o && t - (U.lt || -9) < 0.5;
     if (Math.hypot(x - U.tr[0][0], z - U.tr[0][1]) > 1) { U.tr.unshift([x, z]); if (U.tr.length > 34) U.tr.length = 34; }
-    const big = q.c && q.n >= 18, ve = big ? { U: 'hog', R: 'troop', C: q.sp === 'grunt' || q.sp === 'jackal' ? null : 'wraith' }[q.f] : null, cnt = Math.min(tot > 130 ? 5 : 14, Math.max(2, Math.ceil(q.n * 0.6))); tot += cnt;
+    const big = q.c && q.n >= 18, ve = big ? q.sp === 'rebel' ? 'troop' : q.f === 'U' ? 'hog' : q.sp === 'grunt' || q.sp === 'jackal' ? null : 'wraith' : null, cnt = Math.min(tot > 130 ? 5 : 14, Math.max(2, Math.ceil(q.n * 0.6))); tot += cnt;
     for (let i = 0; i < cnt; i++) { let tx, tz, th = face;   // a double file on the move, a loose ring at rest, a firing line in a fight
       if (q.o) { const row = i ? (i - 1) % 7 : 3, bk = i > 7 ? 3 : i ? (i * 5 % 3) * 0.8 : 1.2; tx = x - Math.sin(face) * bk; tz = z + (row - 3) * 2.1 + (i > 7 ? 1 : 0); }
       else if (mov) { const back = (ve ? 5 : 0) + (i ? 2.6 + ((i - 1) >> 1) * 2.3 : 0), k = Math.min(back, U.tr.length - 1), a = U.tr[Math.floor(k)], sd = i ? ((i - 1) % 2 ? 0.95 : -0.95) : 0; tx = a[0] + Math.cos(face) * sd; tz = a[1] - Math.sin(face) * sd; }
@@ -13228,7 +13360,7 @@ function kDraw(t, labs) {
     if (ve) { const M = kMesh(S, ve, 0); if (M) { const k = used[ve + 0] || 0; used[ve + 0] = k + 1; let vx = x + Math.cos(face) * (mov ? 0 : 6), vz = z - Math.sin(face) * (mov ? 0 : 6); if (q.o) { vx = x - Math.sin(face) * 5; vz = z + 9; } const V = U.v || (U.v = { x: vx, z: vz, h: face }); const g = 1 - Math.exp(-dt * 4); V.x += (vx - V.x) * g; V.z += (vz - V.z) * g; V.h += Math.atan2(Math.sin(face - V.h), Math.cos(face - V.h)) * g; const fx = Math.sin(V.h) * 2, fz = Math.cos(V.h) * 2, y = (a, b) => Math.max(0, rHt(a, b)); O.rotation.order = 'YXZ'; O.position.set(V.x, y(V.x, V.z) + 0.1, V.z); O.rotation.set(-Math.atan2(y(V.x + fx, V.z + fz) - y(V.x - fx, V.z - fz), 4), V.h, 0); O.scale.setScalar(ve === 'wraith' ? 0.95 : 1.25); O.updateMatrix(); if (k < KCAP) M.setMatrixAt(k, O.matrix); } }
     if (q.o && q.c) for (let i = 0; i < 4; i++) { const k = (t * 1.7 + i * 0.27 + q.key.charCodeAt(1) * 0.13) % 1, z0 = z + ((i * 5 + Math.floor(t * 1.7 + i * 0.27)) % 7 - 3) * 2, sx = x + Math.sin(face) * k * 18; put('shot', sx, Math.max(0, rHt(sx, z0)) + 2, z0, 0, face, 0.2, 0.2, 2.2, q.f === 'C' ? 0x7affd8 : 0xffe27a); }
     if (q.c && R3.zoom <= 1.45 && dist < 125 * R3.zoom) { const c = q.c, y = Math.max(0, rHt(x, z)) + 11; if (q.o) { if (!q.o.id || c.id < q.o.id) labs.push(['k_' + c.id, (q.x + q.o.x) / 2, y, z, '<span class="tag F">\u2694 ' + c.n + ' ' + Math.ceil(c.troops) + ' vs ' + (q.o.id ? q.o.n : pfName(q.o)) + ' ' + Math.ceil(q.o.troops) + '</span>', () => rFlyTo(q.x, q.z)]); }
-      else labs.push(['k_' + c.id, x, y, z, '<span class="tag ' + (c.f === 'R' ? '' : c.f) + '"' + (c.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + kName(c) + ' ' + Math.ceil(c.troops) + (R3.zoom < 1.05 ? '<br><span style="opacity:.75">' + kDoing(c) + '</span>' : '') + '</span>', () => rFlyTo(q.x, q.z)]); } }
+      else labs.push(['k_' + c.id, x, y, z, '<span class="tag ' + (c.f === 'R' ? '' : c.f) + '"' + (c.f === 'U' ? '' : ' style="color:' + KCOL[c.f] + '"') + '>' + kName(c) + ' ' + Math.ceil(c.troops) + (R3.zoom < 1.05 ? '<br><span style="opacity:.75">' + kDoing(c) + '</span>' : '') + '</span>', () => rFlyTo(q.x, q.z)]); } }
   for (const key in KG) if (!seen.has(key)) delete KG[key];
   for (const key in KBK) if (KBK[key].isInstancedMesh) { const m = KBK[key]; m.count = used[key] || 0; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
   for (const k in n) { X[k].count = n[k]; X[k].visible = n[k] > 0; X[k].instanceMatrix.needsUpdate = true; if (X[k].instanceColor) X[k].instanceColor.needsUpdate = true; }
@@ -13270,7 +13402,7 @@ function sky3(t) {   // fighters and Banshees dogfighting over the battles
     const part = (g, geo, m, sx, sy, sz, x, y, z) => { const q = new THREE.Mesh(geo, m); q.scale.set(sx, sy, sz); q.position.set(x, y, z); g.add(q); return q; };
     D = S.userData.sky = [0, 1].map(i => { const P = { at: null, i };
       P.u = new THREE.Group(); part(P.u, box, L(0x6a7a6a), 0.9, 0.7, 4.4, 0, 0, 0); part(P.u, box, L(0x55653f), 5, 0.18, 1.3, 0, 0, -0.6); part(P.u, box, L(0x55653f), 0.18, 1.2, 0.9, 0, 0.7, -1.8); part(P.u, ball, B(0x8fd0ff), 0.35, 0.35, 0.5, 0, 0, -2.4);
-      P.c = new THREE.Group(); part(P.c, ball, L(0x7a3fb0), 0.9, 0.7, 2.2, 0, 0, 0); for (const x of [-2, 2]) part(P.c, ball, L(0x5a2a8a), 1.3, 0.35, 1.5, x, 0, -0.5); part(P.c, ball, B(0xd07cff), 0.4, 0.4, 0.6, 0, 0, -2.2);
+      P.c = new THREE.Group(); part(P.c, ball, L(foeRb() ? 0x9a5a30 : 0x7a3fb0), 0.9, 0.7, 2.2, 0, 0, 0); for (const x of [-2, 2]) part(P.c, ball, L(foeRb() ? 0x6a3a20 : 0x5a2a8a), 1.3, 0.35, 1.5, x, 0, -0.5); part(P.c, ball, B(foeRb() ? 0xffb060 : 0xd07cff), 0.4, 0.4, 0.6, 0, 0, -2.2);
       P.shots = [0, 1, 2, 3].map(j => part(S, box, B(j < 2 ? 0xffe27a : 0x7affd8), 0.2, 0.2, 2.2, 0, 0, 0)); P.boom = part(S, ball, B(0xff9a3a), 1, 1, 1, 0, 0, 0); P.u.scale.setScalar(1.2); P.c.scale.setScalar(1.2); S.add(P.u); S.add(P.c); return P; }); }
   const spots = rSpots(), s = reachState();
   for (const P of D) {
@@ -13292,12 +13424,12 @@ function rFeed() {   // a short list of the fights going on; tap one to look
   el.style.top = (top.offsetHeight || 80) + 8 + 'px'; el.onclick = e => { const i = e.target.closest && e.target.closest('[data-i]'), q = i && rSpots()[+i.dataset.i]; if (q) rFlyTo(q.x, q.z); };
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
 }
-function rStep(dt) {
-  const s = reachState(); mindTick();
-  for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
+function rFront(dt) {   // battles at the bases and the armies marching between them
+  const s = reachState(), T = BGW && s.tide ? s.tide.f : '';
+  for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * (T === 'C' ? 2.1 : T ? 0.6 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * (T === 'U' ? 2.1 : T ? 0.6 : 1) * dt); rSettle(id); }
   const fights = rFights();
   for (const b of s.bands) {
-    if (b.wait && !b.ex) { if (clockDay() < b.wait) continue; b.wait = 0; b.down = 0; liveNews(b.n + ' has arrived on Reach.'); }
+    if (b.wait && !b.ex) { if (clockDay() < b.wait) continue; b.wait = 0; b.down = 0; liveNews(b.n + ' has arrived on ' + wl().n + '.'); }
     if (b.ex) { if (b.dead) continue;
       if (b.wait) { if (clockDay() < b.wait) continue; b.wait = 0; b.down = 0; const mine = s.areas.filter(a => a.own === 'U'); mine.forEach(a => a.g += Math.round(80 / mine.length)); liveNews(b.n + ' of the Vhal has landed with a great army. UNSC reinforcements are arriving.'); } }
     if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = b.ex ? 80 : mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
@@ -13311,19 +13443,84 @@ function rStep(dt) {
     if (b.ex && b.id !== exWrit()) { const own = s.areas.filter(a => a.own === 'C' && !exUp().some(q => q !== b && (q.to || q.at) === a.id)); go = help || (own.length && Math.random() < 0.3 ? own[Math.floor(Math.random() * own.length)].id : null); }   // without the Writ they sit apart and sulk
     if (go && go !== b.at) b.to = go; else b.rest = 10;
   }
-  rfStep(dt); pfStep(dt); kStep(dt); wrStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
-function reachLeave(won) {
-  const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
-  camp.msg = won ? 'REACH IS FREE. ' + (had ? 'Your Pelican climbs' : 'Command gives you a Pelican and you climb') + ' back to orbit.' : 'REACH HAS FALLEN. You evacuate to orbit in your Pelican.'; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
-  reachHide(); campSave(); galShow();
+function rDaily() {   // each day both sides bring in fresh troops; a side with nothing left tries to land again
+  const s = reachState(), d = Math.max(0, Math.floor((camp.t || 0) / DAY)); if (d === s.day) return; s.day = d; const t = rTotals();
+  if (BGW && camp.orb && d > camp.orb + 5 && (!s.tide || d >= s.tide.u)) { const r = Math.random(), sh = t.share, f = s.tide && s.tide.f ? '' : r < 0.42 - (sh < 0.35 ? 0.12 : 0) ? 'C' : r < 0.75 ? 'U' : ''; s.tide = { f, u: d + (f ? 9 : 4) + Math.floor(Math.random() * 8) }; if (f) worldNews(RWD, f === 'C' ? foeT() + ' have launched a big push on ' + wl().n + '.' : 'The UNSC have gone on the attack on ' + wl().n + '.'); }
+  for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f), brk = f === 'C' && warInit().broken[wl().foe]; const T = BGW && s.tide ? s.tide.f : '', push = T === f, held = T && !push && t[f] > 0.16 * (t.U + t.C); if (own.length && t[f] < (push ? 1300 : 1000) && !brk && !held) own[d % own.length].g += (f === 'C' ? 22 : 18) + (push ? 34 : 0);
+    if (!own.length && f === 'C' && !brk && (d + gHash(RWD)) % 6 === 0) { const a = s.areas.filter(q => q.own !== 'X').sort((p, q) => p.g - q.g)[0]; if (a) { a.own = 'C'; a.g = 110; worldNews(RWD, foeT() + ' have landed again at ' + RAB[a.id].n + '.', true); } } }
 }
-function reachCheck() { const sh = rTotals().share; if (sh >= 0.9) reachLeave(true); else if (sh <= 0.1) reachLeave(false); else return false; return true; }
+function rStep(dt) {
+  mindTick(); rFront(dt); rfStep(dt); pfStep(dt); kStep(dt); wrStep(dt); evStep(dt); serveTick(); rDaily(); worldsTick(dt); if (camp.orb) { warStep(dt * 0.35); if (camp.war.lost) warOverlay(); }
+}
+// ---------------------------------------------------------------- every planet at war at once. The ones you are not on carry on at half speed, ask for help, and can be lost
+let bgT = 0; const WCALL = 10, WBEACH = 600;
+const wFoe = id => WLD[id].foe === 'R' ? 'the rebels' : 'the Covenant', capT = t => t[0].toUpperCase() + t.slice(1), wSt = id => camp.planet === id && camp.reach ? camp.reach : worldOf(id);
+function worldNews(id, t, big) { const here = camp.planet === id; warNews((here || t.includes(WLD[id].n) ? '' : WLD[id].n + ': ') + t, big); if (typeof R3 !== 'undefined' && R3.on && (here || big)) rSay((here || t.includes(WLD[id].n) ? '' : WLD[id].n + ': ') + t); }
+function worldsTick(dt) {
+  bgT += dt; if (bgT < 1) return; const d = bgT * 0.5; bgT = 0;
+  for (const id of WORDER) if (camp.planet !== id) { worldIn(id, () => { rFront(d); rDaily(); }); worldJudge(id); }
+}
+function worldJudge(id) {   // who holds this planet now? Returns the new holder if it has just changed hands
+  const here = camp.planet === id, st = wSt(id), foe = WLD[id].foe, sh = worldShare(id), day = clockDay(); warInit();
+  if (st.done === foe && sh > 0.35) st.done = null;
+  if (WNB[id].f === 'U' && gOwn(WNB[id]) === foe && sh >= 0.5) { setOwner(WNB[id], 'U'); worldNews(id, WLD[id].n + ' is back in UNSC hands.', true); }
+  if (st.done === 'U' && sh < 0.7) { st.done = null; worldNews(id, capT(wFoe(id)) + ' are back in force on ' + WLD[id].n + '.', true); }
+  if (sh >= 0.9 && st.done !== 'U') { worldWon(id); return 'U'; }
+  if (sh <= 0.1 && st.done !== foe) { worldFell(id); return foe; }
+  if (here || st.done) { st.call = 0; return ''; }
+  if (sh < 0.3 && !st.call && day >= 5) { st.call = day + WCALL; st.help = Math.random() < 0.5 ? day + 6 : 0; worldNews(id, 'DISTRESS CALL from ' + WLD[id].n + ': ' + wFoe(id) + ' are winning. It falls in ' + WCALL + ' days unless someone helps.', true); }
+  else if (st.call && sh > 0.38) { st.call = 0; worldNews(id, WLD[id].n + ' is holding again. The distress call is over.', true); }
+  else if (st.call && st.help && day >= st.help) { st.help = 0; st.tide = { f: 'U', u: day + 10 }; const a = st.areas.filter(q => q.own === 'U').sort((p, q) => q.g - p.g)[0]; if (a) { a.g += 280; worldNews(id, 'Relief has reached ' + RAW[a.id].n + ' on ' + WLD[id].n + '.', true); } }
+  else if (st.call && day >= st.call) { worldFell(id); return foe; }
+  return '';
+}
+function worldWon(id) {
+  const st = wSt(id), W = WLD[id], here = camp.planet === id, w = warInit(); st.done = 'U'; st.call = 0; delete w.siege[id]; if (gOwn(WNB[id]) !== 'U') setOwner(WNB[id], 'U');
+  let t = W.n.toUpperCase() + ' IS FREE.'; if (here) { const g = !st.pel; st.pel = true; if (!st.paid) { st.paid = 1; camp.cr += 1500; camp.xp += 300; addRenown(40); t += ' +1500 credits, +40 renown.'; } t += g ? ' Command gives you a Pelican. Climb to space whenever you like.' : ' Climb to space whenever you like.'; }
+  worldNews(id, t, true); if (here && R3.on && typeof document !== 'undefined' && document.body.appendChild) { const shut = () => { $('kask').style.display = 'none'; campSave(); if (R3.on) rHud(); }; kBox({ f: 'U' }, W.n + ' is free', t.replace(/^.*? IS FREE\. ?/, '').replace(/ ?Climb to space whenever you like\./, '') + ' ' + capT(wFoe(id)) + ' are finished here for now, but they may come back. The other planets are still fighting.', [['Climb to space', 'See where you are needed next', () => { shut(); st.drive = false; R3.alt = R3.alt || 12; liftUp(); }], ['Stay on ' + W.n, 'You can climb whenever you like', shut]]); } if (W.foe === 'R' && !w.broken.R && CAPS.R === id) warBreak('R');
+}
+function worldFell(id) {
+  const st = wSt(id), W = WLD[id], here = camp.planet === id, w = warInit(); st.done = W.foe; st.call = 0; delete w.siege[id]; if (gOwn(WNB[id]) !== W.foe) setOwner(WNB[id], W.foe);
+  for (const a of st.areas) if (a.own === 'U') { a.own = 'C'; a.g = 40; } for (const b of st.bands) if (b.f === 'U') { b.troops = 0; b.down = 60; b.to = null; b.foe = null; }
+  worldNews(id, W.n.toUpperCase() + ' HAS FALLEN.' + (here ? '' : ' You can lead a landing to win it back.'), true);
+}
+function worldBeach(id) {   // paying for a landing on a planet that was lost: one base and whoever is left to fight for it
+  const st = worldOf(id); if (camp.cr < WBEACH) return false; camp.cr -= WBEACH; worldIn(id, () => { const a = st.areas.find(q => q.id === RA[0][0]); a.own = 'U'; a.g = 120; for (const b of st.bands) { if (b.at === a.id && b.f === 'C') { b.at = RA[RA.length - 1][0]; b.x = RAB[b.at].x; b.z = RAB[b.at].z; b.to = null; } if (b.f === 'U' && !b.wait) { b.down = 0; b.troops = 50; b.at = a.id; b.to = null; b.x = RAB[a.id].x; b.z = RAB[a.id].z; b.rest = 20; } } });
+  st.done = null; st.call = 0; const q = RAW[st.areas[0].id]; st.x = q.x; st.z = q.z + 26; worldNews(id, 'A UNSC landing force has taken ' + q.n + ' on ' + WLD[id].n + '.', true); return true;
+}
+function worldLanding(n, p) {   // a fleet that gets through the siege puts fresh troops on the ground; the ground war decides who holds the planet
+  const f = p.f === 'U' ? 'U' : 'C', put = () => { const own = reachState().areas.filter(a => a.own === f); let a = own[Math.floor(Math.random() * own.length)]; if (!a) { a = reachState().areas.filter(q => q.own !== 'X').sort((x, y) => x.g - y.g)[0]; if (!a) return; a.own = f; a.g = 0; } a.g += 150; worldNews(n.id, p.n + ' has landed 150 fresh troops at ' + RAB[a.id].n + ' on ' + WLD[n.id].n + '.', true); };
+  delete warInit().siege[n.id]; if (camp.planet === n.id) put(); else worldIn(n.id, put); mindDid(p.id, 'took', { at: n.id });
+}
+function worldAge(id, st) {   // a campaign from before the planets worked this way: keep who had won there
+  const o = camp.war && camp.war.own[id], foe = WLD[id].foe; if (!o || o === WNB[id].f && !(camp.disc || {})[id]) return st; const f = o === 'U' ? 'U' : 'C', keep = st.areas.filter(a => a.own && a.own !== f);
+  st.done = o === 'U' ? 'U' : foe; keep.forEach(a => { a.own = f; a.g = 60; }); for (const b of st.bands) if (b.f !== f) { b.down = 60; b.troops = 0; } return st;
+}
+const worldLine = id => { const sh = Math.round(worldShare(id) * 100), st = wSt(id), foe = WLD[id].foe, n = worldIn(id, () => rFights().length); return '<div style="margin-top:6px;font-size:13px"><span style="color:#8fd0ff">UNSC ' + sh + '%</span> <span style="opacity:.6">on the ground</span> <span style="color:' + (foe === 'R' ? '#ffb07a' : '#d9a0ff') + ';float:right">' + (foe === 'R' ? 'Rebels ' : 'Covenant ') + (100 - sh) + '%</span><div style="height:6px;background:' + (foe === 'R' ? '#c0622e' : '#8a4ab8') + ';border-radius:3px;margin-top:4px;clear:both"><div style="height:6px;width:' + sh + '%;background:#4fb8ff;border-radius:3px"></div></div>' + (st.call ? '<div style="color:#ff8a8a;margin-top:4px">Distress call: falls in ' + Math.max(1, st.call - clockDay()) + ' days</div>' : n ? '<div style="opacity:.75;margin-top:4px">' + n + (n === 1 ? ' battle' : ' battles') + ' going on right now</div>' : '') + '</div>'; };
+function worldCard(n) {   // in orbit over a planet you can walk on
+  const id = n.id, st = wSt(id), ow = gOwn(n), W = WLD[id], S = warInit().siege[id], foe = W.foe, lost = st.done === foe, bs = [], B = (k, t, on) => bs.push('<button class="gb' + (on ? ' on' : '') + '" id="' + k + '">' + t + '</button>'); gal.pause = true; gal.sel = { world: n };
+  if (lost) B('wBeach', 'Lead a landing (' + WBEACH + ' cr)', camp.cr >= WBEACH); else B('wLand', 'Land on ' + W.n, 1);
+  if (S && S.f !== 'U') B('wFight', 'Fight the siege fleet'); if (camp.job && camp.job.id === id && ow === 'C') B('wFight', 'Do the job here'); if (ow === 'U') B('wShop', 'Dock at the port');
+  galHud(); gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[ow] + ';font-size:16px">' + n.n + '</b><br><span style="font-size:13px">' + W.d + (lost ? ' It has fallen. A landing costs ' + WBEACH + ' credits and gives you one base to start from.' : '') + '</span>' + worldLine(id) + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + bs.join('') + '</div>');
+  const on = (k, f) => { if ($(k)) $(k).onclick = f; }; on('wLand', () => liftDown(id)); on('wBeach', () => { if (worldBeach(id)) liftDown(id); else galTip('A landing costs ' + WBEACH + ' credits. You have ' + camp.cr + '.'); });
+  on('wFight', () => warSiteBattle(n)); on('wShop', () => { gal.sel = null; galHide(); campShow({ n: n.n, d: n.d }); });
+}
+function reachLeave(won) {   // off the planet at once, with no climb: only for when the climb cannot be drawn
+  const id = camp.planet; liftOff(id); if (!won) camp.msg = WLD[id].n.toUpperCase() + ' HAS FALLEN. You evacuate to orbit in your Pelican.'; reachHide(); campSave(); galShow();
+}
+function liftOff(id) {   // the moment you belong to space again
+  const n = WNB[id], first = !camp.orb || !camp.trail; camp.escape = null; worldLeave(); if (camp.gv !== 3) { camp.gv = 3; camp.lib = PLANETS.map((_, i) => i < camp.done); camp.disc = {}; camp.sel = 0; camp.trail = []; } warInit(); camp.war.scool = Math.max(camp.war.scool || 0, 40); camp.orb = camp.orb || clockDay(); camp.intro = 1; camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.hd = 0; camp.tg = null; camp.mv = 0; if (first) camp.trail = [[camp.gx, camp.gy]]; else { camp.trail.push([camp.gx, camp.gy]); } (camp.disc = camp.disc || {})[id] = 1;
+  if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } campSave();
+}
+function reachCheck() {   // true when you have to leave
+  const id = camp.planet, r = worldJudge(id); if (!r || r === 'U') return false; const s = camp.reach; s.pel = true; s.drive = false; R3.alt = R3.alt || 12; liftUp(WLD[id].n.toUpperCase() + ' HAS FALLEN. You evacuate to orbit in your Pelican.'); return true;
+}
 // ---- joining a battle
 function reachBattle(id) {
   const c = rForce(id, 'C'), u = rForce(id, 'U'); if (c < 1) return;
   if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
-  camp.site = { kind: 'reach', u: Math.round(u), c: Math.round(c), area: id, id: 'reach_' + id, n: RAB[id].n, title: (u > 0 ? RAB[id].n + ' HELD' : RAB[id].n + ' CLEARED'), tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
+  camp.site = { kind: 'reach', u: Math.round(u), c: Math.round(c), area: id, id: 'reach_' + id, n: RAB[id].n, title: (u > 0 ? RAB[id].n + ' HELD' : RAB[id].n + ' CLEARED'), tier: c > 200 ? 1 : 0, foe: siteFoe('C'), cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
   camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function reachEnd(st, win) {
@@ -13370,7 +13567,7 @@ function evSpawn(kind) {
   const near = s.bands.filter(b => b.f === 'U' && !b.down).sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0];
   if (near && Math.random() < 0.6) { e.who = near.id; if (e.area && near.at !== e.area) { near.to = e.area; near.rest = 0; } }
   V.list.push(e);
-  liveNews(kind === 'glass' ? 'WARNING: a Covenant ship is charging over ' + RAB[e.area].n + '.' : kind === 'convoy' ? (e.side === 'U' ? 'A UNSC convoy needs an escort.' : 'A Covenant convoy is on the road.') : kind === 'crash' ? 'A ship has gone down. Salvage it before they do.' : 'Civilians are calling for evacuation.');
+  liveNews(kind === 'glass' ? 'WARNING: a Covenant ship is charging over ' + RAB[e.area].n + '.' : kind === 'convoy' ? (e.side === 'U' ? 'A UNSC convoy needs an escort.' : 'A ' + foeA() + ' convoy is on the road.') : kind === 'crash' ? 'A ship has gone down. Salvage it before they do.' : 'Civilians are calling for evacuation.');
   return e;
 }
 function evDrop(e) { const V = evState(); V.list = V.list.filter(q => q.n !== e.n); }
@@ -13385,7 +13582,7 @@ function evExpire(e) {   // you never got there
   if (win) { mindDid('r_' + who.id, 'jobDone', { at: e.area }); liveNews(who.n + (e.k === 'glass' ? ' knocked out the beacon at ' + RAB[e.area].n + '.' : e.k === 'convoy' ? ' dealt with the convoy.' : e.k === 'crash' ? ' got to the wreck first.' : ' got the civilians out.')); return; }
   if (e.k === 'glass') { glassIt(e.area); return; }
   if (e.k === 'crash' || (e.k === 'convoy' && e.side === 'C')) { const c = reachState().areas.filter(a => a.own === 'C'); if (c.length) c[e.n % c.length].g += 20; }
-  liveNews(e.k === 'evac' ? 'The evacuation was overrun.' : e.k === 'crash' ? 'The Covenant stripped the wreck.' : e.side === 'U' ? 'The UNSC convoy made it through without you.' : 'The Covenant convoy got through.');
+  liveNews(e.k === 'evac' ? 'The evacuation was overrun.' : e.k === 'crash' ? foeT() + ' stripped the wreck.' : e.side === 'U' ? 'The UNSC convoy made it through without you.' : 'The ' + foeA() + ' convoy got through.');
 }
 function evStep(dt) {
   if (typeof adm !== 'undefined' && adm.on) return; const V = evState();
@@ -13394,19 +13591,19 @@ function evStep(dt) {
     if (e.k === 'convoy') { e.at = Math.min(1, e.at + dt / 75); const pt = rRoadPt(e.p, e.q, e.at); e.x = pt[0]; e.z = pt[1]; }
     e.left -= dt; if (e.left <= 0) evExpire(e);
   }
-  if (V.gw <= 0 && !V.list.some(e => e.k === 'glass')) { evSpawn('glass'); V.gw = 90 + Math.random() * 50; }
+  if (V.gw <= 0 && !foeRb() && !V.list.some(e => e.k === 'glass')) { evSpawn('glass'); V.gw = 90 + Math.random() * 50; }
   else if (V.wait <= 0) { V.wait = 16 + Math.random() * 14; if (V.list.filter(e => e.k !== 'glass').length < 3) evSpawn(['convoy', 'crash', 'evac'][V.k++ % 3]); }
 }
 const evBtn = e => e.k === 'convoy' ? (e.side === 'U' ? 'Escort the convoy' : 'Ambush the convoy') : EVK[e.k].btn;
 function evCard(e) {
-  const who = e.who && reachState().bands.find(b => b.id === e.who), d = e.k === 'convoy' ? (e.side === 'U' ? 'UNSC supplies are moving and an ambush is waiting.' : 'Covenant supplies, lightly guarded.') : EVK[e.k].d;
+  const who = e.who && reachState().bands.find(b => b.id === e.who), d = e.k === 'convoy' ? (e.side === 'U' ? 'UNSC supplies are moving and an ambush is waiting.' : foeA() + ' supplies, lightly guarded.') : EVK[e.k].d.replace('Covenant scavengers', foeRb() ? 'Rebel scavengers' : 'Covenant scavengers').replace('The Covenant know', foeT() + ' know');
   return '<div style="background:#0a1220ee;border:1px solid ' + EVK[e.k].c + ';border-radius:10px;padding:10px 12px"><b style="color:' + EVK[e.k].c + '">' + EVK[e.k].n + (e.area ? ': ' + RAB[e.area].n : '') + '</b><div style="font-size:12px;opacity:.85">' + d + '<br>' + evClock(e.left) + ' left' + (who ? ' \u00b7 ' + who.n + ' is heading there' : '') + '</div><div style="margin-top:8px"><button class="rb go" id="rjoin">' + evBtn(e) + '</button></div></div>';
 }
 function evBattle(n) {
   const e = evList().find(q => q.n === n); if (!e) return;
   if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
   const c = e.k === 'glass' ? 90 : e.k === 'crash' ? 60 : 80, u = e.k === 'evac' ? 30 : e.k === 'convoy' && e.side === 'U' ? 30 : 0, name = e.area ? RAB[e.area].n : EVK[e.k].n;
-  camp.site = { kind: 'reach', ev: { n: e.n, k: e.k, area: e.area, side: e.side }, u, c, area: e.area || null, id: 'reach_' + (e.area || e.k), n: name, title: { glass: name + ' SAVED', convoy: e.side === 'U' ? 'CONVOY SAFE' : 'CONVOY TAKEN', crash: 'WRECK SALVAGED', evac: 'CIVILIANS OUT' }[e.k], tier: 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 4), an: clamp(Math.ceil(u / 30), 0, 3) };
+  camp.site = { kind: 'reach', ev: { n: e.n, k: e.k, area: e.area, side: e.side }, u, c, area: e.area || null, id: 'reach_' + (e.area || e.k), n: name, title: { glass: name + ' SAVED', convoy: e.side === 'U' ? 'CONVOY SAFE' : 'CONVOY TAKEN', crash: 'WRECK SALVAGED', evac: 'CIVILIANS OUT' }[e.k], tier: 0, foe: siteFoe('C'), cn: clamp(Math.round(c / 30), 2, 4), an: clamp(Math.ceil(u / 30), 0, 3) };
   camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function evEnd(st, win) {
@@ -13453,12 +13650,12 @@ function evDraw(t, labs) {
 }
 // ---- the 3D view
 const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
-const rSay = t => { R3.msg = t; R3.msgT = 6; };
+const rSay = t => { if (BGW) return; R3.msg = t; R3.msgT = 6; };
 function reachHide() { talkClose(); for (const k of ['kask', 'kstory']) if ($(k)) $(k).style.display = 'none'; mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
-const RROADS = [['aszod', 'sword'], ['sword', 'ridge'], ['ridge', 'city'], ['ridge', 'relay'], ['relay', 'spire'], ['ridge', 'spire'], ['aszod', 'docks'], ['aszod', 'harmony'], ['harmony', 'city'], ['city', 'dam'], ['dam', 'spire'], ['sword', 'highpoint'], ['highpoint', 'relay'], ['relay', 'flats'], ['flats', 'lz'], ['lz', 'spire']];
+const rRivD = (x, z) => RWD === 'reach' ? Math.abs(z - rRiver(x)) : RWD === 'arcadia' ? Math.abs(x - (18 + Math.sin(z * 0.025) * 34 + Math.sin(z * 0.07) * 7)) : 99;   // how far to the middle of the river
 const rOnRoad = (x, z) => RROADS.some(([p, q]) => { const a = RAB[p], b = RAB[q], dx = b.x - a.x, dz = b.z - a.z, k = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a.x - dx * k, z - a.z - dz * k) < 6; });
 const rFlying = () => fleeing() || (!!reachState().pel && !reachState().drive);   // you drive until the Covenant have overrun most of Reach; after that you can swap either way
 // ---- swapping rides: the Pelican lands, the squad changes over on foot, and only then do you move off (looks only until the end)
@@ -13519,7 +13716,7 @@ function rSwapDraw(t, dt, s) {
 const RGIFT = 0.7;
 function rPelCheck() {
   const s = reachState(); if (s.pel || fleeing() || 1 - rTotals().share < RGIFT) return;
-  s.pel = true; s.drive = true; R3.msg = 'Reach is falling: the Covenant hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; if (!rSwap('air', true)) { s.drive = false; R3.alt = 0; } campSave();
+  s.pel = true; s.drive = true; R3.msg = wl().n + ' is falling: ' + (foeRb() ? 'the rebels' : 'the Covenant') + ' hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; if (!rSwap('air', true)) { s.drive = false; R3.alt = 0; } campSave();
 }
 const RSLOT = [[0, 0], [-8, 7], [8.5, 11]];   // off to the sides of you, not nose to tail
 function rDrive(t, s, dt) {   // your Warthogs: one for every five troops, three on screen at most
@@ -13542,13 +13739,24 @@ function rDrive(t, s, dt) {   // your Warthogs: one for every five troops, three
     const fx = Math.sin(f.hd) * 2.5, fz = Math.cos(f.hd) * 2.5;
     g.position.set(f.x, y(f.x, f.z) + 0.2, f.z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.atan2(y(f.x + fx, f.z + fz) - y(f.x - fx, f.z - fz), 5), f.hd, Math.atan2(y(f.x + fz, f.z - fx) - y(f.x - fz, f.z + fx), 5)); });
 }
-const RTALL = { city: 40, aszod: 18, sword: 38, ridge: 14, relay: 30, spire: 56, docks: 24, harmony: 20, dam: 22, highpoint: 30, flats: 20, lz: 24 };   // label height above each place
-const rHt = (x, z) => {   // hills and ridged mountains toward the edges, flat ground under the bases, a winding river
-  let h = Math.max(0.2, 2.6 + Math.sin(x * 0.045) * Math.cos(z * 0.052) * 2.4 + rNoise(x * 0.04, z * 0.04) * 4 + rNoise(x * 0.13, z * 0.13) * 1.2 - 2);
-  const edge = Math.max(Math.abs(x) / 270, Math.abs(z) / 200) + (rNoise(x * 0.025 + 9, z * 0.025) - 0.5) * 0.22;
+const RTALL = { canopy: 30, ruin: 26, dig: 18, souk: 30, bazaar: 14, well: 26, mine: 18, city: 40, aszod: 18, sword: 38, ridge: 14, relay: 30, spire: 56, docks: 24, harmony: 20, dam: 22, highpoint: 30, flats: 20, lz: 24 };   // label height above each place
+const rFlat = (x, z) => { let f = 1; for (const a of RA) f = Math.min(f, Math.max(0, (Math.hypot(x - a[2], z - a[3]) - 24) / 18)); return f; };
+const rHt = (x, z) => {   // the shape of the ground: hills and mountains at the edges, flat under every base
+  const edge = Math.max(Math.abs(x) / 270, Math.abs(z) / 200) + (rNoise(x * 0.025 + 9, z * 0.025) - 0.5) * 0.22, k = wl().ht; let h;
+  if (k === 'jungle') {   // steep green hills, stone towers standing up out of them, a river down to a warm sea
+    h = Math.max(0.2, 2.4 + Math.sin(x * 0.05 + 1) * Math.cos(z * 0.045) * 2.8 + rNoise(x * 0.05 + 40, z * 0.05) * 5 + rNoise(x * 0.15, z * 0.15) * 1.4 - 2.4);
+    const q = rNoise(x * 0.055 + 31, z * 0.055 + 7); if (q > 0.72) h += Math.min(1, (q - 0.72) * 14) * (13 + rNoise(x * 0.02, z * 0.02 + 50) * 20);
+    if (edge > 0.82 && z < 120) h += Math.min(1, (edge - 0.82) * 4) * (5 + 20 * rNoise(x * 0.05, z * 0.05 + 3)); h *= rFlat(x, z);
+    const sea = z - (184 + Math.sin(x * 0.03) * 7 + Math.sin(x * 0.011 + 2) * 8); if (sea > -10) h = h * clamp(-sea / 10, 0, 1) - clamp((sea + 10) / 16, 0, 1) * 5; const r = rRivD(x, z); if (r < 10) return Math.min(h, -2.8 + 3.6 * Math.pow(r / 10, 2)); return h;
+  }
+  if (k === 'dunes') {   // long dunes, flat-topped mesas with stepped sides
+    const d = Math.sin(x * 0.055 + Math.sin(z * 0.03) * 2.2 + rNoise(x * 0.03, z * 0.03) * 3); h = 0.6 + Math.pow(Math.abs(d), 1.6) * 3.4 + rNoise(x * 0.12, z * 0.12) * 0.7;
+    const q = rNoise(x * 0.024 + 60, z * 0.024 + 5) + (rNoise(x * 0.12 + 2, z * 0.12) - 0.5) * 0.08 + Math.max(0, edge - 0.86) * 1.5, st = q > 0.62 ? 1 + Math.floor((q - 0.62) / 0.07) : 0; if (st > 0) { const f = (q - 0.62) / 0.07 - (st - 1); h += (Math.min(3, st) - 1) * 8 + Math.min(1, f * 5) * (st <= 3 ? 8 : 0); }
+    return h * rFlat(x, z);
+  }
+  h = Math.max(0.2, 2.6 + Math.sin(x * 0.045) * Math.cos(z * 0.052) * 2.4 + rNoise(x * 0.04, z * 0.04) * 4 + rNoise(x * 0.13, z * 0.13) * 1.2 - 2);
   if (edge > 0.8) { const r = 1 - Math.abs(rNoise(x * 0.045, z * 0.045) * 2 - 1), q = 1 - Math.abs(rNoise(x * 0.11 + 4, z * 0.11) * 2 - 1); h += Math.min(1, (edge - 0.8) * 4.5) * (6 + 26 * r * r + 8 * q); }
-  let flat = 1; for (const a of RA) flat = Math.min(flat, Math.max(0, (Math.hypot(x - a[2], z - a[3]) - 24) / 18));
-  const riv = Math.abs(z - rRiver(x)); if (riv < 9) return Math.min(h * flat, -2.6 + 3.4 * Math.pow(riv / 9, 2)); return h * flat;
+  const flat = rFlat(x, z), riv = rRivD(x, z); if (riv < 9) return Math.min(h * flat, -2.6 + 3.4 * Math.pow(riv / 9, 2)); return h * flat;
 };
 // ---- the war you can see: marching columns, firefights, dropships, the cruiser's guns (all looks only; the numbers live in rStep)
 const rRoadPt = (p, q, t) => { const a = RAB[p], b = RAB[q], L = Math.hypot(b.x - a.x, b.z - a.z), w = Math.sin(t * Math.PI * 2) * 6 * Math.sin(t * Math.PI); return [a.x + (b.x - a.x) * t - (b.z - a.z) / L * w, a.z + (b.z - a.z) * t + (b.x - a.x) / L * w]; };
@@ -13561,11 +13769,11 @@ function rAlong(from, to, k) {   // where a column that is k of the way there st
   const r = rRoute(from, to); if (!r || !r.length) return null; let d = k * r.reduce((n, l) => n + l[3], 0), i = 0; while (i < r.length - 1 && d > r[i][3]) d -= r[i++][3];
   const [a, b, back, len] = r[i], u = clamp(d / len, 0, 1); return rRoadPt(a, b, back ? 1 - u : u);
 }
-const rSpot = a => a[0] === 'city' ? [-44, 6] : [0, a[0] === 'ridge' ? -31 : 31];
+const rSpot = a => { const k = rKind(a); return k === 'city' || k === 'souk' ? [-44, 6] : [0, k === 'ridge' || a[3] > 130 ? -31 : 31]; };
 function rWarBuild(S) {
   const M = c => new THREE.MeshLambertMaterial({ color: c }), B = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: o != null, opacity: o == null ? 1 : o, depthWrite: o == null });
   const bx = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 8, 6), mesh = (g, m, par) => { const o = new THREE.Mesh(g, m); par.add(o); return o; };
-  const uBody = M(0x4b6b3a), uHead = M(0x2e3f26), cBody = M(0x7a4aa8), cHead = M(0xe0a040), uShot = B(0xffe27a), cShot = B(0x7affd8), W = { fights: {}, dust: {}, ships: [], beam: null };
+  const uBody = M(0x4b6b3a), uHead = M(0x2e3f26), cBody = M(foeRb() ? 0x8a6a48 : 0x7a4aa8), cHead = M(foeRb() ? 0xb0532e : 0xe0a040), uShot = B(0xffe27a), cShot = B(foeRb() ? 0xffb060 : 0x7affd8), W = { fights: {}, dust: {}, ships: [], beam: null };
   W.road = [];
   for (const a of RA.concat([null, null, null])) { const g = new THREE.Group(); g.visible = false; S.add(g); const spot = a ? rSpot(a) : [0, 0], f = { g, x: (a ? a[2] : 0) + spot[0], z: (a ? a[3] : 0) + spot[1],   // open ground beside the place
       men: [], shots: [], smoke: [], boom: [] };
@@ -13593,7 +13801,7 @@ function rWar(t, fights, st, roads) {
     f.smoke.forEach((o, i) => { const k = (t * 0.22 + i / 9) % 1, c = i % 3, x = f.x + (c - 1) * 8 + k * 6, z = f.z + (c === 1 ? -6 : 4); o.position.set(x, Math.max(0, rHt(x, z)) + 1 + k * 20, z); o.scale.setScalar(1 + k * 3.6); o.material.opacity = 0.55 * (1 - k); });
     f.boom.forEach((o, i) => { const k = (t * 0.55 + i * 0.5 + seed * 0.01 + 8) % 1, n = Math.floor(t * 0.55 + i * 0.5 + seed * 0.01 + 8), x = f.x + ((n * 13 + i * 7) % 21) - 10, z = f.z + ((n * 5 + i) % 11) - 5; o.visible = k < 0.3; o.position.set(x, Math.max(0, rHt(x, z)) + 1, z); o.scale.setScalar(1 + k * 13); o.material.opacity = 0.9 * (1 - k / 0.3); }); }
   // Covenant dropships ferrying troops out to the fighting from their nearest ground
-  const covered = fights.filter(id => rForce(id, 'C') >= 1);
+  const covered = foeRb() ? [] : fights.filter(id => rForce(id, 'C') >= 1);
   W.ships.forEach((g, i) => { const id = covered[i]; g.visible = false; if (!id) return; const to = RAB[id], home = st.areas.filter(a => a.own === 'C' && a.id !== id).map(a => RAB[a.id]).sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z))[0] || { x: 150, z: -110 };
     const k = (t / 11 + i * 0.33) % 1, out = k < 0.42, hover = k >= 0.42 && k < 0.62, u = out ? k / 0.42 : hover ? 1 : 1 - (k - 0.62) / 0.38, e = u * u * (3 - 2 * u), tx = W.fights[id].x + 14, tz = W.fights[id].z + 3;
     g.visible = true; g.position.set(home.x + (tx - home.x) * e, 26 - 18 * Math.max(0, e - 0.7) / 0.3 + (hover ? Math.sin(t * 3) * 0.4 : 0), home.z + (tz - home.z) * e); g.rotation.y = Math.atan2(tx - home.x, tz - home.z) + (k >= 0.62 ? Math.PI : 0); });
@@ -13603,22 +13811,25 @@ function rWar(t, fights, st, roads) {
     W.beam.position.copy(a).addScaledVector(d, 0.5); W.beam.scale.set(0.9, d.length(), 0.9); W.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); W.hit.position.copy(b); W.hit.scale.setScalar(2 + k * 40); W.hit.material.opacity = 0.85 * (1 - k / 0.2); }
 }
 function rBuild() {
-  const cv = $('reachc'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 1, 1200); S.background = new THREE.Color(0x87a6c4); S.fog = new THREE.Fog(0x87a6c4, 220, 520);
-  const hemi = new THREE.HemisphereLight(0xcfe0f4, 0x4a4a30, 0.8), sun = new THREE.DirectionalLight(0xffe0b0, 0.95); sun.position.set(-1, 1.1, 0.6); S.add(hemi, sun);
+  const cv = $('reachc'), R = R3.R || new THREE.WebGLRenderer({ canvas: cv, antialias: true }), W0 = wl(), LK0 = W0.look; if (!R3.R) R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  if (R3.S) {   // another planet was here: let its shapes go
+    const S0 = R3.S; for (const k in KBK) if (KBK[k].isInstancedMesh && KBK[k].parent) KBK[k].parent.remove(KBK[k]); S0.traverse(o => { if (o.isMesh && o.geometry && o.geometry.dispose) o.geometry.dispose(); });
+    R3.boarders = R3.evm = R3.kx = R3.miniBg = R3.fol = R3.parked = R3.swap = null; R3.marks = {}; for (const k in KG) delete KG[k]; for (const k in KP) delete KP[k]; for (const k in R3.lab) R3.lab[k].remove(); R3.lab = {}; for (const k in R3.edge || {}) R3.edge[k].remove(); R3.edge = {}; }
+  R3.wid = RWD; const S = new THREE.Scene(), cam = R3.cam || new THREE.PerspectiveCamera(42, 1, 1, 1200); S.background = new THREE.Color(LK0.sky); S.fog = new THREE.Fog(LK0.sky, 220, 520);
+  const hemi = new THREE.HemisphereLight(0xcfe0f4, LK0.desert ? 0x7a5a38 : 0x4a4a30, 0.8), sun = new THREE.DirectionalLight(LK0.day, 0.95); sun.position.set(-1, 1.1, 0.6); S.add(hemi, sun);
   const geo = new THREE.PlaneGeometry(620, 480, 258, 200); geo.rotateX(-Math.PI / 2); const P = geo.attributes.position, col = [], C = new THREE.Color(), K = new THREE.Color();
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = rHt(x, z); P.setY(i, h);
     const slope = Math.hypot(rHt(x + 2, z) - h, rHt(x, z + 2) - h) / 2, n = rNoise(x * 0.03 + 20, z * 0.03), n2 = rNoise(x * 0.35, z * 0.35);
-    C.setHex(0x4a6434).lerp(K.setHex(0x78763e), clamp((n - 0.35) * 2.4, 0, 1)).lerp(K.setHex(0x35522e), clamp((0.4 - n) * 3, 0, 1));
-    if (h < 0.5 && Math.abs(z - rRiver(x)) < 11) C.setHex(h < -0.9 ? 0x4a4634 : 0x8a7a56);
-    if (h > 7) C.lerp(K.setHex(0x6a6054), clamp((h - 7) / 6, 0, 1));
-    if (slope > 0.6) C.lerp(K.setHex(0x55504a), clamp((slope - 0.6) * 1.6, 0, 1));
+    C.setHex(LK0.g[0]).lerp(K.setHex(LK0.g[1]), clamp((n - 0.35) * 2.4, 0, 1)).lerp(K.setHex(LK0.g[2]), clamp((0.4 - n) * 3, 0, 1));
+    if (h < 0.5 && (rRivD(x, z) < 11 || LK0.jungle && z > 160)) C.setHex(LK0.bank[h < -0.9 ? 0 : 1]);
+    if (h > 7) C.lerp(K.setHex(LK0.hi), clamp((h - 7) / 6, 0, 1) * (LK0.jungle ? clamp(slope - 0.4, 0.15, 1) : 1));
+    if (slope > 0.6) C.lerp(K.setHex(LK0.rock), clamp((slope - 0.6) * 1.6, 0, 1)); if (LK0.desert && slope > 0.5) C.lerp(K.setHex(Math.floor(h / 1.7) % 2 ? 0x9a4a2a : 0xc07848), clamp((slope - 0.5) * 2, 0, 0.8));
     if (h > 7) C.multiplyScalar(0.86 + 0.28 * rNoise(x * 0.11, h * 0.45));
-    if (h > 31) C.lerp(K.setHex(0x8d98a4), clamp((h - 31 + (n2 - 0.5) * 9) / 6, 0, 1) * clamp(1.3 - slope * 0.5, 0, 1));
-    for (const a of RA) { const d = Math.hypot(x - a[2], z - a[3]); if (d < 30) C.lerp(K.setHex(a[0] === 'spire' ? 0x3a2a4a : a[0] === 'ridge' ? 0x6a5a40 : a[0] === 'city' ? 0x5a5c60 : 0x767468), clamp((30 - d) / 6, 0, 1) * (a[0] === 'city' || a[0] === 'aszod' ? 0.95 : 0.8)); }
+    if (h > LK0.capY) C.lerp(K.setHex(LK0.cap), clamp((h - LK0.capY + (n2 - 0.5) * 9) / 6, 0, 1) * clamp(1.3 - slope * 0.5, 0, 1));
+    for (const a of RA) { const d = Math.hypot(x - a[2], z - a[3]); if (d < 30) { const kd = rKind(a); C.lerp(K.setHex(kd === 'spire' ? 0x3a2a4a : kd === 'ruin' ? 0x5a6248 : kd === 'dig' ? 0x5a4636 : LK0.desert ? (kd === 'souk' || kd === 'mine' ? 0x94683e : 0xb08a58) : kd === 'ridge' || kd === 'canopy' ? 0x6a5a40 : kd === 'city' ? 0x5a5c60 : 0x767468), clamp((30 - d) / 6, 0, 1) * (kd === 'city' || kd === 'aszod' ? 0.95 : 0.8)); } }
     const v = 0.88 + 0.22 * n2; col.push(C.r * v, C.g * v, C.b * v); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); S.add(new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 })));
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 480), new THREE.MeshPhongMaterial({ color: 0x2c688c, specular: 0x88aacc, shininess: 60, transparent: true, opacity: 0.86 })); water.rotation.x = -Math.PI / 2; water.position.y = -0.9; S.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(LK0.jungle ? 1400 : 620, LK0.jungle ? 1100 : 480), new THREE.MeshPhongMaterial({ color: LK0.water || 0x2c688c, specular: 0x88aacc, shininess: 60, transparent: true, opacity: 0.86 })); water.rotation.x = -Math.PI / 2; water.position.y = -0.9; water.visible = !!LK0.water; S.add(water);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), box = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
   const cyl = (g, rt, rb, h, n, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, n), m); o.position.set(x, y, z); g.add(o); return o; };
   const ball = (g, r, m, x, y, z, sy) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), m); o.position.set(x, y, z); o.scale.y = sy || 1; g.add(o); return o; };
@@ -13628,68 +13839,105 @@ function rBuild() {
     for (const [p, q] of RROADS) { const a = RAB[p], b = RAB[q], L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L / 2.5), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L, base = v.length / 3;
       for (let i = 0; i <= n; i++) { const t = i / n, w = Math.sin(t * Math.PI * 2) * 6 * Math.sin(t * Math.PI), x = a.x + (b.x - a.x) * t + nx * w, z = a.z + (b.z - a.z) * t + nz * w, y = Math.max(0.5, rHt(x, z)) + 0.35; road.push([x, z]); v.push(x + nx * 1.5, y, z + nz * 1.5, x - nx * 1.5, y, z - nz * 1.5); }
       for (let i = 0; i < n; i++) { const k = base + i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); S.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9a8d70, side: THREE.DoubleSide }))); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); S.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: LK0.road, side: THREE.DoubleSide }))); }
   // forests (pines and round trees) and loose rocks
   { let seed = 7; const rn = () => (seed = seed * 16807 % 2147483647) / 2147483647, o = new THREE.Object3D(), tint = new THREE.Color();
     const clear = (x, z, r) => !RA.some(a => Math.hypot(x - a[2], z - a[3]) < 32 || (Math.abs(x - a[2] - rSpot(a)[0]) < 18 && Math.abs(z - a[3] - rSpot(a)[1]) < 15)) && !road.some(p => Math.hypot(x - p[0], z - p[1]) < r);
     const make = (geo, color, n) => { const t = new THREE.InstancedMesh(geo, M(color), n); t.userData.k = 0; S.add(t); return t; };
-    const pine = make(new THREE.ConeGeometry(1.4, 4.8, 7), 0x2e4a2a, 3800), leaf = make(new THREE.IcosahedronGeometry(1.7, 0), 0x4c6e2c, 1500), rock = make(new THREE.DodecahedronGeometry(1.3, 0), 0x6e6a62, 800);
-    const put = (t, x, y, z, sc, sy) => { if (t.userData.k >= t.instanceMatrix.count) return; o.position.set(x, y, z); o.scale.set(sc, sc * sy, sc); o.rotation.set(0, rn() * 6, 0); o.updateMatrix(); t.setMatrixAt(t.userData.k++, o.matrix); };
-    for (let c = 0; c < 225; c++) { const cx = rn() * 580 - 290, cz = rn() * 440 - 220, broad = rn() < 0.3, t = broad ? leaf : pine; for (let i = 0; i < 24; i++) { const x = cx + (rn() - 0.5) * 30, z = cz + (rn() - 0.5) * 26, h = rHt(x, z), sc = 0.6 + rn() * 0.75; if (h < 0 || h > 18 || !clear(x, z, 3.5)) continue; put(t, x, h + (broad ? 1.6 : 2.3) * sc, z, sc, broad ? 0.9 : 1); } }
+    const put = (t, x, y, z, sc, sy, tilt) => { if (t.userData.k >= t.instanceMatrix.count) return; o.position.set(x, y, z); o.scale.set(sc, sc * sy, sc); o.rotation.set(tilt || 0, rn() * 6, 0); o.updateMatrix(); t.setMatrixAt(t.userData.k++, o.matrix); }, T = [];
+    const rock = make(new THREE.DodecahedronGeometry(1.3, 0), LK0.desert ? 0x9a5a36 : LK0.jungle ? 0x5c6454 : 0x6e6a62, 800); T.push(rock);
+    if (LK0.jungle) {   // jungle: big crowns packed close, palms by the water, giants standing above the rest, ferns underneath
+      const crown = make(new THREE.IcosahedronGeometry(2, 0), 0x2c6428, 4200), crown2 = make(new THREE.IcosahedronGeometry(1.8, 0), 0x4a8630, 2600), fern = make(new THREE.ConeGeometry(1.1, 0.9, 6), 0x5fa03a, 1500), trunk = make(new THREE.CylinderGeometry(0.16, 0.3, 5, 5), 0x7a6446, 900), top = make((() => { const g = new THREE.ConeGeometry(2.5, 1.3, 7, 1, true); return g; })(), 0x6aa83e, 900), big = make(new THREE.CylinderGeometry(0.5, 1, 13, 6), 0x5c4c38, 130), lid = make(new THREE.SphereGeometry(5, 9, 5, 0, 6.29, 0, 1.6), 0x23531f, 130); T.push(crown, crown2, fern, trunk, top, big, lid);
+      for (let c = 0; c < 330; c++) { const cx = rn() * 590 - 295, cz = rn() * 440 - 220; for (let i = 0; i < 30; i++) { const x = cx + (rn() - 0.5) * 36, z = cz + (rn() - 0.5) * 32, h = rHt(x, z), sc = 0.7 + rn() * 0.9; if (h < 0.1 || h > 34 || !clear(x, z, 3.6)) continue; const q = rn(); if (q < 0.55) put(crown, x, h + 1.5 * sc, z, sc, 0.85); else if (q < 0.86) put(crown2, x, h + 1.4 * sc, z, sc, 0.8); else put(fern, x, h + 0.4, z, sc, 1); } }
+      for (let i = 0; i < 9000 && trunk.userData.k < 900; i++) { const x = rn() * 590 - 295, z = i % 3 ? rn() * 440 - 220 : 160 + rn() * 26, h = rHt(x, z); if (h < 0 || h > 5 || !(rRivD(x, z) < 26 || z > 150) || !clear(x, z, 3)) continue; const sc = 0.8 + rn() * 0.5; put(trunk, x, h + 2.4 * sc, z, sc, 1, (rn() - 0.5) * 0.3); put(top, x, h + 5 * sc, z, sc, 1); }
+      for (let i = 0; i < 2000 && big.userData.k < 130; i++) { const x = rn() * 560 - 280, z = rn() * 360 - 190, h = rHt(x, z); if (h < 0.5 || h > 14 || !clear(x, z, 7)) continue; const sc = 0.8 + rn() * 0.5; put(big, x, h + 6 * sc, z, sc, 1); put(lid, x, h + 11.6 * sc, z, sc, 0.55); }
+    } else if (LK0.desert) {   // desert: thorn scrub, tall cactus, bones of old machines
+      const bush = make(new THREE.IcosahedronGeometry(0.9, 0), 0x8a8448, 900), cact = make(new THREE.CylinderGeometry(0.34, 0.4, 3.4, 7), 0x5a7a3c, 420), arm = make(new THREE.CylinderGeometry(0.22, 0.24, 1.5, 6), 0x5a7a3c, 420), wreck = make(new THREE.BoxGeometry(2.6, 1.2, 4.6), 0x6a3e28, 46); T.push(bush, cact, arm, wreck);
+      for (let i = 0; i < 5000; i++) { const x = rn() * 590 - 295, z = rn() * 450 - 225, h = rHt(x, z), n = rNoise(x * 0.03 + 7, z * 0.03); if (h > 7 || n < 0.42 || !clear(x, z, 3)) continue; if (rn() < 0.68) put(bush, x, h + 0.4, z, 0.5 + rn(), 0.7); else { const sc = 0.7 + rn() * 0.7; put(cact, x, h + 1.6 * sc, z, sc, 1); put(arm, x + 0.55 * sc, h + 2.1 * sc, z, sc, 1); } }
+      for (let i = 0; i < 400 && wreck.userData.k < 46; i++) { const x = rn() * 520 - 260, z = rn() * 380 - 190, h = rHt(x, z); if (h > 4 || !clear(x, z, 4)) continue; put(wreck, x, h + 0.2, z, 0.7 + rn() * 0.5, 1, 0.3 - rn() * 0.6); }
+    } else {
+      const pine = make(new THREE.ConeGeometry(1.4, 4.8, 7), 0x2e4a2a, 3800), leaf = make(new THREE.IcosahedronGeometry(1.7, 0), 0x4c6e2c, 1500); T.push(pine, leaf);
+      for (let c = 0; c < 225; c++) { const cx = rn() * 580 - 290, cz = rn() * 440 - 220, broad = rn() < 0.3, t = broad ? leaf : pine; for (let i = 0; i < 24; i++) { const x = cx + (rn() - 0.5) * 30, z = cz + (rn() - 0.5) * 26, h = rHt(x, z), sc = 0.6 + rn() * 0.75; if (h < 0 || h > 18 || !clear(x, z, 3.5)) continue; put(t, x, h + (broad ? 1.6 : 2.3) * sc, z, sc, broad ? 0.9 : 1); } }
+    }
     for (let i = 0; i < 2600 && rock.userData.k < 800; i++) { const x = rn() * 590 - 295, z = rn() * 450 - 225, h = rHt(x, z); if (h < -0.8 || (h < 6 && rn() < 0.82) || !clear(x, z, 2.5)) continue; put(rock, x, h + 0.3, z, 0.4 + rn() * rn() * 2.2, 0.7); }
-    for (const t of [pine, leaf, rock]) t.count = t.userData.k; }
+    for (const t of T) t.count = t.userData.k; }
   // the places
-  const wall = M(0x9a9c94), dark = M(0x4a5058), pale = M(0xc4c8c2), blue = M(0x3a78b8), olive = M(0x56663c), dirt = M(0x8a7d5a), pur = M(0x6b3f9c), deep = M(0x3f2462), lit = new THREE.MeshBasicMaterial({ color: 0xd07cff }), win = new THREE.MeshBasicMaterial({ color: 0xffdf9a }), red = new THREE.MeshBasicMaterial({ color: 0xff5a4a });
-  for (const a of RA) { const g = new THREE.Group(); g.position.set(a[2], rHt(a[2], a[3]), a[3]);
-    if (a[0] === 'city') {   // New Alexandria: a tight skyline that climbs to the middle
+  const DS = LK0.desert, wall = M(DS ? 0xb08a62 : 0x9a9c94), dark = M(0x4a5058), pale = M(DS ? 0xd8bc90 : 0xc4c8c2), blue = M(0x3a78b8), olive = M(DS ? 0x8a7448 : 0x56663c), dirt = M(DS ? 0xa8804c : 0x8a7d5a), pur = M(0x6b3f9c), deep = M(0x3f2462), lit = new THREE.MeshBasicMaterial({ color: 0xd07cff }), win = new THREE.MeshBasicMaterial({ color: 0xffdf9a }), red = new THREE.MeshBasicMaterial({ color: 0xff5a4a });
+  for (const a of RA) { const g = new THREE.Group(); g.position.set(a[2], rHt(a[2], a[3]), a[3]); const kd = rKind(a);
+    if (kd === 'city') {   // New Alexandria: a tight skyline that climbs to the middle
       cyl(g, 27, 27.5, 0.5, 32, M(0x55585e), 0, 0.3, 0); for (const r of [0, Math.PI / 2]) box(g, 52, 0.2, 2.4, M(0x2e3238), 0, 0.65, 0).rotation.y = r;
       let q = 3; const rn = () => (q = q * 16807 % 2147483647) / 2147483647, glass = [M(0x8fa6bc), M(0x5c7088), M(0xb8bcc0), M(0x6a7482)];
       for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = i * 5.6 + (i < 0 ? -1 : 1), z = j * 5.6 + (j < 0 ? -1 : 1), d = Math.hypot(x, z); if (!i || !j || d > 25) continue; const h = 4 + (1 - d / 27) * 18 * (0.5 + rn()), m = glass[Math.floor(rn() * 4)], w = 2.8 + rn() * 1.3; box(g, w, h, w, m, x, h / 2, z); for (let y = 2.5; y < h - 1; y += 3.4) if (rn() < 0.75) box(g, w + 0.15, 0.3, w + 0.15, win, x, y, z); if (h > 14) { box(g, w * 0.6, 3, w * 0.6, m, x, h + 1.5, z); box(g, 0.25, 4, 0.25, dark, x, h + 5, z); } }
       cyl(g, 1.4, 2.8, 30, 10, pale, 0, 15, 0); cyl(g, 4.2, 3, 1.6, 14, blue, 0, 27, 0); cyl(g, 0.15, 0.6, 9, 6, dark, 0, 35, 0); ball(g, 0.6, red, 0, 39.8, 0); }
-    else if (a[0] === 'aszod') {   // ship breaking yard and airfield
+    else if (kd === 'aszod') {   // ship breaking yard and airfield
       box(g, 44, 0.4, 30, M(0x6c6e6a), 0, 0.3, 0); box(g, 40, 0.1, 6, M(0x2e3238), 0, 0.55, 8); for (let x = -17; x <= 17; x += 5) box(g, 2.4, 0.1, 0.4, pale, x, 0.65, 8);
       for (const x of [-14, -2]) { box(g, 10, 3.6, 9, wall, x, 2.2, -7); const r = cyl(g, 5.2, 5.2, 9.4, 18, blue, x, 3.8, -7); r.rotation.x = Math.PI / 2; r.scale.z = 0.6; box(g, 6, 3, 0.2, dark, x, 1.9, -2.4); }
       cyl(g, 1.4, 1.8, 12, 8, pale, 12, 6, -9); cyl(g, 3, 2.2, 2.2, 8, blue, 12, 13, -9); ball(g, 0.5, red, 12, 14.8, -9);
       for (const x of [-12, 4]) { const sh = new THREE.Group(); box(sh, 9, 2.2, 3, olive, 0, 0, 0); box(sh, 3, 1.4, 2.2, dark, 5.4, -0.2, 0); box(sh, 2.4, 0.4, 10, olive, -1, 0.3, 0); box(sh, 1.4, 2.4, 0.4, olive, -4, 1.8, 0); sh.position.set(x, 2, 8); g.add(sh); }
       for (const [x, z] of [[16, 0], [17, -3], [13, 0], [17, 1]]) box(g, 3, 1.8, 2.2, dirt, x + 1, 1.3, z - 2); }
-    else if (a[0] === 'sword') {   // Sword Base: walled ONI fortress with a tall central tower
+    else if (kd === 'sword') {   // Sword Base: walled ONI fortress with a tall central tower
       const pts = []; for (let i = 0; i < 6; i++) { const an = i / 6 * Math.PI * 2 + 0.52; pts.push([Math.cos(an) * 20, Math.sin(an) * 20]); }
       pts.forEach((p, i) => { const q = pts[(i + 1) % 6], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (i !== 1) box(g, len, 4.5, 2, wall, mx, 2.25, mz).rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); cyl(g, 2.4, 3.2, 8, 6, dark, p[0], 4, p[1]); cyl(g, 2.7, 2.7, 0.8, 6, blue, p[0], 8.4, p[1]); });
       cyl(g, 9, 11, 7, 6, pale, 0, 3.5, 0); cyl(g, 5, 8, 9, 6, wall, 0, 11.5, 0); cyl(g, 2.8, 4.2, 13, 6, pale, 0, 22.5, 0); cyl(g, 4.6, 3, 2, 6, blue, 0, 30, 0); for (const y of [4.5, 11, 19, 25]) cyl(g, y < 8 ? 10.6 : y < 17 ? 6.9 : 3.8, y < 8 ? 10.7 : y < 17 ? 7 : 3.9, 0.4, 6, win, 0, y, 0);
       cyl(g, 0.2, 0.5, 6, 6, dark, 0, 34, 0); ball(g, 0.6, red, 0, 37.2, 0); box(g, 11, 0.6, 7, dark, 9, 9, 6); box(g, 1, 9, 1, dark, 12, 4.5, 6); }
-    else if (a[0] === 'relay') {   // comm station: big dish and antenna masts
+    else if (kd === 'relay') {   // comm station: big dish and antenna masts
       box(g, 16, 3.4, 11, dark, 0, 1.7, 3); box(g, 16.4, 0.7, 11.4, blue, 0, 3.6, 3); box(g, 6, 2, 0.2, win, 0, 1.8, 8.6);
       cyl(g, 1.1, 2.2, 14, 8, wall, 0, 8, -5); const d = new THREE.Group(), bowl = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 10, 0, Math.PI * 2, 0, 0.95), new THREE.MeshLambertMaterial({ color: 0xc4c8c2, side: THREE.DoubleSide })); bowl.rotation.x = Math.PI; bowl.position.y = 10; d.add(bowl); cyl(d, 0.2, 0.2, 7, 5, dark, 0, 3.5, 0); ball(d, 0.7, red, 0, 7, 0); d.position.set(0, 16, -5); d.rotation.x = 0.55; g.add(d);
       for (const [x, z] of [[-17, -6], [16, -10], [15, 9]]) { cyl(g, 0.2, 0.9, 17, 4, dark, x, 8.5, z); for (const y of [10, 13.5]) box(g, 3.4, 0.25, 0.25, wall, x, y, z); ball(g, 0.45, red, x, 17.4, z); } }
-    else if (a[0] === 'ridge') {   // dug-in line: sandbag ring, bunkers, a watch post and tanks
+    else if (kd === 'ridge') {   // dug-in line: sandbag ring, bunkers, a watch post and tanks
       for (let i = 0; i < 28; i++) { const an = i / 28 * Math.PI * 2; if (i % 7 === 3) continue; box(g, 3.8, 1.4, 1.8, dirt, Math.cos(an) * 17, 0.7, Math.sin(an) * 17).rotation.y = -an + Math.PI / 2; }
       for (const [x, z] of [[-9, -8], [9, -7], [0, 9]]) { cyl(g, 3.6, 4.6, 2.6, 8, wall, x, 1.3, z); cyl(g, 1.6, 3.6, 1, 8, dark, x, 3.1, z); box(g, 3, 0.5, 0.3, win, x, 1.8, z + 4.3); }
       for (const x of [-1.8, 1.8]) for (const z of [-1.8, 1.8]) box(g, 0.4, 8, 0.4, dark, x, 4, z); box(g, 5.4, 2, 5.4, olive, 0, 9, 0); box(g, 6.4, 0.4, 6.4, dark, 0, 11, 0);
       for (const [x, z] of [[-11, 6], [11, 5]]) { box(g, 6, 1.6, 4, olive, x, 1.2, z); box(g, 3, 1.2, 2.6, olive, x - 0.4, 2.6, z); box(g, 4, 0.4, 0.4, dark, x + 2.8, 2.7, z); for (const q of [-2, 2]) box(g, 6.4, 1, 1, dark, x, 0.6, z + q); } }
-    else if (a[0] === 'docks') {   // harbour: piers, cranes, stacked containers
+    else if (kd === 'docks') {   // harbour: piers, cranes, stacked containers
       box(g, 40, 0.8, 26, M(0x6c6e6a), 0, 0.4, 0); for (const x of [-13, 0, 13]) box(g, 4, 0.6, 16, dirt, x, 0.5, 19);
       for (const x of [-14, 14]) { box(g, 1.2, 16, 1.2, M(0xd8a62c), x, 8, 7); box(g, 1, 1, 16, M(0xd8a62c), x, 16, 12); }
       [0x8a5a38, 0x3a78b8, 0x56663c, 0x9a3a34].forEach((c, i) => { for (let j = 0; j < 3; j++) box(g, 7, 2.6, 3, M([0x8a5a38, 0x3a78b8, 0x56663c, 0x9a3a34][(i + j) % 4]), -12 + i * 8, 2.1 + (j === 2 ? 2.7 : 0), -9 + (j % 2) * 4); });
       box(g, 9, 6, 7, pale, 0, 3, -1); box(g, 9.2, 0.8, 0.2, win, 0, 4, 2.6); }
-    else if (a[0] === 'harmony') {   // farm town: barns, silos, ploughed fields
+    else if (kd === 'harmony') {   // farm town: barns, silos, ploughed fields
       for (let i = -3; i <= 3; i++) box(g, 4, 0.3, 30, M(i % 2 ? 0x8a7a3a : 0x6a5a30), i * 5.6, 0.2, 0);
       for (const [x, z] of [[-10, -6], [8, -9], [2, 8]]) { box(g, 9, 4.4, 6, M(0x9a3a34), x, 2.2, z); box(g, 9.4, 1.6, 4, dark, x, 5.2, z); box(g, 2.4, 2.6, 0.2, pale, x, 1.3, z + 3.1); }
       for (const x of [13, 18]) { cyl(g, 2.4, 2.4, 11, 12, pale, x, 5.5, 4); ball(g, 2.4, wall, x, 11, 4, 0.6); } }
-    else if (a[0] === 'dam') {   // hydro dam with two towers
+    else if (kd === 'dam') {   // hydro dam with two towers
       for (let i = -4; i <= 4; i++) box(g, 6, 10 - Math.abs(i) * 0.5, 5, wall, i * 5.8, 5, -Math.abs(i) * Math.abs(i) * 0.35);
       for (const x of [-14, 14]) { box(g, 6, 16, 7, pale, x, 8, -3); box(g, 6.4, 1.4, 7.4, blue, x, 16.6, -3); box(g, 4, 1, 0.2, win, x, 12, 0.6); }
       box(g, 46, 0.5, 14, M(0x2c688c), 0, 0.5, -12); box(g, 8, 3, 6, dark, 0, 1.5, 9); }
-    else if (a[0] === 'highpoint') {   // listening array: three dishes and masts on a pad
+    else if (kd === 'highpoint') {   // listening array: three dishes and masts on a pad
       cyl(g, 20, 22, 1, 10, M(0x6c6e6a), 0, 0.5, 0);
       for (const [x, z] of [[-10, 3], [9, -7], [7, 10]]) { cyl(g, 0.8, 1.4, 8, 8, wall, x, 4, z); const d = new THREE.Mesh(new THREE.SphereGeometry(5.5, 18, 8, 0, Math.PI * 2, 0, 0.95), new THREE.MeshLambertMaterial({ color: 0xd0d4d8, side: THREE.DoubleSide })); d.rotation.x = Math.PI + 0.6; d.position.set(x, 13, z); g.add(d); ball(g, 0.5, red, x, 9, z); }
       cyl(g, 0.2, 1, 24, 4, dark, -4, 12, -11); ball(g, 0.6, red, -4, 24.5, -11); }
-    else if (a[0] === 'flats') {   // burned black ground with Covenant shards
+    else if (kd === 'flats') {   // burned black ground with Covenant shards
       cyl(g, 24, 24, 0.5, 24, M(0x101016), 0, 0.3, 0);
       for (let i = 0; i < 11; i++) { const an = i * 2.4, r = 5 + (i * 7) % 16, sh = cyl(g, 0, 1.6 + i % 3 * 0.5, 4 + (i * 5) % 8, 5, i % 3 ? deep : lit, Math.cos(an) * r, 2 + (i % 4), Math.sin(an) * r); sh.rotation.z = (i % 5 - 2) * 0.16; } }
-    else if (a[0] === 'lz') {   // Covenant landing ground: pads, beacons and a parked dropship hull
+    else if (kd === 'lz') {   // Covenant landing ground: pads, beacons and a parked dropship hull
       for (const [x, z] of [[-11, -5], [11, -5], [0, 12]]) { cyl(g, 7, 7.6, 0.8, 8, deep, x, 0.5, z); cyl(g, 3, 3, 0.2, 16, lit, x, 1, z); }
       for (const [x, z] of [[-20, 8], [20, 8], [0, -16]]) { cyl(g, 0.3, 1.2, 13, 5, pur, x, 6.5, z); ball(g, 1, lit, x, 14, z); }
       ball(g, 4, pur, -11, 3, -5, 0.45); ball(g, 2, deep, -11, 4.6, -3, 0.6); }
+    else if (kd === 'canopy') {   // ranger station: decks round giant trees, joined by rope bridges
+      const T0 = [[0, 0, 24], [-14, 8, 19], [13, 10, 21], [6, -15, 18], [-11, -12, 20]], bark = M(0x5c4a36), plank = M(0x8a6a44), leafy = M(0x2c6428);
+      T0.forEach(([x, z, h], i) => { cyl(g, 1, 1.8, h, 7, bark, x, h / 2, z); ball(g, 7.5, leafy, x, h + 2, z, 0.5); ball(g, 5, M(0x4a8630), x + 2, h + 4.5, z - 1, 0.5); const y = 9 + (i % 3) * 2; cyl(g, 4.6, 4.6, 0.5, 10, plank, x, y, z); for (let k = 0; k < 10; k++) box(g, 0.2, 1.4, 0.2, bark, x + Math.cos(k * 0.628) * 4.4, y + 0.9, z + Math.sin(k * 0.628) * 4.4); if (i) { box(g, 3, 2.4, 3, olive, x + 1.6, y + 1.5, z); box(g, 3.6, 0.4, 3.6, dark, x + 1.6, y + 2.9, z); box(g, 0.2, 0.9, 1.6, win, x + 3.15, y + 1.7, z);
+          const L = Math.hypot(x, z), b = box(g, 1.3, 0.2, L - 8, plank, x / 2, (9 + y) / 2, z / 2); b.rotation.order = 'YXZ'; b.rotation.y = Math.atan2(x, z); b.rotation.x = -Math.atan2(y - 9, L); } });
+      cyl(g, 0.15, 0.3, 9, 5, dark, 0, 29, 0); ball(g, 0.5, red, 0, 33.6, 0); for (const [x, z] of [[-4, 17], [17, -4]]) { box(g, 5, 2, 3.4, olive, x, 1, z); box(g, 5.4, 0.5, 3.8, dark, x, 2.2, z); } }
+    else if (kd === 'ruin') {   // something old: a stepped pyramid with a split top, leaning stones, a light in the crack
+      const st = M(0x7d8470), st2 = M(0x646c58), moss = M(0x4c6a38), glo = new THREE.MeshBasicMaterial({ color: 0x7affc8 });
+      for (let i = 0; i < 6; i++) { box(g, 26 - i * 3.8, 2.8, 26 - i * 3.8, i % 2 ? st2 : st, 0, 1.4 + i * 2.8, 0); if (i < 5) for (const [x, z] of [[1, 1], [-1, 1], [1, -1]]) box(g, 3.4 - i * 0.4, 0.5, 3.4 - i * 0.4, moss, x * (11.4 - i * 1.9), 3 + i * 2.8, z * (11.4 - i * 1.9)); }
+      for (const e of [-1, 1]) { const q = box(g, 2.4, 7, 6, st, e * 2.1, 20, 0); q.rotation.z = -e * 0.14; } box(g, 0.8, 9, 3.6, glo, 0, 19, 0); for (let i = 0; i < 6; i++) box(g, 4.4, 2.6, 1.4, st2, 0, 1.3 + i * 2.6, 14.6 - i * 2).scale.y = 0.9;
+      for (let i = 0; i < 9; i++) { const an = i * 0.698 + 0.2, q = box(g, 2, 7 + (i * 5) % 4, 1.4, i % 2 ? st : st2, Math.cos(an) * 21, 3, Math.sin(an) * 21); q.rotation.set((i % 3 - 1) * 0.14, -an, (i % 4 - 1.5) * 0.1); if (i % 3 === 0) box(g, 0.3, 3, 1.5, glo, Math.cos(an) * 20.4, 4, Math.sin(an) * 20.4).rotation.y = -an; } }
+    else if (kd === 'dig' || kd === 'mine') {   // a pit in rings. The Covenant have a beam in theirs; the miners have a headframe
+      const cov = kd === 'dig', rk = M(cov ? 0x6a5644 : 0x9a5a36), rk2 = M(cov ? 0x544436 : 0x7c4428); cyl(g, 24, 25, 1.6, 24, rk, 0, 0.6, 0); for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(19 - i * 4, 1.5, 5, 28), i % 2 ? rk : rk2); r.rotation.x = Math.PI / 2; r.position.y = 1.9 - i * 0.12; g.add(r); } cyl(g, 7, 7, 0.4, 20, M(0x14100e), 0, 1.7, 0);
+      if (cov) { cyl(g, 0.8, 0.8, 26, 8, new THREE.MeshBasicMaterial({ color: 0x7ad8ff, transparent: true, opacity: 0.6, depthWrite: false }), 0, 14, 0); ball(g, 3.6, lit, 0, 1.8, 0, 0.3); for (let i = 0; i < 3; i++) { const an = i * 2.094 + 0.4, f = new THREE.Group(); box(f, 1.6, 17, 3, pur, 13, 8.5, 0).rotation.z = 0.32; box(f, 11, 1.6, 2, deep, 6.5, 17.4, 0).rotation.z = 0.16; box(f, 0.3, 13, 0.8, lit, 14, 8, 0).rotation.z = 0.32; f.rotation.y = an; g.add(f); } ball(g, 3, pur, 0, 27, 0, 0.7); for (const [x, z] of [[-19, -9], [18, 12], [-6, 21]]) { ball(g, 3.6, deep, x, 1.4, z, 0.6); box(g, 1.6, 1.4, 0.3, lit, x, 1.8, z + 3.4); } }
+      else { for (const e of [-1, 1]) for (const f of [-1, 1]) { const q = box(g, 0.8, 18, 0.8, M(0x6a4a30), e * 4, 9, f * 4); q.rotation.set(-f * 0.14, 0, e * 0.14); } box(g, 7, 1, 7, M(0x6a4a30), 0, 17.4, 0); const w = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.3, 6, 18), dark); w.position.set(0, 20, 0); g.add(w); box(g, 0.2, 16, 0.2, dark, 0, 10, 0); for (const [x, z, r] of [[-17, 6, 0.4], [16, -9, -0.5], [12, 15, 0.2]]) { box(g, 8, 4, 5, wall, x, 2.6, z).rotation.y = r; box(g, 8.6, 0.6, 5.6, M(0x7a3e2a), x, 4.8, z).rotation.y = r; } for (let i = 0; i < 4; i++) cyl(g, 0, 4 + i, 3.6 + i * 0.5, 9, i % 2 ? rk : rk2, -14 + i * 9, 1.8, -17); } }
+    else if (kd === 'souk') {   // Freeport City: flat-roofed blocks and domes crowding up to a tower, shade cloths, landing pads
+      let q = 11; const rn = () => (q = q * 16807 % 2147483647) / 2147483647, mud = [M(0xc89a68), M(0xb98654), M(0xd8b080), M(0xa87448)], dome = [M(0x3f7f86), M(0xb0532e), M(0xe0c89a)], cloth = [M(0xc0452e), M(0x2f6f8a), M(0xd8a040)];
+      cyl(g, 27, 28, 0.6, 30, M(0x9a7446), 0, 0.3, 0); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = i * 5.5 + (rn() - 0.5) * 1.6, z = j * 5.5 + (rn() - 0.5) * 1.6, d = Math.hypot(x, z); if (d > 25 || d < 5 || rn() < 0.12) continue; const h = 2.6 + (1 - d / 27) * 9 * (0.4 + rn() * 0.8), w = 3.4 + rn() * 1.6, m = mud[Math.floor(rn() * 4)]; box(g, w, h, w, m, x, h / 2, z); box(g, w * 0.55, 1.6, w * 0.5, m, x + 0.6, h + 0.8, z - 0.5); if (rn() < 0.3) ball(g, w * 0.42, dome[Math.floor(rn() * 3)], x, h + 0.2, z, 0.8); for (let y = 1.8; y < h - 0.6; y += 2.4) if (rn() < 0.6) box(g, w * 0.5, 0.5, w + 0.12, rn() < 0.5 ? win : dark, x, y, z); if (rn() < 0.3) box(g, 3.4, 0.14, 2.6, cloth[Math.floor(rn() * 3)], x + 2.6, 2.6, z + 1).rotation.z = 0.12; }
+      cyl(g, 2.2, 3.6, 20, 9, mud[2], 0, 10, 0); cyl(g, 4.4, 3, 2, 12, mud[1], 0, 20.4, 0); ball(g, 3, dome[0], 0, 21.6, 0, 1.1); cyl(g, 0.12, 0.4, 5, 5, dark, 0, 27, 0); ball(g, 0.5, red, 0, 29.6, 0); for (const [x, z] of [[-19, 17], [20, 15]]) { cyl(g, 5.4, 6, 1.4, 14, dark, x, 0.9, z); cyl(g, 4.4, 4.4, 0.1, 18, M(0xd8a62c), x, 1.7, z); cyl(g, 3.6, 3.6, 0.12, 18, dark, x, 1.72, z); } }
+    else if (kd === 'bazaar') {   // market town: rows of striped awnings, a well, parked haulers
+      const cl = [0xc0452e, 0xe0c08a, 0x2f6f8a, 0xd8a040, 0x7a4a7a].map(M), mud = M(0xc89a68); for (let i = -3; i <= 3; i++) for (const z of [-8, -1, 8]) { const x = i * 6.2; box(g, 4.6, 0.18, 3.6, cl[(i + 9 + z + 10) % 5], x, 3.2, z).rotation.z = i % 2 ? 0.1 : -0.1; for (const e of [-1, 1]) for (const f of [-1, 1]) box(g, 0.16, 3.2, 0.16, dark, x + e * 2.1, 1.6, z + f * 1.6); box(g, 3.4, 1, 1.4, dirt, x, 0.6, z); box(g, 2.6, 0.5, 1, cl[(i + 8) % 5], x, 1.3, z); }
+      for (const [x, z, w] of [[-17, -17, 8], [-4, -18, 10], [12, -17, 9], [18, 18, 7], [-15, 18, 9]]) { box(g, w, 4.6, 6, mud, x, 2.3, z); box(g, w * 0.5, 2, 4, mud, x - 1, 5.6, z); ball(g, 2, M(0x3f7f86), x + w * 0.25, 4.6, z, 0.8); box(g, w * 0.7, 0.8, 0.2, win, x, 2.4, z + 3.05); } cyl(g, 2, 2.2, 1.2, 12, wall, 0, 0.9, 3.6); cyl(g, 1.6, 1.6, 0.1, 12, M(0x2c688c), 0, 1.5, 3.6);
+      for (const [x, z, r] of [[-22, 2, 0.3], [22, 4, -0.4]]) { const t = new THREE.Group(); box(t, 3.4, 3, 9, M(0x8a5a36), 0, 2.4, -1); box(t, 3, 2.2, 2.6, dark, 0, 1.9, 5); for (const e of [-1.6, 1.6]) for (const w of [-4, -1, 4.6]) { const c = cyl(t, 0.9, 0.9, 0.7, 9, M(0x1c1a18), e, 0.9, w); c.rotation.z = Math.PI / 2; } t.position.set(x, 0, z); t.rotation.y = r; g.add(t); } }
+    else if (kd === 'well') {   // deep pumps: derricks, tanks, pipes, a flare
+      box(g, 40, 0.4, 32, M(0x8a6a44), 0, 0.2, 0); for (const [x, z, h] of [[-12, -7, 18], [3, 6, 23], [15, -8, 17]]) { for (const e of [-1, 1]) for (const f of [-1, 1]) { const q = box(g, 0.5, h, 0.5, dark, x + e * 2, h / 2, z + f * 2); q.rotation.set(-f * 0.09, 0, e * 0.09); } for (let y = 4; y < h; y += 4.4) box(g, 4.4 - y * 0.12, 0.3, 4.4 - y * 0.12, M(0xb0532e), x, y, z); box(g, 2.2, 1.4, 2.2, wall, x, h, z); cyl(g, 0.4, 0.4, h, 6, M(0x2a2a2a), x, h / 2, z); }
+      for (const [x, z] of [[-16, 10], [-9, 12], [17, 9]]) { cyl(g, 3, 3, 5, 14, pale, x, 2.7, z); cyl(g, 3.05, 3.05, 0.6, 14, M(0xb0532e), x, 4.4, z); } for (const z of [-1, 0.6]) box(g, 34, 0.6, 0.6, M(0x7a7e80), 0, 1.4, z); cyl(g, 0.4, 0.7, 15, 7, dark, 19, 7.5, 13); const f = new THREE.Mesh(new THREE.ConeGeometry(1.2, 4.6, 7), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); f.position.set(19, 17, 13); g.add(f); }
     else {   // Covenant spire: a leaning purple tower, three fins and a beam into the sky
       cyl(g, 1.6, 5.5, 40, 7, pur, 0, 20, 0); ball(g, 4, lit, 0, 42, 0, 1.6); cyl(g, 0.7, 0.7, 110, 8, new THREE.MeshBasicMaterial({ color: 0xc98aff, transparent: true, opacity: 0.35, depthWrite: false }), 0, 100, 0);
       for (let i = 0; i < 3; i++) { const an = i / 3 * Math.PI * 2 + 0.3, f = new THREE.Group(); box(f, 1.4, 30, 5, deep, 8.5, 13, 0).rotation.z = 0.16; box(f, 1, 16, 3, pur, 4.6, 33, 0).rotation.z = 0.42; box(f, 0.4, 22, 0.6, lit, 9.4, 13, 0).rotation.z = 0.16; f.rotation.y = an; g.add(f);
@@ -13704,21 +13952,22 @@ function rBuild() {
     S.add(g); R3.marks[a[0]] = { cloth, ring, flashes, body, glass: glassed };
   }
   // a Covenant cruiser hanging over the battlefield
-  const cvs = kitShip('C', 'flag'); if (cvs) { cvs.scale.setScalar(44); cvs.position.set(225, 70, -150); cvs.rotation.y = -0.7 - Math.PI / 2; S.add(cvs); const u = kitShip('U', 'cmd'); u.scale.setScalar(26); u.position.set(-120, 74, 30); u.rotation.y = -0.5; S.add(u); }
+  const cvs = foeRb() ? null : kitShip('C', 'flag'); if (foeRb()) { try { const u = kitShip('U', 'cmd'); if (u) { u.scale.setScalar(26); u.position.set(-150, 74, 20); u.rotation.y = -0.5; S.add(u); } for (const [x, y, z, r] of [[170, 58, -60, 0.7], [205, 66, 60, 2.4]]) { const f = sFreight('R'); f.scale.setScalar(0.34); f.position.set(x, y, z); f.rotation.y = r; S.add(f); } } catch (e) { } }
+  else if (cvs) { cvs.scale.setScalar(44); cvs.position.set(225, 70, -150); cvs.rotation.y = -0.7 - Math.PI / 2; S.add(cvs); const u = kitShip('U', 'cmd'); u.scale.setScalar(26); u.position.set(-120, 74, 30); u.rotation.y = -0.5; S.add(u); }
   else { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(225, 66, -150); g.rotation.y = -0.7; S.add(g); }
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
   R3.hogs = [0, 1, 2].map(() => { const g = new THREE.Group(), v = joinVeh(BUILD.hog()); v.g.scale.setScalar(1.5); g.add(v.g); g.userData.rig = v.rig; g.visible = false; S.add(g); return g; });
-  const bands = {}; for (const b of RB_) { const g = rideModel(b[0], b[2]); box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : 0xd07cff }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
+  const bands = {}; for (const b of RB_) { const g = rideModel(b[0], b[2]); box(g, 0.25, 6, 0.25, dark, 0, 3, 3); box(g, 2.6, 1.5, 0.15, new THREE.MeshBasicMaterial({ color: b[2] === 'U' ? 0x4fd0ff : foeH() }), 1.4, 5.2, 3); g.scale.setScalar(1.25); S.add(g); bands[b[0]] = g; }
   Object.assign(R3, { R, S, cam, pel, bands, hemi, sun, war: rWarBuild(S) });
 }
 function reachShow() {
   let el = $('reach');
   if (!el) {
     el = document.createElement('div'); el.id = 'reach'; el.style.cssText = 'position:fixed;inset:0;z-index:8900;background:#0a1220;touch-action:none;font:14px system-ui,sans-serif;color:#e6f4ff;user-select:none;-webkit-user-select:none;overflow:hidden';
-    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><canvas id="rmini" width="304" height="224" style="position:absolute;right:8px;z-index:2;border:1px solid #4a5a7a;border-radius:8px;background:#0a1220"></canvas><div id="rtop" style="position:absolute;left:0;right:0;top:0;z-index:3;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rctr" style="display:none">Center</button><button class="rb" id="rswap" style="display:none;border-color:#6bff9a"></button><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
+    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><canvas id="rmini" width="304" height="224" style="position:absolute;right:8px;z-index:2;border:1px solid #4a5a7a;border-radius:8px;background:#0a1220"></canvas><div id="rtop" style="position:absolute;left:0;right:0;top:0;z-index:3;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rctr" style="display:none">Center</button><button class="rb" id="rswap" style="display:none;border-color:#6bff9a"></button><button class="rb" id="rclimb" style="display:none;border-color:#7fc4ff">Climb to space</button><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
     document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#reach .rb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;min-height:42px}#reach .rb.go{background:#7a2234;border-color:#ff6a86}#reach .lab{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;line-height:1.3;pointer-events:auto;padding:4px}#reach .tag{display:inline-block;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:7px;padding:2px 8px}#reach .tag.U{border-color:#4fa8e0}#reach .tag.C{border-color:#a866d6}#reach .tag.F{border-color:#ff5a6a;background:#3a101cee}#reach .u{color:#8fd0ff;font-weight:600}#reach .c{color:#d9a0ff;font-weight:600}#reach .edge{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:auto;font:12px system-ui,sans-serif;color:#fff;background:#7a2234ee;border:1px solid #ff6a86;border-radius:20px;padding:8px 11px;white-space:nowrap;min-height:36px}'; document.head.appendChild(st);
-    $('rctr').onclick = rCentre; $('rswap').onclick = () => { rSwap(reachState().drive ? 'air' : 'hog'); rHud(); }; $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
+    $('rctr').onclick = rCentre; $('rswap').onclick = () => { rSwap(reachState().drive ? 'air' : 'hog'); rHud(); }; $('rclimb').onclick = () => { liftUp(); }; $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
     $('rmini').addEventListener('pointerdown', e => { const b = $('rmini').getBoundingClientRect(); rFlyTo((e.clientX - b.left) / b.width * 540 - 270, (e.clientY - b.top) / b.height * 400 - 200); });
     const cv = $('reachc');
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); R3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: R3.ptr.size > 0 }); R3.pd = 0; R3.pa = null; });
@@ -13732,8 +13981,8 @@ function reachShow() {
   reachState(); rSwapClear(); R3.parked = null; el.style.display = 'block'; R3.on = true; R3.tg = null; R3.vx = R3.vz = R3.bank = R3.pitch = 0; R3.fx = null; R3.free = false; R3.ct = 0; R3.ptr.clear(); camp.site = null; document.body.classList.add('hub');
   { const g = $('gal'); if (g) g.style.display = 'none'; gal.on = false; }
   if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
-  else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to drive your Warthog, drag to look around. Red rings are fights: drive in and join them.'); }
-  if (!R3.R && THREE.WebGLRenderer) rBuild();
+  else if (!camp.intro) { camp.intro = 1; rSay(wl().n + (foeRb() ? ' belongs to the rebels.' : ' is under invasion.') + ' Tap the ground to drive your Warthog, drag to look around. Red rings are fights: drive in and join them.'); }
+  if ((!R3.R || R3.wid !== RWD) && THREE.WebGLRenderer) rBuild();
   campSave(); if (camp.escape && camp.escape.held) captiveShow(); else if (reachState().kask) kAskShow();
   if (window.requestAnimationFrame && !R3.raf) { R3.last = performance.now(); R3.raf = requestAnimationFrame(rLoop); }
 }
@@ -13757,7 +14006,7 @@ function rCard() {
   const id = rNear(); let h = '';
   if (id && !fleeing() && rArea(id).own === 'X') h = '<div style="background:#0a1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b><br>Glassed. Nothing is left here.</div>';
   else if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
-    h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:#d9a0ff">Covenant ' + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">' + (id === 'city' ? 'Enter city' : 'Enter base') + '</button>' : '') + '</div></div>';
+    h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:' + foeC() + '">' + (foeRb() ? 'Rebels ' : 'Covenant ') + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">' + (['city', 'souk'].includes(rKind(RA.find(q => q[0] === id))) ? 'Enter city' : 'Enter base') + '</button>' : '') + '</div></div>';
   }
   const here = id && !fleeing() ? rHere(id, 'U').concat(rHere(id, 'C')) : [];
   if (here.length) h = h.replace(/<\/div>$/, '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + here.map(b => mindBtn('r_' + b.id, b.n + ' \u25B8', 'rb')).join('') + '</div></div>');
@@ -13765,19 +14014,20 @@ function rCard() {
   if ($('rjoin')) $('rjoin').onclick = () => reachBattle(id);
   if ($('rbase')) $('rbase').onclick = () => { hubEnter(id); };
 }
+const canClimb = () => { const s = reachState(); return !!s.pel && !s.drive && !fleeing() && !R3.swap && !LFT.on; };
 function rHud() {
   const t = rTotals(), pc = Math.round(t.share * 100);
   if (camp.quests && camp.quests.length) camp.quests = camp.quests.filter(q => rForce(q.area, 'C') >= 1);   // someone else got there first
-  $('rinfo').innerHTML = 'Reach &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (camp.quests || []).map(q => '<br><span style="color:#d9b8ff">Quest: clear ' + RAB[q.area].n + '</span>').join('') + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
-  $('rbar').innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#8fd0ff">UNSC ' + pc + '% (' + t.U + ' troops)</span><span style="color:#d9a0ff">Covenant ' + (100 - pc) + '% (' + t.C + ')</span></div><div style="height:6px;background:#8a4ab8;border-radius:3px;margin-top:3px"><div style="height:6px;width:' + pc + '%;background:#4fb8ff;border-radius:3px"></div></div>';
-  { const b = $('rswap'), sw = reachState(); if (b) { const v = sw.pel && !fleeing() && !R3.swap ? '' : 'none', tx = (sw.drive ? 'Take Pelican' : 'Take Warthog') + (navigator.getGamepads && [...navigator.getGamepads()].find(Boolean) ? ' (X)' : ''); if (b.style.display !== v) b.style.display = v; if (b.textContent !== tx) b.textContent = tx; } }
+  $('rinfo').innerHTML = wl().n + ' &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (camp.quests || []).map(q => '<br><span style="color:#d9b8ff">Quest: clear ' + RAB[q.area].n + '</span>').join('') + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
+  $('rbar').innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#8fd0ff">UNSC ' + pc + '% (' + t.U + ' troops)</span><span style="color:' + foeC() + '">' + (foeRb() ? 'Rebels ' : 'Covenant ') + (100 - pc) + '% (' + t.C + ')</span></div><div style="height:6px;background:' + (foeRb() ? '#c0622e' : '#8a4ab8') + ';border-radius:3px;margin-top:3px"><div style="height:6px;width:' + pc + '%;background:#4fb8ff;border-radius:3px"></div></div>';
+  { const b = $('rswap'), sw = reachState(); if (b) { const v = sw.pel && !fleeing() && !R3.swap ? '' : 'none', tx = (sw.drive ? 'Take Pelican' : 'Take Warthog') + (navigator.getGamepads && [...navigator.getGamepads()].find(Boolean) ? ' (X)' : ''); if (b.style.display !== v) b.style.display = v; if (b.textContent !== tx) b.textContent = tx; } const cb = $('rclimb'); if (cb) { const v = canClimb() ? '' : 'none', tx = 'Climb to space' + (navigator.getGamepads && [...navigator.getGamepads()].find(Boolean) ? ' (D-pad up)' : ''); if (cb.style.display !== v) cb.style.display = v; if (cb.textContent !== tx) cb.textContent = tx; } }
   rCard(); rFeed();
 }
 function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   const s = reachState(); if (rBusy()) { kAskPad(navigator.getGamepads && [...navigator.getGamepads()].find(Boolean)); return false; }
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0, rx = 0, ry = 0;
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
-    const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; const sw = dn(2); if (sw && !R3.padX) { rSwap(s.drive ? 'air' : 'hog'); R3.hud = 0; } R3.padX = sw; if (!R3.on) return false; }
+    const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; const sw = dn(2); if (sw && !R3.padX) { rSwap(s.drive ? 'air' : 'hog'); R3.hud = 0; } R3.padX = sw; const du = dn(12); if (du && !R3.padU && canClimb()) { R3.padU = du; liftUp(); return false; } R3.padU = du; if (!R3.on) return false; }
   R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
   const V = (fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1))) * (1 + pk(rFlying() ? 'fspd' : 'rspd')); { const m = Math.hypot(R3.vx || 0, R3.vz || 0); if (m > 3) { sxAdd(rFlying() ? 'fly' : 'drive', dt * 2.2); sxAdd('scout', dt * 1.8); } } let mx = 0, mz = 0;
   if (px || pz) { R3.tg = null; R3.free = false; const c = Math.cos(R3.yaw), n = Math.sin(R3.yaw); mx = px * c + pz * n; mz = pz * c - px * n; }   // the stick follows the way you're looking
@@ -13799,7 +14049,7 @@ function oops(e) {   // something broke this frame: keep the game running and sh
   el.textContent = 'Glitch caught, game still running: ' + String(e && e.message || e).slice(0, 110) + ' ' + ((String(e && e.stack || '').match(/at (\w+)/) || [])[1] || ''); el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 9000);
 }
 function rLoop(now) {
-  R3.raf = 0; if (!R3.on) return; const dt = clamp((now - R3.last) / 1000, 0, 0.1); R3.last = now;
+  R3.raf = 0; if (!R3.on) return; const dt = clamp((now - R3.last) / 1000, 0, 0.1); R3.last = now; if (LFT.on) { R3.raf = requestAnimationFrame(rLoop); return; }
   if (HUB.on) { try { hubTick(dt); } catch (e) { oops(e); } if (R3.on) R3.raf = requestAnimationFrame(rLoop); return; }   // in a city the war waits
   rTick(dt); if (!R3.on) return;
   R3.hud -= dt; if (R3.hud <= 0) { R3.hud = 0.35; rHud(); }
@@ -13813,19 +14063,19 @@ function rDraw(t) {
   if (R3.fx == null) { R3.fx = s.x; R3.fz = s.z; } else if (!R3.free) { const k = 1 - Math.exp(-dt * 5); R3.fx += (s.x - R3.fx) * k; R3.fz += (s.z - R3.fz) * k; }
   { const n = Math.sin(R3.yaw), c = Math.cos(R3.yaw); cam.position.set(R3.fx + n * d * 0.7, d * 0.82, R3.fz + c * d * 0.7); cam.lookAt(R3.fx - n * 6, 0, R3.fz - c * 6); }
   { const b = $('rctr'), v = R3.free || Math.abs(R3.yaw) > 0.05 ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
-  const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
+  const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : wl().look.day); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(wl().look.sky), day); R3.S.fog.color.copy(R3.S.background);
   R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.order = 'YXZ'; R3.pel.rotation.set(R3.pitch, s.hd, R3.bank); R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
   const air = rFlying(); if (R3.swap) rSwapDraw(t, dt, s); else {
   R3.pel.visible = air; if (air) R3.hogs.forEach((g, i) => { const q = R3.parked && R3.parked[i]; g.visible = !!q && i < clamp(Math.ceil(myTroops() / 5), 1, 3) && Math.hypot(s.x - q.x, s.z - q.z) < 150; if (!g.visible && R3.parked) R3.parked[i] = null; }); else { R3.parked = null; rDrive(t, s, dt); }
-  let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[a[0]] - 4);
+  let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[rKind(a)] - 4);
   R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = air ? R3.alt : Math.max(0, rHt(s.x, s.z));
   }
   const fights = rFights(), labs = [];
-  for (const a of RA) { const m = R3.marks[a[0]], own = rArea(a[0]).own, on = fights.includes(a[0]); m.cloth.material.color.setHex(own === 'U' ? 0x4fd0ff : own === 'C' ? 0xd07cff : own === 'X' ? 0x111111 : 0x999999); if (m.body) m.body.visible = own !== 'X'; if (m.glass) m.glass.visible = own === 'X'; m.ring.visible = on; m.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 5));
+  for (const a of RA) { const m = R3.marks[a[0]], own = rArea(a[0]).own, on = fights.includes(a[0]); m.cloth.material.color.setHex(own === 'U' ? 0x4fd0ff : own === 'C' ? foeH() : own === 'X' ? 0x111111 : 0x999999); if (m.body) m.body.visible = own !== 'X'; if (m.glass) m.glass.visible = own === 'X'; m.ring.visible = on; m.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 5));
     m.flashes.forEach((f, i) => { const k = (t * 2.3 + i * 0.37) % 1; f.visible = on && k < 0.35; if (f.visible) { const q = Math.floor(t * 2.3 + i * 0.37) * 7 + i * 13; f.position.set((q % 41) - 20, 2 + (q % 5), (q * 3 % 37) - 18); f.scale.setScalar(0.6 + k * 4); } });
     const u = Math.round(rForce(a[0], 'U')), c = Math.round(rForce(a[0], 'C'));
     const far = R3.zoom > 1.45, nums = (u ? '<span class="u">' + u + '</span>' : '') + (u && c ? ' vs ' : '') + (c ? '<span class="c">' + c + '</span>' : '') || '0';
-    labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + RTALL[a[0]], a[3], '<span class="tag ' + (on ? 'F' : own) + '">' + (on ? '\u2694 ' : '') + (far ? a[1].split(' ')[0] + ' ' : '<b>' + a[1] + '</b><br>') + (own === 'X' ? 'glassed' : nums) + '</span>', () => rFlyTo(a[2], a[3])]); }
+    labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + RTALL[rKind(a)], a[3], '<span class="tag ' + (on ? 'F' : own) + '">' + (on ? '\u2694 ' : '') + (far ? a[1].replace(/^The /, '').split(' ')[0] + ' ' : '<b>' + a[1] + '</b><br>') + (own === 'X' ? 'glassed' : nums) + '</span>', () => rFlyTo(a[2], a[3])]); }
   for (const b of s.bands) { const g = R3.bands[b.id]; g.visible = !b.down; const moving = !!b.to, off = moving ? [0, 0] : [b.f === 'U' ? -27 : 27, b.id.length % 3 * 7 - 3];
     let x = b.x + off[0], z = b.z + off[1], face = 0;
     const rf = b.foe && b.fx != null;
@@ -13842,6 +14092,7 @@ function rDraw(t) {
   const roads = rfList();
   for (const f of roads) labs.push(['rf_' + f.u.id, f.x, Math.max(0, rHt(f.x, f.z)) + 13, f.z, '<span class="tag F">\u2694 ' + (R3.zoom > 1.45 ? '' : f.u.n + ' vs ' + f.c.n + '<br>') + '<span class="u">' + Math.ceil(f.u.troops) + '</span> vs <span class="c">' + Math.ceil(f.c.troops) + '</span></span>', () => rFlyTo(f.x, f.z)]);
   rWar(t, fights, s, roads); evDraw(t, labs); pfDraw(t, labs); kDraw(t, labs); wrDraw(t); sky3(t);
+  if (LFT.on) { lftAir(t, dt); R3.R.render(R3.S, cam); return; }
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
   for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || (1 - v.y) / 2 * H < top + 24) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
@@ -13871,20 +14122,116 @@ function rMini(t, fights, top, W) {   // the whole planet at a glance: who holds
   const cv = $('rmini'), g = cv.getContext && cv.getContext('2d'); if (!g) return; const w = cv.width, h = cv.height, X = x => (x + 270) / 540 * w, Z = z => (z + 200) / 400 * h;
   const cw = W < 600 ? 116 : 152; if (cv._w !== cw) { cv._w = cw; cv.style.width = cw + 'px'; } if (cv._t !== top) { cv._t = top; cv.style.top = top + 8 + 'px'; }
   if (!R3.miniBg) { const b = R3.miniBg = document.createElement('canvas'); b.width = w; b.height = h; const q = b.getContext('2d');
-    for (let j = 0; j < h; j += 4) for (let i = 0; i < w; i += 4) { const e = rHt(i / w * 540 - 270, j / h * 400 - 200); q.fillStyle = e < -0.8 ? '#2c688c' : e > 20 ? '#77716a' : e > 8 ? '#55504a' : '#35492c'; q.fillRect(i, j, 4, 4); }
+    for (let j = 0; j < h; j += 4) for (let i = 0; i < w; i += 4) { const e = rHt(i / w * 540 - 270, j / h * 400 - 200); q.fillStyle = e < -0.8 ? '#' + (wl().look.water || 0x2c688c).toString(16).padStart(6, '0') : e > 20 ? wl().look.mini[2] : e > 8 ? wl().look.mini[1] : wl().look.mini[0]; q.fillRect(i, j, 4, 4); }
     q.strokeStyle = '#8a7d62'; q.lineWidth = 2; for (const [m, n] of RROADS) { q.beginPath(); q.moveTo(X(RAB[m].x), Z(RAB[m].z)); q.lineTo(X(RAB[n].x), Z(RAB[n].z)); q.stroke(); } }
-  g.drawImage(R3.miniBg, 0, 0); const s = reachState(), col = f => f === 'U' ? '#4fd0ff' : f === 'C' ? '#c77cff' : f === 'X' ? '#111' : '#999';
+  g.drawImage(R3.miniBg, 0, 0); const s = reachState(), col = f => f === 'U' ? '#4fd0ff' : f === 'C' ? (foeRb() ? '#ff9a4a' : '#c77cff') : f === 'X' ? '#111' : '#999';
   for (const b of s.bands) if (!b.down && b.to) { g.fillStyle = col(b.f); g.fillRect(X(b.x) - 4, Z(b.z) - 4, 8, 8); }
   for (const a of RA) { const x = X(a[2]), y = Z(a[3]); g.fillStyle = col(rArea(a[0]).own); g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke(); g.fill();
     if (fights.includes(a[0])) { g.strokeStyle = '#ff5a6a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15 + Math.sin(t * 5) * 3, 0, 7); g.stroke(); } }
   for (const f of rfList()) { const x = X(f.x), y = Z(f.z); g.strokeStyle = '#ff5a6a'; g.lineWidth = 5; const q = 9 + Math.sin(t * 5) * 2; g.beginPath(); g.moveTo(x - q, y - q); g.lineTo(x + q, y + q); g.moveTo(x + q, y - q); g.lineTo(x - q, y + q); g.stroke(); }
-  for (const q of pfList()) { g.fillStyle = q.foe ? '#ff5a6a' : q.f === 'U' ? '#4fd0ff' : q.f === 'C' ? '#c77cff' : '#ff9a5a'; g.fillRect(X(q.x) - 3, Z(q.z) - 3, 6, 6); }
+  for (const q of pfList()) { g.fillStyle = q.foe ? '#ff5a6a' : q.f === 'U' ? '#4fd0ff' : KCOL[q.f]; g.fillRect(X(q.x) - 3, Z(q.z) - 3, 6, 6); }
   for (const c of kList()) if (kHere(c)) { const x = X(c.x), y = Z(c.z), r = c.foe ? 7 : 5; g.fillStyle = c.foe ? '#ff5a6a' : KCOL[c.f]; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.fill(); }
   for (const e of evList()) { const x = X(e.x), y = Z(e.z), r = e.k === 'glass' ? 13 + Math.sin(t * 8) * 3 : 10; g.fillStyle = EVK[e.k].c; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); g.fill(); }
   g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(Math.atan2(Math.cos(s.hd), Math.sin(s.hd))); g.fillStyle = '#6bff9a'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 0); g.lineTo(-10, 9); g.lineTo(-10, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
   if (R3.free) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X(R3.fx) - 30, Z(R3.fz) - 22, 60, 44); }
 }
 
+// ---------------------------------------------------------------- between planet and space: one unbroken flight. Air, then a cloud layer, then the curve of the planet, then the star map
+const LFT = { on: false }, LFA = 3.7, LFS = 3.9, LFM = 1.5, LG = 1000;
+const lsm = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, lmix = (a, b, k) => a + (b - a) * k;
+function lftPuff() {   // a heaped cloud: many small lobes, brighter on top
+  if (LFT.puff) return LFT.puff; const cv = m3Canvas(256, 256), c = cv.getContext('2d'), r = gRnd(77), blob = (x, y, q, v, a) => { const g = c.createRadialGradient(x, y, 0, x, y, q), k = Math.round(v); g.addColorStop(0, 'rgba(' + k + ',' + k + ',' + Math.min(255, k + 6) + ',' + a + ')'); g.addColorStop(0.55, 'rgba(' + k + ',' + k + ',' + Math.min(255, k + 6) + ',' + a * 0.45 + ')'); g.addColorStop(1, 'rgba(' + k + ',' + k + ',' + k + ',0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); };
+  for (let i = 0; i < 150; i++) { const u = r(), a = r() * 6.28, d = Math.sqrt(r()), x = 128 + Math.cos(a) * d * 78, y = 140 + Math.sin(a) * d * 34 - (1 - Math.abs(x - 128) / 90) * 22 * u, q = 14 + r() * 24; blob(x, y, q, 200 + clamp((170 - y) * 0.7, 0, 55), 0.16 + r() * 0.12); }
+  return LFT.puff = new THREE.CanvasTexture(cv); }
+function lftSnd() {   // a long rumble that opens up and dies away as the air runs out (or the other way round)
+  const c = SND.ctx; if (!c || SND.muted || c.state !== 'running' || !SND.noise) return; const n = c.currentTime, T = LFA + LFS * 0.75, up = LFT.k === 'up', s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t0 = up ? n : n + LFM * 0.8;
+  s.buffer = SND.noise; s.loop = true; f.type = 'lowpass'; f.Q.value = 0.7; if (up) { f.frequency.setValueAtTime(140, t0); f.frequency.exponentialRampToValueAtTime(900, t0 + LFA); f.frequency.exponentialRampToValueAtTime(70, t0 + T); } else { f.frequency.setValueAtTime(60, t0); f.frequency.exponentialRampToValueAtTime(1100, t0 + LFS); f.frequency.exponentialRampToValueAtTime(130, t0 + LFS + LFA); }
+  const pk2 = up ? LFA * 0.9 : LFS * 0.95, end = up ? T : LFS + LFA; g.gain.setValueAtTime(0.0001, n); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.32, t0 + pk2); g.gain.linearRampToValueAtTime(0.0001, t0 + end); s.connect(f); f.connect(g); g.connect(SND.master || c.destination); s.start(n); s.stop(t0 + end + 0.1); LFT.src = [s, g];
+}
+const LFNOISE = 'float lh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1.,0.)),f.x),mix(lh(i+vec2(0.,1.)),lh(i+vec2(1.,1.)),f.x),f.y);}float lf(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ln(p);p=p*2.07+3.1;a*=.5;}return s;}\n';
+function lftDetail(m, cloud) {   // adds fine detail to a planet texture while the camera is close
+  m.onBeforeCompile = sh => { sh.uniforms.uDet = m.userData.det = { value: 0 }; sh.fragmentShader = LFNOISE + 'uniform float uDet;\n' + sh.fragmentShader.replace('#include <map_fragment>', cloud ? '#include <map_fragment>\n{ float q=lf(vUv*vec2(70.,35.)); float w=lf(vUv*vec2(240.,120.)+q*3.); diffuseColor.a=mix(diffuseColor.a,clamp((diffuseColor.a*1.1+q*.75-.52)*(.55+w),0.,.92),uDet); }' : '#include <map_fragment>\n{ vec2 d=vec2(ln(vUv*vec2(60.,30.)),ln(vUv*vec2(60.,30.)+9.))-.5; vec4 m2=mapTexelToLinear(texture2D(map,vUv+d*.012*uDet)); float q=lf(vUv*vec2(150.,75.)),w=lf(vUv*vec2(520.,260.)); float sea=step(m2.g*1.08,m2.b); vec3 k=m2.rgb*mix(.55+q*.9+(w-.5)*.35,.86+(w-.5)*.3,sea); diffuseColor.rgb=mix(diffuseColor.rgb,k*diffuse,uDet); }'); };
+  return m;
+}
+function lftAirMat(col, front) {   // air glows by how close your line of sight passes to the ground
+  return new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(col) }, G: { value: LG }, T: { value: LG * 1.075 }, o: { value: 1 } }, transparent: true, depthWrite: false, side: front ? THREE.FrontSide : THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    fragmentShader: 'varying vec3 w;uniform vec3 c;uniform float G,T,o;void main(){vec3 r=normalize(w-cameraPosition);float h=length(cross(cameraPosition,r));vec3 s=normalize(vec3(-1.,.75,.45));float lit=.35+.65*clamp(dot(normalize(w),s)*1.4+.45,0.,1.);' + (front ? 'float k=pow(clamp(h/G,0.,1.),7.)*.85+.05;vec3 q=c;' : 'float x=clamp((T-h)/(T-G),0.,1.);float k=x*x*x*1.05+x*.12;vec3 q=mix(c,vec3(1.),x*x*x*x*.55);') + 'gl_FragColor=vec4(q*lit,k*o);}' });
+}
+function lftScene(id) {   // the planet from orbit, lit and turned exactly as the star map shows it
+  const n = WNB[id], ow = gOwn(n), S = new THREE.Scene(), T = m3Surface(n, ow), tilt = new THREE.Group(), L = LFT, W = WLD[id].look; S.background = new THREE.Color(0x04070e);
+  S.add(new THREE.AmbientLight(0x7080a8, 0.62)); const sun = new THREE.DirectionalLight(0xfff0dc, 1.05); sun.position.set(-1, 0.75, 0.45); S.add(sun); tilt.rotation.z = ((gHash(id) % 100) / 100 - 0.5) * 0.7; S.add(tilt);
+  L.globe = m3Add(tilt, new THREE.SphereGeometry(LG, 160, 110), lftDetail(m3Mat({ map: T.map, emissiveMap: T.night, emissive: 0xffffff, emissiveIntensity: 0.9 })));
+  L.cloud = m3Add(tilt, new THREE.SphereGeometry(LG * 1.018, 120, 80), lftDetail(m3Mat({ map: m3Clouds(gHash(id + 'c')), transparent: true, depthWrite: false }), true)); L.cloudO = T.type === 'desert' ? 0 : 1; L.lowC = new THREE.Color(W.desert ? 0x9a7458 : W.jungle ? 0x3f86a4 : 0x3a74b8);
+  const atm = ow === 'C' ? 0xb04cff : ow === 'R' ? 0xff9a40 : 0x5aa8ff; L.air = [lftAirMat(W.desert ? 0xffc890 : 0x7ab8ff, false), lftAirMat(W.desert ? 0xe0a070 : 0x5a9ae0, true)]; L.rim = [m3Add(S, new THREE.SphereGeometry(LG * 1.075, 128, 90), L.air[0]), m3Add(S, new THREE.SphereGeometry(LG * 1.021, 128, 90), L.air[1]), m3Add(S, new THREE.SphereGeometry(LG * 1.07, 96, 64), new THREE.MeshBasicMaterial({ color: atm, transparent: true, opacity: 0.2, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false }))];
+  const halo = L.halo = m3Spr(atm, LG * 3.2, 0.3); halo.position.y = -LG * 0.6; S.add(halo);
+  const pts = [], r = gRnd(41); for (let i = 0; i < 2600; i++) { const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(14000); pts.push(v.x, v.y, v.z); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); L.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xb8c8ec, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0 })); S.add(L.stars);
+  m3Ring(S, n, LG); const P = L.pel = buildPelican(); if (P.userData.pel) { P.userData.pel.fly = true; P.userData.pel.k = 1; } S.add(P); L.eng = [-1, 1].map(e => { const q = m3Spr(0x8fd0ff, 3.4, 0.9); q.position.set(e * 2.6, 0.6, -4.6); P.add(q); return q; });
+  L.hot = [0, 1, 2, 3, 4].map(i => { const q = m3Spr(i < 2 ? 0xffd090 : 0xff7a2a, 7 + i * 3, 0); q.position.set((i - 2) * 0.9, -0.6, 6.4 - i * 1.3); P.add(q); return q; });
+  L.C = new THREE.PerspectiveCamera(40, 1, 2, 40000); L.S = S;
+}
+function lftSpace(e, t, dt) {   // e: 0 just above the clouds, 1 the star map's view of this planet
+  const L = LFT, up = L.k === 'up', W = window.innerWidth, H = window.innerHeight, C = L.C, V = (x, y, z) => new THREE.Vector3(x, y, z), P0 = V(0.3, 0.42, 0.86).normalize().multiplyScalar(LG * 1.1), out = P0.clone().normalize(), side = V(1, 0, 0).addScaledVector(out, -out.x).normalize();
+  const n = WNB[L.id], k = LG / gRad(n), P1 = P0.clone().addScaledVector(out, LG * (up ? 0.22 : 0.14)).addScaledVector(side, LG * 0.5), P2 = V((n.r + 60) * k, 30 * k, 0), bz = q => P0.clone().multiplyScalar((1 - q) * (1 - q)).addScaledVector(P1, 2 * q * (1 - q)).addScaledVector(P2, q * q);
+  const P = bz(e), f = bz(Math.min(1, e + 0.01)).sub(bz(Math.max(0, e - 0.01))).normalize().multiplyScalar(up ? 1 : -1), o = P.clone().normalize(), kd = 1 - Math.pow(1 - e, 1.9), sc = 0.85 * Math.exp(Math.log(24 / 0.85) * kd); L.pel.position.copy(P); L.pel.scale.setScalar(sc); L.pel.up.copy(o); L.pel.lookAt(P.clone().add(f));
+  const dF = 0.5 / (Math.tan(20 * Math.PI / 180) * 0.36) * LG, d = Math.exp(lmix(Math.log(46), Math.log(dF), kd)), E = lsm(0.1, 0.9, e), a = f.clone().multiplyScalar(-0.93).addScaledVector(o, up ? 0.26 : 0.4).normalize(), b = V(0, Math.sin(M3.PIT), Math.cos(M3.PIT)), dir = a.multiplyScalar(1 - E).addScaledVector(b, E).normalize(), at = P.clone().addScaledVector(f, 14 * (1 - E)).multiplyScalar(1 - lsm(0.38, 1, e));
+  C.position.copy(at).addScaledVector(dir, d); const cl = C.position.length(); if (cl < LG * 1.045) C.position.multiplyScalar(LG * 1.045 / cl); C.up.copy(o).lerp(V(0, 1, 0), lsm(0.1, 0.8, e)).normalize(); C.aspect = W / H; C.updateProjectionMatrix(); C.lookAt(at);
+  const low = 1 - lsm(0, 0.42, e), heat = up ? 0 : lsm(0.5, 0.26, e) * lsm(-0.02, 0.1, e), sh = (low * 0.25 + heat * 0.5); if (sh > 0.01) { C.rotation.x += (Math.random() - 0.5) * 0.008 * sh; C.rotation.z += (Math.random() - 0.5) * 0.012 * sh; }
+  L.globe.rotation.y = (M3.clock || 0) * 0.05 + gHash(L.id) % 6; L.cloud.rotation.y = (M3.clock || 0) * 0.075; L.stars.material.opacity = 1 - low; L.S.background.setHex(0x04070e).lerp(L.lowC, low * 0.7);
+  const near = 1 - lsm(0.55, 0.98, e); L.air.forEach(m => { m.uniforms.o.value = near; }); L.rim[2].material.opacity = 0.2 * (1 - near); for (const m of [L.globe.material, L.cloud.material]) if (m.userData.det) m.userData.det.value = near; L.globe.material.emissiveIntensity = 0.9 * (1 - near * 0.85); L.cloud.material.opacity = L.cloudO ? 1 : 0.4 * near; L.halo.material.opacity = 0.3 * lsm(0.4, 1, e);
+  L.eng.forEach(q => { const z = 3.4 * (up ? 1.2 : 0.8) * (0.85 + Math.random() * 0.3); q.scale.set(z, z, 1); q.material.opacity = 0.9 * (1 - lsm(0.7, 1, e)); }); L.hot.forEach((q, i) => { q.material.opacity = heat * (0.5 + Math.random() * 0.4); const z = (7 + i * 3) * (0.8 + Math.random() * 0.5); q.scale.set(z, z * 0.7, 1); });
+  if (R3.w !== W || R3.h !== H) { R3.w = W; R3.h = H; R3.R.setSize(W, H, false); R3.cam.aspect = W / H; R3.cam.updateProjectionMatrix(); } R3.R.render(L.S, C);
+}
+function lftAir(t, dt) {   // called by the ground map's own drawing: q is 0 at your usual height and 1 up in the clouds
+  const L = LFT, up = L.k === 'up', q = up ? L.q : 1 - L.q, P = R3.pel, cam = R3.cam, s = L.s, fx = Math.sin(s.hd), fz = Math.cos(s.hd), al = (up ? 1 : -1) * 300 * Math.pow(q, 2.2), y0 = R3.alt || 14, x = s.x + fx * al, z = s.z + fz * al, y = Math.max(y0 + 370 * Math.pow(q, up ? 2.3 : 1.9), rHt(clamp(x, -300, 300), clamp(z, -225, 225)) + 9);
+  const pit = up ? -0.95 * lsm(0.1, 0.55, q) : 0.45 * lsm(0.12, 0.6, q) - 0.2 * lsm(0, 0.1, q) * (1 - lsm(0.1, 0.3, q)); P.visible = true; P.position.set(x, y, z); P.rotation.order = 'YXZ'; P.rotation.set(pit, s.hd, Math.sin(t * 1.3) * 0.05 * q); if (P.userData.pel) P.userData.pel.fly = true;
+  const b = lsm(0, 0.34, q), v = new THREE.Vector3(x - fx * 38, y + (up ? lmix(12, -9, lsm(0.35, 0.9, q)) : 15), z - fz * 38), at = new THREE.Vector3(x + fx * 26, y + (up ? lmix(0, 26, lsm(0.2, 0.7, q)) : -9), z + fz * 26), at0 = new THREE.Vector3(R3.fx, 0, R3.fz); v.y = Math.max(v.y, rHt(clamp(v.x, -300, 300), clamp(v.z, -225, 225)) + 5);
+  cam.position.lerp(v, b); at0.lerp(at, b); const sh = 0.3 * lsm(0.3, 0.8, q); cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.lookAt(at0); cam.updateMatrixWorld();
+  const hi = lsm(0.4, 1, q), bg = R3.S.background; bg.lerp(new THREE.Color(0x173a72), hi * 0.6); R3.S.fog.color.copy(bg); R3.S.fog.near = lmix(220, 90, hi); R3.S.fog.far = lmix(520, 440, hi);
+  if (!L.cl) { L.cl = []; const r = gRnd(5), tx = lftPuff(); for (let i = 0; i < 54; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, opacity: 0.8, rotation: (r() - 0.5) * 0.5 })), w = 90 + r() * 130, a = (up ? 1 : -1) * (110 + r() * 260); m.scale.set(r() < 0.5 ? -w : w, w * (0.7 + r() * 0.3), 1); m.position.set(s.x + fx * a + (r() - 0.5) * 300, 210 + r() * 210, s.z + fz * a + (r() - 0.5) * 300); R3.S.add(m); L.cl.push(m); } }
+  const day = clamp(Math.min(clockHour() - 5, 19.5 - clockHour()) / 2, 0, 1); for (const m of L.cl) { const d = m.position.distanceTo(cam.position); m.material.color.setHex(0xffffff).lerp(bg, 0.75 - day * 0.6); m.material.opacity = 0.85 * lsm(0.12, 0.45, q) * lsm(6, 40, d); }
+  L.white = '#' + new THREE.Color(0xffffff).lerp(bg, 0.8 - day * 0.62).getHexString();
+}
+const lftEl = () => { let o = $('lftov'); if (!o) { o = document.createElement('div'); o.id = 'lftov'; o.style.cssText = 'position:absolute;inset:0;z-index:20;opacity:0;pointer-events:auto;background:#fff'; $('reach').appendChild(o); const st = document.createElement('style'); st.textContent = '#reach>*:not(#reachc):not(#lftov){transition:opacity .5s}#reach.lift>*:not(#reachc):not(#lftov):not(#lftsk){opacity:0!important;pointer-events:none!important}#lftsk{position:absolute;right:16px;bottom:16px;z-index:21;color:#fff;opacity:.55;font:13px system-ui;pointer-events:none;text-shadow:0 1px 3px #000}'; document.head.appendChild(st); const k = document.createElement('div'); k.id = 'lftsk'; k.textContent = 'Tap to skip'; $('reach').appendChild(k); o.addEventListener('pointerdown', () => { if (LFT.on && LFT.T > 0.6) lftEnd(); }); } return o; };
+function lftGo(k, id) {   // shared start
+  Object.assign(LFT, { on: true, k, id, t: 0, T: 0, q: 0, cl: null, last: 0, done: false, pad: true, s: null, z1: Math.min(gal.z || 0.8, 1.1), ph: k === 'up' ? 'air' : 'map' }); const o = lftEl(); o.style.display = $('lftsk').style.display = 'block'; o.style.opacity = 0; $('reach').classList.add('lift'); lftScene(id); lftSnd(); requestAnimationFrame(lftLoop);
+}
+function liftUp(msg) {   // from the ground to the stars
+  const s = reachState(); if (LFT.on) return; if (!R3.R || !THREE.Sprite) { reachLeave(gOwn(WNB[camp.planet]) === 'U'); return; }
+  rSwapClear(); s.drive = false; R3.tg = null; R3.free = false; LFT.msg = msg || (camp.orb ? '' : 'You are in orbit over ' + wl().n + '. The war down there goes on without you, and it will call if it needs you.'); lftGo('up', camp.planet); LFT.s = { x: s.x, z: s.z, hd: s.hd || 0 };
+}
+function liftDown(id) {   // and back down again
+  if (LFT.on || rBusy()) return; const n = WNB[id]; gal.sel = null; gCard(''); galTip('Landing on ' + WLD[id].n + '.', 2);
+  const go = () => { const st = worldLand(id), u = st.areas.filter(a => a.own === 'U').sort((a, b) => Math.hypot(RAW[a.id].x - st.x, RAW[a.id].z - st.z) - Math.hypot(RAW[b.id].x - st.x, RAW[b.id].z - st.z))[0]; if (u) { st.x = RAW[u.id].x + 4; st.z = RAW[u.id].z + 30; } st.pel = true; st.drive = false; st.hd = 2.7; camp.tg = null; camp.mv = 0; R3.alt = 0; R3.yaw = 0; R3.zoom = 1;
+    LFT.on = !!THREE.Sprite && !!THREE.WebGLRenderer; reachShow(); if (!R3.R || !LFT.on) { LFT.on = false; return; } const G = $('gal'), Q = $('reach'); G.style.display = 'block'; Q.style.zIndex = 8901; Q.style.opacity = 0; R3.fx = st.x; R3.fz = st.z; R3.vx = R3.vz = 0;
+    lftGo('down', id); LFT.s = { x: st.x, z: st.z, hd: st.hd }; Object.assign(LFT, { z0: gal.z, cx0: gal.cx, cy0: gal.cy, done: true }); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { try { go(); } catch (e) { oops(e); LFT.on = false; } }));
+}
+const lftZ = () => 0.36 * (gal.H || window.innerHeight) / gRad(WNB[LFT.id]);   // how close the star map has to be for the planet to match
+function lftMap(k) {   // the star map's own camera, k: 0 its normal view, 1 right up against the planet
+  const L = LFT, n = WNB[L.id], up = L.k === 'up', z0 = up ? L.z1 : L.z0, x0 = up ? camp.gx : L.cx0, y0 = up ? camp.gy : L.cy0; gal.z = Math.exp(lmix(Math.log(z0), Math.log(lftZ()), k)); const c = lsm(0, 0.55, k); gal.cx = lmix(x0, n.x, c); gal.cy = lmix(y0, n.y, c); gal.follow = false; for (const id of ['galtop', 'galc', 'galcard', 'galtip']) if ($(id)) $(id).style.opacity = id === 'galtip' && k > 0 ? 0 : 1 - lsm(0, 0.4, k); galDraw();
+}
+function lftCommit() {   // hidden in the cloud: the planet's war goes into the background and the star map is set up behind you
+  if (LFT.done) return; LFT.done = true; liftOff(LFT.id); const Q = $('reach'); galShow(); Q.style.display = 'block'; Q.style.zIndex = 8901; Q.style.opacity = 1; for (const id of ['galtop', 'galc', 'galcard']) if ($(id)) $(id).style.opacity = 0;
+}
+function lftLoop(now) {
+  if (!LFT.on) return; const L = LFT, up = L.k === 'up', dt = L.last ? clamp((now - L.last) / 1000, 0, 0.05) : 0; L.last = now; L.t += dt; L.T += dt;
+  try {
+    const o = $('lftov'), Q = $('reach'), gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean), dn = !!gp && [0, 1, 9].some(i => gp.buttons[i] && gp.buttons[i].pressed); if (dn && !L.pad && L.T > 0.6) { lftEnd(); return; } L.pad = dn;
+    if (L.ph === 'air') { L.q = Math.min(1, L.t / LFA); rDraw(now / 1000); o.style.background = L.white; o.style.opacity = up ? lsm(0.74, 0.97, L.q) : 1 - lsm(0.03, 0.26, L.q); if (L.t >= LFA) { if (!up) { lftEnd(); return; } o.style.opacity = 1; lftCommit(); L.ph = 'space'; L.t = 0; L.last = 0; } }
+    else if (L.ph === 'space') { const u = Math.min(1, L.t / LFS), e = up ? lmix(u * u, u * u * (3 - 2 * u), u) : 1 - lmix(u * u * (3 - 2 * u), 1 - (1 - u) * (1 - u), u * 0.6); lftSpace(e, now / 1000, dt); o.style.opacity = up ? 1 - lsm(0, 0.2, u) : lsm(0.86, 0.99, u); if (!L.white) L.white = '#dfe9f4'; o.style.background = L.white; if (u >= 1) { L.t = 0; L.ph = up ? 'map' : 'air'; if (!up) L.last = 0; } }
+    else { const u = Math.min(1, L.t / LFM), k = up ? 1 - lsm(0.12, 1, u) : lsm(0, 0.72, u); lftMap(k); const a = up ? 1 - lsm(0, 0.45, u) : lsm(0.72, 1, u); if (a > 0.001) lftSpace(1, now / 1000, dt); Q.style.opacity = a; if (u >= 1) { if (up) { lftEnd(); return; } L.t = 0; L.ph = 'space'; $('gal').style.display = 'none'; } }
+  } catch (e) { oops(e); lftEnd(); return; }
+  requestAnimationFrame(lftLoop);
+}
+function lftEnd() {   // arrived, or skipped: everything back to normal
+  const L = LFT; if (!L.on) return; const up = L.k === 'up', Q = $('reach'); if (L.cl) for (const m of L.cl) { if (m.parent) m.parent.remove(m); m.material.dispose(); } L.cl = null; if (R3.S && R3.S.fog) { R3.S.fog.near = 220; R3.S.fog.far = 520; }
+  if (L.src) { try { const n = SND.ctx.currentTime; L.src[1].gain.cancelScheduledValues(n); L.src[1].gain.setTargetAtTime(0.0001, n, 0.25); L.src[0].stop(n + 1.2); } catch (e) { } L.src = null; }
+  if (up && !L.done) { try { lftCommit(); } catch (e) { oops(e); } } L.on = false; if (L.S) { for (const m of [L.globe, L.cloud, ...(L.rim || []), L.stars]) if (m) m.geometry.dispose(); L.S = L.globe = L.cloud = L.stars = L.pel = null; L.rim = []; }
+  Q.classList.remove('lift'); $('lftov').style.display = $('lftsk').style.display = 'none'; Q.style.opacity = ''; Q.style.zIndex = 8900; for (const id of ['galtop', 'galc', 'galcard', 'galtip']) if ($(id)) $(id).style.opacity = '';
+  if (up) { Q.style.display = 'none'; R3.on = false; gal.z = L.z1; gal.cx = camp.gx; gal.cy = camp.gy; gal.follow = true; gal.pause = false; gal.last = performance.now(); galHud(); if (L.msg) galTip(L.msg, 9); if (gal.on && !gal.raf) gal.raf = requestAnimationFrame(galLoop); }
+  else { $('gal').style.display = 'none'; gal.on = false; gal.z = L.z0 || 0.8; R3.last = performance.now(); R3.hud = 0; rSay('You have landed on ' + wl().n + '.'); if (!R3.raf) R3.raf = requestAnimationFrame(rLoop); }
+}
 function galShow() {
   if (onReach()) { reachShow(); return; }
   reachHide();
@@ -13938,6 +14285,7 @@ function galArrive(n) {
   const ow = gOwn(n), S = warInit().siege[n.id];
   if (fleeing()) { if (ow !== 'U') { galTip('No weapons on this transport. Get to a UNSC port.'); return; } rescued(n); }
   if (camp.sos && camp.sos.id === n.id) { sosCard(n); return; }
+  if (WLD[n.id]) { worldCard(n); return; }
   if ((S && S.f === 'C') || ow === 'R' || (ow === 'C' && (n.tier === undefined ? n.f !== 'C' : !!warInit().own[n.id])) || (camp.job && camp.job.id === n.id && ow === 'C' && n.tier === undefined)) { warCard(n); return; }
   if (n.tier !== undefined && ow !== 'R') { camp.sel = n.tier; galHide(); campShow(); return; }
   if (ow === 'U') { galHide(); campShow({ n: n.n, d: n.d }); return; }
@@ -13945,7 +14293,7 @@ function galArrive(n) {
 }
 function galTick(dt) {
   if (gal.pause) return; { const sk = $('skills'); if (sk && sk.style.display !== 'none') return; const rk = $('ranks'); if (rk && rk.style.display !== 'none') return; const am = $('fitter'); if (am && am.style.display !== 'none') return; const ld = $('loadout'); if (ld && ld.style.display !== 'none') return; } rankTick(); if (warInit().lost) { warOverlay(); return; }
-  const sp = gal.spd; dt *= sp; gal.t += dt; camp.t = (camp.t || 0) + dt; warStep(dt); sStep(dt); if (gal.pause) return; warOverlay();
+  const sp = gal.spd; dt *= sp; gal.t += dt; camp.t = (camp.t || 0) + dt; warStep(dt); sStep(dt); worldsTick(dt); if (gal.pause) return; warOverlay();
   if ((gal.saveT = (gal.saveT || 0) + dt) > 10) { gal.saveT = 0; campSave(); }
   jobTick(); sosTick(); if (escCheck()) return;
   const tg = camp.tg;
@@ -13961,7 +14309,7 @@ function galTick(dt) {
   gDiscover();
 }
 function galLoop(now) {
-  gal.raf = 0; if (!gal.on) return; const dt = Math.min(0.1, (now - gal.last) / 1000); gal.last = now;
+  gal.raf = 0; if (!gal.on) return; const dt = clamp((now - gal.last) / 1000, 0, 0.1); gal.last = now; if (LFT.on) { gal.raf = requestAnimationFrame(galLoop); return; }
   try { gPad(dt); if (!gal.on) return; galTick(dt); if (!gal.on) return; } catch (e) { oops(e); } if (gal.follow) { const k = Math.min(1, dt * 5); gal.cx += (camp.gx - gal.cx) * k; gal.cy += (camp.gy - gal.cy) * k; }
   if (gal.tipT > 0) { gal.tipT -= dt; const t = $('galtip'); t.style.opacity = gal.tipT > 0 ? 1 : 0; t.firstChild.textContent = gal.tip; }
   gal.hudT = (gal.hudT || 0) - dt; if (gal.hudT <= 0) { gal.hudT = 0.5; galHud(); if (!gal.sel || gal.sel.auto) { const o = fleeing() ? null : sNear(); if (!o) gal.hush = null; if (o && o.key !== gal.hush) gal.sel = { cap: o.key, auto: 1 }; else if (gal.sel) { gal.sel = null; gCard(''); } } if (gal.sel) gSelCard(); }
@@ -13971,7 +14319,7 @@ function galLoop(now) {
 function galDraw() {
   const cv = gal.cv; if (!cv) return; const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; gal.W = W; gal.H = H;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const mn = Math.min(W / GW, H / GH); gal.z = Math.max(mn, Math.min(2.2, gal.z)); gal.cx = Math.max(0, Math.min(GW, gal.cx)); gal.cy = Math.max(0, Math.min(GH, gal.cy));
+  const mn = Math.min(W / GW, H / GH); gal.z = Math.max(mn, Math.min(LFT.on ? 99 : 2.2, gal.z)); gal.cx = Math.max(0, Math.min(GW, gal.cx)); gal.cy = Math.max(0, Math.min(GH, gal.cy));
   const c = cv.getContext('2d'), z = gal.z, t = gal.t; c.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (g3on() && m3Render()) { c.clearRect(0, 0, W, H); galFogDraw3(c); galOverlay3(c); sLabels(c); return; }
   { const c3 = $('gal3'); if (c3) c3.style.display = 'none'; }
@@ -14087,7 +14435,7 @@ function admStart() {
   startMission2(); if (intro) introEnd(); admUI();   // admin battles skip the drop-in
 }
 function admEnd(win) {
-  $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? 'VICTORY' : 'DEFEAT') + ' (admin test)</h1><p>UNSC losses: ' + stats.U + ' &nbsp; Covenant losses: ' + stats.C + '</p><p style="opacity:.8">No rewards. Your campaign is unchanged.</p><button class="b" id="toMap">Back to admin</button>';
+  $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? 'VICTORY' : 'DEFEAT') + ' (admin test)</h1><p>UNSC losses: ' + stats.U + ' &nbsp; ' + (batR() ? 'Rebel' : 'Covenant') + ' losses: ' + stats.C + '</p><p style="opacity:.8">No rewards. Your campaign is unchanged.</p><button class="b" id="toMap">Back to admin</button>';
   $('ov').style.display = 'flex'; $('toMap').onclick = admBack;
 }
 function admBack() {
