@@ -2262,34 +2262,60 @@ BUILD.rebel = function () {   // a Marine body recoloured to dusty tan and brown
   return b;
 };
 
-function buildPelican() {   // UNSC Pelican dropship: swept wings, tilting engine pods, open rear ramp, chin gun
-  const g = new THREE.Group(), body = mat(0x7a8776), mid = mat(0x5f6b5c), dark = mat(0x343c36), glass = mat(0x25506a), fl = glow(0x7fd0ff), wh = mat(0xb9c2b4), red = glow(0xff3030), grn = glow(0x30ff60);
-  const rot = (m, x, y, z) => { m.rotation.set(x || 0, y || 0, z || 0); return m; };
-  part(g, 2.8, 2.3, 8.6, body, 0, 0, -0.4);                                             // main hull
-  part(g, 2.5, 0.35, 8.2, mid, 0, 1.2, -0.4); part(g, 2.9, 0.3, 8.0, dark, 0, -1.2, -0.4);   // roof plate, belly
-  rot(part(g, 2.5, 1.9, 3.2, body, 0, -0.15, 5.0), 0.12, 0, 0);                         // forward fuselage
-  rot(part(g, 1.8, 1.0, 2.2, mid, 0, -0.5, 6.6), 0.22, 0, 0); rot(part(g, 1.3, 0.8, 1.6, mid, 0, -0.75, 7.6), 0.3, 0, 0);                          // nose taper
-  rot(part(g, 2.3, 1.0, 2.2, glass, 0, 0.75, 5.5), 0.35, 0, 0);                         // canopy
-  part(g, 0.1, 0.9, 2.1, dark, 0, 0.8, 5.4); part(g, 2.35, 0.08, 0.1, dark, 0, 0.85, 5.9);   // canopy frames
-  part(g, 0.8, 0.7, 0.9, dark, 0, -1.35, 6.2); part(g, 0.14, 0.14, 1.4, mid, 0, -1.4, 7.2);   // chin turret and barrel
-  rot(part(g, 2.2, 0.16, 2.4, dark, 0, -0.55, -5.6), 0.55, 0, 0);                       // rear ramp, lowered
-  part(g, 2.4, 1.9, 0.3, mid, 0, 0, -4.7); part(g, 1.6, 1.0, 0.1, dark, 0, -0.1, -4.9); // rear frame and dark bay
+function loft(g, m, S, x, y, z, side) {   // a skin stretched over cross-sections [z, half width, top, bottom, top bevel, bottom bevel, x shift]; side mirrors it
+  const sd = side || 1; let q = null;
+  try { q = shaped('L' + sd + S.join(';'), () => {
+    const P = [], R = S.map(([z0, w, t, b, bt, bb, dx]) => { const h = t - b, tx = w * (1 - (bt === undefined ? 0.35 : bt)), bx = w * (1 - (bb === undefined ? 0.35 : bb)), c = dx || 0; return [[tx, t], [w, t - h * 0.3], [w, b + h * 0.3], [bx, b], [-bx, b], [-w, b + h * 0.3], [-w, t - h * 0.3], [-tx, t]].map(k => [(k[0] + c) * sd, k[1], z0]); });
+    const tri = (i, j, k) => { for (const v of sd > 0 ? [i, j, k] : [i, k, j]) P.push(v[0], v[1], v[2]); };
+    for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < 8; k++) { const n = (k + 1) % 8, a0 = R[i][k], a1 = R[i][n], b0 = R[i + 1][k], b1 = R[i + 1][n]; tri(a0, b0, b1); tri(a0, b1, a1); }
+    for (let k = 1; k < 7; k++) { tri(R[0][0], R[0][k], R[0][k + 1]); const E = R[R.length - 1]; tri(E[0], E[k + 1], E[k]); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); return G;
+  }); } catch (e) { q = geo(1, 1, 1); }
+  const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o;
+}
+function buildPelican() {   // our dropship: hunched armoured back, stepped glass nose, short high wings, four tilting engines, open troop bay
+  const g = new THREE.Group(), A = mat(0x77836c), B = mat(0x66715d), C = mat(0x505a4a), D = mat(0x2b302b), M = mat(0x8d938c), GL = mat(0x1d3a4c), GL2 = mat(0x2f5e78), fl = glow(0x8fd6ff), hot = glow(0xe8f8ff), Y = mat(0xc9a23a), red = glow(0xff3030), grn = glow(0x30ff60), warm = glow(0xffc67a), W = mat(0xc4c8bc);
+  // body
+  loft(g, A, [[-5.0, 1.3, 1.25, -0.5, 0.35, 0.2], [-3.6, 1.55, 1.75, -1.0, 0.4, 0.25], [-1.0, 1.7, 1.95, -1.25, 0.45, 0.3], [1.8, 1.65, 1.7, -1.3, 0.45, 0.35], [3.6, 1.4, 1.25, -1.25, 0.42, 0.4], [4.6, 1.2, 0.85, -1.2, 0.4, 0.42]]);
+  loft(g, B, [[4.55, 1.16, 0.3, -1.18, 0.12, 0.42], [6.2, 0.95, 0.05, -1.15, 0.15, 0.45], [7.6, 0.62, -0.35, -1.05, 0.2, 0.45], [8.35, 0.3, -0.55, -0.9, 0.3, 0.4]]);   // nose
+  loft(g, C, [[-4.4, 0.8, 1.75, 1.3, 0.4, 0], [-3.4, 0.95, 2.25, 1.4, 0.45, 0], [-0.4, 0.95, 2.4, 1.6, 0.5, 0], [1.6, 0.7, 2.05, 1.5, 0.5, 0], [2.6, 0.45, 1.6, 1.3, 0.4, 0]]);   // the hump
+  loft(g, D, [[-4.4, 1.1, -0.9, -1.35], [-1, 1.25, -1.15, -1.6], [2.4, 1.2, -1.2, -1.6], [4.2, 0.9, -1.15, -1.45]]);   // belly keel
+  // stepped cockpit: gunner low in front, pilot above and behind, thick frames
+  loft(g, GL, [[4.4, 0.92, 1.3, 0.2, 0.42, 0], [5.35, 0.84, 1.0, 0.1, 0.42, 0], [5.85, 0.76, 0.5, 0.05, 0.3, 0]]); loft(g, GL2, [[5.7, 0.72, 0.62, 0, 0.42, 0], [6.7, 0.58, 0.3, -0.1, 0.42, 0], [7.35, 0.42, -0.12, -0.25, 0.3, 0]]);
+  loft(g, C, [[4.15, 1.0, 1.42, 0.2, 0.42, 0], [4.5, 0.97, 1.36, 0.2, 0.42, 0]]); loft(g, C, [[5.62, 0.82, 0.76, 0, 0.42, 0], [5.86, 0.79, 0.68, 0, 0.42, 0]]);
+  for (const [z0, y0, ln, rx] of [[5.0, 1.13, 1.2, 0.3], [6.5, 0.36, 1.5, 0.3]]) { const o = part(g, 0.09, 0.09, ln, C, 0, y0, z0); o.rotation.x = rx; }
+  for (const s of [-1, 1]) { let o = part(g, 0.08, 0.08, 1.3, C, s * 0.52, 1.04, 5.05); o.rotation.x = 0.3; o = part(g, 0.07, 0.07, 1.6, C, s * 0.4, 0.27, 6.5); o.rotation.set(0.32, -s * 0.12, 0); }
+  // chin gun on a ball
+  const tb = new THREE.Mesh(shaped('pcg', () => new THREE.SphereGeometry(0.34, 12, 8)), D); tb.position.set(0, -1.3, 6.3); g.add(tb); for (const s of [-1, 1]) rod(g, M, 0.06, 0.05, 1.3, s * 0.12, -1.38, 7.05, 'z', 8); rod(g, D, 0.1, 0.1, 0.3, 0, -1.38, 7.6, 'z', 8);
+  // troop bay and ramp
+  part(g, 2.3, 1.55, 0.12, D, 0, 0.3, -4.98); part(g, 1.9, 0.1, 0.1, warm, 0, 0.95, -5.06); const rp = part(g, 2.1, 0.16, 2.6, C, 0, -1.4, -6.1); rp.rotation.x = -0.42; for (let i = 0; i < 5; i++) { const o = part(g, 1.8, 0.05, 0.1, M, 0, -0.93 - i * 0.2, -5.2 - i * 0.45); o.rotation.x = -0.42; }
+  for (const s of [-1, 1]) { rod(g, M, 0.05, 0.05, 1.5, s * 1.0, -0.55, -5.7, 'z', 6).rotation.x = -0.75; part(g, 0.3, 0.45, 0.1, D, s * 0.75, 0.0, -5.06); part(g, 0.24, 0.3, 0.12, B, s * 0.75, 0.42, -5.06); }
   for (const sx of [-1, 1]) {
-    rot(part(g, 6.4, 0.34, 3.8, body, sx * 4.8, 0.55, 0.3), 0, -sx * 0.12, sx * 0.04); part(g, 6.0, 0.08, 1.2, mid, sx * 4.8, 0.74, -0.6);  // swept wing
-    part(g, 6.0, 0.08, 0.3, wh, sx * 4.8, 0.74, 1.9);                                   // leading edge stripe
-    part(g, 0.14, 0.14, 0.14, sx > 0 ? grn : red, sx * 8.6, 0.55, 1.6);                 // nav light
-    const pod = grp(g, sx * 8.0, 0.45, 0.2); pod.rotation.x = -0.2;                      // engine pod, tilted
-    part(pod, 1.6, 1.5, 4.0, dark, 0, 0, 0); part(pod, 1.2, 1.2, 0.5, mid, 0, 0, 2.15); part(pod, 1.3, 1.3, 0.35, fl, 0, 0, -2.1); part(pod, 1.0, 0.2, 3.6, mid, 0, 0.85, 0);
-    part(g, 0.7, 0.5, 2.0, dark, sx * 4.2, -0.05, 0.6); part(g, 0.18, 0.18, 1.8, mid, sx * 4.2, -0.05, 1.8);   // missile pod
-    rot(part(g, 0.3, 3.2, 2.4, body, sx * 1.55, 2.4, -4.0), 0, 0, -sx * 0.18);           // tail fin, canted out
-    part(g, 0.7, 0.14, 1.6, red, sx * 2.3, 3.9, -4.0);
-    part(g, 0.25, 1.0, 0.3, dark, sx * 1.3, -1.7, 2.4); part(g, 0.7, 0.14, 0.9, dark, sx * 1.3, -2.2, 2.4);   // landing gear
-    part(g, 0.25, 1.0, 0.3, dark, sx * 1.3, -1.7, -2.6); part(g, 0.7, 0.14, 0.9, dark, sx * 1.3, -2.2, -2.6);
-    part(g, 0.1, 1.5, 3.0, dark, sx * 1.42, 0.1, 0.4);                                  // side door seam
+    // shoulder intakes
+    loft(g, B, [[-1.8, 0.35, 1.5, 0.55, 0.5, 0.2, 1.6], [0.6, 0.48, 1.6, 0.35, 0.4, 0.2, 1.72], [2.7, 0.46, 1.35, 0.3, 0.3, 0.2, 1.72]], 0, 0, 0, sx); part(g, 0.7, 0.75, 0.06, D, sx * 1.72, 0.83, 2.72); for (let i = 0; i < 4; i++) part(g, 0.7, 0.05, 0.1, M, sx * 1.72, 0.58 + i * 0.17, 2.74);
+    // wing: a thick root, a thinner outer panel, flaps and a stub under it
+    loft(g, C, [[-1.9, 0.75, 1.05, 0.45, 0.2, 0.2, 2.5], [1.5, 0.75, 1.1, 0.35, 0.2, 0.3, 2.5]], 0, 0, 0, sx);
+    hull(g, A, [[1.3, 0], [0.75, 0.26], [-1.9, 0.26], [-2.4, 0.06], [-2.2, -0.1], [0.9, -0.12]].map(k => [k[0], k[1], 1.7]), sx * 4.6, 0.82, 0);
+    part(g, 3.2, 0.07, 0.9, B, sx * 4.6, 1.1, -1.25); part(g, 3.0, 0.06, 0.07, D, sx * 4.6, 1.115, -0.75); part(g, 0.07, 0.06, 1.7, D, sx * 4.0, 1.11, -0.3); part(g, 0.5, 0.05, 0.9, Y, sx * 5.7, 1.105, 0.05); part(g, 0.12, 0.05, 0.9, D, sx * 5.62, 1.12, 0.05); part(g, 0.12, 0.05, 0.9, D, sx * 5.84, 1.12, 0.05);
+    for (const xo of [3.7, 4.9]) { part(g, 0.14, 0.4, 0.9, D, sx * xo, 0.5, 0); rod(g, W, 0.15, 0.15, 1.9, sx * xo, 0.18, 0.1, 'z', 10); rod(g, C, 0.15, 0.02, 0.4, sx * xo, 0.18, 1.25, 'z', 10); for (const r of [0, 1]) part(g, r ? 0.5 : 0.04, r ? 0.04 : 0.5, 0.3, C, sx * xo, 0.18, -0.75); }
+    // big wingtip engine, tilted for the hover
+    const pod = grp(g, sx * 7.0, 0.85, -0.2); pod.rotation.x = -0.22; loft(pod, B, [[-1.9, 0.55, 0.5, -0.5, 0.45, 0.45], [-0.9, 0.85, 0.85, -0.8, 0.42, 0.42], [0.9, 0.9, 0.9, -0.85, 0.42, 0.42], [1.9, 0.78, 0.72, -0.72, 0.42, 0.42]]);
+    rod(pod, D, 0.62, 0.62, 0.2, 0, 0, 1.86, 'z', 16); rod(pod, M, 0.2, 0.04, 0.5, 0, 0, 2.1, 'z', 10); for (let i = 0; i < 6; i++) { const o = part(pod, 0.07, 1.16, 0.05, M, 0, 0, 1.99); o.rotation.z = i / 6 * Math.PI; }
+    rod(pod, D, 0.5, 0.56, 0.6, 0, 0, -2.1, 'z', 16); rod(pod, fl, 0.42, 0.42, 0.1, 0, 0, -2.42, 'z', 16); rod(pod, hot, 0.22, 0.22, 0.12, 0, 0, -2.44, 'z', 12); part(pod, 0.9, 0.06, 1.5, C, 0, 0.89, 0); part(pod, 0.05, 0.5, 1.6, C, sx * 0.9, 0, 0); part(pod, 0.1, 0.12, 0.2, sx > 0 ? grn : red, sx * 0.94, 0.2, 1.1);
+    // rear engine and canted tail
+    loft(g, C, [[-6.2, 0.36, 1.35, 0.55, 0.4, 0.4, 1.7], [-4.6, 0.5, 1.6, 0.35, 0.4, 0.4, 1.65], [-2.6, 0.4, 1.5, 0.5, 0.4, 0.4, 1.55]], 0, 0, 0, sx); rod(g, D, 0.34, 0.38, 0.35, sx * 1.7, 0.95, -6.3, 'z', 14); rod(g, fl, 0.28, 0.28, 0.08, sx * 1.7, 0.95, -6.49, 'z', 14);
+    const T = grp(g, sx * 1.75, 1.45, -4.7); T.rotation.z = -sx * 0.42; hull(T, A, [[1.2, 0], [-0.4, 2.1], [-1.3, 2.1], [-1.2, 0]].map(k => [k[0], k[1], 0.12])); hull(T, B, [[-0.75, 0.3], [-0.95, 1.8], [-1.3, 1.8], [-1.25, 0.3]].map(k => [k[0], k[1], 0.15])); part(T, 0.26, 0.1, 0.8, red, 0, 2.12, -0.85);
+    // side door, grab rail, numbers, vents, panel lines
+    part(g, 0.05, 1.5, 1.5, B, sx * 1.69, -0.35, -1.0); for (const q of [-1.8, -0.2]) part(g, 0.06, 1.55, 0.05, D, sx * 1.7, -0.35, q); part(g, 0.06, 0.05, 1.6, D, sx * 1.7, 0.42, -1.0); rod(g, M, 0.035, 0.035, 1.3, sx * 1.76, 0.0, -1.0, 'z', 6); part(g, 0.06, 0.32, 0.45, GL2, sx * 1.71, 0.12, -1.0);
+    for (let i = 0; i < 3; i++) part(g, 0.05, 0.42, 0.13, W, sx * 1.69, -0.35, 1.0 + i * 0.26); for (let i = 0; i < 5; i++) part(g, 0.06, 0.4, 0.05, D, sx * 1.6, 0.25, -2.6 - i * 0.14); part(g, 0.05, 0.1, 2.6, Y, sx * 1.68, -0.86, 1.3);
+    for (const q of [-3.0, 0.4, 3.0]) { const o = part(g, 0.05, 0.05, 0.05, D, 0, 0, 0); o.scale.set(20, 1, 1); o.position.set(sx * 0.6, q > 2 ? 1.42 : 1.95, q); o.visible = q > 2; }
+    // skids
+    for (const q of [2.9, -2.6]) { rod(g, M, 0.1, 0.1, 0.8, sx * 1.15, -1.75, q, 'y', 8); const o = rod(g, D, 0.05, 0.05, 0.9, sx * 1.0, -1.65, q + 0.3, 'y', 6); o.rotation.x = 0.7; hull(g, C, [[0.75, 0.12], [0.5, 0.22], [-0.5, 0.22], [-0.7, 0.1], [-0.6, 0], [0.55, 0]].map(k => [k[0], k[1], 0.26]), sx * 1.15, -2.27, q); }
   }
-  part(g, 4.6, 0.22, 1.5, body, 0, 4.1, -4.0);                                          // tail plane
-  part(g, 1.4, 0.5, 1.6, fl, 0, -0.7, -5.2);                                            // belly thruster glow
-  return g;
+  // spine details
+  for (let i = 0; i < 4; i++) part(g, 0.9, 0.06, 0.3, D, 0, 2.36 - i * 0.02, -2.8 + i * 0.55); rod(g, M, 0.03, 0.02, 0.9, 0.5, 2.6, -0.2, 'y', 6); part(g, 0.35, 0.14, 0.5, B, -0.4, 2.42, 0.3); part(g, 0.16, 0.12, 0.16, red, 0, 2.48, -0.5);
+  part(g, 1.3, 0.2, 1.3, fl, 0, -1.52, -3.0);
+  return joinVeh({ g, rig: {} }).g;
 }
 // Obstacles live in a grid of 8 m cells, so movement, bullets and sight only look at what is close by. Any add or remove rebuilds it on the next lookup.
 const OBS = [], OGC = 8, OPAD = 2.6; let OBG = null, OGN = 0, obsVer = 0, obsStamp = 0; const OGOUT = [];
@@ -9343,7 +9369,7 @@ function exTick(day) {
   else if (day % 2 === 0) argue('r_' + l[day % l.length].id, 'r_' + l[(day + 1) % l.length].id, null, 'ex');
 }
 function liveTick() {
-  if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); moCheck(); if (camp.liveDay === day) return; camp.liveDay = day; exTick(day); const o = camp.mo, r = gHash('live:' + day);
+  if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); moCheck(); npcHubDay(); if (camp.liveDay === day) return; camp.liveDay = day; exTick(day); const o = camp.mo, r = gHash('live:' + day);
   if (day % 6 === 0) for (const p in (camp.bonds || {})) camp.bonds[p] -= Math.sign(camp.bonds[p]);   // old quarrels cool
   if (o && r % 5 === 0) { const w = Object.keys(o.stance).filter(k => o.stance[k] === 'with'), n = Object.keys(o.stance).filter(k => o.stance[k] === 'own'); if (w.length && n.length) argue(w[r % w.length], n[(r >> 3) % n.length], o); }
   else if (r % 4 === 1) { const c = ['vakar', 'kesa', 'murai'], i = (r >> 2) % 3; if (!warInit().broken.C) argue(c[i], c[(i + 1) % 3], null, 'foe'); }
@@ -10044,10 +10070,11 @@ function hubBuild() {
   for (const [x, z] of [[-6, 14], [7, 16], [-7, -16], [8, -18]]) { box(1.3, 1.1, 1.3, 0x6b5a38, x, 0.55, z); box(0.9, 0.8, 0.9, 0x7a6a44, x + 0.3, 1.5, z - 0.2); walls.push([x - 1, x + 1, z - 1, z + 1]); }
   const park = (mk, x, z, ry, sc) => { try { const v = mk(); v.g.position.set(x, 0, z); v.g.rotation.y = ry; v.g.scale.setScalar(sc); S.add(v.g); walls.push([x - 2.4, x + 2.4, z - 2.4, z + 2.4]); } catch (e) { } };
   park(BUILD.hog, 17.5, -17, -0.6, 1); park(BUILD.hog, -7, 25, 0.5, 1); park(BUILD.scorpion, 9.5, -22, 0.3, 0.8);
-  const person = (x, z, ry, key, armed) => { const m = BUILD[key](); m.g.position.set(x, 0, z); m.g.rotation.y = ry; if (m.rig.wp) m.rig.wp.visible = !!armed; if (key !== 'marine' && !m.rig.suit) joinVeh(m); S.add(m.g); return m; };
+  const person = (x, z, ry, key, armed) => { const m = BUILD[key](); m.g.position.set(x, 0, z); m.g.rotation.y = ry; if (m.rig.wp) m.rig.wp.visible = !!armed; if (key !== 'marine' && !m.rig.suit) joinVeh(m); else joinSoldier({ g: m.g, rig: m.rig, body: null }); S.add(m.g); return m; };
   const folk = [person(-16.8, -9, Math.PI / 2, 'marine'), person(16.8, -9, -Math.PI / 2, 'marine'), person(-16.8, 10, Math.PI / 2, 'odst'), person(16.6, 10.5, -Math.PI / 2, 'marine'), person(13, 6.4, 0.4, 'marine'), person(4.6, 27, Math.PI, 'marine', true), person(-4.6, 27, Math.PI, 'marine', true)];
   if (hubOfficer()) { const key = 'r_' + hubOfficer().id; if (HERO[key]) { const m = heroBuild(key); m.g.position.set(0, 0, -25.2); if (m.rig.wp) m.rig.wp.visible = false; S.add(m.g); folk.push(m); } else folk.push(person(0, -25.2, 0, 'odst')); }
-  const me = person(0, 19, Math.PI, STAGE[stageIx()].model);
+  if (S.children && S.children.slice) { const T = new THREE.Group(); for (const o of S.children.slice()) if (o.isMesh) T.add(o); S.add(T); try { mergeStatic(T, new Set(), 1e6); } catch (e) { } }   // the whole town in a few pieces
+  const me = person(0, 19, Math.PI, STAGE[stageIx()].model); HUB.mw = null; HUB.S = S; HUB.mkP = person; HUB.crowd = null;
   Object.assign(HUB, { S, walls, folk, me, x: 0, z: 19, face: Math.PI, yaw: 0, ph: 0, sp: 0, stick: null, look: null, goal: null, near: null, t: 0 });
   HUB.cam = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 300); HUB.w = 0;
 }
@@ -10068,6 +10095,7 @@ function hubEnter(id) {
   const box = $('hsigns'); box.innerHTML = ''; HUB.signs = {};
   for (const k in HUBAT) { const b = document.createElement('button'); b.className = 'sign'; b.textContent = k === 'officer' ? (hubOfficer() ? hubOfficer().n : 'Command post') : k === 'gate' ? 'Leave ' + hubKind() : HUBAT[k][2]; b.onclick = () => { HUB.goal = k; }; box.appendChild(b); HUB.signs[k] = b; }
   $('hgo').onclick = () => hubUse(HUB.near);
+  if (typeof mindOf === 'function') hubCrowd(HUB.mkP);
 }
 function hubLeave() { HUB.on = false; if (HUB.S) HUB.S.traverse(o => { if (o.geometry) o.geometry.dispose(); }); HUB.S = null; const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }
 function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'none'; campShow({ n: RAB[HUB.id].n, d: HUBLOOK[hubLook()].d, back: () => { } }); }
@@ -10258,7 +10286,7 @@ function talkList() {
   $('hpan').querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { $('hpan').style.display = 'none'; talkOpen(b.dataset.talk, n); });
 }
 function hubUse(k) {
-  if (!k) return; HUB.goal = null; const n = RAB[HUB.id].n;
+  if (!k) return; HUB.goal = null; const n = RAB[HUB.id].n; if (k.startsWith('p:')) { talkOpen(k.slice(2), n); return; }
   if (k === 'gate') { hubLeave(); return; }
   if (k === 'barracks') { hubShop('troops'); return; }
   if (k === 'armory') { hubShop('armory'); return; }
@@ -10272,11 +10300,100 @@ function hubUse(k) {
   if (k === 'work') {
     const o = rHere(HUB.id, 'U').find(b => b.id === HUB.workFrom) || hubOfficer(); if (!o) return;
     const q = camp.quests = camp.quests || [], foes = reachState().areas.filter(a => rForce(a.id, 'C') >= 1).sort((a, b) => rForce(a.id, 'C') - rForce(b.id, 'C')).slice(0, 2);
-    hubPanel(o.n, (MIND['r_' + o.id] ? '<div style="margin-bottom:8px">' + mindBtn('r_' + o.id, 'Read them', 'rb') + '</div>' : '') + '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; return hubRow('Clear ' + RAB[a.id].n, Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
+    hubPanel(o.n, (MIND['r_' + o.id] ? '<div style="margin-bottom:8px">' + mindBtn('r_' + o.id, 'Read them', 'rb') + '</div>' : '') + '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; const by = camp.reach.bands.find(x => x.job && x.job.area === a.id); return hubRow('Clear ' + RAB[a.id].n + (by ? ' <span style="font-size:12px;color:#ffd98a">' + by.n + ' is on it too</span>' : ''), Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
     mindWire($('hpan')); $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('work'); }); return;
   }
   const t = rTotals(), hot = rFights().map(id => RAB[id].n);
   hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say the Covenant have ' + t.C + ' troops on Reach now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
+}
+// ---------------------------------------------------------------- people in the hubs: named commanders and troopers walk in, shop, recruit, take jobs and talk. What named people do here is real: they spend their own money and march on the job they took
+const NBUY = { armory: ['a rifle upgrade', 90, 14], motor: ['parts for the Warthogs', 70, 9], barracks: ['fresh recruits', 110, 6] };
+const npcSee = b => { const d = clockDay(); if (b.cr === undefined) b.cr = 180 + gHash(b.id) % 160; if (!b.hv || b.hv.d !== d) b.hv = { d, did: [] }; return b.hv; };
+function npcPaid(b) {   // finished the job they took: they get their pay
+  if (!b.job) return; const a = camp.reach.areas.find(q => q.id === b.job.area); if (!a || a.own === 'C') return;
+  b.cr = (b.cr || 0) + b.job.pay; const m = mindOf('r_' + b.id); if (m) mindMem(m, 'We got paid for ' + RAB[b.job.area].n + '. ' + b.job.pay + ' credits.'); b.job = null;
+}
+function npcDo(b, stop, place) {   // one errand at one stop, once a day each. Returns what they say about it, or null
+  const v = npcSee(b), m = mindOf('r_' + b.id); if (!m || v.did.includes(stop)) return null;
+  if (NBUY[stop]) {
+    const [what, c, x] = NBUY[stop]; if (b.cr < c) return null; if (stop === 'barracks' && b.troops >= (b.max || (b.max = Math.max(60, Math.round(b.troops * 1.25))))) return null;
+    v.did.push(stop); b.cr -= c; if (stop === 'barracks') b.troops = Math.min(b.max, b.troops + 6); mindXp(m, x); mindMem(m, 'Bought ' + what + ' at ' + place + '.'); return 'bought ' + what;
+  }
+  if (stop === 'officer' && !b.job && !(m.goal && m.goal.k === 'take' && m.goal.job)) {
+    const mine = (camp.quests || []).map(q => q.area), taken = camp.reach.bands.map(q => q.job && q.job.area), l = camp.reach.areas.filter(a => rForce(a.id, 'C') >= 1 && !mine.includes(a.id) && !taken.includes(a.id)).sort((p, q) => rForce(p.id, 'C') - rForce(q.id, 'C')); if (!l.length) return null;
+    const a = l[gHash(b.id + v.d) % Math.min(3, l.length)]; v.did.push(stop); b.job = { area: a.id, pay: 200 + Math.round(rForce(a.id, 'C')) * 2, d: v.d }; m.goal = { k: 'take', id: a.id, need: 1, n: 0, job: 1 }; mindMem(m, 'Took the job at ' + RAB[a.id].n + '.'); return 'took the job at ' + RAB[a.id].n;
+  }
+  return null;
+}
+function npcHubDay() {   // the same errands happen in the places you are not looking
+  if (!camp.reach) return; const day = clockDay(); if (camp.nhd === day) return; camp.nhd = day;
+  for (const b of camp.reach.bands) { if (b.f !== 'U' || b.down) continue; npcSee(b); npcPaid(b); b.cr += 25; const a = camp.reach.areas.find(q => q.id === b.at); if (b.to || !a || a.own !== 'U' || (HUB.on && HUB.id === b.at)) continue; const s = ['armory', 'barracks', 'officer', 'motor'][gHash(b.id + ':' + day) % 4]; npcDo(b, s, RAB[b.at].n); }
+}
+const HLINE = { armory: ['Good balance on this one.', 'Any more magazines?', 'Does it pull left?', 'I will take it.'], motor: ['She runs rough in second gear.', 'When is mine ready?', 'New tyres. Finally.'], barracks: ['Anyone here from Aszod?', 'Fall in, let me look at you.', 'You ever fired one of these?'], locals: ['Any word from the coast?', 'Coffee. Black.', 'You should not still be here.'], officer: ['Reporting in, sir.', 'Where do you need us?', 'We are ready to move.'], pass: ['Marine.', 'Stay sharp.', 'Morning.', 'Watch the sky.'] };
+const hubSpot = (k, i) => { const [x, z] = HUBAT[k], o = [0.4, -1.5, 1.7, -2.6][i % 4]; return k === 'officer' ? [o * 1.3 + 0.8, -22.2] : k === 'gate' ? [o, 28.4] : [x - Math.sign(x) * 0.1, z + o]; };
+function hubRoute(w, to) {   // along the road, which is always clear, each keeping to their own side of it
+  const lane = (w.x + to[0] < 0 ? -1 : 1) * (2.6 + (w.i % 4) * 0.5), r = []; if (Math.abs(w.z - to[1]) > 1.5 && (Math.abs(w.x) > 4.5 || Math.abs(to[0]) > 4.5)) { const s = Math.abs(w.x) > 4.5 ? Math.sign(w.x) * Math.abs(lane) : lane; if (Math.abs(w.x) > 4.5) r.push([s, w.z]); r.push([s, to[1]]); } r.push(to); return r;
+}
+function hubPose(w, v, dt) {   // walking uses the same legs as the battlefield; arms swing free or hold what they are looking at
+  const m = w.m, r = m.rig, c = r.c, s = w.s; if (!c || !c.fine || !r.lF) { const a = Math.sin(s.ph += v * dt * 2.6) * 0.5 * Math.min(1, v / 1.5); if (r.lT) { r.lT.rotation.x = a; r.rT.rotation.x = -a; } return; }
+  const mf = clamp(v / 1.1, 0, 1), run = clamp((v - 2.6) / 3.5, 0, 1), k = Math.min(1, dt * 8); w.mf = (w.mf || 0) + (mf - (w.mf || 0)) * k; s.ph += v * dt / (cycLen(c, run) * gaitOf(r).cyc) * 6.283;
+  const t0 = simT; simT = HUB.t; fineLegs(s, r, c, w.mf, run, dt, 0); simT = t0;
+  for (const L of [1, 0]) { const an = L ? r.lF : r.rF, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS; an.rotation.x = clamp(-(th.rotation.x + sh.rotation.x) + (an.userData.a || 0), -1.1, 1); an.rotation.z = -th.rotation.z; }
+  const sn = Math.sin(s.ph), T = { lU: [0.05 - sn * 0.5 * w.mf, 0, -0.12], rU: [0.05 + sn * 0.5 * w.mf, 0, 0.12], lL: [-0.25 - 0.5 * run, 0, 0], rL: [-0.25 - 0.5 * run, 0, 0] }; let hx = 0.02, hy = Math.sin(HUB.t * 0.5 + w.i) * 0.3 * (1 - w.mf), tx = 0.05 * w.mf + 0.12 * run;
+  const g = w.act, q = w.at_, z = Math.sin(HUB.t * 2.2 + w.i);
+  if (g === 'shop') { T.lU = [-0.75, 0, 0.1]; T.lL = [-0.7, 0, 0]; T.rU = [-0.9 + z * 0.12, 0, -0.1]; T.rL = [-0.8 - z * 0.2, 0, 0]; hx = 0.4; hy *= 0.4; tx = 0.18; }
+  else if (g === 'talk') { T.rU = [-0.5 + z * 0.25, 0, 0.15]; T.rL = [-1.2 + z * 0.3, 0, 0]; hx = 0.03 * z; hy *= 0.3; }
+  else if (g === 'salute') { T.rU = [-1.15, 0, 0.95]; T.rL = [-2.1, 0, -0.5]; hx = -0.05; hy = 0; }
+  else if (g === 'listen') { T.lU = [-0.35, 0, 0.35]; T.rU = [-0.35, 0, -0.35]; T.lL = [-1.5, 0, 0]; T.rL = [-1.5, 0, 0]; hx = 0.05 + Math.max(0, z) * 0.08; hy *= 0.3; }
+  const ez = (o, a) => { o.rotation.x += (a[0] - o.rotation.x) * k; o.rotation.y += (a[1] - o.rotation.y) * k; o.rotation.z += (a[2] - o.rotation.z) * k; };
+  if (w.gun) { for (const n of ['lU', 'rU', 'lL', 'rL']) ez(r[n], w.hold[n]); } else for (const n in T) ez(r[n], T[n]);
+  r.torso.rotation.x += (tx - r.torso.rotation.x) * k; r.torso.rotation.y += (sn * 0.09 * w.mf - r.torso.rotation.y) * k; r.head.rotation.x += (hx - r.head.rotation.x) * k; r.head.rotation.y += (hy - r.head.rotation.y) * k;
+  if (r.cape) { s.trn = 0; capeTick(s, r, v, w.mf, dt); }
+}
+function hubWalker(m, i, o) {
+  const r = m.rig, w = Object.assign({ m, i, x: 0, z: 29, a: Math.PI, v: 0, s: { rig: r, g: m.g, ph: i, id: i, stc: 0, trn: 0, reg: {}, vx: 0, vz: 0 }, hold: {}, path: [], act: null, t: 0, todo: [], sp: 1.5 + (i * 0.37) % 0.5, gun: false }, o);
+  for (const n of ['lU', 'rU', 'lL', 'rL']) if (r[n]) w.hold[n] = [r[n].rotation.x, r[n].rotation.y, r[n].rotation.z];
+  if (r.wp) r.wp.visible = w.gun; m.g.position.set(w.x, 0, w.z); return w;
+}
+function hubCrowd(person) {
+  const L = [], id = HUB.id, place = RAB[id].n; let i = 0; const stops = ['armory', 'barracks', 'motor', 'locals', 'officer'], add = (m, o) => { const w = hubWalker(m, i++, o); if (w.x === 0 && w.z === 29 && !o.late) { const p = hubSpot(stops[i % 5], i); w.x = p[0]; w.z = p[1]; } L.push(w); return w; };
+  for (const b of rHere(id, 'U').slice(1, 4)) { const key = 'r_' + b.id; let m = null; try { m = HERO[key] ? heroBuild(key) : null; } catch (e) { } if (!m) m = person(0, 29, 0, 'odst'); else { S0(m); joinSoldier({ g: m.g, rig: m.rig, body: null }); HUB.S.add(m.g); } add(m, { key, b, name: b.n, late: L.length === 0, todo: ['officer', 'armory', 'barracks', 'motor', 'locals'].sort((p, q) => gHash(b.id + p) - gHash(b.id + q)) }); }
+  for (const v of vets().filter(v => !v.fallen && (camp.roster || []).includes(v.sqId)).slice(0, 2)) add(person(0, 29, 0, 'marine'), { key: v.key, name: mindName(v.key), mate: true });
+  const n = clamp(9 - L.length, 5, 7); for (let k = 0; k < n; k++) add(person(0, 29, 0, k % 4 === 3 ? 'odst' : 'marine', false), { gun: k % 3 === 0 });
+  HUB.crowd = L; HUB.place = place;
+  const bx = $('hsigns'); if (bx && bx.appendChild) for (const w of L) { const e = document.createElement('div'); e.style.cssText = 'position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:center;font:12px system-ui,sans-serif;display:none;max-width:190px'; bx.appendChild(e); w.el = e; }
+}
+function S0(m) { if (m.g.traverse) m.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+function hubCrowdStep(dt) {
+  const L = HUB.crowd; if (!L) return; if (TALKING) dt *= 0.6;
+  for (const w of L) {
+    const chat = TALKING && TALKING.key === w.key; w.say = w.sayT > 0 ? w.say : ''; w.sayT = (w.sayT || 0) - dt; let v = 0;
+    if (chat) { w.act = 'talk'; const d = angDiff(w.a, Math.atan2(HUB.x - w.x, HUB.z - w.z)); w.a += d * Math.min(1, dt * 5); }
+    else if (w.path.length) {
+      const p = w.path[0], dx = p[0] - w.x, dz = p[1] - w.z, d = Math.hypot(dx, dz);
+      if (d < 0.25) w.path.shift(); else {
+        let ax = dx / d, az = dz / d, slow = 1; for (const q of L.concat([{ x: HUB.x, z: HUB.z, me: 1 }])) { if (q === w) continue; const ex = q.x - w.x, ez = q.z - w.z, e = Math.hypot(ex, ez); if (e < 1.7 && e > 0.01) { const f = (ex * ax + ez * az) / e; if (f > 0.2) { ax += -az * 0.9 * (1.7 - e); az += ax * 0.9 * (1.7 - e); if (e < 0.9) slow = Math.min(slow, q.me ? 0.15 : 0.5); } } }
+        const l = Math.hypot(ax, az) || 1; v = w.sp * slow * Math.min(1, 0.4 + d * 0.6); const nx = w.x + ax / l * v * dt, nz = w.z + az / l * v * dt, ok = (x, z) => !HUB.walls.some(b => x > b[0] + 0.25 && x < b[1] - 0.25 && z > b[2] + 0.25 && z < b[3] - 0.25);
+        if (ok(nx, nz)) { w.x = nx; w.z = nz; w.jam = 0; } else { w.x += dx / d * v * dt; w.z += dz / d * v * dt; }
+        w.a += angDiff(w.a, Math.atan2(ax, az)) * Math.min(1, dt * 7); w.act = null;
+        if (!w.key && d > 2 && !(w.sayT > -14) && Math.hypot(HUB.x - w.x, HUB.z - w.z) < 3) { w.say = HLINE.pass[w.i % 4]; w.sayT = 2; }
+      }
+    } else if (w.t > 0) {   // at a stop
+      w.t -= dt; const k = w.stop, look = k === 'officer' ? Math.PI : k === 'gate' ? Math.PI : HUBAT[k][0] < 0 ? -Math.PI / 2 : Math.PI / 2; w.a += angDiff(w.a, look) * Math.min(1, dt * 5); const q = 1 - w.t / w.t0;
+      w.act = k === 'officer' ? (q < 0.22 ? 'salute' : q < 0.65 ? 'listen' : 'talk') : k === 'locals' || k === 'barracks' ? (Math.floor(q * 4 + w.i) % 2 ? 'talk' : 'listen') : k === 'gate' ? null : 'shop';
+      if (!w.did && q > 0.55) { w.did = true; const r = w.b ? npcDo(w.b, k, HUB.place) : null; if (r) { w.say = r.charAt(0).toUpperCase() + r.slice(1); w.sayT = 5; w.deal = true; campSave(); } else { const l = HLINE[k]; if (l && !(k === 'gate')) { w.say = l[Math.floor(rnd() * l.length)]; w.sayT = 3; w.deal = false; } }
+        if (k === 'armory' && w.m.rig.wp && (r || !w.b) && rnd() < 0.7) { w.gun = !w.gun || !!w.b; w.m.rig.wp.visible = w.gun; } }
+    } else {   // where next
+      const all = ['armory', 'barracks', 'motor', 'locals', 'officer']; let k = w.todo.shift(); if (!k) { k = all[Math.floor(rnd() * 5)]; if (!w.key && rnd() < 0.14) k = 'gate'; } if (k === w.stop) k = all[(all.indexOf(k) + 1) % 5];
+      const used = L.filter(q => q !== w && q.stop === k).map(q => q.slot); let sl = 0; while (used.includes(sl) && sl < 3) sl++; w.stop = k; w.slot = sl; w.path = hubRoute(w, hubSpot(k, sl)); w.t0 = w.t = k === 'gate' ? 1 : 6 + rnd() * 6; w.did = false;
+    }
+    w.v = (w.v || 0) + (v - (w.v || 0)) * Math.min(1, dt * 7); hubPose(w, w.v, dt); w.m.g.position.set(w.x, 0, w.z); w.m.g.rotation.y = w.a;
+  }
+}
+function hubLabels(c, W, H, panel) {
+  if (!HUB.crowd) return; const v = new THREE.Vector3();
+  for (const w of HUB.crowd) { if (!w.el) continue; const d = Math.hypot(w.x - HUB.x, w.z - HUB.z); v.set(w.x, 2.7, w.z).project(c); const show = !panel && (w.name || w.say) && d < (w.name ? 34 : 13) && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; if (!show) { if (w.on) { w.el.style.display = 'none'; w.on = false; } continue; }
+    const h = (w.say ? '<div style="background:' + (w.deal ? '#1d4a33ee' : '#0a1220dd') + ';border-radius:8px;padding:4px 8px;color:#eef4ff;margin-bottom:3px">' + w.say + '</div>' : '') + (w.name ? '<span style="color:#ffd98a;font-weight:700;text-shadow:0 1px 3px #000">' + w.name + '</span>' : ''); if (w._h !== h) w.el.innerHTML = w._h = h; w.on = true; w.el.style.display = 'block'; w.el.style.left = (v.x + 1) / 2 * W + 'px'; w.el.style.top = (1 - v.y) / 2 * H + 'px'; }
 }
 function hubTick(dt) {
   const W = window.innerWidth, H = window.innerHeight, c = HUB.cam; if (R3.w !== W || R3.h !== H || HUB.w !== W) { R3.w = HUB.w = W; R3.h = H; R3.R.setSize(W, H, false); c.aspect = W / H; c.updateProjectionMatrix(); }
@@ -10298,15 +10415,18 @@ function hubTick(dt) {
   if (mag > 0.05) { const want = Math.atan2(mx, mz); HUB.face += Math.atan2(Math.sin(want - HUB.face), Math.cos(want - HUB.face)) * Math.min(1, dt * 10); const nx = HUB.x + mx * 8 * dt, nz = HUB.z + mz * 8 * dt; if (free(nx, HUB.z)) HUB.x = nx; if (free(HUB.x, nz)) HUB.z = nz; }
   HUB.ph += HUB.sp * dt * 1.35;
   const r = HUB.me.rig, a = Math.sin(HUB.ph) * 0.6 * Math.min(1, HUB.sp / 6);
-  HUB.me.g.position.set(HUB.x, Math.abs(Math.cos(HUB.ph)) * 0.05 * Math.min(1, HUB.sp / 6), HUB.z); HUB.me.g.rotation.y = HUB.face;
-  if (r.lT) { r.lT.rotation.x = a; r.rT.rotation.x = -a; r.lS.rotation.x = Math.max(0, -a) * 1.4; r.rS.rotation.x = Math.max(0, a) * 1.4; r.lU.rotation.x = -a * 0.7; r.rU.rotation.x = a * 0.7; }
+  HUB.me.g.position.set(HUB.x, 0, HUB.z); HUB.me.g.rotation.y = HUB.face;
+  if (r.c && r.c.fine && r.lF) { if (!HUB.mw) HUB.mw = hubWalker(HUB.me, 50, { gun: false }); hubPose(HUB.mw, HUB.sp, dt); } else if (r.lT) { r.lT.rotation.x = a; r.rT.rotation.x = -a; r.lS.rotation.x = Math.max(0, -a) * 1.4; r.rS.rotation.x = Math.max(0, a) * 1.4; r.lU.rotation.x = -a * 0.7; r.rU.rotation.x = a * 0.7; }
   HUB.folk.forEach((f, i) => { if (f.rig.torso) f.rig.torso.rotation.y = Math.sin(HUB.t * 0.6 + i * 2) * 0.12; if (f.rig.head) f.rig.head.rotation.y = Math.sin(HUB.t * 0.37 + i * 3) * 0.45; });
+  hubCrowdStep(dt);
   const back = H > W ? 13 : 10; c.position.set(HUB.x + sn * back, 6.4, HUB.z + cs * back); c.lookAt(HUB.x - sn * 3, 1.6, HUB.z - cs * 3);
   let near = null, bd = 4.6; for (const k in HUBAT) { const d = Math.hypot(HUB.x - HUBAT[k][0], HUB.z - HUBAT[k][1]); if (d < bd) { bd = d; near = k; } }
-  HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (near) go.textContent = near === 'gate' ? 'Leave ' + hubKind() : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Open ' + HUBAT[near][2].toLowerCase();
+  let np = null; for (const w of HUB.crowd || []) if (w.key) { const d = Math.hypot(HUB.x - w.x, HUB.z - w.z); if (d < 2.6 && (!np || d < np.d)) np = { d, w }; } if (np) near = 'p:' + np.w.key;
+  HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (np) go.textContent = 'Talk to ' + np.w.name; else if (near) go.textContent = near === 'gate' ? 'Leave ' + hubKind() : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Open ' + HUBAT[near][2].toLowerCase();
   const h = '<b>' + RAB[HUB.id].n + '</b> &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span><div style="font-size:12px;opacity:.75">Left side: walk &middot; right side: look &middot; tap a sign to go there</div>'; if ($('hhead')._h !== h) $('hhead').innerHTML = $('hhead')._h = h;
   c.updateMatrixWorld(); const v = new THREE.Vector3();
   for (const k in HUB.signs) { const e = HUB.signs[k]; v.set(HUBAT[k][0], k === 'gate' ? 6 : 4.8, HUBAT[k][1]).project(c); const show = !panel && c.position.distanceTo(new THREE.Vector3(HUBAT[k][0], 5, HUBAT[k][1])) > 9 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 0.92; e.style.display = show ? 'block' : 'none'; if (show) { e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; } }
+  hubLabels(c, W, H, panel);
   R3.R.render(HUB.S, c);
 }
 // ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
