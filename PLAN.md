@@ -26,6 +26,8 @@
 11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones. *All three done (Dec 24).*
 
 ## Done lately (Dec 24)
+- Moves, second pass: guns kick back and climb, reloads happen at the chest with a magazine you can see, two-handed gun butts, left-hand grenade throws, three real sword cuts, Brute axe and fist blows, idle habits per species, hand signals, cheering. NPC grenades now leave the hand about a third of a second later, when the arm comes over.
+- New Jackal: bird build, crest and beak that move, four looks.
 - Headshots and injuries: damage by body part and by gun, leg wounds limp, arm wounds spoil aim, heavy body hits bleed, limbs only come off to heavy rounds and blasts, body figure on the HUD.
 - Living backgrounds: fleets in orbit trading fire, a flagship burning the ground over the horizon, falling wrecks, battles beyond the hills with tracer and smoke. Close squad flags hidden in first person.
 - Smarter troops, first pass: enemy squads pick fighting positions, flank, focus fire and flush out campers; vaulting low cover, peeking round tall cover, a real dive and get-up, routes through alleys. Elites rebuilt: lean muscle, lapped plates, three cuts per rank. Doorways done (Dec 24): real doors and windows on the bunkers, squads hold windows, line up on a door, throw a grenade in and clear the room; city buildings are entered one by one.

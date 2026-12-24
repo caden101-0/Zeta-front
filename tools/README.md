@@ -26,6 +26,7 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | lf | the flight up and down, step by step, with stills; skipping lands in the same place |
 | wd | the background war for many days with nobody helping: pushes, calls, falls |
 | wo | bases on the new planets, losing, retaking and winning a planet, saves old and new |
+| an | film strips of a soldier or alien doing a move: `node an.js marine,elite melee,reload near`; pictures in /tmp/arm/an_KIND.jpg |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 

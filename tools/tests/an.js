@@ -1,0 +1,25 @@
+// everyday moves as film strips, one sheet per unit: node an.js marine,elite,jackal idle,walk,run,... -> /tmp/arm/an_KIND.jpg
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const fs=require('fs');(async()=>{
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:900,height:700}});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+e.stack.split('\n')[1]));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(1200);
+const ev=(s,a)=>p.evaluate(s,a);await ev(()=>{localStorage.clear()});await p.reload();await p.waitForTimeout(1500);
+await ev(()=>{window.requestAnimationFrame=()=>0;const m=$('mmenu');if(m)m.style.display='none';adm.on=true;loadMap(layId('ridges','autumn',91));initBattle();started=true;paused=true;cine=null;if(deploy)deployEnd();intro=null;
+ let X=0,Z=0;out:for(let x=-60;x<60;x+=4)for(let z=-60;z<60;z+=4){let ok=!cpts.some(q=>Math.hypot(q.x-x,q.z-z)<18);for(let a=-10;a<=10;a+=2)for(let c=-6;c<=6;c+=2)if(!footFree(x+a,z+c,1)||Math.abs(H(x+a,z+c)-H(x,z))>.4)ok=false;if(ok){X=x;Z=z;break out}}window.PX=X;window.PZ=Z;
+ for(const r of regs)for(const q of r.soldiers)q.g.visible=false;if(shroudMesh)shroudMesh.visible=false});
+if(process.argv[5]==='big')await ev(()=>{window.BIGF=1});
+const kinds=(process.argv[2]||'marine,odst,grunt,jackal,elite,brute').split(','),acts=(process.argv[3]||'idle,walk,run,strafe,fire,reload,melee,throw,hit,die').split(','),far=process.argv[4]==='far';
+for(const kind of kinds){const img=await ev(([kind,acts,far])=>{try{const big0=window.BIGF||0,N=8,W=big0?250:170,HH=big0?300:230,cv=document.createElement('canvas');cv.width=W*N;cv.height=HH*acts.length;const g=cv.getContext('2d');renderer.setPixelRatio(1);renderer.setSize(W*2,HH*2,false);const C=new THREE.PerspectiveCamera(26,W/HH,.2,900);
+ acts.forEach((act,row)=>{const X=PX,Z=PZ,D=DEFS[kind],foe=makeReg(D.side==='U'?'grunt':'marine',X+16,Z,Object.assign({},DEFS[D.side==='U'?'grunt':'marine'],{n:1}));foe.soldiers[0].g.visible=false;const r=makeReg(kind,X,Z,Object.assign({},D,{n:1})),s=r.alive[0],e=foe.alive[0];lodSoldier(s,!far);
+ s.x=X-(/run|walk/.test(act)?3:0);s.z=Z;s.ang=Math.PI/2;s.px=s.x;s.pz=s.z;s.id=3;s.ph=0;s.g.position.set(s.x,H(s.x,Z),Z);r.order=null;
+ const v={walk:1.7,run:5,strafe:1.6,back:1.6}[act]||0;let T={idle:3,walk:1.15,run:.7,strafe:1.2,back:1.2,fire:1.2,reload:s.def.reload||1.6,melee:.62,throw:.62,hit:.45,die:1.1,turn:1}[act]||(act.startsWith('fg_')?FIDT[act.slice(3)]:act.startsWith('cut')?.6:1);
+ const aim=/fire|strafe|reload|hit|back/.test(act);
+ const st=dt=>{simT+=dt;s.vx=/walk|run/.test(act)?v:act==='back'?-v:0;s.vz=act==='strafe'?v:0;s.x+=s.vx*dt;s.z+=s.vz*dt;s.moving=v>0;s.tgt=aim?e:null;s.aimT=aim?9:0;e.x=s.x+16;e.z=s.z;if(act==='turn')s.ang+=dt*2.4;
+  if(s.rag){ragStep(s,dt);return}s.g.position.set(s.x,H(s.x,s.z),s.z);s.g.rotation.set(0,s.ang,0);if(s.reloadT>0)s.reloadT=Math.max(0,s.reloadT-dt);if(act==='fire'&&(s._f=(s._f||0)-dt)<=0){s._f=.13;s.rec=1;s.mz=.04}animHuman(s,dt,aim)};
+ for(let i=0;i<50;i++)st(1/50);
+ if(act==='reload'){s.reloadT=s.rlDur=T}if(act==='melee'){if(D.melee||/elite|brute/.test(kind)){s.swing=1;s.swAlt=1;s.swordOn=kind==='elite';if(kind==='elite'){s.swing=0;for(let q=0;q<20;q++)st(1/50);s.swing=1}}else s.meleeT=.4}if(act.startsWith('fg_'))s.fg={k:act.slice(3),t:0,T:T,sd:1};if(act.startsWith('cut')){s.swordOn=true;for(let q=0;q<20;q++)st(1/50);s.swK=+act[3]+2;s.swP=0;s.swing=1}if(act==='blow'||act==='fist'){s.swAlt=act==='blow'?1:-1;s.swing=1}if(act==='throw')s.throwT=s.thTot=.62;if(act==='hit'){s.flinch=1;s.flinchA=1;s.flinchV=0;s.flinchDir=1;s.hitA=Math.PI/2}if(act==='die'){s.hitA=Math.PI/2;s.killPush=1;s.hitY=1.1;s.dead=true;s.g.updateMatrixWorld(true);s.rag=ragNew(s)}
+ const big=(D.scale||1)*(kind==='brute'?1.12:1);
+ for(let i=0;i<N;i++){const n=Math.max(1,Math.round(T/N*120));if(i)for(let k=0;k<n;k++)st(1/120);const fx=act==='die'?X:s.x;C.position.set(fx+3.2,H(X,Z)+1.7*big,s.z+(/cut|blow/.test(act)?-1:1)*5.6*big);if(/strafe/.test(act))C.position.set(fx+5.4*big,H(X,Z)+1.7*big,s.z+3.4);C.lookAt(fx,H(X,Z)+.95*big,act==='die'?Z:s.z);C.updateMatrixWorld();visuals&&0;renderer.shadowMap.needsUpdate=true;renderer.render(scene,C);g.drawImage(renderer.domElement,i*W,row*HH,W,HH)}
+ g.fillStyle='#fff';g.font='bold 15px sans-serif';g.fillText(kind+' '+act,6,row*HH+18);for(const q of [s,e]){battle.remove(q.g);if(q.gDrop)battle.remove(q.gDrop)}for(const q of [r,foe]){const i=regs.indexOf(q);if(i>=0)regs.splice(i,1);for(const o of ['U','C'])army[o]=army[o].filter(z=>z.reg!==q)}});
+ return cv.toDataURL('image/jpeg',.9)}catch(e){return e.message+e.stack}},[kind,acts,far]);if(!img.startsWith('data'))console.log(kind,img);else fs.writeFileSync('/tmp/arm/an_'+kind+'.jpg',Buffer.from(img.split(',')[1],'base64'))}
+console.log('errs',JSON.stringify([...new Set(errs)].slice(0,4)));await b.close()})();
