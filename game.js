@@ -3709,9 +3709,52 @@ function pinStep(reg) {
   const can = !reg.struct && !reg.routing && !reg.cmdr && !reg.boss && !reg.aboard && !reg.def.veh && !reg.def.fly && !(reg.charge > simT);
   if (!can) { reg.pin = false; return; }
   if (!reg.pin && reg.supp >= 8 && !(simT < reg.pinFree)) {
-    reg.pin = true; reg.pinEnd = simT + 6;
+    reg.pin = true; reg.pinEnd = simT + 6; reg.pinAt = simT;
     if (simT > (reg.pinSay || 0) && (reg.side === 'U' || reg.spotU)) { reg.pinSay = simT + 20; say(reg.side === 'U' ? reg.def.name + ': pinned down!' : 'Enemy pinned down'); }
   } else if (reg.pin && (reg.supp < 3 || simT > reg.pinEnd)) { reg.pin = false; reg.pinFree = simT + 9; }   // never stuck for long: a breather before it can happen again
+  if (reg.pin && simT > reg.pinAt + 1) coverCall(reg);
+}
+// ---- cover drops: a squad pinned in the open can call a dropship for small barriers
+let cvr = null;
+function hasCover(reg, mx, mz, face) {
+  if (reg.fort || reg.dig || hbIn(mx, mz)) return true;
+  if (MAP.boxes && MAP.boxes.some(q => mx > q[0] - 3.5 && mx < q[1] + 3.5 && mz > q[2] - 3.5 && mz < q[3] + 3.5)) return true;   // up against a building
+  if (OBS.some(o => o.dug && !o.wall && (o.x - mx) ** 2 + (o.z - mz) ** 2 < 36)) return true;   // sandbags or an earlier drop
+  return coverSpots({ x: mx, z: mz, facing: face }, 9).length >= 2;
+}
+function coverCall(reg) {
+  if (!cvr || cvr.of !== regs) cvr = { of: regs, U: 0, C: 0, nU: 0, nC: 0 };   // fresh each battle
+  const side = reg.side; if (reg.key === 'rebel' || simT < cvr[side] || simT < (reg.cvrT || 0) || cvr['n' + side] >= 8 || !reg.alive.length) return;
+  const e = nearestReg(reg, reg.def.range * 1.8); if (!e) return;
+  let mx = 0, mz = 0; for (const q of reg.alive) { mx += q.x; mz += q.z; } mx /= reg.alive.length; mz /= reg.alive.length;
+  const face = Math.atan2(e.x - mx, e.z - mz);
+  if (hasCover(reg, mx, mz, face)) { reg.cvrT = simT + 4; return; }
+  cvr[side] = simT + 15; cvr['n' + side]++; reg.cvrT = simT + 45; reg.order = null; reg.repo = null;
+  if (side === 'U' || reg.spotU) say(side === 'U' ? reg.def.name + ': calling for cover!' : 'Phantom dropping cover for the Covenant');
+  coverShip(side, mx, mz, face, clamp(Math.round(reg.alive.length * 1.6), 4, 8));
+}
+function coverShip(side, x, z, face, n) {
+  const U = side === 'U', g = U ? buildPelican() : buildPhantom(), from = U ? -HALF - 30 : HALF + 30; g.scale.setScalar(U ? 0.6 : 0.55); shade(g, true); g.position.set(from, 30, z); battle.add(g);
+  fxs.push({ m: g, t: 0, life: 4.4, r: 0, shared: true, upd: f => { const t = f.t, inn = clamp(t / 2, 0, 1), out = clamp((t - 2.7) / 1.7, 0, 1), k = 1 - (1 - inn) * (1 - inn);
+    g.position.set(from + (x - from) * k + (from - x) * out * out, H(x, z) + 18 - 9 * k + 16 * out, z); g.rotation.y = Math.atan2(out > 0 ? from - x : x - from, 0); } });
+  const fx = Math.sin(face), fz = Math.cos(face);
+  for (let i = 0; i < n; i++) {
+    const a = (i - (n - 1) / 2) * 1.15, bx = x + fx * 2.4 + fz * a, bz = z + fz * 2.4 - fx * a;
+    if (OBS.some(o => o.solid && Math.hypot(o.x - bx, o.z - bz) < o.r + 0.3)) continue;
+    const m = barrier(side), y = H(bx, bz), land = 2.2 + i * 0.07; m.position.set(bx, y + 9, bz); m.rotation.y = face; m.visible = false; battle.add(m);
+    timers.push({ t: 1.7 + i * 0.07, fn: () => { m.visible = true; fxs.push({ m: new THREE.Group(), t: 0, life: land - 1.7 - i * 0.07, r: 0, shared: true, upd: (f, u) => { m.position.y = y + 9 * (1 - u * u); } }); } });
+    timers.push({ t: land, fn: () => { m.position.y = y; puff(bx, bz); OBS.push({ x: bx, z: bz, r: 0.6, h: y + 1.15, solid: false, dug: true, drop: side }); OBSH = OBS.filter(o => !o.wall && o.h - H(o.x, o.z) > 1.1); } });
+  }
+}
+function barrier(side) {
+  const G = new THREE.Group();
+  if (side === 'U') { const A = mat(0x5d6b4a), D = mat(0x2b2f2a);
+    part(G, 1.14, 1.0, 0.22, A, 0, 0.62, 0); part(G, 1.14, 0.14, 0.3, D, 0, 1.14, 0); part(G, 1.16, 0.1, 0.24, mat(0xd8b640), 0, 0.84, 0);
+    for (const sx of [-0.42, 0.42]) { part(G, 0.16, 0.3, 0.75, D, sx, 0.14, 0); part(G, 0.12, 0.8, 0.14, D, sx, 0.55, -0.18); } }
+  else { const B = mat(0x3a2858), L = mat(0x6a4a9a), E = new THREE.MeshBasicMaterial({ color: 0xc07cff, transparent: true, opacity: 0.55, depthWrite: false });
+    part(G, 1.14, 0.3, 0.6, B, 0, 0.16, 0); part(G, 1.0, 0.82, 0.08, E, 0, 0.74, 0); part(G, 1.14, 0.06, 0.14, glow(0xf0c0ff), 0, 1.16, 0);
+    for (const sx of [-0.54, 0.54]) part(G, 0.1, 1.0, 0.2, L, sx, 0.68, 0); }
+  shade(G, true); return G;
 }
 function suppress(p, ox, oz, ex, ez, L2) {   // every squad this round passes close to feels it once
   const w = p.from && p.from.def.sw || 0.15;
