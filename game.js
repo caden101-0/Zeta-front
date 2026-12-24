@@ -493,8 +493,8 @@ const FEEL = {
   mg:      { kz: 0.95, kr: 0.75, roll: 0.6, shake: 0.13, push: 0.8, stag: 0.07, flash: 1.2, thump: 0.75, rumble: 0.35 }
 };
 const feelOf = s => FEEL[s && s.wpn] || FEEL.ar;
-const BLOOD = { grunt: 0x55e0ff, jackal: 0xc468ff, elite: 0x8a5cff, rebel: 0xd8382c, marine: 0xd8382c };
-const HEFT = { grunt: 1, jackal: 0.9, rebel: 0.85, elite: 0.4 };   // how easily each kind is shoved about
+const BLOOD = { grunt: 0x55e0ff, jackal: 0xc468ff, elite: 0x8a5cff, brute: 0x8a2438, rebel: 0xd8382c, marine: 0xd8382c };
+const HEFT = { grunt: 1, jackal: 0.9, rebel: 0.85, elite: 0.4, brute: 0.2 };   // how easily each kind is shoved about
 function rumble(k, ms) {   // controller buzz, where the browser allows it
   try { const p = [...navigator.getGamepads()].find(g => g && g.connected), a = p && p.vibrationActuator; if (a && a.playEffect) { const r = a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.6) }); r && r.catch && r.catch(() => {}); } } catch (e) {}
 }
@@ -793,6 +793,7 @@ const DEFS = {
   elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 4.9, cd: 0.35, acc: 0.75, sp: 3.0, scale: 1.35, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
   wraith:   { name: 'Wraiths',  tag: 'COV',  side: 'C', n: 1,  hp: 380, sh: 0,  spd: 2.8, turn: 1.0, acc2: 1.5, settle: 1.2, tspd: 1.0, range: 58, dmg: 109, cd: 5.4,  acc: 0.8,  sp: 9,   veh: true, proj: 'mortar', splash: 6.5, spread: 0.05, movePen: 3 }
 };
+DEFS.brute = { name: 'Brutes', tag: 'COV', side: 'C', n: 3, hp: 115, sh: 0, spd: 3.7, range: 25, dmg: 7, cd: 0.42, acc: 0.6, sp: 3.4, scale: 1.42, aim: 0.4, burst: 3, kick: 0.3, mag: 15, reload: 1.9, proj: 'plasma', spread: 0.036, movePen: 0.7, pcol: 0xff8a30, snd: 'nail', melee: { dmg: 36, cd: 1.15, r: 2.7 }, ab: 'rush', abName: 'Pack Charge', abCd: 22 };
 DEFS.odst = Object.assign({}, DEFS.marine, { name: 'ODST', n: 4, hp: 75, sh: 25, spd: 4.0, range: 32, dmg: 6, acc: 0.82, scale: 1.1, aim: 0.4, kick: 0.25, spread: 0.02, abCd: 20 });
 const ROLE0 = { ab: undefined, abName: undefined, abCd: undefined, targeted: undefined, abRange: undefined, n: 1 };
 DEFS.flamer = Object.assign({}, DEFS.marine, ROLE0, { name: 'Flamethrower', hp: 46, spd: 3.5, range: 12, dmg: 1.8, cd: 0.12, acc: 0.9, aim: 0.1, burst: 0, kick: 0, mag: 0, spread: 0.07, movePen: 0.4, proj: 'flame', pcol: 0xff8a2a, burn: 1, rush: true });
@@ -973,11 +974,13 @@ function lodSoldier(s, near) {
 // jointed humanoid: hips > torso > head / shoulders > elbows ; hips > thighs > knees
 const BALLS = {}, TUBES = {};
 function ball(g, r, m, y, sx, sy, sz, x, z) {   // smooth round piece: joint fillers and curved armour caps
-  const o = new THREE.Mesh(BALLS[r] || (BALLS[r] = new THREE.SphereGeometry(r, 12, 9)), m); o.position.set(x || 0, y || 0, z || 0); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o;
+  const o = new THREE.Mesh(BALLS[r] || (BALLS[r] = new THREE.SphereGeometry(r, 12, 9)), m); o.position.set(x || 0, y || 0, z || 0); if (sx) o.scale.set(sx, sy, sz); roundLo(o, 'b' + r, () => new THREE.SphereGeometry(r, 7, 5)); g.add(o); return o;
 }
+const RLO = {};
+function roundLo(o, k, f) { if (!THREE.Matrix3 || !o.geometry || !o.geometry.attributes) return; o.userData.hi = o.geometry; o.userData.lo = RLO[k] || (RLO[k] = f()); }   // a plainer cut for when the soldier is far away
 function tube(g, r0, r1, len, m, y, z) {   // tapered round limb, r0 at the top, hanging from y
   const key = r0.toFixed(3) + ',' + r1.toFixed(3) + ',' + len.toFixed(3), o = new THREE.Mesh(TUBES[key] || (TUBES[key] = new THREE.CylinderGeometry(r0, r1, len, 12, 1, true)), m);
-  o.position.set(0, y - len / 2, z || 0); o.castShadow = true; g.add(o); return o;
+  roundLo(o, 't' + key, () => new THREE.CylinderGeometry(r0, r1, len, 7, 1, true)); o.position.set(0, y - len / 2, z || 0); o.castShadow = true; g.add(o); return o;
 }
 function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed around a grip
   part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
@@ -1385,13 +1388,14 @@ function arm2(up, lo, sx, sy, sz, tx, ty, tz, L1, L2) {   // two-bone arm: put t
   return [a, b, Math.atan2(-z1, -y2), Math.asin(clamp(x2, -1, 1))];
 }
 // each species moves its own way; this is layered on top of the shared walk and aim
-const CADENCE = { spartan: 0.85, marine: 1.15, elite: 0.78, grunt: 1.55, jackal: 1.05 };
+const CADENCE = { spartan: 0.85, marine: 1.15, elite: 0.78, grunt: 1.55, jackal: 1.05, brute: 0.8 };
 // leg style per species: cyc = stride length (under 1 = quicker, shorter steps), lift = how high the feet come, bob = rise and fall, low = crouch while moving, splay = feet kept apart
 const GAIT = {
   marine:  { cyc: 0.92, lift: 0.9,  bob: 0.8, low: 0.05, splay: 0 },      // tight, low tactical jog
   spartan: { cyc: 1.0,  lift: 0.85, bob: 0.7, low: 0,    splay: 0.02 },   // planted and heavy
   elite:   { cyc: 1.0,  lift: 1.35, bob: 0.5, low: 0.09, splay: 0.04 },   // long, smooth prowl
   grunt:   { cyc: 0.68, lift: 0.7,  bob: 1.9, low: 0,    splay: 0.16 },   // short, wide, bouncy scurry
+  brute:   { cyc: 0.92, lift: 0.8,  bob: 1.2, low: 0.07, splay: 0.09 },   // wide, rolling, heavy
   jackal:  { cyc: 0.82, lift: 1.55, bob: 2.3, low: 0.1,  splay: 0 }       // high-stepping, bird-like hop
 };
 const gaitOf = r => GAIT[r.sp] || GAIT.spartan;
@@ -1441,6 +1445,7 @@ function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wr
   for (const sd of [-1, 1]) {
     const L = sd < 0, h = L ? r.lH : r.rH, up = L ? r.lU : r.rU, lo = L ? r.lL : r.rL;
     const arm = up.quaternion.clone().multiply(lo.quaternion).invert(), want = arm.multiply(r.wp.quaternion);
+    if (s.zerk) { h.rotation.set(-0.35, 0, 0); continue; }
     if (L && (s.swing > 0 || (c.oneHand && !(s.reloadT > 0)))) { h.rotation.set(0, 0, 0); continue; }
     h.quaternion.copy(want);
   }
@@ -1460,6 +1465,14 @@ function gait(s, r, mf, run, dt) {
     if (s.roarCd <= 0) { s.roarCd = 8 + rnd() * 9; if (fighting && !(s.reloadT > 0)) s.roarT = 1.1; }
     if (s.roarT > 0) { s.roarT -= dt; const q = Math.sin(clamp(1 - s.roarT / 1.1, 0, 1) * Math.PI), e = Math.min(1, q * 1.6);
       lean(-0.4 * e); r.head.rotation.x -= 0.7 * e; r.head.rotation.z += Math.sin(simT * 38) * 0.07 * e; r.lU.rotation.set(lerp(r.lU.rotation.x, 0.35, e), 0, lerp(r.lU.rotation.z, -1.5, e)); r.lL.rotation.x = lerp(r.lL.rotation.x, -0.9, e); legs(-0.15 * e, 0.3 * e); }
+  } else if (sp === 'brute') {   // rolling, heavy-shouldered stomp; a chest-beating roar; an all-fours charge in a rage
+    r.hips.rotation.z += sn * 0.09 * m; r.torso.rotation.z -= sn * 0.12 * m; r.torso.rotation.y += sn * 0.1 * m; lean(0.1 * m); r.head.rotation.x -= 0.1 * m;
+    if (s.zerk) {
+      const f = m * run, a = s.ph; r.torso.rotation.x += 0.18 + 0.62 * f; r.head.rotation.x -= 0.15 + 0.6 * f; r.hips.position.y -= 0.1 * f;
+      r.lU.position.set(-(r.c.chestW / 2 + 0.07), r.c.torsoH - 0.08, 0); r.rU.position.set(r.c.chestW / 2 + 0.07, r.c.torsoH - 0.08, 0);
+      r.lU.rotation.set(lerp(-0.35, -0.75, f) + Math.sin(a) * 0.95 * m, 0, -0.32); r.rU.rotation.set(lerp(-0.35, -0.75, f) - Math.sin(a) * 0.95 * m, 0, 0.32); r.lL.rotation.set(-0.55 - Math.max(0, Math.cos(a)) * 0.5 * m, 0, 0); r.rL.rotation.set(-0.55 - Math.max(0, -Math.cos(a)) * 0.5 * m, 0, 0);
+    }
+    if (s.roarT > 0) { s.roarT -= dt; const q = Math.min(1, Math.sin(clamp(1 - s.roarT / 1.0, 0, 1) * Math.PI) * 1.8), w = Math.sin(simT * 26); r.torso.rotation.x = lerp(r.torso.rotation.x, -0.28, q); r.head.rotation.x = lerp(r.head.rotation.x, -0.6, q); r.head.rotation.z += w * 0.06 * q; r.lU.rotation.set(-0.75 + w * 0.35, 0, -0.55 * q); r.rU.rotation.set(-0.75 - w * 0.35, 0, 0.55 * q); r.lL.rotation.set(-1.9, 0, 0.5 * q); r.rL.rotation.set(-1.9, 0, -0.5 * q); }
   } else if (sp === 'grunt') {   // waddle; arms flailing and gun forgotten when they panic
     r.hips.rotation.z += sn * 0.26 * m; r.torso.rotation.z -= sn * 0.14 * m; if (r.c.fine) { r.lT.rotation.z -= sn * 0.2 * m; r.rT.rotation.z -= sn * 0.2 * m; } else { r.lT.rotation.z = 0.16 * up; r.rT.rotation.z = -0.16 * up; }
     const panic = s.reg.routing; r.wp.visible = !panic;
@@ -1608,7 +1621,10 @@ function animHuman(s, dt, aimOn) {
   shieldTick(s, dt);
   if (s.crack > 0) { const q = Math.min(1, s.crack * 4); r.torso.rotation.x += 0.28 * q; r.head.rotation.x += 0.2 * q; r.hips.position.y -= 0.07 * q; }   // duck as a round cracks past
   if (s.dodgeT > 0) { const q = Math.sin(clamp(s.dodgeT / 0.3, 0, 1) * Math.PI); r.torso.rotation.z = (s.dodgeSide || 1) * 0.55 * q; r.hips.rotation.z += (s.dodgeSide || 1) * 0.3 * q; r.hips.position.y -= 0.12 * q; r.lT.rotation.x = -0.9 * q; r.rS.rotation.x = 1.2 * q; }
-  if (s.swing > 0) {   // sword: wind up, fast slash, follow through (alternating sides)
+  if (s.swing > 0 && r.sp === 'brute') {   // hammer blow with either fist, the whole back behind it
+    s.swing = Math.max(0, s.swing - dt * 1.7); const k = 1 - s.swing, al = s.lost && s.lost.rU ? -1 : s.lost && s.lost.lU ? 1 : s.swAlt || 1, U = al > 0 ? r.rU : r.lU, F = al > 0 ? r.rL : r.lL, w = Math.min(1, k / 0.34), sl = clamp((k - 0.34) / 0.22, 0, 1), e = sl * sl * (3 - 2 * sl), rc = k > 0.65 ? (k - 0.65) / 0.35 : 0;
+    U.rotation.set(lerp(-0.5, -2.9, w) + 2.5 * e - 0.3 * rc, 0, al * (lerp(0.2, 0.5, w) - 0.75 * e)); F.rotation.set(lerp(-0.6, -1.2, w) + 0.95 * e, 0, 0); r.torso.rotation.y = al * (-0.5 * w + 1.05 * e - 0.35 * rc); r.torso.rotation.x += -0.2 * w + 0.6 * e - 0.25 * rc; if (r.wp.visible) r.wp.rotation.x = 0.8;
+  } else if (s.swing > 0) {   // sword: wind up, fast slash, follow through (alternating sides)
     s.swing = Math.max(0, s.swing - dt * 1.9); const k = 1 - s.swing, al = s.swAlt || 1;
     const w = k < 0.3 ? k / 0.3 : 1, sl = k < 0.3 ? 0 : clamp((k - 0.3) / 0.3, 0, 1), e = sl * sl * (3 - 2 * sl), rc = k > 0.6 ? (k - 0.6) / 0.4 : 0;
     r.rU.rotation.set(lerp(-0.5, -2.5, w) + 2.9 * e - 0.4 * rc, 0, al * (lerp(0.2, 0.9, w) - 1.5 * e * 0.9));
@@ -1828,7 +1844,7 @@ function woundHit(s, amt, fx, fz) {   // blood where a round gets through, and n
   bloodSpray(s.x - dx * 0.2, y, s.z - dz * 0.2, col, Math.min(10, 3 + (amt / 4 | 0)), dx, dz, 2);
   if (rnd() < 0.3) bloodSplat(s.x + dx * (0.4 + rnd()), s.z + dz * (0.4 + rnd()), col, 0.18 + rnd() * 0.3);
   const z = s.limbZone, frac = amt / (s.def.hp || 40), side = s.limbSide || (rnd() < 0.5 ? -1 : 1); s.limbZone = null; s.limbSide = 0;
-  if (s.reg.cmdr) return;
+  if (s.reg.cmdr || s.ar > 0 || (s.maxAr && s.hp > 0 && rnd() < 0.75)) return;   // no losing limbs through armour
   if ((z === 'arm' || z === 'leg') && rnd() < Math.min(0.7, 0.1 + frac * 1.4)) loseLimb(s, z, side, dx, dz);
   else if (!z && frac > 0.45 && rnd() < 0.5) loseLimb(s, rnd() < 0.5 ? 'arm' : 'leg', side, dx, dz);   // blasts and blades
 }
@@ -2585,7 +2601,7 @@ function brain(q, foes, side) {   // foes: enemy squads this side knows about, e
   if (e && ed < d.range * 1.3) {
     if (d.melee && e.reg) {   // sword fighters close in when it is right, otherwise they fight like the rest
       const weak = e.reg.alive.length <= e.reg.def.n * 0.5 || e.reg.routing || e.reg.pin;
-      if (q.charge > simT || weak || ed < 13 || (q.abCd <= 0 && ed < 32 && rnd() < 0.12)) { if (!(q.charge > simT)) q.charge = simT + 7; if (!q.order || q.order.type !== 'attack' || q.order.target !== e.reg) q.order = { type: 'attack', target: e.reg }; q.job = null; if (ed < 40 && q.abCd <= 0) useAbility(q, null); return; }
+      if (q.charge > simT || weak || ed < (q.pack ? 17 : 13) || (q.abCd <= 0 && ed < 32 && rnd() < (q.pack ? 0.3 : 0.12))) { if (!(q.charge > simT)) q.charge = simT + 7; if (!q.order || q.order.type !== 'attack' || q.order.target !== e.reg) q.order = { type: 'attack', target: e.reg }; q.job = null; if (ed < 40 && q.abCd <= 0) useAbility(q, null); return; }
     }
     if (q.order && q.order.type === 'attack') q.order = null;
     if (J && J.k === 'fight' && !arrived && simT < J.until) return;            // on the way to a chosen place: keep going
@@ -3246,7 +3262,85 @@ BUILD.jackal = () => {   // thin bird-like skirmisher; a round energy shield on 
     } });
   b.rig.shield.visible = true; return b;
 };
-for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal']) { const f = BUILD[k]; BUILD[k] = a => { const b = f(a); b.rig.sp = k; return b; }; }
+// ---------------------------------------------------------------- brutes: huge ape-like shock troops. Armour that breaks off piece by piece instead of a shield, and a rage when they are hurt
+const BLOOKS = {
+  shag:    { name: 'Brute', skin: 0x7a675c, fur: 0x8d8074, fur2: 0x5b5048, plate: 0x5b6672, plate2: 0x3a424b, cloth: 0x4a4038, trim: 0x8d9498, ar: 85, hp: 1.1, shag: 1 },
+  guard:   { name: 'Brute Guard', skin: 0x7d6656, fur: 0x4a3c34, fur2: 0x2f2621, plate: 0x3f6c9c, plate2: 0x274766, cloth: 0x55504a, trim: 0x93a0aa, ar: 125, hp: 1 },
+  captain: { name: 'Brute Captain', skin: 0x6e584c, fur: 0x9a9088, fur2: 0x6a625c, plate: 0x6c4a9e, plate2: 0x432d68, cloth: 0x3f3a3a, trim: 0xd0a444, ar: 180, hp: 1.25, crest: 1 }
+};
+let TUFT = null;
+function furOn(p, L, rx, rz, y, n, len, w, o) {   // a ring of shaggy tufts hanging down and out. o: x, z, tilt, a0, arc
+  o = o || {}; if (!THREE.ConeGeometry) return; if (!TUFT) { TUFT = new THREE.ConeGeometry(0.5, 1, 4, 1, true); if (TUFT.translate) TUFT.translate(0, 0.42, 0); }
+  const arc = o.arc || Math.PI * 2, a0 = o.a0 || 0;
+  for (let i = 0; i < n; i++) {
+    const j = ((i * 7919 + n * 31) % 13) / 13, a = a0 - arc / 2 + arc * (i + 0.5) / n, q = new THREE.Mesh(TUFT, mat(i % 3 === 1 ? L.fur2 : L.fur)), ll = len * (0.75 + j * 0.5);
+    q.position.set((o.x || 0) + Math.sin(a) * rx, y + (j - 0.5) * len * 0.25, (o.z || 0) + Math.cos(a) * rz); q.rotation.order = 'YXZ'; q.rotation.y = a; q.rotation.x = Math.PI - (o.tilt === undefined ? 0.3 : o.tilt) - j * 0.16; q.rotation.z = (j - 0.5) * 0.4; q.scale.set(w, ll, w * 0.55);
+    if (NOGEO && i % 2) { q.userData.hi = TUFT; q.userData.lo = NOGEO; } p.add(q);
+  }
+}
+BUILD.brute = o => {
+  const L = o && o.ar ? o : BLOOKS.guard, SKC = L.skin, sh = !!L.shag;
+  const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.215, hipW: 0.17, chestW: 0.82, chestD: 0.46, torsoH: 0.72, armW: 0.17, upArm: 0.4, foreArm: 0.4, wide: 0.2, vee: 0.58, hunch: 0.24,
+    armor: SKC, armor2: sh ? L.skin : L.cloth, under: SKC, pants: sh ? L.skin : L.cloth, boot: SKC, skin: SKC, glove: SKC,
+    weapon(wp, rig) { rig.muzzle = part(wp, 0.12, 0.12, 0.14, glow(0xffb060), 0, 0, 0.8); giveGun(rig, 'scrapper', 0.8, [0, -0.1, 0.0], [0, -0.1, 0.34]); },
+    extra(rig, to, hd, bm, A2, SK) {
+      const S2 = mat(new THREE.Color(SKC).multiplyScalar ? new THREE.Color(SKC).multiplyScalar(0.72).getHex() : SKC), PL = mat(L.plate), P2 = mat(L.plate2), TR = mat(L.trim), CL = mat(L.cloth), DK = mat(0x17130f), TO = mat(0xe6dcc0), GU = mat(0x5a2a2a), EY = glow(0xffb43a), CLW = mat(0x2a221b);
+      // body: thick neck and traps, slab chest, gut, big shoulders and arms
+      ball(to, 0.24, SK, 0.72, 1.5, 0.75, 0.95, 0, -0.03); for (const s of [-1, 1]) { ball(to, 0.2, SK, 0.53, 1.02, 0.78, 0.62, s * 0.18, 0.17); ball(to, 0.085, S2, 0.3, 0.9, 0.6, 0.5, s * 0.1, 0.235); ball(to, 0.085, S2, 0.19, 0.85, 0.55, 0.5, s * 0.095, 0.225); }
+      ball(to, 0.28, SK, 0.26, 1.05, 0.95, 0.78, 0, 0.02);
+      for (const s of [-1, 1]) {
+        const U = s < 0 ? rig.lU : rig.rU, F = s < 0 ? rig.lL : rig.rL, T = s < 0 ? rig.lT : rig.rT, S = s < 0 ? rig.lS : rig.rS, FT = s < 0 ? rig.lF : rig.rF, H = s < 0 ? rig.lH : rig.rH;
+        ball(U, 0.17, SK, 0.0, 1.1, 1.0, 1.05, s * 0.03); ball(U, 0.125, SK, -0.2, 0.95, 1.35, 1.05, 0, 0.02); ball(F, 0.115, SK, -0.12, 1, 1.4, 1); ball(T, 0.19, sh ? SK : CL, -0.12, 0.95, 1.3, 1.02, s * 0.02, 0.0); ball(S, 0.13, sh ? SK : CL, -0.15, 1, 1.35, 1.05, 0, -0.03);
+        if (!sh) for (let i = 0; i < 3; i++) { tube(S, 0.142 - i * 0.006, 0.146 - i * 0.006, 0.06, i % 2 ? CL : P2, -0.1 - i * 0.085); tube(F, 0.108, 0.112, 0.045, i % 2 ? P2 : CL, -0.16 - i * 0.06); }   // wrappings
+        if (FT) { ball(FT, 0.13, SK, -0.035, 1.15, 0.52, 1.5, 0, 0.08); for (const x of [-0.085, 0, 0.085]) { ball(FT, 0.055, SK, -0.07, 1, 0.75, 1.5, x * 1.05, 0.27); const c = part(FT, 0.032, 0.035, 0.09, CLW, x * 1.1, -0.08, 0.365); c.rotation.x = 0.25; } }
+        if (H) for (const x of [-0.04, 0, 0.04]) part(H, 0.02, 0.055, 0.02, CLW, x, -0.115, 0.045);
+      }
+      // head: heavy brow, small eyes, broad flat nose, a wide muzzle with an underbite
+      const h = grp(hd, 0, 0.0, 0.1); ball(h, 0.165, SK, 0.16, 0.95, 0.95, 1.08, 0, -0.02); ball(h, 0.1, S2, 0.29, 0.5, 0.5, 1.4, 0, -0.03); { const br = part(h, 0.27, 0.05, 0.09, S2, 0, 0.2, 0.125); br.rotation.x = 0.25; }
+      ball(h, 0.12, SK, 0.065, 1.05, 0.72, 0.95, 0, 0.12); ball(h, 0.11, S2, -0.005, 1.12, 0.55, 1.05, 0, 0.125); part(h, 0.17, 0.028, 0.05, GU, 0, 0.032, 0.215); part(h, 0.13, 0.045, 0.06, S2, 0, 0.118, 0.205);
+      for (const s of [-1, 1]) { ball(h, 0.021, EY, 0.163, 1.2, 0.7, 0.7, s * 0.068, 0.158); part(h, 0.026, 0.02, 0.02, DK, s * 0.028, 0.112, 0.237); const f = part(h, 0.022, 0.07, 0.022, TO, s * 0.072, 0.045, 0.232); f.rotation.x = -0.15; f.rotation.z = s * 0.1; part(h, 0.016, 0.04, 0.016, TO, s * 0.035, 0.032, 0.24); part(h, 0.016, 0.035, 0.016, TO, s * 0.05, 0.055, 0.242);
+        const e = ball(h, 0.045, S2, 0.15, 0.45, 1, 0.8, s * 0.162, -0.02); e.rotation.z = -s * 0.2; const ck = part(h, 0.05, 0.05, 0.09, SK, s * 0.115, 0.1, 0.12); ck.rotation.y = s * 0.4; }
+      furOn(h, L, 0.1, 0.06, -0.03, 9, 0.17, 0.055, { z: 0.13, tilt: 0.12, arc: 3.6 }); furOn(h, L, 0.15, 0.09, 0.07, 10, 0.16, 0.06, { z: 0.02, tilt: 0.5, a0: Math.PI, arc: 3.9 });   // beard and mane
+      if (!L.shag) for (let i = 0; i < 5; i++) { const q = part(h, 0.03, 0.09, 0.06, mat(L.fur), 0, 0.33 - i * 0.02, -0.02 - i * 0.05); q.rotation.x = -0.5 - i * 0.2; }
+      // fur: shoulders, back and forearms on all of them; a full coat on the shaggy ones
+      furOn(to, L, 0.4, 0.24, 0.74, sh ? 30 : 14, 0.24, sh ? 0.12 : 0.1, { tilt: 0.65, a0: Math.PI, arc: sh ? 6.28 : 3.6 }); if (sh) furOn(to, L, 0.41, 0.27, 0.6, 28, 0.27, 0.12, { a0: Math.PI, arc: 5.2 });
+      for (const s of [-1, 1]) { const F = s < 0 ? rig.lL : rig.rL, U = s < 0 ? rig.lU : rig.rU, T = s < 0 ? rig.lT : rig.rT; furOn(F, L, 0.105, 0.105, -0.05, sh ? 11 : 7, 0.17, 0.065, { a0: Math.PI, arc: sh ? 6.28 : 3.2 });
+        if (sh) { furOn(F, L, 0.095, 0.095, -0.17, 11, 0.17, 0.06); furOn(U, L, 0.17, 0.16, -0.02, 13, 0.2, 0.08, { tilt: 0.45 }); furOn(U, L, 0.125, 0.125, -0.17, 12, 0.19, 0.07); furOn(T, L, 0.19, 0.19, -0.02, 16, 0.24, 0.11, { tilt: 0.2 }); furOn(T, L, 0.175, 0.175, -0.18, 15, 0.22, 0.1, { tilt: 0.16 }); furOn(s < 0 ? rig.lS : rig.rS, L, 0.12, 0.13, -0.05, 11, 0.2, 0.08, { a0: Math.PI, arc: 4.4, tilt: 0.16 }); furOn(U, L, 0.16, 0.16, -0.08, 13, 0.2, 0.09, { tilt: 0.3 }); } }
+      if (sh) { furOn(to, L, 0.37, 0.26, 0.45, 26, 0.25, 0.12, { a0: Math.PI, arc: 5.0 }); furOn(to, L, 0.32, 0.23, 0.29, 24, 0.23, 0.11, { a0: Math.PI, arc: 5.0 }); furOn(rig.hips, L, 0.3, 0.23, 0.08, 24, 0.3, 0.12, { tilt: 0.2 }); furOn(rig.hips, L, 0.27, 0.19, -0.04, 22, 0.28, 0.12, { tilt: 0.12 }); }
+      // straps, belt and hip plates stay on
+      try { const TK = suitKit(to), HK = suitKit(rig.hips); TK.W(CL, 0.325, 0.035, 6.2, 0.1, 0, 0.09, 0, 0, 1, 0.8); TK.B(TR, 0.13, 0.09, 0.05, 0, 0.09, 0.255, 0.02); for (const s of [-1, 1]) { const st = TK.F(CL, [[-0.03, -0.26], [0.03, -0.26], [0.03, 0.26], [-0.03, 0.26]], 0.03, s * 0.2, 0.42, 0.275); st.rotation.z = s * -0.2; st.rotation.x = -0.16; TK.B(P2, 0.09, 0.1, 0.07, s * 0.2, 0.1, 0.245, 0.015); }
+      if (!sh) { HK.F(PL, [[-0.1, 0.04], [0.1, 0.04], [0.085, -0.24], [0.0, -0.34], [-0.085, -0.24]], 0.035, 0, 0.0, 0.245).rotation.x = -0.12; HK.F(TR, [[-0.02, 0.0], [0.02, 0.0], [0.02, -0.22], [-0.02, -0.22]], 0.02, 0, -0.01, 0.275).rotation.x = -0.12; for (const s of [-1, 1]) { const q = HK.W(PL, 0.3, 0.035, 0.9, 0.26, 0, -0.1, 0, s * 1.35, 0.94, 0.82); q.position.y = -0.08; } HK.W(P2, 0.29, 0.03, 1.2, 0.24, 0, -0.08, 0, Math.PI, 0.95, 0.8); }
+      mir(rig, (s, U, F, T, S) => { const a = suitKit(S), c = suitKit(F); if (!sh || s < 0) { a.W(PL, 0.165, 0.03, 2.0, 0.2, 0, -0.14, 0.005, 0, 1.08); a.W(TR, 0.17, 0.02, 1.9, 0.025, 0, -0.05, 0.006, 0, 1); } c.W(PL, 0.14, 0.028, 3.0, 0.17, 0, -0.2, 0, s * 1.3, 1.1); c.W(P2, 0.145, 0.02, 3.0, 0.03, 0, -0.3, 0, s * 1.3, 1); if (!sh) a.D(PL, 0.085, 1.5, 0, -0.0, 0.1, 1.2, 1, 0.8).rotation.x = 1.5; }); } catch (e) { }
+      // ---- plates that break off, first to last
+      const pl = rig.pl = [], add = (par, f) => { const q = grp(par, 0, 0, 0); pl.push(q); try { f(suitKit(q), q); } catch (e) { } };
+      add(rig.lU, K => { K.W(PL, 0.25, 0.045, 2.5, 0.3, -0.02, 0.0, 0, -1.57, 0.82); K.W(TR, 0.262, 0.03, 2.4, 0.035, -0.02, -0.14, 0, -1.57, 1); K.D(PL, 0.205, 1.45, -0.03, 0.075, 0, 1.12, 0.78, 1.12); if (sh || L.crest) { K.F(P2, [[-0.12, 0], [0.12, 0], [0.09, 0.2], [0.05, 0.12], [-0.05, 0.12], [-0.09, 0.2]], 0.05, -0.1, 0.17, 0).rotation.y = 1.57; } for (const q of [-0.1, 0, 0.1]) K.O(TR, 0.022, -0.27, -0.06, q); });
+      add(rig.rU, K => { if (sh) { K.W(P2, 0.215, 0.03, 1.8, 0.16, 0.02, 0.02, 0, 1.57, 0.85); return; } K.W(PL, 0.24, 0.045, 2.3, 0.24, 0.02, 0.02, 0, 1.57, 0.82); K.W(TR, 0.25, 0.03, 2.2, 0.03, 0.02, -0.1, 0, 1.57, 1); K.D(PL, 0.2, 1.45, 0.03, 0.075, 0, 1.1, 0.74, 1.1); });
+      add(to, K => { const z = 0.3; if (sh) { K.F(PL, [[-0.16, -0.12], [0.16, -0.12], [0.2, 0.06], [0.1, 0.14], [-0.1, 0.14], [-0.2, 0.06]], 0.05, 0, 0.5, z + 0.005).rotation.x = -0.18; K.R(TR, 0.05, 0.05, 0.02, 0, 0.5, z + 0.04, 'z', 14); return; }
+        K.F(PL, [[-0.27, -0.13], [-0.02, -0.17], [-0.02, 0.13], [-0.2, 0.17], [-0.3, 0.08]], 0.06, 0, 0.53, z).rotation.x = -0.2; K.F(PL, [[0.27, -0.13], [0.02, -0.17], [0.02, 0.13], [0.2, 0.17], [0.3, 0.08]].reverse(), 0.06, 0, 0.53, z).rotation.x = -0.2; K.F(P2, [[-0.17, -0.1], [0.17, -0.1], [0.21, 0.1], [-0.21, 0.1]], 0.05, 0, 0.29, z - 0.015).rotation.x = 0.08; K.F(TR, [[-0.015, -0.15], [0.015, -0.15], [0.015, 0.14], [-0.015, 0.14]], 0.03, 0, 0.53, z + 0.025).rotation.x = -0.2; K.W(PL, 0.34, 0.05, 2.0, 0.36, 0, 0.44, -0.02, Math.PI, 1.12, 0.86); for (const s of [-1, 1]) K.O(L.crest ? glow(0xff9a40) : TR, 0.03, s * 0.16, 0.56, z + 0.045, 1, 1, 0.5); });
+      add(h, K => { K.D(PL, 0.19, 1.45, 0, 0.17, -0.025, 0.98, 0.95, 1.12); const v = K.W(P2, 0.2, 0.035, 2.4, 0.055, 0, 0.215, -0.015, 0, 1, 1.12); v.rotation.x = 0.12; K.F(PL, [[-0.03, 0], [0.03, 0], [0.018, -0.1], [-0.018, -0.1]], 0.03, 0, 0.225, 0.205); if (!sh) for (const s of [-1, 1]) K.F(PL, [[-0.05, 0.02], [0.05, 0.05], [0.06, -0.12], [0.0, -0.16], [-0.05, -0.08]], 0.03, s * 0.172, 0.18, 0.02).rotation.y = s * 1.45; K.B(TR, 0.03, 0.04, 0.2, 0, 0.342, -0.03, 0.008); if (L.crest) for (let i = 0; i < 3; i++) { const q = K.F(TR, [[-0.05, 0], [0.05, 0], [0.0, 0.17 - i * 0.03]], 0.025, 0, 0.35 - i * 0.02, 0.07 - i * 0.09); q.rotation.y = 1.57; q.rotation.x = 0; } });
+      hd.scale.setScalar(1.12); rig.wp.scale.setScalar(1.2);
+    } });
+  b.rig.look = L; return b;
+};
+function bruteArmour(s, amt, fx, fz) {   // plates soak most of a hit and are knocked off one by one
+  const take = Math.min(s.ar, amt * 0.8); s.ar -= take; s.fc = [0.9, 0.75, 0.4]; const pl = s.rig.pl || [], left = Math.ceil(s.ar / s.maxAr * pl.length - 0.001), l = Math.hypot(s.x - fx, s.z - fz) || 1;
+  while ((s.plN === undefined ? (s.plN = pl.length) : s.plN) > left) {
+    const q = pl[pl.length - s.plN]; s.plN--; if (!q || !q.visible) continue; toss(q, (s.x - fx) / l * 2 + (rnd() - 0.5) * 4, 3.5 + rnd() * 2, (s.z - fz) / l * 2 + (rnd() - 0.5) * 4); q.visible = false;
+    const y = H(s.x, s.z) + (s.elv || 0) + 1.9; fpSparks(s.x, y, s.z, 0xffc070, 12); snd('clang', s.x, s.z, 0.9);
+  }
+  return amt - take;
+}
+function goBerserk(s) {   // throws the gun away, roars, then comes straight at you on all fours
+  if (s.zerk || s.dead || s.crawl || s.rf || s.lv || s.reg.jam > 0) return; s.zerk = true; s.roarT = s.zT = 1.0; s.cov = null; s.reloadT = 0; s.def = Object.assign({}, s.def, { spd: s.def.spd * 1.75, melee: { dmg: s.def.melee ? s.def.melee.dmg : 40, cd: 0.95, r: 2.7 }, dodge: 0 });
+  const w = s.rig.wp; if (w && w.visible) { toss(w, (rnd() - 0.5) * 4, 3, (rnd() - 0.5) * 4); w.visible = false; }
+  snd('roar', s.x, s.z); const c = VW.man && cmdrSoldier(); if (c && Math.hypot(c.x - s.x, c.z - s.z) < 45 && simT > (goBerserk.t || 0)) { goBerserk.t = simT + 12; say('A Brute has gone berserk!'); }
+}
+let packN = 0;
+function brutePack(x, z, n, nm) {   // a captain, his guards or shaggy brothers, and sometimes Grunts driven ahead of them
+  const k = n <= 3 ? n : 2, roles = [].concat(Array(k).fill('brute'), Array(Math.max(0, n - k)).fill('grunt')); packN++;
+  const r = makeReg(n <= 3 ? 'brute' : 'grunt', x, z, Object.assign({}, n <= 3 ? DEFS.brute : DEFS.grunt, { n, mLoss: 130 / n, name: nm || 'Brute Pack' }), roles); r.pack = true; return r;
+}
+for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal', 'brute']) { const f = BUILD[k]; BUILD[k] = a => { const b = f(a); b.rig.sp = k; return b; }; }
 BUILD.flamer = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.24, 0.5, 0.2, mat(0xb03a1a), 0, 0.36, -0.38); part(r.torso, 0.1, 0.1, 0.1, mat(0x555555), 0, 0.66, -0.38); part(r.wp, 0.08, 0.08, 0.5, mat(0x555555), 0, -0.02, 0.9); part(r.wp, 0.05, 0.05, 0.16, glow(0xff8a2a), 0, -0.02, 1.2); part(r.head, 0.29, 0.05, 0.32, mat(0xb03a1a), 0, 0.3, 0); return b; };
 BUILD.sniper = () => { const b = BUILD.marine(), r = b.rig; giveGun(r, 'dmr', 0.86); part(r.torso, 0.4, 0.05, 0.3, mat(0x2a3320), 0, 0.64, -0.1); part(r.head, 0.3, 0.05, 0.34, mat(0x1d2a16), 0, 0.4, 0); return b; };
 BUILD.medic = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.36, 0.38, 0.14, mat(0xeeeeee), 0, 0.38, -0.4); part(r.torso, 0.2, 0.06, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.torso, 0.06, 0.2, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.head, 0.29, 0.06, 0.32, mat(0xeeeeee), 0, 0.28, 0); part(r.torso, 0.5, 0.05, 0.3, mat(0xeeeeee), 0, 0.6, 0.03); return b; };
@@ -3300,13 +3394,14 @@ function makeReg(key, x, z, dOver, roles) {
     soldiers: [], alive: [], wide: false, boost: 0, boostMul: 1, crush: false, abCd: 0, lastCas: -99, fireT: -99, conceal: false, spotU: false, routing: false, gone: false,
     downed: false, fort: null, routT: 0, deaths: 0, ai: { t: 0.5 + rnd(), until: 0, side: 0, fT: 0 } };
   for (let i = 0; i < d.n; i++) {
-    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = dOver && dOver.hero ? heroBuild(dOver.heroes ? dOver.heroes[i] : dOver.hero) : BUILD[roles ? roles[i] : (dOver && dOver.model) || key](look || (dOver && dOver.spec) || undefined);
+    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = dOver && dOver.hero ? heroBuild(dOver.heroes ? dOver.heroes[i] : dOver.hero) : BUILD[roles ? roles[i] : (dOver && dOver.model) || key]((roles ? roles[i] : key) === 'brute' ? BLOOKS[(dOver && dOver.blook) || (i === 0 ? 'captain' : (i + packN) % 2 ? 'shag' : 'guard')] : look || (dOver && dOver.spec) || undefined);
     b.g.scale.setScalar(sd.scale || 1);
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
     if (sd.veh && !sd.struct) joinVeh(b);
     const s = { shE: sd.shield || 0, shT: 0, reg, def: sd, hp: sd.hp, sh: sd.sh || 0, maxSh: sd.sh || 0, x, z, slotX: x, slotZ: z, cd: rnd() * sd.cd, tgt: null, near: null,
       tT: rnd() * 0.4, dead: false, fall: 0, flash: 0, fc: [1, 1, 1], lastHit: -99, g: b.g, body: b.body, ang: reg.facing, crushed: null, id: i + rnd() * 6, px: x, pz: z, vx: 0, vz: 0, moving: false, slide: (i % 2) ? 1 : -1, stuck: 0, cr: 0, aimT: 0, aimTg: null, bloom: 0, shots: 0, mag: sd.mag || 0, reloadT: 0, rl: 0, flinch: 0, flinchDir: 1, rig: b.rig, ph: rnd() * 6, aim: 0, rec: 0, swing: 0, mz: 0, turErr: 0 };
+    if (sd.key === 'brute' && b.rig.look) { const K = b.rig.look; s.ar = s.maxAr = K.ar; s.hp = Math.round(s.hp * K.hp); s.def = Object.assign({}, sd, { hp: s.hp }); }
     reg.soldiers.push(s); army[d.side].push(s);
   }
   if (!(dOver && (dOver.hero || dOver.model))) issueGuns(reg);
@@ -3449,6 +3544,7 @@ function squadDef(q) {
 }
 function mixCov(x, z, g0, e0, nm) {   // mixed Covenant squad of random size: Elites and Jackals leading Grunts
   const tot = clamp(Math.round(g0 + e0 + (rnd() - 0.5) * 6), 3, 10), e = tot >= 5 ? Math.max(1, Math.round(tot * (0.15 + rnd() * 0.25))) : (rnd() < 0.5 ? 1 : 0), j = tot >= 4 && rnd() < 0.65 ? 1 + (tot >= 8 && rnd() < 0.5 ? 1 : 0) : 0, g = Math.max(1, tot - e - j), n = g + e + j;
+  if (!tut && tot >= 5 && rnd() < 0.24) return rnd() < 0.4 ? brutePack(x, z, 3, nm) : brutePack(x, z, tot, nm);
   const roles = [].concat(Array(e).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt'));
   return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: nm || 'Covenant Patrol' }), roles);
 }
@@ -3860,6 +3956,7 @@ function cptStep(dt) {
 }
 function rwSquad(side, x, z, n) {
   if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return freeUnit(r); }
+  if (n >= 5 && rnd() < 0.28) return brutePack(x, z, n);
   const e = n >= 5 ? 1 + (rnd() < 0.35 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
   return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant Lance' }), [].concat(Array(Math.min(e, n)).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt')));
 }
@@ -4692,17 +4789,22 @@ function updateSoldier(s, dt) {
   const man = !!(reg.cmdr && VW.man && !reg.routing); if (man) tg = s.tgt = null;
   if ((reg.board && reg.board.st === 'hack') || reg.jam > 0) tg = s.tgt = null;
   if (raid && !raid.alarm) { tg = s.tgt = null; s.rushT = null; }
-  if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
+  if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !!s.zerk || !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
   let tx = s.slotX, tz = s.slotZ, sp = d.spd * 1.3 * reg.boostMul * (reg.pin ? 0.35 : 1), stopD = 0.25;
+  if (s.zerk) { if (!(simT < s.zt2)) { s.zt2 = simT + 0.4; s.zN = nearestSoldier(enemiesOf(reg.side, reg).filter(q => !q.def.fly && !q.rf), s, 120); } s.near = s.zN; s.swordOn = true; tg = s.tgt = s.near && !s.near.dead ? s.near : null; sp = d.spd; }
   if (reg.jam > 0) sp = 0;
-  if (reg.routing) sp = d.spd * 1.2;
-  else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
+  if (s.zT > 0) { s.zT -= dt; tx = s.x; tz = s.z; s.cd = Math.max(s.cd, 0.2); }
+  else if (reg.routing && !s.zerk) sp = d.spd * 1.2;
+  else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; if (s.zerk && s.near.def.veh) stopD = 2.4; }
   else if (d.rush && s.rushT && !s.rushT.dead) { const ex = s.rushT.x - s.x, ez = s.rushT.z - s.z, el = Math.hypot(ex, ez); if (el > d.range * 0.7) { tx = s.rushT.x - ex / el * d.range * 0.6; tz = s.rushT.z - ez / el * d.range * 0.6; sp = d.spd * 1.15 * reg.boostMul; stopD = 0.6; } }
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
   if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
+  if (s.zerk && s.near && !(s.zT > 0) && !s.near.dead && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 25) {   // his own way round walls, straight for whoever he is after
+    if (!navReady) buildNav(); if (!(simT < (s.zvT || 0))) { s.zvT = simT + 0.6; s.zv = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, tx, tz); } if (s.zv && (s.zv[0] - s.x) ** 2 + (s.zv[1] - s.z) ** 2 > 0.6) { tx = s.zv[0]; tz = s.zv[1]; stopD = 0.3; } else if (s.zv) s.zvT = 0;
+  }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
@@ -4783,7 +4885,7 @@ function updateSoldier(s, dt) {
     }
   }
   if (d.shield) { s.shT += dt; if (s.shE <= 0 && s.shT > 5) s.shE = d.shield * 0.6; else if (s.shE > 0 && s.shE < d.shield && s.shT > 3) s.shE = Math.min(d.shield, s.shE + 12 * dt); }
-  if (s.crack > 0) { s.crack -= dt; if (s.cd < 0.25) s.cd = 0.25; }
+  if (s.crack > 0) { s.crack -= dt; if (s.cd < 0.25 && !s.maxAr) s.cd = 0.25; }
   s.cd -= dt * (base && base.pf < 1 && s.reg.struct && s.reg.bld && POWER_USE[s.reg.bld.type] ? base.pf : 1); s.bloom = Math.max(0, s.bloom - 1.8 * dt); if (s.reloadT > 0) s.reloadT -= dt;
 if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0) + dt; else { s.vAim = 0; s.vAimTg = tg; } }
   if (!d.veh) {   // aiming: a fresh target needs settling time; walking slows it, long aim tightens the shot
@@ -4791,7 +4893,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
     if (tg && ddT <= d.range) s.aimT += dt * (s.moving ? 0.35 : 1); else s.aimT = Math.max(0, s.aimT - dt * 2);
   }
   if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire || (s.wpn === 'br' && s.shots > 0)) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
-  else if (tg && !reg.routing && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
+  else if (tg && (!reg.routing || s.zerk) && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
     if (d.melee && dd < d.melee.r) { s.cd = d.melee.cd; s.swing = 1; s.swAlt = -(s.swAlt || 1); s.swHit = tg; s.swTg = tg; s.lunge = 0.28; }
     else if (!(d.melee && s.swordOn) && dd <= d.range && dd >= (d.minR || 0) && (!d.veh || (s.turErr < 0.22 && (s.vAim || 0) >= (d.settle || 0)))) shoot(s, tg, dd);
@@ -4812,7 +4914,7 @@ function hurt(s, amt, fx, fz, by) {
   if (dot < -0.4 && !reg.struct) { amt *= 1.35; reg.morale -= 0.04; }       // flanked / hit from behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
-  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh) s.cd = Math.max(s.cd, 0.3);
+  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh && !s.maxAr) s.cd = Math.max(s.cd, 0.3);
   if (VW.man && by && by.reg && by.reg.cmdr && amt > 0 && s.reg.side !== by.reg.side) {
     s.flinchA = Math.min(1.8, s.flinchA * 1.35); const h = (s.def.hh || 1.8) * 0.65, l = Math.hypot(by.x - s.x, by.z - s.z) || 1;
     fpSparks(s.x + (by.x - s.x) / l * 0.4, H(s.x, s.z) + (s.elv || 0) + h, s.z + (by.z - s.z) / l * 0.4, s.sh > 0 ? 0x7fd8ff : s.def.veh ? 0xffc070 : 0xb070ff, s.sh > 0 ? 6 : 8);
@@ -4820,6 +4922,8 @@ function hurt(s, amt, fx, fz, by) {
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
+  if (s.ar > 0 && amt > 0) amt = bruteArmour(s, amt, fx, fz);
+  if (s.zerk) { amt *= 0.8; s.stagT = 0; } else if (s.maxAr && s.hp > 0 && s.hp - amt > 0 && s.hp - amt < s.def.hp * 0.5 && rnd() < 0.6) goBerserk(s);
   if (amt > 0) { s.hp -= amt; woundHit(s, amt, fx, fz); if (VW.man && by && by.reg && by.reg.cmdr && s.reg.side !== by.reg.side) bloodSquirt(s, amt, by.x, by.z); if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
@@ -4837,6 +4941,7 @@ function setChev(r) {
 function kill(s) {
   if (s.dead) return; skinShow(s, false); s.shFx = 0; snd('die', s.x, s.z, 0.6);
   const reg = s.reg; s.dead = true; s.fall = 0;
+  if (reg.side === 'C') for (const q of reg.alive) if (q !== s && q.maxAr && !q.dead && !q.zerk && s.maxAr && rnd() < 0.45) goBerserk(q);   // losing a pack brother sets them off
   { const k = s.lastBy; if (k && k.reg && k.reg.side !== reg.side && !k.reg.struct && !k.reg.ally) creditKill(k.reg, reg.def.veh ? 4 : (s.def.hp || 0) > 150 ? 2 : 1); }
   if (base && reg.side === 'C') addSup(SUPK[s.def.key] || 3);
   army[reg.side] = army[reg.side].filter(x => x !== s);
@@ -5018,6 +5123,9 @@ function snd(kind, x, z, vol) {
     case 'pop': tone('sine', 1800, 180, 0.32, 0.35); nz(0.3, 'highpass', 5000, 1200, 0.5); break;
     case 'ric': tone('triangle', 2200, 900, 0.08, 0.14); nz(0.05, 'highpass', 4200, 3000, 0.2); break;
     case 'head': tone('square', 2400, 1500, 0.05, 0.12); tone('sine', 300, 90, 0.09, 0.3); break;
+    case 'nail': nz(0.07, 'bandpass', 1500, 500, 0.6, 1.4); tone('square', 260, 70, 0.07, 0.14); tone('triangle', 1700, 800, 0.05, 0.12); break;
+    case 'clang': tone('triangle', 620, 380, 0.25, 0.3); tone('square', 1450, 1100, 0.08, 0.1); nz(0.1, 'highpass', 2600, 1500, 0.35); break;
+    case 'roar': tone('sawtooth', 130, 62, 0.95, 0.42); tone('sawtooth', 196, 84, 0.8, 0.22, 0.05); nz(0.95, 'bandpass', 520, 210, 0.7, 1.1); break;
     case 'ui': tone('sine', 700, 700, 0.05, 0.1); break;
   }
 }
@@ -6113,7 +6221,7 @@ let base = null;
 const WALLS_ON = false, CASTLE_WALLS = true;   // walls are hidden for now (sandbags and turrets only); set both to true to bring them back
 const WALLT = { wallx: { w: 6, d: 1.2, h: 2.2 }, wallz: { w: 1.2, d: 6, h: 2.2 }, wtow: { w: 2.6, d: 2.6, h: 3.6 }, gate: { w: 6, d: 1.6, h: 3.4 } };   // wall pieces: footprint and height in metres
 const GR = 3, BR = 45, MAXDEP = 4;                                   // grid cell, build radius round the command post, depot limit
-const SUPK = { grunt: 3, jackal: 5, elite: 10, wraith: 60 };         // supplies earned per Covenant kill
+const SUPK = { grunt: 3, jackal: 5, elite: 10, brute: 12, wraith: 60 };         // supplies earned per Covenant kill
 const BLD = {
   bunker: { name: 'Bunker', cost: 150, cells: 2, T: 8, info: 'Holds 12' },
   gat: { name: 'Gatling nest', cost: 120, cells: 2, T: 5, info: 'Own gunner' },
@@ -6397,6 +6505,13 @@ function gunArt(k) {
       plate(-0.32, 0.16, 0.115, 0.095, 0.03, 0.85); plate(-0.19, 0.17, 0.13, 0.11, 0.03, 0.85, 1, CP2); plate(-0.05, 0.17, 0.14, 0.12, 0.03, 0.85); plate(0.1, 0.18, 0.145, 0.105, 0.03, 0.85, 1, CP2);
       R(C, 0.034, 0.024, 0.66, 0, 0.02, 0.52, 'z', 10); const sp = new THREE.Group(); sp.position.set(0, 0.02, 0); G.add(sp); const ks = gunKit(sp); for (let i = 0; i < 3; i++) { const a = i * 2.094, g = new THREE.Group(); g.rotation.z = a; sp.add(g); const kg = gunKit(g); kg.S(CP, [[0.2, 0.06], [0.34, 0.052], [0.84, 0.04], [0.92, 0.05], [0.74, 0.085], [0.36, 0.11], [0.22, 0.095]], 0.075, 0, null, 0.018); kg.S(BN, [[0.28, 0.1], [0.42, 0.104], [0.72, 0.086], [0.42, 0.116]], 0.03, 0, null, 0.005); } for (const z of [0.3, 0.52, 0.74]) ks.T(HD2, 0.052, 0.012, 0, 0, z); G.userData.spin = sp;
       R(C, 0.05, 0.05, 0.05, 0, -0.13, 0.13, 'x', 12); for (const x of [-1, 1]) { R(CP2, 0.075, 0.06, 0.03, x * 0.042, -0.13, 0.13, 'x', 12); R(BN, 0.028, 0.028, 0.01, x * 0.062, -0.13, 0.13, 'x', 10); } hold(-0.05); S(CP2, [[-0.58, -0.13], [-0.55, 0.06], [-0.4, 0.09], [-0.4, -0.04]], 0.09, 0, null, 0.025);
+    } else if (k === 'scrapper') {   // brute nail gun: iron slab body, twin square barrels, hot vents and two butcher's blades slung under it
+      const C = core(0xff7a28), IR = mat(0x4b4f52), IR2 = mat(0x2c2f32), ED = mat(0xa9b0b4);
+      S(IR, [[-0.36, -0.07], [-0.3, 0.1], [0.12, 0.12], [0.34, 0.09], [0.36, -0.06], [0.1, -0.1]], 0.15, 0, null, 0.02); B(IR2, 0.17, 0.1, 0.3, 0, 0.05, -0.12, 0.02); for (const x of [-0.042, 0.042]) { B(IR2, 0.062, 0.075, 0.42, x, 0.035, 0.55, 0.012); B(ED, 0.07, 0.085, 0.035, x, 0.035, 0.76, 0.012); B(C, 0.034, 0.042, 0.012, x, 0.035, 0.779, 0.004); }
+      for (let i = 0; i < 4; i++) for (const x of [-1, 1]) { P(C, 0.012, 0.045, 0.026, x * 0.078, 0.045, 0.02 + i * 0.065); P(IR2, 0.016, 0.06, 0.012, x * 0.08, 0.045, 0.052 + i * 0.065); }
+      R(IR2, 0.085, 0.085, 0.16, 0, 0.17, 0.06, 'x', 14); R(ED, 0.03, 0.03, 0.17, 0, 0.17, 0.06, 'x', 10); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; P(C, 0.165, 0.014, 0.014, 0, 0.17 + Math.sin(a) * 0.06, 0.06 + Math.cos(a) * 0.06); }
+      for (const x of [-0.045, 0.045]) { S(ED, [[0.06, -0.09], [0.5, -0.05], [0.78, -0.09], [0.94, -0.2], [0.7, -0.2], [0.4, -0.25], [0.12, -0.2]], 0.022, x, [[[0.2, -0.11], [0.36, -0.1], [0.34, -0.16], [0.22, -0.16]]], 0.008); } B(IR2, 0.13, 0.05, 0.06, 0, -0.1, 0.14, 0.01); B(IR2, 0.13, 0.05, 0.06, 0, -0.08, 0.46, 0.01);
+      hold(-0.02); S(IR2, [[-0.6, -0.17], [-0.56, 0.06], [-0.32, 0.08], [-0.32, -0.03], [-0.46, -0.05], [-0.5, -0.16]], 0.1, 0, null, 0.02);
     } else {   // 'longbeak': a spine rifle for the bird-like marksmen
       const C = core(0x4ae8c0); S(HD, [[-0.3, -0.06], [-0.24, 0.07], [0.12, 0.08], [1.1, 0.02], [1.14, 0.0], [0.2, -0.06]], 0.06, 0, null, 0.016); for (let i = 0; i < 9; i++) { const q = 0.075 - i * 0.0045; plate(0.2 + i * 0.1, 0.1, q, q * 0.72, 0.022 - i * 0.0012, 0.62, 1, i % 2 ? CP2 : CP); const f = S(BN, [[0, 0], [0.05, 0], [-0.025, 0.07 - i * 0.004], [-0.035, 0.066 - i * 0.004]], 0.014, 0, null, 0.003); f.position.set(0, 0.022 + q * 0.92, 0.17 + i * 0.1); }
       P(C, 0.03, 0.014, 0.82, 0, -0.038, 0.6).rotation.x = -0.064; plate(-0.17, 0.14, 0.095, 0.075, 0.02, 0.65); plate(-0.06, 0.15, 0.105, 0.08, 0.02, 0.65, 1, CP2); plate(0.06, 0.15, 0.1, 0.075, 0.02, 0.65); for (const x of [-1, 1]) claw(BN, x * 0.026, 0.005, 1.24, 0.28, -x * 0.09, 0, 0.018); R(C, 0.014, 0.014, 0.05, 0, 0.005, 1.14, 'z', 8);
@@ -6409,7 +6524,7 @@ const GUNFIT = {
   ar: { tip: 1.09, hold: [0, -0.08, 0.6], sy: 0.198, side: 1 }, br: { tip: 1.33, hold: [0, -0.085, 0.66], sy: 0.19, side: 1 }, dmr: { tip: 1.52, hold: [0, -0.1, 0.48], sy: 0.2, side: 1 }, smg: { tip: 0.69, hold: [0, -0.13, 0.31], sy: 0.163, side: 1 },
   shotgun: { tip: 0.99, hold: [0, -0.1, 0.56], sy: 0.128 }, pistol: { tip: 0.48, hold: [-0.05, -0.2, 0.03], sy: 0.108 }, magnum: { tip: 0.72, hold: [-0.05, -0.2, 0.02], sy: 0.128 }, mg: { tip: 1.44, hold: [0, -0.08, 0.6], sy: 0.186 },
   gl: { tip: 0.79, hold: [0, -0.16, 0.52], sy: 0.292 }, rl: { tip: 0.88, hold: [0, -0.1, 0.32], sy: 0.375 }, rail: { tip: 1.57, hold: [0, -0.1, 0.52], sy: 0.225, side: 1 },
-  plasma: { tip: 0.93, hold: [0, -0.09, 0.34], sy: 0.185 }, gpistol: { tip: 0.48 }, repeater: { tip: 0.94 }, longbeak: { tip: 1.38 }
+  plasma: { tip: 0.93, hold: [0, -0.09, 0.34], sy: 0.185 }, gpistol: { tip: 0.48 }, repeater: { tip: 0.94 }, longbeak: { tip: 1.38 }, scrapper: { tip: 0.8 }
 };
 // a finished gun for a soldier: painted into one shape, with a plainer version for when he is far away
 const GUNS = {};
@@ -8510,7 +8625,7 @@ function shopWire(el, pr, again) {
 }
 let DEF0 = null;
 function clashTune(p) {   // open-field ranges for everyone, and a Covenant that gets tougher with every planet
-  if (!DEF0) { DEF0 = {}; for (const k of ['marine', 'spartan', 'rebel', 'grunt', 'jackal', 'elite', 'wraith', 'hog', 'falcon', 'scorpion', 'medic', 'sniper', 'flamer']) { const d = DEFS[k]; if (d) DEF0[k] = { range: d.range, hp: d.hp, sh: d.sh, dmg: d.dmg }; } DEF0.sight = Object.assign({}, SIGHT); }
+  if (!DEF0) { DEF0 = {}; for (const k of ['marine', 'spartan', 'rebel', 'grunt', 'jackal', 'elite', 'brute', 'wraith', 'hog', 'falcon', 'scorpion', 'medic', 'sniper', 'flamer']) { const d = DEFS[k]; if (d) DEF0[k] = { range: d.range, hp: d.hp, sh: d.sh, dmg: d.dmg }; } DEF0.sight = Object.assign({}, SIGHT); }
   for (const k in DEF0) {
     if (k === 'sight') continue; const d = DEFS[k], b = DEF0[k], cov = d.side === 'C' && k !== 'rebel', f = cov ? 1.1 + 0.12 * p : 1;
     d.range = Math.round(b.range * 1.4); d.hp = Math.round(b.hp * f); if (b.sh !== undefined) d.sh = Math.round(b.sh * f); d.dmg = +(b.dmg * (cov ? 1 + 0.08 * p : 1)).toFixed(2);
@@ -11422,6 +11537,7 @@ function admBack() {
 }
 function admSpawn(kind) {
   const p = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2) || { x: cam.x, z: cam.z }, x = p.x, z = p.z;
+  if (kind === 'brutes') { const r = brutePack(x, z, 3, 'Spawned Brutes'); r.ai.alert = true; }
   if (kind === 'cov') { const r = mixCov(x, z, 5, 2, 'Spawned Covenant'); r.ai.alert = true; }
   else if (kind === 'wraith') { const r = makeReg('wraith', x, z, Object.assign({}, DEFS.wraith, { name: 'Wraith' })); r.ai.alert = true; }
   else if (kind === 'reb') { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
@@ -11440,7 +11556,7 @@ function admUI() {
   if (!b) {
     b = document.createElement('div'); b.id = 'admBar'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:12;display:none;flex-direction:column;gap:5px;align-items:flex-start;font:13px system-ui,sans-serif';
     b.innerHTML = '<div id="admMenu" style="display:none;flex-direction:column;gap:5px;background:#0b1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:8px">' +
-      [['cov', 'Spawn Covenant squad'], ['wraith', 'Spawn Wraith'], ['reb', 'Spawn Rebels'], ['marine', 'Spawn Marines'], ['heal', 'Heal my side'], ['killc', 'Kill all enemies (win)'], ['killu', 'Kill my side (lose)'], ['quit', 'Quit to admin']].map(a => '<button data-a="' + a[0] + '">' + a[1] + '</button>').join('') +
+      [['cov', 'Spawn Covenant squad'], ['brutes', 'Spawn Brutes'], ['wraith', 'Spawn Wraith'], ['reb', 'Spawn Rebels'], ['marine', 'Spawn Marines'], ['heal', 'Heal my side'], ['killc', 'Kill all enemies (win)'], ['killu', 'Kill my side (lose)'], ['quit', 'Quit to admin']].map(a => '<button data-a="' + a[0] + '">' + a[1] + '</button>').join('') +
       '<button data-g="god"></button><button data-g="frz"></button></div><button id="admTog">ADM</button>';
     const st = document.createElement('style'); st.textContent = '#admBar button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:7px 10px;min-height:36px}#admBar button.on{border-color:#6bff9a;background:#1d4a44}';
     document.head.appendChild(st); document.body.appendChild(b);
