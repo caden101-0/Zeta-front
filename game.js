@@ -2327,7 +2327,7 @@ function waypoint(x, z, tx, tz) {   // where to head next if a straight line wou
 const NC = 3; let NN = Math.ceil(HALF * 2 / NC), navI = new Uint8Array(NN * NN), navV = new Uint8Array(NN * NN);
 let navReady = false;
 function buildNav() {
-  navReady = true; navI.fill(0); navV.fill(0);
+  navReady = true; navI.fill(0); navV.fill(0); if (!navE || navE.length !== NN * NN * 4) navE = new Uint8Array(NN * NN * 4); else navE.fill(0);
   for (const o of OBS) {
     if (!o.solid) continue;
     for (const [g, inf] of [[navI, o.r === 0.6 ? 0.9 : 1.4], [navV, 2.4]]) {
@@ -2342,10 +2342,34 @@ function buildNav() {
   }
 }
 const ncell = v => clamp(Math.floor((v + HALF) / NC), 0, NN - 1), nblocked = (g, x, z) => g[ncell(z) * NN + ncell(x)] === 1;
+function stepClear(ax, az, bx, bz) {   // the first few metres, checked against the real walls and rocks: walking away from one is fine, into or through it is not
+  const L = Math.hypot(bx - ax, bz - az); if (L < 0.3) return true; const m = Math.min(L, 4.3), ux = (bx - ax) / L, uz = (bz - az) / L, mx = ax + ux * m / 2, mz = az + uz * m / 2;
+  for (const o of obsRay(ax, az, ax + ux * m, az + uz * m)) {
+    if (!o.solid || o.tree || o.vonly) continue; const d0 = Math.hypot(ax - o.x, az - o.z), R = Math.min(o.r + 0.42, d0 - 0.03), t = clamp((o.x - ax) * ux + (o.z - az) * uz, 0, m); if (t <= 0) continue;
+    if (Math.hypot(ax + ux * t - o.x, az + uz * t - o.z) < R) return false;
+  }
+  if (MAP.boxes) for (const b of MAP.boxes) { if (Math.abs(mx - (b[0] + b[1]) / 2) > (b[1] - b[0]) / 2 + 3 || Math.abs(mz - (b[2] + b[3]) / 2) > (b[3] - b[2]) / 2 + 3) continue;
+    for (let k = 0.5; k <= m; k += 0.5) { const x = ax + ux * k, z = az + uz * k; if (x > b[0] - 0.3 && x < b[1] + 0.3 && z > b[2] - 0.3 && z < b[3] + 0.3) return false; } }
+  return true;
+}
+let navE = null;   // remembered answers: can you walk from this square to the next one? catches thin walls that run between two open squares
+function edgeOk(a, b) {
+  if (a === b) return true; if (a > b) { const t = a; a = b; b = t; }
+  const di = b % NN - a % NN, dj = ((b / NN) | 0) - ((a / NN) | 0); if (Math.abs(di) > 1 || dj > 1) return true;
+  const k = a * 4 + (dj === 0 ? 0 : di + 2); let v = navE[k];
+  if (!v) { const c = i => (i % NN) * NC + NC / 2 - HALF, r = i => ((i / NN) | 0) * NC + NC / 2 - HALF; v = navE[k] = stepClear(c(a), r(a), c(b), r(b)) ? 1 : 2; }
+  return v === 1;
+}
+function startCell(x, z) {   // the open cell to set out from: one that can really be reached, not the one on the far side of the wall
+  const ci = ncell(x), cj = ncell(z); let best = -1, bd = 1e9;
+  for (let j = Math.max(0, cj - 3); j <= Math.min(NN - 1, cj + 3); j++) for (let i = Math.max(0, ci - 3); i <= Math.min(NN - 1, ci + 3); i++) {
+    if (navI[j * NN + i]) continue; const cx = i * NC + NC / 2 - HALF, cz = j * NC + NC / 2 - HALF, d = (cx - x) ** 2 + (cz - z) ** 2; if (d < bd && stepClear(x, z, cx, cz)) { bd = d; best = j * NN + i; } }
+  return best;
+}
 function lineFree(g, ax, az, bx, bz) {      // straight walk possible? (the first few steps are forgiven so units hugging an obstacle can leave)
   if (!navReady) buildNav();
-  const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.5);
-  for (let k = 1; k <= n; k++) { const t = k / n; if (t * L < 3.5) continue; if (nblocked(g, ax + (bx - ax) * t, az + (bz - az) * t)) return false; }
+  const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.5); if (g === navI && !stepClear(ax, az, bx, bz)) return false;
+  let pc = -1; for (let k = 1; k <= n; k++) { const t = k / n; if (t * L < 3.5) continue; const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (nblocked(g, x, z)) return false; if (g === navI) { const c = ncell(z) * NN + ncell(x); if (pc >= 0 && !edgeOk(pc, c)) return false; pc = c; } }
   return true;
 }
 function nearestFree(g, x, z) {
@@ -2360,7 +2384,7 @@ function nearestFree(g, x, z) {
 let gS = new Float32Array(NN * NN), gF = new Int32Array(NN * NN), gSt = new Int32Array(NN * NN), gStamp = 0;   // path-search scratch: resized with the map in setWorld
 function findPath(x0, z0, x1, z1, veh) {
   if (!navReady) buildNav();
-  const g = veh ? navV : navI, s = nearestFree(g, x0, z0), t = nearestFree(g, x1, z1); if (s < 0 || t < 0) return null;
+  const g = veh ? navV : navI, s0 = veh || !nblocked(g, x0, z0) ? -1 : startCell(x0, z0), s = s0 >= 0 ? s0 : nearestFree(g, x0, z0), t = nearestFree(g, x1, z1); if (s < 0 || t < 0) return null;
   gStamp++; const heap = [], hx = (i) => Math.abs((i % NN) - (t % NN)), hz = (i) => Math.abs(((i / NN) | 0) - ((t / NN) | 0));
   const hf = i => { const a = hx(i), b = hz(i); return Math.max(a, b) + 0.414 * Math.min(a, b); };
   const push = (f, i) => { heap.push([f, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
@@ -2371,7 +2395,7 @@ function findPath(x0, z0, x1, z1, veh) {
     const ci = i % NN, cj = (i / NN) | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= NN || nj >= NN) continue;
-      const n = nj * NN + ni; if (g[n]) continue; if (di && dj && (g[cj * NN + ni] || g[nj * NN + ci])) continue;   // no cutting corners
+      const n = nj * NN + ni; if (g[n]) continue; if (di && dj && (g[cj * NN + ni] || g[nj * NN + ci])) continue; if (!veh && !edgeOk(i, n)) continue;   // no cutting corners
       const c = gS[i] + (di && dj ? 1.414 : 1); if (gSt[n] === gStamp && c >= gS[n]) continue;
       gSt[n] = gStamp; gS[n] = c; gF[n] = i; push(c + hf(n), n);
     }
@@ -2386,8 +2410,9 @@ function findPath(x0, z0, x1, z1, veh) {
 function navWaypoint(x, z, tx, tz, veh) {   // the next point to head for, or null when the way is open
   const g = veh ? navV : navI; if (lineFree(g, x, z, tx, tz)) return null;
   const p = findPath(x, z, tx, tz, veh); if (!p) return waypoint(x, z, tx, tz);
-  for (const q of p) if (Math.hypot(q[0] - x, q[1] - z) > 3) return q;
-  return null;
+  if (veh) { for (const q of p) if (Math.hypot(q[0] - x, q[1] - z) > 3) return q; return null; }
+  let last = null; for (const q of p) { const k = Math.hypot(q[0] - x, q[1] - z); if (last && !stepClear(x, z, q[0], q[1])) return last; if (k > 1.7) return q; if (k > 0.4) last = q; }   // finish a corner before turning for the next one
+  return last;
 }
 function openGoal(r) {   // a move goal inside a building or rock is moved to the nearest open ground
   if (r.def.fly || r.struct) return; if (!navReady) buildNav(); const g = r.def.veh ? navV : navI;
@@ -2403,7 +2428,7 @@ function navNext(reg, tx, tz) {            // same, but remembers the route so i
     if (!p) { reg.path = null; return waypoint(reg.x, reg.z, tx, tz); }
     reg.path = p;
   }
-  while (reg.pi < reg.path.length - 1 && Math.hypot(reg.path[reg.pi][0] - reg.x, reg.path[reg.pi][1] - reg.z) < 3) reg.pi++;
+  while (reg.pi < reg.path.length - 1 && Math.hypot(reg.path[reg.pi][0] - reg.x, reg.path[reg.pi][1] - reg.z) < 3 && (veh || stepClear(reg.x, reg.z, reg.path[reg.pi + 1][0], reg.path[reg.pi + 1][1]))) reg.pi++;
   const wp = reg.path[reg.pi]; if (Math.hypot(wp[0] - reg.x, wp[1] - reg.z) < 3) return null; return wp;
 }
 function shotClear(sx, sz, tx, tz, hi, thi) {   // hi: the shooter stands on the wall; thi: the target does        // would a bullet from here reach there? same rules as the projectile (low cover near either end is fired over)
@@ -2491,7 +2516,83 @@ function tactics(reg, dt) {
   if (seen > 0 || !blk) { reg.blkT = 0; return; }
   reg.blkT = (reg.blkT || 0) + 0.5;
   if (reg.blkT < (reg.posted ? 3 : 1.2) || simT < (reg.repoCd || 0)) return;
-  const p = findFirePos(reg, bt); reg.blkT = 0; reg.repo = { x: p[0], z: p[1], until: simT + 9 };
+  const fs = d.veh || d.melee ? null : fightSpot(reg, bt, { want: d.range * 0.7, R: 20, turn: 4 }), p = fs && shotClear(fs[0], fs[1], bt.x, bt.z) ? fs : findFirePos(reg, bt); reg.blkT = 0; reg.repo = { x: p[0], z: p[1], until: simT + 9 };
+}
+// ---- squad brains: both armies' foot squads think the same way. Pick a job, fight from cover, work round the side, take turns moving, fall back when beaten
+const brainFit = q => !q.def.veh && !q.def.fly && !q.struct && !q.cmdr && !q.boss && !q.gone && !q.routing && !q.rf && !q.aboard && !!q.alive && q.alive.length > 0;
+const footSquad = r => !r.gone && !r.routing && !r.struct && !r.def.fly && !r.aboard && r.alive && r.alive.length > 0;
+const squadPow = r => (r.def.veh ? 9 : r.alive.reduce((n, s) => n + 0.35 + 0.65 * s.hp / s.def.hp, 0) * ((r.def.hp + (r.def.shield || 0)) > 150 ? 2.6 : 1)) * (r.pin || r.supp > 6 ? 0.55 : 1);
+const brainGo = (q, x, z, job, t) => { q.order = { type: 'move', x: clamp(x, -HALF + 5, HALF - 5), z: clamp(z, -HALF + 5, HALF - 5) }; openGoal(q); { const gx = q.order.x - q.x, gz = q.order.z - q.z, l = Math.hypot(gx, gz) || 1; q.lastGo = [gx / l, gz / l, simT]; } q.job = { k: job, x: q.order.x, z: q.order.z, until: simT + t, t0: simT }; };
+function fightSpot(q, e, o) {   // where to fight e from. o: want (distance), turn (how much a side angle is worth), ax/az/al (stay near a place), R (search radius)
+  const g = navI, cx = o.cx === undefined ? q.x : o.cx, cz = o.cz === undefined ? q.z : o.cz, n = q.alive.length, face = Math.atan2(e.x - cx, e.z - cz), list = [];
+  const spots = coverSpots({ x: cx, z: cz, facing: face }, o.R || 30);
+  for (const p of spots) { let m = 0; for (const s of spots) if ((s[0] - p[0]) ** 2 + (s[1] - p[1]) ** 2 < 42) m++; list.push([p[0], p[1], Math.min(m, n) * 4.5]); }
+  for (const w of POSTS) if (!w.bld && !w.marker && !w.wall && w.slots.length && Math.hypot(w.x - cx, w.z - cz) < (o.R || 30) && postFree(w, q)) list.push([w.x, w.z, Math.min(6, n) * 5]);
+  if (!list.length || o.open) for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = 10 + (k % 3) * 6; list.push([clamp(cx + Math.sin(a) * r, -HALF + 5, HALF - 5), clamp(cz + Math.cos(a) * r, -HALF + 5, HALF - 5), 0]); }
+  const mates = regs.filter(r => r !== q && r.side === q.side && footSquad(r) && Math.hypot(r.x - e.x, r.z - e.z) < 75), brg = (x, z) => Math.atan2(x - e.x, z - e.z);
+  for (const p of list) {
+    const de = Math.hypot(p[0] - e.x, p[1] - e.z), dm = Math.hypot(p[0] - q.x, p[1] - q.z); let sc = p[2] - dm * 0.45 - Math.abs(de - o.want) * 0.5; if (de < 11) sc -= 30;
+    if (o.ax !== undefined) sc -= Math.max(0, Math.hypot(p[0] - o.ax, p[1] - o.az) - (o.al || 14)) * 1.2;
+    let sep = 9; for (const r of mates) { const jx = r.job ? r.job.x : r.x, jz = r.job ? r.job.z : r.z; if ((jx - p[0]) ** 2 + (jz - p[1]) ** 2 < 100) sc -= 16; if (!r.cmdr) sep = Math.min(sep, Math.abs(angDiff(brg(p[0], p[1]), brg(r.x, r.z)))); }
+    if (sep < 9) sc += Math.min(1, sep / 1.3) * (o.turn || 5);   // come at them from a different side than the squad next to you
+    p[3] = sc;
+  }
+  if (q.lastGo && simT - q.lastGo[2] < 14) for (const p of list) { const px = p[0] - q.x, pz = p[1] - q.z, l = Math.hypot(px, pz); if (l > 5) p[3] += Math.min(0, (px * q.lastGo[0] + pz * q.lastGo[1]) / l) * 12; }   // no running back the way you just came
+  list.sort((a, b) => b[3] - a[3]); let best = null, bs = -1e9;
+  for (let i = 0; i < list.length && i < 9; i++) { const p = list[i]; if (nblocked(g, p[0], p[1])) continue; const sc = p[3] + (shotClear(p[0], p[1], e.x, e.z) ? 10 : 0) + rnd(); if (sc > bs) { bs = sc; best = p; } }
+  return best;
+}
+function brain(q, foes, side) {   // foes: enemy squads this side knows about, each { reg, x, z }
+  const J = q.job, d = q.def, near = (x, z) => Math.hypot(x - q.x, z - q.z); let e = null, ed = 1e9;
+  for (const f of foes) { const k = near(f.x, f.z) * (q.foe === f.reg ? 0.8 : 1) * (f.reg.alive.length <= f.reg.def.n * 0.4 ? 0.85 : 1); if (k < ed) { ed = k; e = f; } }
+  if (e) { q.foe = e.reg; ed = near(e.x, e.z); }
+  const under = q.supp > 2 || simT - q.lastCas < 5 || q.alive.some(s => simT - s.lastHit < 1.5), hits = q.alive.some(s => s.tgt && !s.tgt.dead), arrived = !q.order;
+  if (J && J.k === 'fall' && simT < J.until) { if (arrived && ed > 30) q.job = null; else return; }   // finish pulling back first
+  const mates = regs.filter(r => r !== q && r.side === side && footSquad(r) && !r.def.veh);
+  // beaten up: break off towards friends and regroup, then come back
+  if (e && ed < d.range * 1.5 && !d.melee && q.alive.length <= q.def.n * 0.4 && simT > (q.fellT || 0) && !(q.fort && q.posted)) {
+    const f = mates.filter(r => r.alive.length > 2 && Math.hypot(r.x - e.x, r.z - e.z) > ed - 4).sort((a, b) => near(a.x, a.z) - near(b.x, b.z))[0], l = ed || 1, bx = f && near(f.x, f.z) < 70 ? f.x : q.x + (q.x - e.x) / l * 26, bz = f && near(f.x, f.z) < 70 ? f.z : q.z + (q.z - e.z) / l * 26;
+    const s = fightSpot(q, e, { want: ed + 16, cx: bx, cz: bz, R: 18, turn: 0 }); q.fellT = simT + 40; q.boundT = simT; q.morale = Math.max(q.morale, 45); brainGo(q, s ? s[0] : bx, s ? s[1] : bz, 'fall', 13); return;
+  }
+  const P = cpts.length && q.dir !== 'hunt' ? cptGoal(q, side) : null, away = P ? near(P.x, P.z) : 0;
+  // in a fight
+  if (e && ed < d.range * 1.3) {
+    if (d.melee && e.reg) {   // sword fighters close in when it is right, otherwise they fight like the rest
+      const weak = e.reg.alive.length <= e.reg.def.n * 0.5 || e.reg.routing || e.reg.pin;
+      if (q.charge > simT || weak || ed < 13 || (q.abCd <= 0 && ed < 32 && rnd() < 0.12)) { if (!(q.charge > simT)) q.charge = simT + 7; if (!q.order || q.order.type !== 'attack' || q.order.target !== e.reg) q.order = { type: 'attack', target: e.reg }; q.job = null; if (ed < 40 && q.abCd <= 0) useAbility(q, null); return; }
+    }
+    if (q.order && q.order.type === 'attack') q.order = null;
+    if (J && J.k === 'fight' && !arrived && simT < J.until) return;            // on the way to a chosen place: keep going
+    let us = squadPow(q), them = 0; for (const r of mates) if (Math.hypot(r.x - e.x, r.z - e.z) < 50) us += squadPow(r); for (const f of foes) if (Math.hypot(f.x - e.x, f.z - e.z) < 28) them += squadPow(f.reg);
+    const odds = us / Math.max(0.5, them), pinned = e.reg.pin || e.reg.supp > 5, cov = q.alive.filter(s => s.cov).length * 2 >= q.alive.length || q.posted, sat = J && J.k === 'fight' ? simT - J.t0 : 99;
+    if (cov && hits && sat < (pinned || odds > 1.5 ? 7 : 13) + (q.id0 = q.id0 || rnd() * 4) && ed > 9) return;   // good spot, shooting: stay on them
+    if (hits && sat < 4) return;
+    const mover = mates.find(r => r.job && r.job.k === 'fight' && r.order && simT - r.job.t0 < 5 && near(r.x, r.z) < 45);
+    if (mover && hits && simT < (q.ovT || (q.ovT = simT + 5))) { q.supT = simT; return; }   // a neighbour is moving: stay put and cover them
+    q.ovT = 0;
+    const hold = P && away < 24 && P.own === side, press = !hold && (pinned || odds > 1.35 || !!(rw && rw.stall && side === 'C')), want = d.range * (press ? 0.45 : odds < 0.7 ? 0.9 : 0.68);
+    const s = fightSpot(q, e, { want: Math.max(14, want), turn: q.dir === 'flank' ? 20 : press ? 14 : 7, ax: hold ? P.x : undefined, az: hold ? P.z : undefined, al: 15, R: press ? 36 : 28 });
+    if (s && near(s[0], s[1]) > 4) { if (ed < d.range * 1.1) q.boundT = simT; brainGo(q, s[0], s[1], 'fight', 4 + near(s[0], s[1]) / d.spd * 1.5); }
+    else { q.order = null; q.job = { k: 'fight', x: q.x, z: q.z, until: simT + 5, t0: simT }; }
+    return;
+  }
+  // a neighbour is in trouble: go and help from another side
+  if (!(J && J.k === 'help' && simT < J.until && !arrived)) {
+    let h = null, hd = 75; for (const r of mates) { if (!r.foe || deadReg(r.foe) || !(simT - r.lastCas < 7 || r.supp > 5)) continue; if (P && P.own === side && away < 14 && regs.reduce((n, o) => n + (o !== q && o.side === side && footSquad(o) && Math.hypot(o.x - P.x, o.z - P.z) < 18 ? 1 : 0), 0) < 1) continue; const k = near(r.x, r.z); if (k < hd && k > 14) { hd = k; h = r; } }
+    if (h && mates.filter(r => r.job && r.job.k === 'help' && r.job.who === h).length < 1) { const s = fightSpot(q, h.foe, { want: d.range * 0.7, cx: (h.x + q.x) / 2 * 0.4 + h.x * 0.6, cz: (h.z + q.z) / 2 * 0.4 + h.z * 0.6, turn: 18, R: 30 }); if (s) { brainGo(q, s[0], s[1], 'help', 16); q.job.who = h; return; } }
+  } else return;
+  // no contact: take or guard a point, or go looking
+  if (P) {
+    if (away > 17) { if (J && J.k === 'go' && J.p === P && !arrived && simT < J.until) return; const a = q.pa = q.pa === undefined || !J || J.p !== P ? rnd() * 6.28 : q.pa; const s = coverSpots({ x: P.x, z: P.z, facing: e ? Math.atan2(e.x - P.x, e.z - P.z) : a }, 13), c = s.length ? s[Math.floor(rnd() * s.length)] : null; brainGo(q, c ? c[0] : P.x + Math.sin(a) * 6, c ? c[1] : P.z + Math.cos(a) * 6, 'go', 30); q.job.p = P; return; }
+    if (J && J.k === 'guard' && simT < J.until) { if (arrived) q.look = J.f + Math.sin(simT * 0.7 + q.x) * 0.6; return; }
+    // guarding: cover the side trouble is coming from, and change position now and then instead of standing about
+    const f = e ? Math.atan2(e.x - P.x, e.z - P.z) + (rnd() - 0.5) * 1.4 : (q.pa = (q.pa || 0) + 1.6 + rnd()), s = coverSpots({ x: P.x + Math.sin(f) * 7, z: P.z + Math.cos(f) * 7, facing: f }, 9).filter(p => !mates.some(r => (r.x - p[0]) ** 2 + (r.z - p[1]) ** 2 < 50)), c = s.length ? s[Math.floor(rnd() * s.length)] : [P.x + Math.sin(f) * 8, P.z + Math.cos(f) * 8];
+    brainGo(q, c[0], c[1], 'guard', 9 + rnd() * 7); q.job.f = f; q.fdir = f; return;
+  }
+  if (e) {   // no points on this map: close with the enemy, coming in from the side
+    if (J && J.k === 'go' && !arrived && simT < J.until && Math.hypot(J.x - e.x, J.z - e.z) < d.range * 1.6) return;
+    const a = Math.atan2(q.x - e.x, q.z - e.z) + (q.dir === 'flank' || (q.id1 = q.id1 === undefined ? rnd() : q.id1) < 0.4 ? (q.side0 || (q.side0 = rnd() < 0.5 ? 1 : -1)) * 0.9 : 0), r = Math.max(12, Math.min(ed - 14, d.range * 0.95)); brainGo(q, e.x + Math.sin(a) * r, e.z + Math.cos(a) * r, 'go', 12);
+  }
 }
 let terrainGroup = null;
 // ---- the detail pass: street furniture and building trim in the city, camps, fences and growth elsewhere. Its own random numbers, so old layouts stay put
@@ -3432,6 +3533,7 @@ function dirTick() {
   const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && !e.def.fly && e.alive.length);
   for (const q of regs) {
     if (!q.dir || q.gone || q.routing || q.aboard || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
+    if (brainFit(q) && !(q.dir === 'hold' && !cpts.length)) { q.dirT = simT + 0.5 + rnd() * 0.4; if (foes.length || cpts.length) brain(q, foes.map(r => ({ reg: r, x: r.x, z: r.z })), 'U'); continue; }
     if (!foes.length && !cpts.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
     let e = foes.length ? foes.reduce((b, c) => d(c) < d(b) ? c : b) : { x: 999, z: 999 };
     if (q.dir === 'hunt' && foes.length) e = foes.reduce((b, c) => (c.boss ? 1e4 : 0) + c.alive.length * 5 - d(c) > (b.boss ? 1e4 : 0) + b.alive.length * 5 - d(b) ? c : b);
@@ -3700,7 +3802,7 @@ function cptSetup() {
 function cptGoal(q, side) {   // which point a squad makes for: near, not already crowded, and preferably not yet ours
   if (q.cpt && simT < q.cptT && cpts.includes(q.cpt)) return q.cpt;
   let best = null, bs = 1e9;
-  for (const p of cpts) { const crowd = regs.reduce((n, o) => n + (o !== q && o.side === side && !o.gone && o.cpt === p ? 1 : 0), 0), sc = Math.hypot(p.x - q.x, p.z - q.z) + 55 * crowd + (p.own === side ? 30 : 0); if (sc < bs) { bs = sc; best = p; } }
+  for (const p of cpts) { const crowd = regs.reduce((n, o) => n + (o !== q && o.side === side && !o.gone && o.cpt === p ? 1 : 0), 0), sc = Math.hypot(p.x - q.x, p.z - q.z) + 55 * crowd + (p.own === side ? (regs.some(o => o.side !== side && footSquad(o) && Math.hypot(o.x - p.x, o.z - p.z) < 48) ? -20 : crowd ? 90 : 30) : 0); if (sc < bs) { bs = sc; best = p; } }
   q.cpt = best; q.cptT = simT + 14 + rnd() * 6; return best;
 }
 function cptHigh(q, on) {   // squads holding the high ground shoot further and harder
@@ -3813,7 +3915,7 @@ function rwStep(dt) {
   {   // nobody has fallen for a while: they are trading shots into walls, so the lances push right up to your people
     const dead = regs.reduce((n, r) => n + (r.deaths || 0), 0); if (dead !== rw.dead) { rw.dead = dead; rw.deadT = simT; } rw.stall = simT - (rw.deadT || 0) > 18;
     if (rw.stall) { const us = regs.filter(r => r.side === 'U' && !r.gone && !r.struct && r.alive.length);
-      for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.struct || !us.length) continue; const e = us.reduce((b, q) => Math.hypot(q.x - r.x, q.z - r.z) < Math.hypot(b.x - r.x, b.z - r.z) ? q : b);
+      for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.struct || !us.length || (brainFit(r) && r.ai.alert)) continue; const e = us.reduce((b, q) => Math.hypot(q.x - r.x, q.z - r.z) < Math.hypot(b.x - r.x, b.z - r.z) ? q : b);
         if (Math.hypot(e.x - r.x, e.z - r.z) > 6) { r.order = { type: 'move', x: e.x, z: e.z }; r.ai.until = simT + 4; } } } }
   if (rw.stall && rw.c === 0 && !rw.pend.C && rwAlive('C') > 0 && rwAlive('C') <= 4) { say('The last of the Covenant are running'); for (const r of regs.slice()) if (r.side === 'C' && !r.rebel && !r.gone && !r.routing && !r.struct && !r.def.veh) startRout(r); }   // no hunting hidden stragglers
   if (rw.c > 0 && rwAlive('C') + rw.pend.C <= RWCAP - 6 + (cptHas('B', 'C') ? 4 : 0)) { const n = Math.min(6, rw.c); rw.c -= n; rwDrop('C', n); }
@@ -4172,7 +4274,7 @@ function layout(reg) {
     return;
   }
   const d = reg.def, f = reg.facing, fx = Math.sin(f), fz = Math.cos(f), rx = Math.cos(f), rz = -Math.sin(f);
-  if (d.veh || d.melee) {   // vehicles and sword units keep a block
+  if (d.veh || (d.melee && (reg.charge > simT || !reg.job))) {   // vehicles, and sword units on the charge, keep a block
     const cols = clamp(Math.ceil(Math.sqrt(n * (reg.wide ? 3 : 1))), 1, n), rows = Math.ceil(n / cols), sp = d.sp * (reg.wide ? 1.15 : 1) * (d.melee ? 1.3 : 1);
     for (let i = 0; i < n; i++) {
       const r = (i / cols) | 0, c = i % cols, lx = (c - (cols - 1) / 2) * sp, lz = -(r - (rows - 1) / 2) * sp * 0.9;
@@ -4574,7 +4676,7 @@ function updateSoldier(s, dt) {
   if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
-  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
+  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
@@ -4601,7 +4703,7 @@ function updateSoldier(s, dt) {
   } else
   if (man || drv || (d.melee && s.swordOn)) { s.ws = sp; if (dist > stopD) { const st = Math.min(sp * dt, dist - stopD); s.x += dx / dist * st; s.z += dz / dist * st; moving = true; want = Math.atan2(dx, dz); } }
   else {   // AI on foot: a short reaction beat, speed up, ease into the stop; each soldier a touch faster or slower than the next
-    const u = (s.id * 0.618) % 1, go = dist > stopD + 0.3 || (s.ws > 0.1 && dist > stopD);
+    const u = (s.id * 0.618) % 1, go = dist > stopD + 0.3 || !!s.via || (s.ws > 0.1 && dist > stopD);
     if (!go) s.wait = 0.04 + u * 0.3; else if (s.wait > 0) s.wait -= dt * (reg.routing ? 4 : 1);
     const since = reg.boundT === undefined ? 99 : simT - reg.boundT, hold = !reg.routing && since < 6 && reg.soldiers.indexOf(s) % 2 === 1;   // the second half of a bounding squad
     const goal = go && !(s.wait > 0) && !(hold && since < 1.5) ? Math.min(sp * (0.92 + u * 0.16) * (hold && dist > 3 ? 1.3 : 1), 1.1 + (dist - stopD) * 3.2) : 0;
@@ -4611,12 +4713,12 @@ function updateSoldier(s, dt) {
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
   if (!reg.gone && !d.fly && !s.rf) for (const o of obsAt(s.x, s.z)) {
-    if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
+    if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && (!o.tall || (MAP.boxes && MAP.boxes.some(q => o.x > q[0] - 1 && o.x < q[1] + 1 && o.z > q[2] - 1 && o.z < q[3] + 1)))) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
       const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
       if (s.stuck < 0.05 && Math.abs(dm) > 0.02) s.slide = dm > 0 ? 1 : -1;   // pick a side once, then stay committed along the whole rock line
-      sg = s.slide;
+      sg = Math.abs(dm) > 0.12 ? Math.sign(dm) : s.slide;   // brushing past a corner: slide the way he is going
       s.x += -nz * sg * sp * dt * 0.9; s.z += nx * sg * sp * dt * 0.9;
     } }
   }
@@ -5763,6 +5865,10 @@ function aiTick(dt) {
     if (reg.ai.cmd) continue;   // an AI player commands this squad
     if (adm.on && adm.frz) continue;   // admin: enemy AI off
     const a = reg.ai; a.t -= dt; if (a.t > 0) continue; a.t = 0.4 + rnd() * 0.3;
+    if (brainFit(reg) && a.alert && !tut && !raid && !(mis && mis.type === 'rescue')) {
+      const L = []; if (rw && rw.stall) for (const u of regs) if (u.side === 'U' && footSquad(u) && !CKNOW.has(u)) L.push({ reg: u, x: u.x, z: u.z });   // a long quiet spell: they come looking for (const [u, k] of CKNOW) { if (u.gone || !u.alive || !u.alive.length || simT - k.t > 40) continue; const fr = simT - k.t < 1.2; L.push({ reg: u, x: fr ? u.x : k.x, z: fr ? u.z : k.z }); }
+      if (L.length || cpts.length) { brain(reg, L, 'C'); continue; }
+    }
     let e = knownTarget(reg);
     if (!reg.def.melee && !reg.def.veh && reg.alive.length <= reg.def.n * 0.4 && !a.ret && simT > (a.rallyAt || 0)) a.ret = simT + 14;   // badly hurt: fall back and regroup
     if (a.ret) {
