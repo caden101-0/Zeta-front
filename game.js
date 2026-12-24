@@ -591,9 +591,9 @@ function updateCam() {
     const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
-    const fy = H(cs.x, cs.z) + (cs.elv || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     const eye = fpOn && !VW.ride;
-    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
+    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
       const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
       if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
@@ -3493,6 +3493,11 @@ function meleeStrike() {
   if (raidQuiet() && !best.def.veh) { const gd = raid.guards.find(q => q.r === best.reg); if (gd) { gd.taken = true; puff(best.x, best.z); best.sh = 0; best.hp = 0; kill(best); say('Silent takedown'); return; } }
   puff(best.x, best.z); hurt(best, best.def.veh ? 14 : 70, s.x, s.z, s);
 }
+function jumpPress() {   // a short hop: a Marine barely clears a step, shielded troops get a little more
+  const s = cmdrSoldier(); if (!VW.man || !s || s.onVeh || s.crawl || over || s.jy > 0) return;
+  if (VW.st !== 0) { VW.st = 0; return; }   // from crouch or prone, A stands you up first
+  s.jv = s.def.shield ? 4.6 : 3.5; s.jy = 0.001;
+}
 function boardTarget() {
   const s = cmdrSoldier(); if (!s || s.onVeh) return null; let best = null, bd = 8;
   for (const e of army.C) { if (e.dead || !e.def.veh || e.def.struct || e.def.fly) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; best = e; } }
@@ -3668,7 +3673,8 @@ function updateSoldier(s, dt) {
   s.ang = d.struct ? reg.facing : turnToward(s.ang, want, (d.veh ? (d.turn || 1.5) : man ? 8 : Math.min(7.5, 0.8 + Math.abs(angDiff(s.ang, want)) * 7)) * dt);   // turns start quick and settle softly
   if (man) { s.ang = VW.hd; reg.x = s.x; reg.z = s.z; reg.facing = VW.hd; }
   if (d.struct) { s.x = reg.x; s.z = reg.z; }   // nothing (dodges, shoves, knockback) may move a building off its spot
-  s.g.position.x = s.x - Math.sin(s.ang) * 1.05 * (s.stp || 0); s.g.position.z = s.z - Math.cos(s.ang) * 1.05 * (s.stp || 0); s.g.position.y = H(s.x, s.z) + (s.elv || 0) + (d.fly ? 9 : 0); s.g.rotation.y = s.ang;
+  s.g.position.x = s.x - Math.sin(s.ang) * 1.05 * (s.stp || 0); s.g.position.z = s.z - Math.cos(s.ang) * 1.05 * (s.stp || 0); if (s.jy > 0) { s.jv -= 14 * dt; s.jy = Math.max(0, s.jy + s.jv * dt); }
+  s.g.position.y = H(s.x, s.z) + (s.elv || 0) + (d.fly ? 9 : 0) + (s.jy || 0); s.g.rotation.y = s.ang;
   { // lean with the slope: pitch along the facing, roll across it (vehicles follow the ground more than infantry)
     const sa = Math.sin(s.ang), ca = Math.cos(s.ang), L = d.veh ? 2.2 : 0.9, k = d.struct ? 0 : d.veh ? 1 : 0.55;
     const tp = -Math.atan((H(s.x + sa * L, s.z + ca * L) - H(s.x - sa * L, s.z - ca * L)) / (2 * L)) * k;
@@ -5251,7 +5257,7 @@ function loadShow() {
     Object.keys(WSLOT).map(sl => '<div style="opacity:.7;margin:12px 0 6px">' + WSLOT[sl][0] + ' weapon</div>' + WSLOT[sl][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k), on = l[sl] === k;
       return '<button data-ws="' + sl + '" data-wk="' + k + '"' + (open ? '' : ' disabled') + ' style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;border-radius:8px;font:14px system-ui;color:#e6f4ff;background:#111a2b;opacity:' + (open ? 1 : 0.5) + ';border:' + (on ? '2px solid #4aa8ff' : '1px solid #24324f') + '"><b>' + w.n + '</b>' + (open ? '' : rk >= w.rank ? ' &#128274; Buy at a port' : ' &#128274; ' + CRANK[w.rank][0]) + '<br><span style="opacity:.7">' + w.d + '</span>' +
         (on && w.bar ? ['Power', 'Range', 'Speed'].map((n, i) => '<div style="display:flex;align-items:center;gap:8px"><span style="width:48px;opacity:.7;font-size:12px">' + n + '</span><div style="flex:1;height:5px;background:#24324f;border-radius:3px"><div style="height:5px;width:' + w.bar[i] * 20 + '%;background:#4aa8ff;border-radius:3px"></div></div></div>').join('') : '') + '</button>'; }).join('')).join('') +
-    '<div style="opacity:.7;font-size:12px;margin-top:8px">In third person, swap with SWAP, holding X, or the T key. Reload with X, R, or by tapping the ammo counter.</div></div>';
+    '<div style="opacity:.7;font-size:12px;margin-top:8px">In third person, swap with SWAP, Y on a controller, or the T key. Reload with X, R, or by tapping the ammo counter.</div></div>';
   el.style.display = 'block'; $('ldX').onclick = () => { el.style.display = 'none'; };
   el.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { camp.load = loadPick(); camp.load[b.dataset.ws] = b.dataset.wk; campSave(); loadShow(); });
 }
@@ -9771,7 +9777,7 @@ function menuShow() {
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
     (prog ? '<button class="on" id="mmCont">Continue</button><div style="font-size:12px;opacity:.7;margin-top:-6px">Captain level ' + campLvl() + ' &middot; ' + camp.cr + ' credits &middot; Day ' + campDay() + ' &middot; ' + camp.done + '/' + PLANETS.length + ' planets liberated</div>' : '') +
     '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
-    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, L3 sprint, Y or View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
+    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, Y swap weapon, right stick click melee, B crouch (hold: prone), A jump (or board a vehicle), L3 sprint, View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. (In the drop mission, right stick click calls the Pelican.) Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
@@ -10010,7 +10016,7 @@ const PROWS = [
   ['curve', 'Stick response', ['standard', 'linear', 'fine'], v => ({ standard: 'Standard', linear: 'Linear (direct)', fine: 'Fine (soft centre)' })[v]],
   ['invert', 'Invert look up/down', [false, true], v => v ? 'On' : 'Off'],
   ['swap', 'Swap sticks', [false, true], v => v ? 'On' : 'Off'],
-  ['layout', 'Button layout', ['siege', 'classic'], v => v === 'siege' ? 'Siege: LB / RB lean, LB+RB supply' : 'Classic: LB / R3 lean, RB supply'],
+  ['layout', 'Button layout', ['siege', 'classic'], v => v === 'siege' ? 'Siege: LB / RB lean, LB+RB supply' : 'Classic: LB lean, hold RB lean, tap RB supply'],
   ['leanMode', 'Lean', ['hold', 'toggle'], v => v === 'hold' ? 'Hold' : 'Tap to toggle']
 ];
 function pcSave() { try { localStorage.setItem('zeta.pad', JSON.stringify(PCFG)); } catch (e) {} }
@@ -10086,10 +10092,11 @@ function pollPad(dt) {
     if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
-    if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { { const x = b(2); if (x && VW.xT === undefined) VW.xT = 0; if (x && VW.xT >= 0) { VW.xT += dt; if (VW.xT > 0.35) { swapWeapon(); VW.xT = -1; } } if (!x) { if (VW.xT >= 0) VW.rl = true; VW.xT = undefined; } } if (edge(3)) meleeStrike(); }
+    if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { if (edge(2)) VW.rl = true; if (edge(3)) swapWeapon(); }
     const ret = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2);
     if (!VW.man) padTop(dt, gp, b, edge, ret);
-    if (VW.man && edge(0) && !boardPress()) { if (ret && !VW.man && (armedFollow || armedDig)) tapWorld(ret); else if (ret) { const en = nearestSoldier(army.C, ret, 5); if (en && sel.length) for (const r of sel) r.order = { type: 'attack', target: en.reg }; else if (sel.length) moveSel(ret.x, ret.z); } }
+    if (VW.man && edge(0) && !boardPress()) jumpPress();
+    if (!VW.man && edge(0)) { if (ret && (armedFollow || armedDig)) tapWorld(ret); else if (ret) { const en = nearestSoldier(army.C, ret, 5); if (en && sel.length) for (const r of sel) r.order = { type: 'attack', target: en.reg }; else if (sel.length) moveSel(ret.x, ret.z); } }
     if (!VW.man) {
     if (edge(3)) toggleForm(); }
     const U = regs.filter(r => r.side === 'U' && !r.gone && !r.routing);
@@ -10105,11 +10112,12 @@ function pollPad(dt) {
         if (lb && rb && !VW.both) { VW.both = true; VW.lnT = 0; }
         if (!VW.both) { if (lb !== !!VW.lbOn) leanPress(-1, lb); if (rb !== !!VW.rbOn) leanPress(1, rb); if (rb && VW.rbUsed) VW.lnT = 0; }
         if (VW.both && !lb && !rb) { if (!VW.rbUsed) shipCall('supply', ret); VW.both = false; }
-        if (edge(11)) shipCall('pod', ret);
+        if (edge(11)) { if (tut) shipCall('pod', ret); else meleeStrike(); }
       } else {
         if (lb !== !!VW.lbOn) leanPress(-1, lb);
-        if (tut) { if (edge(11)) shipCall('pod', ret); } else if (r3 !== !!VW.r3On) leanPress(1, r3);
-        if (VW.rbOn && !rb && !VW.rbUsed) shipCall('supply', ret);
+        if (edge(11)) { if (tut) shipCall('pod', ret); else meleeStrike(); }
+        if (rb && !VW.rbUsed) { VW.rbT = (VW.rbT || 0) + dt; if (VW.rbT > 0.25 && !VW.rbLn) { VW.rbLn = true; leanPress(1, true); } }   // tap RB: supply. hold: lean right
+        if (!rb) { if (VW.rbLn) leanPress(1, false); else if (VW.rbOn && !VW.rbUsed) shipCall('supply', ret); VW.rbLn = false; VW.rbT = 0; }
       }
       VW.lbOn = lb; VW.rbOn = rb; VW.r3On = r3; padPrev[4] = lb; padPrev[5] = rb;
     } else {
