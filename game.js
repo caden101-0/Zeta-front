@@ -1462,6 +1462,25 @@ function humanoid(c) {
   c.extra(rig, to, hd, bm, A2, SK);
   return { g, body, rig };
 }
+// >>> part kit
+// ---- model kit: smooth shells for the newer vehicle models
+// mkLoft: a skin over cross-sections. Each ring is a list of [x, y, z] points going the same way round; both ends are closed
+function mkLoft(p, m, key, rings, x, y, z) {
+  let q = null;
+  try { q = shaped('mk' + key, () => {
+    const pos = [], idx = [], n = rings[0].length; for (const r of rings) for (const v of r) pos.push(v[0], v[1], v[2]);
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; idx.push(a, b, d, a, d, c); }
+    for (let j = 1; j < n - 1; j++) { idx.push(0, j + 1, j); const e = (rings.length - 1) * n; idx.push(e, e + j, e + j + 1); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.computeVertexNormals(); return G;
+  }); } catch (e) { q = geo(0.5, 0.3, 0.5); }
+  const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); p.add(o); return o;
+}
+// body sections along z: [z, half width, height above, depth below, centre height]
+const mkSect = (S, n) => S.map(([z, w, up, dn, y]) => { const r = []; for (let j = 0; j < n; j++) { const a = j / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); r.push([Math.sign(c) * Math.pow(Math.abs(c), 0.8) * w, (y || 0) + s * (s > 0 ? up : dn), z]); } return r; });
+// blade sections out along x: [x, leading z, trailing z, height, thickness]
+const mkBlade = (S, sd) => S.map(([x, f, b, y, t]) => { const c = f - b, r = [[f, 0], [f - c * 0.28, 1], [b + c * 0.3, 0.75], [b, 0], [b + c * 0.3, -0.6], [f - c * 0.28, -0.7]].map(([z, k]) => [sd * x, y + k * t, z]); return sd > 0 ? r : r.reverse(); });
+function mkTube(p, m, key, pts, r) { try { const o = new THREE.Mesh(shaped('mkt' + key, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], q[1], q[2]))), 14, r, 5, false)), m); p.add(o); return o; } catch (e) { } }
+// <<< part kit
 const BUILD = {
   marine() {
   const [AR, AR2, UN, PT] = heroPal ? heroPal.c : [0x66744a, 0x4b5735, 0x2e3228, 0x525a3e];
@@ -1669,19 +1688,54 @@ const BUILD = {
     rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 2.75, 0, 0); rig.muzzle.visible = false;   // flash at the right-hand door gun
     return { g, body, rig };
   },
-  shrike() {   // Covenant light flyer: swept purple hull, two wing pods, twin plasma cannons
-    const g = new THREE.Group(), bm = bmat(0x6a3f9e), D = mat(0x2c1a48), L = mat(0x9468cc), E = glow(0x55ff9a), P = glow(0xd07cff), rig = { wheels: [], jet: true };
+  shrike() {   // Covenant light flyer: hooked beak hull, bubble cockpit with its pilot, swept blade wings carrying two engine pods, twin plasma cannons under the chin
+    const g = new THREE.Group(), bm = bmat(0x5e3a94), P = mat(0x7c55b4), L = mat(0xa07ed6), D = mat(0x2a1a44), K = mat(0x171022), M = mat(0x8a86a0), E = glow(0x55ff9a), V = glow(0xd07cff), W = glow(0xeccbff), rig = { wheels: [], jet: true };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const taper = (p, w, h, d, m, x, y, z, fw, fh, bw) => { const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position; if (v && v.getX) { for (let i = 0; i < v.count; i++) { const f = v.getZ(i) > 0; v.setXYZ(i, v.getX(i) * (f ? fw : bw || 1), v.getY(i) * (f ? fh : 1), v.getZ(i)); } if (G.computeVertexNormals) G.computeVertexNormals(); } G.parameters = undefined; if (G.userData) G.userData.k = ['t', w, h, d, fw, fh, bw].join(','); const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o; };
-    const body = taper(ch, 1.7, 0.85, 2.6, bm, 0, 0, 0.3, 0.45, 0.5); taper(ch, 1.7, 0.85, 1.5, bm, 0, 0, -1.7, 1, 1, 0.35);
-    taper(ch, 1.0, 0.5, 2.0, L, 0, 0.55, -0.1, 0.4, 0.4, 0.6); taper(ch, 0.6, 0.25, 0.7, P, 0, 0.72, 0.6, 0.4, 0.5);   // hump and canopy
-    for (const sx of [-1, 1]) {
-      const w = grp(ch, sx * 0.8, 0, -0.3); w.rotation.y = -sx * 0.34; w.rotation.z = sx * 0.12;
-      taper(w, 2.0, 0.16, 1.1, bm, sx * 1.0, 0, 0, 1, 1);
-      const pod = grp(w, sx * 2.1, -0.05, 0.1); taper(pod, 0.55, 0.62, 2.6, D, 0, 0, 0, 0.25, 0.35, 0.6); taper(pod, 0.6, 0.12, 2.0, L, 0, 0.34, -0.1, 0.2, 1); part(pod, 0.28, 0.28, 0.1, P, 0, 0, -1.34);
-      const tip = taper(pod, 0.1, 0.9, 0.9, bm, sx * 0.1, 0.5, -0.8, 1, 0.3); tip.rotation.z = -sx * 0.35;
-      part(ch, 0.24, 0.24, 1.5, D, sx * 0.5, -0.38, 1.5); part(ch, 0.14, 0.14, 0.14, E, sx * 0.5, -0.38, 2.3);   // cannons
-      taper(ch, 0.14, 0.2, 1.8, D, sx * 0.55, -0.6, -0.6, 0.5, 0.5);
+    // ---- hull
+    const body = mkLoft(ch, bm, 'sh-body', mkSect([[-2.5, 0.1, 0.06, 0.05, 0.12], [-1.9, 0.42, 0.24, 0.2, 0.06], [-1.0, 0.7, 0.34, 0.3], [0.0, 0.86, 0.36, 0.4], [0.9, 0.7, 0.34, 0.38], [1.7, 0.42, 0.26, 0.26, -0.02], [2.4, 0.18, 0.14, 0.12, -0.1], [2.85, 0.03, 0.03, 0.03, -0.28]], 14));
+    mkLoft(ch, D, 'sh-belly', mkSect([[-1.7, 0.08, 0.05, 0.05], [-0.8, 0.5, 0.1, 0.2], [0.5, 0.56, 0.1, 0.24], [1.6, 0.22, 0.08, 0.1]], 10), 0, -0.3, 0);
+    mkLoft(ch, P, 'sh-hump', mkSect([[-2.3, 0.04, 0.03, 0.03, 0.16], [-1.6, 0.34, 0.3, 0.06, 0.22], [-0.8, 0.46, 0.42, 0.08, 0.24], [-0.25, 0.34, 0.3, 0.08, 0.24]], 12));   // engine hump behind the pilot
+    mkLoft(ch, L, 'sh-spine', mkSect([[-2.55, 0.02, 0.02, 0.02, 0.2], [-1.6, 0.11, 0.1, 0.03, 0.52], [-0.8, 0.14, 0.1, 0.03, 0.66], [-0.3, 0.08, 0.05, 0.03, 0.56]], 8));
+    mkLoft(ch, L, 'sh-beak', mkSect([[1.15, 0.24, 0.08, 0.03, 0.3], [1.8, 0.2, 0.08, 0.03, 0.23], [2.45, 0.1, 0.06, 0.03, 0.04], [2.95, 0.02, 0.02, 0.02, -0.33]], 8));   // hooked upper beak
+    for (const sd of [-1, 1]) {
+      mkLoft(ch, P, 'sh-cheek' + sd, mkSect([[-1.3, 0.03, 0.03, 0.03], [-0.3, 0.2, 0.2, 0.16], [0.8, 0.17, 0.17, 0.14], [1.95, 0.02, 0.02, 0.02, -0.06]], 8), sd * 0.74, 0.05, 0);   // cheek plates
+      mkTube(ch, V, 'sh-line' + sd, [[sd * 0.62, 0.1, -1.5], [sd * 0.97, 0.1, -0.3], [sd * 0.9, 0.09, 0.7], [sd * 0.5, 0.02, 1.8], [sd * 0.2, -0.06, 2.35]], 0.022);
+      mkTube(ch, K, 'sh-seam' + sd, [[sd * 0.3, 0.36, -1.9], [sd * 0.62, 0.3, -0.9], [sd * 0.74, 0.27, 0.1]], 0.02);
+      part(ch, 0.09, 0.05, 0.16, W, sd * 0.2, 0.09, 2.3).rotation.y = sd * 0.3;   // nose eyes
+      for (let i = 0; i < 3; i++) { const q = part(ch, 0.26, 0.04, 0.09, K, sd * 0.26, 0.6 - i * 0.06, -1.05 - i * 0.28); q.rotation.set(-0.14, 0, -sd * 0.4); }   // engine louvres
+      // ---- wing: swept blade running out to the pod
+      mkLoft(ch, bm, 'sh-wing' + sd, mkBlade([[0.6, 0.45, -1.25, 0.02, 0.15], [1.35, -0.1, -1.35, 0.1, 0.1], [2.15, -0.35, -1.45, -0.02, 0.08]], sd));
+      mkLoft(ch, L, 'sh-edge' + sd, mkBlade([[0.68, 0.52, 0.2, 0.05, 0.1], [1.35, -0.03, -0.32, 0.13, 0.08], [2.1, -0.3, -0.55, 0.01, 0.06]], sd));
+      for (const [x, y] of [[1.15, 0.18], [1.5, 0.19]]) part(ch, 0.08, 0.04, 0.5, D, sd * x, y, -0.85).rotation.y = -sd * 0.3;
+      // ---- engine pod
+      const pod = grp(ch, sd * 2.3, -0.06, -0.5);
+      mkLoft(pod, D, 'sh-pod', mkSect([[-1.35, 0.17, 0.17, 0.17], [-0.9, 0.3, 0.3, 0.28], [0.1, 0.34, 0.34, 0.3], [0.95, 0.22, 0.22, 0.2], [1.75, 0.03, 0.03, 0.03, -0.05]], 12));
+      mkLoft(pod, P, 'sh-cowl', mkSect([[-1.15, 0.2, 0.13, 0.04], [-0.4, 0.3, 0.19, 0.05], [0.5, 0.26, 0.16, 0.05], [1.45, 0.04, 0.03, 0.02, -0.08]], 10), 0, 0.22, 0);
+      rod(pod, L, 0.23, 0.21, 0.16, 0, 0, -1.36, 'z', 14); rod(pod, V, 0.14, 0.14, 0.04, 0, 0, -1.45, 'z', 12); rod(pod, W, 0.06, 0.06, 0.03, 0, 0, -1.48, 'z', 10);   // exhaust
+      for (let i = 0; i < 4; i++) part(pod, 0.05, 0.14, 0.11, V, sd * 0.33, 0.02, -0.55 + i * 0.22).rotation.x = -0.45;   // glowing side vents
+      mkLoft(pod, bm, 'sh-fin' + sd, [[[0, 0.3, 0.1], [0.04, 0.3, -0.4], [0, 0.3, -0.9], [-0.04, 0.3, -0.4]], [[sd * 0.38, 1.05, -0.85], [sd * 0.38 + 0.015, 1.05, -1.05], [sd * 0.38, 1.05, -1.3], [sd * 0.38 - 0.015, 1.05, -1.05]]]);   // canted fin
+      mkTube(pod, V, 'sh-finl' + sd, [[0, 0.36, 0.1], [sd * 0.2, 0.72, -0.4], [sd * 0.38, 1.06, -0.86]], 0.018);
+      mkLoft(pod, P, 'sh-keel', [[[0, -0.22, 0.2], [0.035, -0.22, -0.3], [0, -0.22, -0.8], [-0.035, -0.22, -0.3]], [[0, -0.68, -0.6], [0.01, -0.68, -0.8], [0, -0.68, -1.05], [-0.01, -0.68, -0.8]]]);
+      // ---- cannon
+      mkLoft(ch, D, 'sh-gun', mkSect([[-0.1, 0.06, 0.06, 0.06], [0.35, 0.17, 0.16, 0.15], [1.25, 0.14, 0.13, 0.12], [1.55, 0.07, 0.07, 0.07]], 10), sd * 0.5, -0.38, 0);
+      part(ch, 0.1, 0.22, 0.6, P, sd * 0.5, -0.2, 0.55);
+      rod(ch, M, 0.055, 0.05, 0.95, sd * 0.5, -0.38, 1.85, 'z', 10); for (let i = 0; i < 3; i++) rod(ch, E, 0.082, 0.082, 0.04, sd * 0.5, -0.38, 1.68 + i * 0.16, 'z', 10); rod(ch, D, 0.09, 0.07, 0.16, sd * 0.5, -0.38, 2.26, 'z', 10);
+    }
+    // ---- cockpit: collar, seat, pilot and a tinted bubble with a frame
+    mkLoft(ch, K, 'sh-tub', mkSect([[-0.2, 0.2, 0.05, 0.05], [0.25, 0.43, 0.07, 0.05], [0.85, 0.36, 0.07, 0.05], [1.3, 0.12, 0.04, 0.04]], 12), 0, 0.33, 0);
+    mkTube(ch, L, 'sh-collar', [[0, 0.45, -0.26], [0.37, 0.42, 0.05], [0.46, 0.4, 0.45], [0.36, 0.39, 0.95], [0, 0.37, 1.36], [-0.36, 0.39, 0.95], [-0.46, 0.4, 0.45], [-0.37, 0.42, 0.05], [0, 0.45, -0.26]], 0.05);
+    { const man = grp(ch, 0, 0.36, 0.22), A = mat(0x3f6fb8), A2 = mat(0x2c4f88), SK = mat(0x4a4f66);   // the alien pilot, hunched over the controls
+      mkLoft(man, A2, 'sh-mtorso', mkSect([[-0.14, 0.14, 0.2, 0.05, 0.08], [0.02, 0.2, 0.3, 0.05, 0.08], [0.18, 0.13, 0.19, 0.05, 0.08]], 10));
+      mkLoft(man, A, 'sh-mhelm', mkSect([[-0.22, 0.02, 0.02, 0.02, -0.03], [-0.02, 0.11, 0.12, 0.08], [0.18, 0.1, 0.1, 0.07], [0.34, 0.03, 0.03, 0.03, -0.04]], 10), 0, 0.47, 0.14);
+      mkLoft(man, SK, 'sh-mjaw', mkSect([[0.02, 0.07, 0.04, 0.05], [0.22, 0.04, 0.03, 0.03]], 8), 0, 0.39, 0.16);
+      for (const sd of [-1, 1]) { mkLoft(man, A, 'sh-mpad', mkSect([[-0.13, 0.03, 0.02, 0.02], [0, 0.13, 0.09, 0.05], [0.13, 0.03, 0.02, 0.02]], 8), sd * 0.23, 0.3, 0.04); part(man, 0.03, 0.02, 0.02, E, sd * 0.05, 0.48, 0.47); mkTube(man, A2, 'sh-marm' + sd, [[sd * 0.22, 0.24, 0.06], [sd * 0.27, 0.1, 0.25], [sd * 0.16, 0.1, 0.46]], 0.055); }
+    }
+    part(ch, 0.44, 0.05, 0.12, D, 0, 0.45, 0.86).rotation.x = -0.4; for (const x of [-0.13, 0, 0.13]) part(ch, 0.08, 0.02, 0.06, x ? E : V, x, 0.49, 0.85).rotation.x = -0.4;
+    { const bub = []; for (let i = 0; i <= 8; i++) { const t = i / 8, z = -0.24 + t * 1.6, k = Math.sin(Math.PI * (0.08 + 0.86 * t)), r = []; for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI; r.push([Math.cos(a) * 0.45 * k, 0.39 + Math.sin(a) * 0.66 * k * (1 - 0.22 * t), z]); } bub.push(r); }
+      const glass = PMAT.shGlass || (PMAT.shGlass = new THREE.MeshLambertMaterial({ color: 0xc9a4ff, emissive: 0x2a1450, transparent: true, opacity: 0.26, depthWrite: false }));
+      mkLoft(ch, glass, 'sh-glass', bub);
+      for (const i of [2, 5]) mkTube(ch, D, 'sh-rib' + i, bub[i], 0.026);
+      mkTube(ch, D, 'sh-ridge', bub.map(r => r[5]), 0.022);
     }
     const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0); rig.brl = brl;
     rig.muzzle = part(brl, 0.25, 0.25, 0.25, E, 0.5, -0.38, 2.4); rig.muzzle.visible = false;
