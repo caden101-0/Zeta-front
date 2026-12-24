@@ -1152,28 +1152,63 @@ const BUILD = {
     }
     return { g, body, rig };
   },
-  falcon() {   // UNSC Falcon: hovering gunship, two tilting ducted-fan pods, door gunners and a chin gun
-    const g = new THREE.Group(), bm = bmat(0x5d6e4c), D = mat(0x25292a), G2 = mat(0x44503a), glass = mat(0x24506a), rig = { wheels: [], fans: [], pods: [] };
+  falcon() {   // UNSC Falcon: open-sided light air transport, two big tilt rotors, a Gatling gunner in each door, no front gun
+    const g = new THREE.Group(), bm = bmat(0x5a6648), D = mat(0x202426), P2 = mat(0x414b36), T = mat(0x6d7a58), M = mat(0x8b9296), glass = mat(0x183a4e), rig = { wheels: [], fans: [], pods: [], gat: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const body = part(ch, 1.9, 1.5, 5.4, bm, 0, 0, 0);
-    part(ch, 1.7, 0.7, 2.2, bm, 0, -0.3, 3.3); part(ch, 1.4, 0.6, 1.4, bm, 0, -0.45, 4.4);
-    part(ch, 1.6, 0.9, 1.9, glass, 0, 0.55, 2.6).rotation.x = 0.35; part(ch, 0.08, 0.9, 1.9, D, 0, 0.55, 2.6);
-    part(ch, 1.0, 0.9, 3.4, bm, 0, 0.2, -3.9); part(ch, 0.7, 0.6, 2.2, G2, 0, 0.2, -5.6);
-    for (const sx of [-1, 1]) { part(ch, 0.12, 1.6, 1.4, bm, sx * 0.9, 1.1, -6.0).rotation.z = sx * 0.12; part(ch, 1.4, 0.14, 1.1, G2, sx * 1.2, 0.6, -5.2); }
-    part(ch, 2.0, 0.12, 4.6, D, 0, -0.78, -0.2); part(ch, 0.12, 0.7, 0.12, D, -0.7, -1.1, 1.4); part(ch, 0.12, 0.7, 0.12, D, 0.7, -1.1, 1.4); part(ch, 0.12, 0.7, 0.12, D, -0.7, -1.1, -1.6); part(ch, 0.12, 0.7, 0.12, D, 0.7, -1.1, -1.6);
-    for (const sx of [-1, 1]) {   // wing stub, tilting fan pod with spinning blades
-      part(ch, 1.4, 0.25, 1.6, bm, sx * 1.6, 0.35, 0.2);
-      const pod = grp(ch, sx * 2.6, 0.5, 0.2); rig.pods.push(pod);
-      part(pod, 1.0, 0.9, 2.2, D, 0, 0, 0); part(pod, 2.4, 0.18, 0.5, G2, 0, 0.5, 0); part(pod, 0.5, 0.18, 2.4, G2, 0, 0.5, 0);
-      const fan = grp(pod, 0, 0.62, 0); rig.fans.push(fan); part(fan, 3.0, 0.05, 0.28, D, 0, 0, 0); part(fan, 0.28, 0.05, 3.0, D, 0, 0, 0); part(fan, 0.4, 0.14, 0.4, G2, 0, 0.05, 0);
-      part(pod, 1.0, 0.1, 1.0, glow(0x7fd0ff), 0, -0.52, 0);
-      part(ch, 0.9, 0.5, 0.7, mat(0x3a4a30), sx * 1.0, 0.05, 0.4);
-      part(ch, 0.1, 0.1, 1.4, D, sx * 1.1, 0.05, 1.1);
+    const wedge = (p, w, h, d, m, x, y, z, fw, fh, fy) => {   // a block that narrows toward +z
+      const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position;
+      if (v && v.getX) { for (let i = 0; i < v.count; i++) if (v.getZ(i) > 0) v.setXYZ(i, v.getX(i) * fw, v.getY(i) * fh + fy, v.getZ(i)); if (G.computeVertexNormals) G.computeVertexNormals(); }
+      const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o;
+    };
+    const cyl = (p, r1, r2, len, m, x, y, z, n) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, n || 12), m); o.position.set(x, y, z); p.add(o); return o; };
+    // troop bay: floor, roof and bulkheads, both sides open
+    const body = part(ch, 2.7, 0.32, 3.4, bm, 0, -0.95, 0); wedge(ch, 2.2, 0.3, 3.4, D, 0, -1.25, 0, 0.9, 1, 0);
+    part(ch, 2.5, 0.45, 3.5, bm, 0, 1.15, 0); part(ch, 1.7, 0.25, 3.2, P2, 0, 1.48, -0.1);
+    part(ch, 2.5, 1.9, 0.3, P2, 0, 0.1, -1.75);
+    for (const sx of [-1, 1]) {
+      part(ch, 0.14, 1.85, 0.22, D, sx * 1.22, 0.1, 1.65); part(ch, 0.14, 1.85, 0.22, D, sx * 1.22, 0.1, -1.55);
+      part(ch, 0.2, 0.14, 4.4, D, sx * 1.34, 0.98, -0.6); part(ch, 0.2, 0.1, 4.4, D, sx * 1.34, -0.86, -0.6);   // door rails
+      const door = grp(ch, sx * 1.38, 0.06, -2.55); part(door, 0.1, 1.75, 1.75, bm, 0, 0, 0); part(door, 0.12, 0.55, 0.9, glass, 0, 0.35, 0.1); part(door, 0.13, 0.1, 1.5, T, 0, -0.45, 0); part(door, 0.18, 0.08, 0.3, D, 0, -0.05, 0.65);   // slid open
+      part(ch, 0.35, 0.1, 2.2, P2, sx * 1.42, -1.12, 0);   // step
+      // skids
+      const sk = cyl(ch, 0.11, 0.11, 4.2, D, sx * 1.35, -2.0, 0.3, 8); sk.rotation.x = Math.PI / 2; const toe = cyl(ch, 0.11, 0.11, 0.6, D, sx * 1.35, -1.85, 2.6, 8); toe.rotation.x = 1.0;
+      for (const z of [-0.9, 1.4]) { const st = part(ch, 0.14, 1.0, 0.18, D, sx * 1.15, -1.55, z); st.rotation.z = sx * 0.4; }
     }
-    const tur = grp(ch, 0, -0.9, 3.2); rig.tur = tur; part(tur, 0.5, 0.5, 0.7, D, 0, 0, 0);
-    const brl = grp(tur, 0, -0.1, 0.3); rig.brl = brl; part(brl, 0.14, 0.14, 1.2, D, 0, 0, 0.6);
-    rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 0, 0, 1.3); rig.muzzle.visible = false;
-    part(ch, 0.14, 0.14, 0.1, glow(0xff3030), -1.0, 0.8, -6.2); part(ch, 0.14, 0.14, 0.1, glow(0x30ff60), 1.0, 0.8, -6.2);
+    // cockpit and nose
+    wedge(ch, 2.5, 1.35, 1.8, bm, 0, -0.45, 2.6, 0.72, 0.62, -0.18);
+    const cp = wedge(ch, 2.1, 1.0, 1.7, glass, 0, 0.7, 2.5, 0.62, 0.35, -0.42); cp.rotation.x = 0.06;
+    part(ch, 0.09, 0.09, 1.9, D, 0, 1.12, 2.45).rotation.x = 0.38; for (const sx of [-1, 1]) part(ch, 0.08, 1.05, 0.1, D, sx * 1.02, 0.66, 1.78);
+    wedge(ch, 1.75, 0.6, 1.0, P2, 0, -0.75, 3.95, 0.55, 0.5, -0.08); part(ch, 0.6, 0.18, 0.5, D, 0, -1.12, 3.7); cyl(ch, 0.17, 0.17, 0.2, glass, 0, -1.28, 3.8, 10);   // nose and sensor
+    for (const sx of [-1, 1]) { part(ch, 0.05, 0.05, 0.9, M, sx * 0.55, -0.7, 4.7); part(ch, 0.5, 0.1, 0.8, T, sx * 1.05, -0.05, 3.0).rotation.y = -sx * 0.14; }
+    // engine spine and twin tail
+    wedge(ch, 1.0, 1.1, 3.6, bm, 0, 0.6, -3.5, 1.7, 1.25, -0.05).rotation.y = 0;
+    for (const sx of [-1, 1]) { const ex = cyl(ch, 0.32, 0.42, 1.6, D, sx * 0.62, 1.55, -1.5, 10); ex.rotation.x = Math.PI / 2; const hot = cyl(ch, 0.24, 0.24, 0.08, glow(0xff8a3a), sx * 0.62, 1.55, -2.32, 10); hot.rotation.x = Math.PI / 2; }
+    part(ch, 3.4, 0.14, 0.9, P2, 0, 0.75, -5.0);
+    for (const sx of [-1, 1]) { const f = wedge(ch, 0.14, 1.7, 1.2, bm, sx * 1.75, 1.25, -5.05, 1, 0.55, 0.35); f.rotation.z = -sx * 0.18; part(ch, 0.16, 0.22, 0.7, T, sx * 1.9, 2.0, -5.05).rotation.z = -sx * 0.18; }
+    // wings and tilting rotor pods
+    for (const sx of [-1, 1]) {
+      const wg = part(ch, 2.3, 0.28, 1.3, bm, sx * 2.2, 1.6, -0.2); wg.rotation.z = sx * 0.1; part(ch, 2.2, 0.12, 0.3, D, sx * 2.2, 1.57, 0.55).rotation.z = sx * 0.1;
+      const pod = grp(ch, sx * 3.55, 2.15, -0.2); rig.pods.push(pod);
+      cyl(pod, 0.55, 0.45, 1.9, P2, 0, 0, 0, 14); cyl(pod, 0.58, 0.58, 0.22, D, 0, 0.55, 0, 14); cyl(pod, 0.47, 0.47, 0.16, T, 0, -0.3, 0, 14); cyl(pod, 0.3, 0.36, 0.35, D, 0, -1.1, 0, 12); cyl(pod, 0.2, 0.2, 0.08, glow(0x7fd0ff), 0, -1.3, 0, 10);
+      const fan = grp(pod, 0, 1.2, 0); rig.fans.push(fan); cyl(fan, 0.22, 0.26, 0.3, D, 0, 0, 0, 10); cyl(fan, 0.04, 0.16, 0.3, M, 0, 0.28, 0, 10);
+      for (let k = 0; k < 4; k++) { const arm = grp(fan, 0, 0.05, 0); arm.rotation.y = k * Math.PI / 2 + (sx > 0 ? 0.5 : 0); const bl = part(arm, 2.5, 0.05, 0.3, D, 1.45, 0, 0); bl.rotation.x = 0.12; part(arm, 0.3, 0.055, 0.31, mat(0xd8b640), 2.55, 0, 0).rotation.x = 0.12; }
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 0.01, 28), new THREE.MeshBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.13, depthWrite: false })); disc.position.y = 0.06; fan.add(disc);
+      // door gunner on a pintle Gatling
+      const man = grp(ch, sx * 0.86, -0.79, 0.35); man.rotation.y = sx * Math.PI / 2;   // gunner sits in the door facing out
+      { const fat = mat(0x56623c), vest = mat(0x33392a), helm = mat(0x6c7a4a), skin = mat(0xc08a64), boot = mat(0x1c1c1a), vis = mat(0x35d0e8);
+        part(man, 0.55, 0.42, 0.4, D, 0, 0.2, -0.18); part(man, 0.55, 0.62, 0.34, fat, 0, 0.78, -0.12).rotation.x = 0.12; part(man, 0.6, 0.42, 0.4, vest, 0, 0.86, -0.09).rotation.x = 0.12;
+        part(man, 0.34, 0.34, 0.34, skin, 0, 1.3, -0.02); part(man, 0.45, 0.24, 0.45, helm, 0, 1.46, -0.03); part(man, 0.47, 0.1, 0.2, helm, 0, 1.32, -0.18); part(man, 0.36, 0.09, 0.05, vis, 0, 1.34, 0.17);
+        for (const k of [-1, 1]) { part(man, 0.2, 0.2, 0.55, fat, k * 0.15, 0.46, 0.14); part(man, 0.18, 0.46, 0.2, fat, k * 0.15, 0.25, 0.42); part(man, 0.2, 0.14, 0.32, boot, k * 0.15, 0.07, 0.47);
+          part(man, 0.17, 0.17, 0.42, fat, k * 0.37, 0.86, 0.13).rotation.x = 0.35; part(man, 0.14, 0.14, 0.3, vest, k * 0.24, 0.78, 0.42).rotation.y = -k * 0.5; part(man, 0.2, 0.2, 0.22, helm, k * 0.4, 1.02, -0.06); } }
+      part(ch, 0.14, 0.75, 0.14, D, sx * 1.34, -0.45, 0.35);
+      const mnt = grp(ch, sx * 1.42, 0.0, 0.35); mnt.rotation.y = sx * Math.PI / 2; part(mnt, 0.34, 0.3, 0.55, D, 0, 0, 0); part(mnt, 0.3, 0.36, 0.3, mat(0x57654a), -sx * 0.3, -0.05, -0.05); part(mnt, 0.06, 0.3, 0.06, D, 0.14, -0.1, -0.34); part(mnt, 0.06, 0.3, 0.06, D, -0.14, -0.1, -0.34); part(mnt, 0.56, 0.2, 0.06, P2, 0, -0.24, 0.3);
+      const spin = grp(mnt, 0, 0, 0.3); rig.gat.push(spin); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, br = cyl(spin, 0.033, 0.033, 1.15, M, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.58, 6); br.rotation.x = Math.PI / 2; }
+      for (const z of [0.35, 1.05]) { const rg = cyl(spin, 0.14, 0.14, 0.07, D, 0, 0, z, 10); rg.rotation.x = Math.PI / 2; }
+      part(ch, 0.14, 0.14, 0.14, glow(sx < 0 ? 0xff3030 : 0x30ff60), sx * 4.1, 2.15, -0.2);
+    }
+    for (const sx of [-1, 1]) { part(ch, 0.45, 0.4, 1.1, P2, sx * 0.55, -0.6, -1.0); }   // benches
+    const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0.35); rig.brl = brl;
+    rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 2.75, 0, 0); rig.muzzle.visible = false;   // flash at the right-hand door gun
     return { g, body, rig };
   },
   scorpion() {
