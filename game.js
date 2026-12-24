@@ -2388,49 +2388,100 @@ function loft(g, m, S, x, y, z, side) {   // a skin stretched over cross-section
   }); } catch (e) { q = geo(1, 1, 1); }
   const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o;
 }
-function buildPelican() {   // our dropship: hunched armoured back, stepped glass nose, short high wings, four tilting engines, open troop bay
-  const g = new THREE.Group(), A = mat(0x77836c), B = mat(0x66715d), C = mat(0x505a4a), D = mat(0x2b302b), M = mat(0x8d938c), GL = mat(0x1d3a4c), GL2 = mat(0x2f5e78), fl = glow(0x8fd6ff), hot = glow(0xe8f8ff), Y = mat(0xc9a23a), red = glow(0xff3030), grn = glow(0x30ff60), warm = glow(0xffc67a), W = mat(0xc4c8bc);
-  // body
-  loft(g, A, [[-5.0, 1.3, 1.25, -0.5, 0.35, 0.2], [-3.6, 1.55, 1.75, -1.0, 0.4, 0.25], [-1.0, 1.7, 1.95, -1.25, 0.45, 0.3], [1.8, 1.65, 1.7, -1.3, 0.45, 0.35], [3.6, 1.4, 1.25, -1.25, 0.42, 0.4], [4.6, 1.2, 0.85, -1.2, 0.4, 0.42]]);
-  loft(g, B, [[4.55, 1.16, 0.3, -1.18, 0.12, 0.42], [6.2, 0.95, 0.05, -1.15, 0.15, 0.45], [7.6, 0.62, -0.35, -1.05, 0.2, 0.45], [8.35, 0.3, -0.55, -0.9, 0.3, 0.4]]);   // nose
-  loft(g, C, [[-4.4, 0.8, 1.75, 1.3, 0.4, 0], [-3.4, 0.95, 2.25, 1.4, 0.45, 0], [-0.4, 0.95, 2.4, 1.6, 0.5, 0], [1.6, 0.7, 2.05, 1.5, 0.5, 0], [2.6, 0.45, 1.6, 1.3, 0.4, 0]]);   // the hump
-  loft(g, D, [[-4.4, 1.1, -0.9, -1.35], [-1, 1.25, -1.15, -1.6], [2.4, 1.2, -1.2, -1.6], [4.2, 0.9, -1.15, -1.45]]);   // belly keel
-  // stepped cockpit: gunner low in front, pilot above and behind, thick frames
-  loft(g, GL, [[4.4, 0.92, 1.3, 0.2, 0.42, 0], [5.35, 0.84, 1.0, 0.1, 0.42, 0], [5.85, 0.76, 0.5, 0.05, 0.3, 0]]); loft(g, GL2, [[5.7, 0.72, 0.62, 0, 0.42, 0], [6.7, 0.58, 0.3, -0.1, 0.42, 0], [7.35, 0.42, -0.12, -0.25, 0.3, 0]]);
-  loft(g, C, [[4.15, 1.0, 1.42, 0.2, 0.42, 0], [4.5, 0.97, 1.36, 0.2, 0.42, 0]]); loft(g, C, [[5.62, 0.82, 0.76, 0, 0.42, 0], [5.86, 0.79, 0.68, 0, 0.42, 0]]);
-  for (const [z0, y0, ln, rx] of [[5.0, 1.13, 1.2, 0.3], [6.5, 0.36, 1.5, 0.3]]) { const o = part(g, 0.09, 0.09, ln, C, 0, y0, z0); o.rotation.x = rx; }
-  for (const s of [-1, 1]) { let o = part(g, 0.08, 0.08, 1.3, C, s * 0.52, 1.04, 5.05); o.rotation.x = 0.3; o = part(g, 0.07, 0.07, 1.6, C, s * 0.4, 0.27, 6.5); o.rotation.set(0.32, -s * 0.12, 0); }
-  // chin gun on a ball
-  const tb = new THREE.Mesh(shaped('pcg', () => new THREE.SphereGeometry(0.34, 12, 8)), D); tb.position.set(0, -1.3, 6.3); g.add(tb); for (const s of [-1, 1]) rod(g, M, 0.06, 0.05, 1.3, s * 0.12, -1.38, 7.05, 'z', 8); rod(g, D, 0.1, 0.1, 0.3, 0, -1.38, 7.6, 'z', 8);
-  // troop bay and ramp
-  part(g, 2.3, 1.55, 0.12, D, 0, 0.3, -4.98); part(g, 1.9, 0.1, 0.1, warm, 0, 0.95, -5.06); const rp = part(g, 2.1, 0.16, 2.6, C, 0, -1.4, -6.1); rp.rotation.x = -0.42; for (let i = 0; i < 5; i++) { const o = part(g, 1.8, 0.05, 0.1, M, 0, -0.93 - i * 0.2, -5.2 - i * 0.45); o.rotation.x = -0.42; }
-  for (const s of [-1, 1]) { rod(g, M, 0.05, 0.05, 1.5, s * 1.0, -0.55, -5.7, 'z', 6).rotation.x = -0.75; part(g, 0.3, 0.45, 0.1, D, s * 0.75, 0.0, -5.06); part(g, 0.24, 0.3, 0.12, B, s * 0.75, 0.42, -5.06); }
-  for (const sx of [-1, 1]) {
-    // shoulder intakes
-    loft(g, B, [[-1.8, 0.35, 1.5, 0.55, 0.5, 0.2, 1.6], [0.6, 0.48, 1.6, 0.35, 0.4, 0.2, 1.72], [2.7, 0.46, 1.35, 0.3, 0.3, 0.2, 1.72]], 0, 0, 0, sx); part(g, 0.7, 0.75, 0.06, D, sx * 1.72, 0.83, 2.72); for (let i = 0; i < 4; i++) part(g, 0.7, 0.05, 0.1, M, sx * 1.72, 0.58 + i * 0.17, 2.74);
-    // wing: a thick root, a thinner outer panel, flaps and a stub under it
-    loft(g, C, [[-1.9, 0.75, 1.05, 0.45, 0.2, 0.2, 2.5], [1.5, 0.75, 1.1, 0.35, 0.2, 0.3, 2.5]], 0, 0, 0, sx);
-    hull(g, A, [[1.3, 0], [0.75, 0.26], [-1.9, 0.26], [-2.4, 0.06], [-2.2, -0.1], [0.9, -0.12]].map(k => [k[0], k[1], 1.7]), sx * 4.6, 0.82, 0);
-    part(g, 3.2, 0.07, 0.9, B, sx * 4.6, 1.1, -1.25); part(g, 3.0, 0.06, 0.07, D, sx * 4.6, 1.115, -0.75); part(g, 0.07, 0.06, 1.7, D, sx * 4.0, 1.11, -0.3); part(g, 0.5, 0.05, 0.9, Y, sx * 5.7, 1.105, 0.05); part(g, 0.12, 0.05, 0.9, D, sx * 5.62, 1.12, 0.05); part(g, 0.12, 0.05, 0.9, D, sx * 5.84, 1.12, 0.05);
-    for (const xo of [3.7, 4.9]) { part(g, 0.14, 0.4, 0.9, D, sx * xo, 0.5, 0); rod(g, W, 0.15, 0.15, 1.9, sx * xo, 0.18, 0.1, 'z', 10); rod(g, C, 0.15, 0.02, 0.4, sx * xo, 0.18, 1.25, 'z', 10); for (const r of [0, 1]) part(g, r ? 0.5 : 0.04, r ? 0.04 : 0.5, 0.3, C, sx * xo, 0.18, -0.75); }
-    // big wingtip engine, tilted for the hover
-    const pod = grp(g, sx * 7.0, 0.85, -0.2); pod.rotation.x = -0.22; loft(pod, B, [[-1.9, 0.55, 0.5, -0.5, 0.45, 0.45], [-0.9, 0.85, 0.85, -0.8, 0.42, 0.42], [0.9, 0.9, 0.9, -0.85, 0.42, 0.42], [1.9, 0.78, 0.72, -0.72, 0.42, 0.42]]);
-    rod(pod, D, 0.62, 0.62, 0.2, 0, 0, 1.86, 'z', 16); rod(pod, M, 0.2, 0.04, 0.5, 0, 0, 2.1, 'z', 10); for (let i = 0; i < 6; i++) { const o = part(pod, 0.07, 1.16, 0.05, M, 0, 0, 1.99); o.rotation.z = i / 6 * Math.PI; }
-    rod(pod, D, 0.5, 0.56, 0.6, 0, 0, -2.1, 'z', 16); rod(pod, fl, 0.42, 0.42, 0.1, 0, 0, -2.42, 'z', 16); rod(pod, hot, 0.22, 0.22, 0.12, 0, 0, -2.44, 'z', 12); part(pod, 0.9, 0.06, 1.5, C, 0, 0.89, 0); part(pod, 0.05, 0.5, 1.6, C, sx * 0.9, 0, 0); part(pod, 0.1, 0.12, 0.2, sx > 0 ? grn : red, sx * 0.94, 0.2, 1.1);
-    // rear engine and canted tail
-    loft(g, C, [[-6.2, 0.36, 1.35, 0.55, 0.4, 0.4, 1.7], [-4.6, 0.5, 1.6, 0.35, 0.4, 0.4, 1.65], [-2.6, 0.4, 1.5, 0.5, 0.4, 0.4, 1.55]], 0, 0, 0, sx); rod(g, D, 0.34, 0.38, 0.35, sx * 1.7, 0.95, -6.3, 'z', 14); rod(g, fl, 0.28, 0.28, 0.08, sx * 1.7, 0.95, -6.49, 'z', 14);
-    const T = grp(g, sx * 1.75, 1.45, -4.7); T.rotation.z = -sx * 0.42; hull(T, A, [[1.2, 0], [-0.4, 2.1], [-1.3, 2.1], [-1.2, 0]].map(k => [k[0], k[1], 0.12])); hull(T, B, [[-0.75, 0.3], [-0.95, 1.8], [-1.3, 1.8], [-1.25, 0.3]].map(k => [k[0], k[1], 0.15])); part(T, 0.26, 0.1, 0.8, red, 0, 2.12, -0.85);
-    // side door, grab rail, numbers, vents, panel lines
-    part(g, 0.05, 1.5, 1.5, B, sx * 1.69, -0.35, -1.0); for (const q of [-1.8, -0.2]) part(g, 0.06, 1.55, 0.05, D, sx * 1.7, -0.35, q); part(g, 0.06, 0.05, 1.6, D, sx * 1.7, 0.42, -1.0); rod(g, M, 0.035, 0.035, 1.3, sx * 1.76, 0.0, -1.0, 'z', 6); part(g, 0.06, 0.32, 0.45, GL2, sx * 1.71, 0.12, -1.0);
-    for (let i = 0; i < 3; i++) part(g, 0.05, 0.42, 0.13, W, sx * 1.69, -0.35, 1.0 + i * 0.26); for (let i = 0; i < 5; i++) part(g, 0.06, 0.4, 0.05, D, sx * 1.6, 0.25, -2.6 - i * 0.14); part(g, 0.05, 0.1, 2.6, Y, sx * 1.68, -0.86, 1.3);
-    for (const q of [-3.0, 0.4, 3.0]) { const o = part(g, 0.05, 0.05, 0.05, D, 0, 0, 0); o.scale.set(20, 1, 1); o.position.set(sx * 0.6, q > 2 ? 1.42 : 1.95, q); o.visible = q > 2; }
-    // skids
-    for (const q of [2.9, -2.6]) { rod(g, M, 0.1, 0.1, 0.8, sx * 1.15, -1.75, q, 'y', 8); const o = rod(g, D, 0.05, 0.05, 0.9, sx * 1.0, -1.65, q + 0.3, 'y', 6); o.rotation.x = 0.7; hull(g, C, [[0.75, 0.12], [0.5, 0.22], [-0.5, 0.22], [-0.7, 0.1], [-0.6, 0], [0.55, 0]].map(k => [k[0], k[1], 0.26]), sx * 1.15, -2.27, q); }
+// ---- the Pelican: a wide, heavy flying truck. Built once, then every copy shares the same shapes. Engines swivel, wheels and ramp work by themselves from how fast it is moving
+let PELT = null, PELTEX;
+function hullPaint() {   // worn military paint: panels, rivets, streaks and chips
+  if (PELTEX !== undefined) return PELTEX;
+  return (PELTEX = canvasTex(512, 512, (c, r) => {
+    c.fillStyle = '#e4e4e0'; c.fillRect(0, 0, 512, 512); const cells = []; const cut = (x, y, w, h, d) => { if (d > 0 && (w > 120 || h > 120 || r() < 0.72)) { if (w > h) { const k = Math.round(w * (0.35 + r() * 0.3)); cut(x, y, k, h, d - 1); cut(x + k, y, w - k, h, d - 1); } else { const k = Math.round(h * (0.35 + r() * 0.3)); cut(x, y, w, k, d - 1); cut(x, y + k, w, h - k, d - 1); } } else cells.push([x, y, w, h]); }; cut(0, 0, 512, 512, 6);
+    for (const [x, y, w, h] of cells) { const v = 208 + r() * 40 | 0; c.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 5) + ')'; c.fillRect(x, y, w, h); }
+    for (let i = 0; i < 90; i++) { const x = r() * 512, y = r() * 512, q = 20 + r() * 70, G = c.createRadialGradient(x, y, 0, x, y, q), dk = r() < 0.6; G.addColorStop(0, dk ? 'rgba(60,54,44,.16)' : 'rgba(255,252,240,.18)'); G.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = G; c.fillRect(x - q, y - q, q * 2, q * 2); }
+    for (const [x, y, w, h] of cells) { c.fillStyle = 'rgba(28,28,24,.6)'; c.fillRect(x, y, w, 1.6); c.fillRect(x, y, 1.6, h); c.fillStyle = 'rgba(255,255,250,.5)'; c.fillRect(x + 2, y + 2, w - 2, 1); c.fillRect(x + 2, y + 2, 1, h - 2); c.fillStyle = 'rgba(40,40,36,.5)'; for (let k = 9; k < w - 4; k += 9) c.fillRect(x + k, y + 4, 1.3, 1.3); for (let k = 9; k < h - 4; k += 9) c.fillRect(x + 4, y + k, 1.3, 1.3);
+      if (r() < 0.35 && w > 40 && h > 30) { c.strokeStyle = 'rgba(35,35,30,.6)'; c.lineWidth = 1.5; c.strokeRect(x + w * 0.3, y + h * 0.3, w * 0.35, h * 0.35); } }
+    for (let i = 0; i < 130; i++) { const x = r() * 512, y = r() * 512, l = 14 + r() * 70, G = c.createLinearGradient(0, y, 0, y + l); G.addColorStop(0, 'rgba(50,40,28,.26)'); G.addColorStop(1, 'rgba(50,40,28,0)'); c.fillStyle = G; c.fillRect(x, y, 1 + r() * 3.5, l); }
+    for (let i = 0; i < 260; i++) { const q = cells[r() * cells.length | 0], e = r() < 0.5; c.fillStyle = r() < 0.55 ? 'rgba(250,250,245,.75)' : 'rgba(70,58,44,.7)'; c.fillRect(q[0] + (e ? r() * q[2] : r() * 5), q[1] + (e ? r() * 5 : r() * q[3]), 1 + r() * 5, 1 + r() * 2.4); }
+  }, true));
+}
+function paintMerge(root) {   // everything under root becomes at most three shapes: painted, glowing, glass. Colours are baked in, and the paint is wrapped on from the sides
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), B = { p: [[], [], [], []], g: [[], [], [], []], t: [[], [], [], []] }, v = new THREE.Vector3(), n = new THREE.Vector3(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), a = new THREE.Vector3(), b = new THREE.Vector3(), rm = [];
+  root.traverse(o => { if (!o.isMesh || !o.visible) return; rm.push(o); let G = o.geometry; const q = G.parameters; if (q && q.depth !== undefined && Math.min(q.width, q.height, q.depth) >= 0.06) G = chamfer(q.width, q.height, q.depth); if (G.index) G = G.toNonIndexed(); if (!G.attributes.normal) G.computeVertexNormals();
+    const m = o.material, K = m.transparent ? B.t : m.isMeshBasicMaterial ? B.g : B.p, P = G.attributes.position, Q = G.attributes.normal, c = m.color; M.multiplyMatrices(inv, o.matrixWorld); N.getNormalMatrix(M); const flip = M.determinant() < 0;
+    for (let i = 0; i < P.count; i += 3) { const T = [], R = []; for (const j of flip ? [0, 2, 1] : [0, 1, 2]) { v.fromBufferAttribute(P, i + j).applyMatrix4(M); n.fromBufferAttribute(Q, i + j).applyMatrix3(N).normalize(); T.push([v.x, v.y, v.z]); R.push([n.x, n.y, n.z]); }
+      a.set(T[1][0] - T[0][0], T[1][1] - T[0][1], T[1][2] - T[0][2]); b.set(T[2][0] - T[0][0], T[2][1] - T[0][1], T[2][2] - T[0][2]); a.cross(b); const X = Math.abs(a.x), Y = Math.abs(a.y), Z = Math.abs(a.z);
+      for (let j = 0; j < 3; j++) { const [x, y, z] = T[j]; K[0].push(x, y, z); K[1].push(...R[j]); K[2].push(c.r, c.g, c.b); const s = 0.115; if (Y >= X && Y >= Z) K[3].push(z * s, x * s); else if (X >= Z) K[3].push(z * s, y * s); else K[3].push(x * s, y * s); } } });
+  const mk = (K, m) => { if (!K[0].length) return null; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(K[0], 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(K[1], 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(K[2], 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(K[3], 2)); return new THREE.Mesh(G, m); };
+  for (const o of rm) o.parent.remove(o); const F = PELM; for (const q of [mk(B.p, F.p), mk(B.g, F.g), mk(B.t, F.t)]) if (q) root.add(q); return root;
+}
+let PELM = null;
+function buildPelican() {
+  try { if (!PELT) PELT = pelicanMake(); } catch (e) { PELT = null; return joinVeh(BUILD.falcon()).g; }
+  const g = PELT.clone(), rig = { eng: [], gear: [], ramp: null, f: [], k: 0, last: null, t: 0 }; g.traverse(o => { const n = o.name; if (n === 'eng') rig.eng.push(o); else if (n === 'gear') rig.gear.push(o); else if (n === 'ramp') rig.ramp = o; else if (n === 'jet') { rig.f.push(o); Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); } });
+  g.userData.pel = rig; const main = g.children.find(o => o.isMesh), w = new THREE.Vector3(), sc = new THREE.Vector3(); pelPose(rig, 0, 0);
+  if (main) main.onBeforeRender = () => {   // hover: engines down, wheels out, ramp open. Flying: everything tucks in
+    const now = performance.now() / 1000, dt = now - rig.t; if (dt < 0.008) return; rig.t = now; main.getWorldPosition(w); main.getWorldScale(sc); if (!rig.last) { rig.last = w.clone(); return; } if (dt > 0.5) { rig.last.copy(w); return; }
+    const v = w.distanceTo(rig.last) / dt / (sc.x || 1); rig.last.copy(w); const want = rig.fly ? 1 : clamp((v - 4) / 16, 0, 1); rig.k += (want - rig.k) * Math.min(1, dt * 2.2); pelPose(rig, rig.k, now);
+  }; return g;
+}
+function pelPose(r, k, t) {
+  const e = k * k * (3 - 2 * k); for (const o of r.eng) o.rotation.x = -1.12 * (1 - e); for (const o of r.gear) { o.position.y = o.userData.y + 0.95 * e; o.visible = e < 0.97; } if (r.ramp) r.ramp.rotation.x = -0.42 + 1.72 * Math.min(1, e * 1.6); for (const [i, o] of r.f.entries()) o.scale.set(1, 1, 0.55 + 0.9 * e + 0.12 * Math.sin(t * 31 + i * 2));
+}
+function pelicanMake() {
+  PELM = PELM || { p: new THREE.MeshLambertMaterial({ vertexColors: true, map: hullPaint() }), g: new THREE.MeshBasicMaterial({ vertexColors: true }), t: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.44, side: THREE.DoubleSide, emissive: 0x0a1c26 }) };
+  const g = new THREE.Group(), A = mat(0x7f8a6e), B = mat(0x6b765d), C = mat(0x545f4a), D = mat(0x262a27), K = mat(0x14171a), M = mat(0x949a94), GL = new THREE.MeshLambertMaterial({ color: 0x3a7490, transparent: true }), Y = mat(0xd0a63a), W = mat(0xd8dcd0), R = mat(0xa8382c), blue = glow(0x8fd6ff), hot = glow(0xf0faff), red = glow(0xff3030), grn = glow(0x30ff60), warm = glow(0xffc67a), scr = glow(0x5fe0c0);
+  const bar = (p, m, a, b, r) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), o = new THREE.Mesh(new THREE.BoxGeometry(r, r, L), m); o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.lookAt(o.position.clone().add(d)); p.add(o); return o; };
+  const wing = (p, m, S) => {   // skin over wing sections [x, y, front edge, back edge, half thickness]
+    const P = [], ring = ([x, y, f, b, t]) => { const c = f - b; return [[x, y, f], [x, y + t * 0.75, f - c * 0.1], [x, y + t, f - c * 0.38], [x, y + t * 0.6, f - c * 0.78], [x, y, b], [x, y - t * 0.5, f - c * 0.7], [x, y - t * 0.8, f - c * 0.3], [x, y - t * 0.55, f - c * 0.08]]; }, T = (a, b, c) => P.push(...a, ...b, ...c), s = Math.sign(S[1][0] - S[0][0]) > 0;
+    for (let i = 0; i < S.length - 1; i++) { const a = ring(S[i]), b = ring(S[i + 1]); for (let k = 0; k < 8; k++) { const n = (k + 1) % 8; if (s) { T(a[k], b[k], b[n]); T(a[k], b[n], a[n]); } else { T(a[k], b[n], b[k]); T(a[k], a[n], b[n]); } } }
+    const E = ring(S[S.length - 1]); for (let k = 1; k < 7; k++) s ? T(E[0], E[k + 1], E[k]) : T(E[0], E[k], E[k + 1]); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); const o = new THREE.Mesh(G, m); p.add(o); return o; };
+  // ---- hull: wide and hunched, blunt nose
+  loft(g, A, [[-0.85, 2.15, 1.75, -1.35, 0.42, 0.28], [0.6, 2.3, 1.8, -1.42, 0.42, 0.3], [2.2, 2.15, 1.62, -1.45, 0.42, 0.36], [3.4, 1.85, 1.36, -1.42, 0.4, 0.4], [4.25, 1.62, 1.12, -1.36, 0.38, 0.42]]);
+  loft(g, B, [[4.2, 1.64, 0.22, -1.36, 0.1, 0.42], [5.5, 1.42, 0.0, -1.3, 0.12, 0.42], [6.7, 1.06, -0.36, -1.18, 0.16, 0.44], [7.35, 0.72, -0.58, -1.05, 0.24, 0.4]]);
+  loft(g, C, [[5.2, 0.95, -0.95, -1.5, 0.1, 0.35], [6.6, 0.72, -0.95, -1.42, 0.1, 0.4], [7.5, 0.45, -0.85, -1.2, 0.2, 0.4]]);   // chin
+  loft(g, D, [[-5.1, 1.55, -1.2, -1.55, 0.1, 0.4], [-1, 1.7, -1.25, -1.78, 0.1, 0.35], [3.2, 1.45, -1.3, -1.74, 0.1, 0.4], [4.8, 1.0, -1.25, -1.5, 0.1, 0.4]]);
+  // ---- troop bay: real walls, floor and roof, open at the back
+  loft(g, A, [[-5.25, 1.95, 1.62, 1.1, 0.5, 0], [-3, 2.15, 1.78, 1.12, 0.45, 0], [-0.8, 2.15, 1.76, 1.12, 0.42, 0]]); part(g, 3.7, 0.2, 4.6, D, 0, -1.24, -3.0); for (let i = 0; i < 9; i++) part(g, 3.2, 0.03, 0.07, M, 0, -1.13, -5 + i * 0.5);
+  part(g, 3.8, 2.5, 0.12, C, 0, 0, -0.78); part(g, 1.0, 1.8, 0.08, B, 0, -0.2, -0.88); part(g, 0.4, 0.3, 0.06, scr, 1.1, 0.35, -0.88); part(g, 0.5, 0.08, 0.06, red, 0, 0.92, -0.88); for (const x of [-0.8, 0.8]) part(g, 0.1, 0.05, 3.6, warm, x, 1.08, -3);
+  // ---- cockpit: wide glass, heavy frames, two seats
+  const CS = [[4.2, 1.42, 1.3, 0.16], [5.2, 1.3, 1.08, 0.02], [6.15, 1.02, 0.5, -0.16], [6.85, 0.74, -0.12, -0.36]]; loft(g, GL, CS.map(q => q.concat([0.4, 0]))); part(g, 2.3, 0.1, 2.0, K, 0, 0.0, 5.0); part(g, 2.6, 1.2, 0.1, K, 0, 0.65, 4.24);
+  for (const s of [-1, 1]) { seatMan(g, s * 0.52, 0.02, 4.75, 0.82); part(g, 0.7, 0.24, 0.3, D, s * 0.52, 0.14, 5.55).rotation.x = -0.3; part(g, 0.5, 0.14, 0.04, scr, s * 0.52, 0.26, 5.42).rotation.x = -0.3; }
+  for (let i = 0; i < CS.length; i++) { const [z, w, t, b] = CS[i], h = t - b, e = 0.035, tx = w * 0.6 + e, y1 = t - h * 0.3; bar(g, C, [-tx, t + e, z], [tx, t + e, z], i ? 0.11 : 0.2); for (const s of [-1, 1]) { bar(g, C, [s * tx, t + e, z], [s * (w + e), y1, z], i ? 0.11 : 0.2); bar(g, C, [s * (w + e), y1, z], [s * (w + e), b, z], i ? 0.11 : 0.2); if (i) { const [z0, w0, t0, b0] = CS[i - 1], h0 = t0 - b0; bar(g, C, [s * (w0 * 0.6 + e), t0 + e, z0], [s * tx, t + e, z], 0.11); bar(g, C, [s * (w0 + e), t0 - h0 * 0.3, z0], [s * (w + e), y1, z], 0.1); bar(g, C, [s * (w0 + e), b0, z0], [s * (w + e), b, z], 0.12); if (s > 0) bar(g, C, [0, t0 + e, z0], [0, t + e, z], 0.09); } } }
+  loft(g, C, [[3.0, 1.0, 1.62, 1.2, 0.35, 0], [4.1, 1.25, 1.5, 1.0, 0.35, 0], [4.5, 1.2, 1.36, 1.1, 0.35, 0]]);   // brow over the glass
+  // ---- the spine: a sunk trench of machinery between two raised armour shoulders
+  part(g, 1.2, 0.3, 6.6, D, 0, 1.78, -1.6); for (let i = 0; i < 9; i++) part(g, 1.0, 0.1, 0.24, i % 3 ? M : C, 0, 1.95, -4.5 + i * 0.52); rod(g, D, 0.4, 0.4, 0.16, 0, 1.98, 1.0, '', 18); for (let i = 0; i < 4; i++) part(g, 0.72, 0.05, 0.06, M, 0, 2.06, 1.0).rotation.y = i * 0.785; for (const s of [-1, 1]) rod(g, M, 0.07, 0.07, 5.4, s * 0.48, 1.98, -2.0, 'z', 8);
+  for (const s of [-1, 1]) {
+    loft(g, A, [[-5.5, 0.5, 1.95, 1.3, 0.35, 0, 1.25], [-4.2, 0.72, 2.42, 1.4, 0.42, 0, 1.3], [-1.2, 0.82, 2.62, 1.5, 0.42, 0, 1.38], [1.2, 0.78, 2.42, 1.4, 0.42, 0, 1.36], [2.5, 0.6, 1.95, 1.2, 0.4, 0, 1.25], [3.1, 0.42, 1.55, 1.1, 0.35, 0, 1.15]], 0, 0, 0, s);
+    loft(g, C, [[-3.8, 0.4, 2.62, 2.2, 0.4, 0, 1.34], [-0.9, 0.46, 2.8, 2.3, 0.4, 0, 1.4], [0.9, 0.38, 2.6, 2.2, 0.4, 0, 1.38]], 0, 0, 0, s); for (let i = 0; i < 4; i++) part(g, 0.5, 0.05, 0.1, D, s * 1.36, 2.72, -3.2 + i * 0.2);
+    // bay wall, crew door, window, grab rail
+    loft(g, B, [[-5.25, 0.2, 1.25, -1.28, 0.2, 0.2, 1.72], [-3, 0.24, 1.35, -1.36, 0.2, 0.2, 1.9], [-0.7, 0.26, 1.35, -1.38, 0.2, 0.2, 1.92]], 0, 0, 0, s); part(g, 0.5, 0.12, 3.4, C, s * 1.42, -0.62, -3.0); part(g, 0.1, 0.6, 3.4, C, s * 1.62, -0.2, -3.0); for (let i = 0; i < 4; i++) { bar(g, Y, [s * 1.55, 0.9, -4.3 + i * 0.85], [s * 1.3, -0.5, -4.3 + i * 0.85], 0.05); }
+    part(g, 0.12, 1.9, 1.5, A, s * 2.2, -0.28, 0.35); for (const z of [-0.45, 1.15]) part(g, 0.14, 2.0, 0.07, D, s * 2.21, -0.28, z); part(g, 0.14, 0.07, 1.65, D, s * 2.21, 0.7, 0.35); part(g, 0.14, 0.4, 0.55, K, s * 2.23, 0.28, 0.35); part(g, 0.08, 0.06, 0.4, M, s * 2.3, -0.4, 0.75); rod(g, M, 0.04, 0.04, 1.3, s * 2.4, 0.84, 0.35, 'z', 6);
+    // cheek armour with a louvred intake
+    loft(g, B, [[1.3, 0.34, 1.35, -0.5, 0.3, 0.3, 2.05], [2.6, 0.36, 1.2, -0.62, 0.3, 0.35, 1.98], [3.7, 0.3, 0.8, -0.8, 0.3, 0.4, 1.72], [4.7, 0.16, 0.2, -0.9, 0.3, 0.4, 1.5]], 0, 0, 0, s); part(g, 0.12, 0.66, 0.9, K, s * 2.32, 0.42, 2.0); for (let i = 0; i < 5; i++) part(g, 0.16, 0.05, 0.92, M, s * 2.33, 0.17 + i * 0.13, 2.0);
+    // ---- wings: thick at the root, drooping to a clipped tip
+    wing(g, A, [[1.8, 1.2, 1.5, -3.6, 0.5], [3.1, 1.12, 1.1, -3.65, 0.4], [5.1, 0.8, -0.1, -3.75, 0.27], [6.5, 0.32, -1.35, -3.8, 0.15]].map(q => [q[0] * s].concat(q.slice(1)))); wing(g, C, [[2.0, 1.22, 1.75, 0.3, 0.42], [3.1, 1.13, 1.32, 0.05, 0.36], [5.0, 0.82, 0.12, -0.75, 0.22]].map(q => [q[0] * s].concat(q.slice(1))));   // body and armoured leading edge
+    wing(g, B, [[2.7, 1.22, -2.75, -4.0, 0.2], [5.0, 0.86, -2.9, -4.05, 0.15]].map(q => [q[0] * s].concat(q.slice(1)))); wing(g, B, [[5.15, 0.8, -2.95, -4.05, 0.13], [6.35, 0.38, -3.05, -4.05, 0.1]].map(q => [q[0] * s].concat(q.slice(1))));   // flaps
+    wing(g, C, [[6.45, 0.36, -1.2, -4.0, 0.2], [6.62, 0.1, -1.6, -4.3, 0.18], [6.72, -0.5, -2.4, -4.4, 0.08]].map(q => [q[0] * s].concat(q.slice(1)))); part(g, 0.1, 0.1, 0.36, s > 0 ? grn : red, s * 6.66, 0.36, -1.75); bar(g, Y, [s * 4.2, 1.3, -1.0], [s * 5.4, 1.03, -1.6], 0.09); bar(g, Y, [s * 4.2, 1.32, -1.35], [s * 5.3, 1.06, -1.9], 0.09);
+    // rocket pod under the wing
+    bar(g, C, [s * 4.55, 0.75, -1.8], [s * 4.55, 0.35, -1.8], 0.28); loft(g, C, [[-2.9, 0.4, 0.42, -0.4, 0.3, 0.3], [-0.7, 0.44, 0.46, -0.44, 0.3, 0.3], [-0.45, 0.38, 0.4, -0.38, 0.3, 0.3]], s * 4.55, 0, 0); for (let i = 0; i < 6; i++) { rod(g, K, 0.1, 0.1, 0.08, s * 4.55 + ((i % 3) - 1) * 0.23, (i > 2 ? 0.13 : -0.13), -0.42, 'z', 10); rod(g, R, 0.02, 0.07, 0.1, s * 4.55 + ((i % 3) - 1) * 0.23, (i > 2 ? 0.13 : -0.13), -0.4, 'z', 8); }
+    // ---- tail: booms, fins and a bridge across the top
+    loft(g, B, [[-6.5, 0.32, 1.7, 1.05, 0.35, 0.35, 1.95], [-5.2, 0.46, 1.9, 0.75, 0.35, 0.35, 1.9], [-3.4, 0.4, 1.8, 0.9, 0.35, 0.35, 1.75]], 0, 0, 0, s); bar(g, D, [s * 1.9, 1.25, -5.5], [s * 2.9, 1.25, -5.5], 0.42);
+    { const F = grp(g, s * 1.95, 1.7, -5.2); F.rotation.z = s * 0.16; hull(F, A, [[1.5, 0], [-0.25, 1.85], [-1.3, 1.85], [-1.45, 0]].map(q => [q[0], q[1], 0.14])); hull(F, C, [[1.55, 0.02], [0.55, 1.05], [0.3, 1.05], [1.1, 0.02]].map(q => [q[0], q[1], 0.17])); hull(F, B, [[-0.95, 0.25], [-0.9, 1.65], [-1.5, 1.65], [-1.6, 0.25]].map(q => [q[0], q[1], 0.09])); part(F, 0.12, 0.12, 0.3, red, 0, 1.92, -0.8); }
+    // numbers and warning stripes
+    for (let i = 0; i < 3; i++) part(g, 0.05, 0.5, 0.16, W, s * 2.285, -0.35, -0.95 - i * 0.28); part(g, 0.05, 0.1, 2.4, Y, s * 2.1, -1.1, -3.1); part(g, 0.3, 0.02, 0.5, W, s * 1.1, 1.8, -5.0); part(g, 0.34, 0.16, 0.12, hot, s * 0.85, -0.72, 6.95); part(g, 0.44, 0.24, 0.16, D, s * 0.85, -0.72, 6.88);
   }
-  // spine details
-  for (let i = 0; i < 4; i++) part(g, 0.9, 0.06, 0.3, D, 0, 2.36 - i * 0.02, -2.8 + i * 0.55); rod(g, M, 0.03, 0.02, 0.9, 0.5, 2.6, -0.2, 'y', 6); part(g, 0.35, 0.14, 0.5, B, -0.4, 2.42, 0.3); part(g, 0.16, 0.12, 0.16, red, 0, 2.48, -0.5);
-  part(g, 1.3, 0.2, 1.3, fl, 0, -1.52, -3.0);
-  return joinVeh({ g, rig: {} }).g;
+  wing(g, C, [[-1.75, 3.5, -5.3, -6.55, 0.1], [0, 3.62, -5.2, -6.5, 0.12], [1.75, 3.5, -5.3, -6.55, 0.1]]); part(g, 2.2, 0.05, 0.12, D, 0, 3.7, -6.0);
+  // chin gun, sensor, aerials
+  { const q = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), D); q.position.set(0, -1.52, 5.7); g.add(q); part(g, 0.5, 0.3, 0.6, C, 0, -1.62, 5.85); for (const s of [-1, 1]) { rod(g, M, 0.075, 0.06, 1.5, s * 0.15, -1.66, 6.7, 'z', 10); rod(g, D, 0.1, 0.1, 0.24, s * 0.15, -1.66, 7.45, 'z', 10); } rod(g, D, 0.2, 0.2, 0.2, 0.45, -1.3, 6.8, '', 12); }
+  rod(g, M, 0.03, 0.015, 1.1, 0.62, 3.1, -1.6, 'y', 6); part(g, 0.4, 0.16, 0.5, C, -0.55, 1.95, 2.2); part(g, 0.16, 0.12, 0.16, red, 0, 2.06, 2.0); part(g, 0.16, 0.1, 0.16, red, 0, -1.8, 0);
+  paintMerge(g);
+  // ---- engine: intake, blades, armoured cowl, petal nozzle. Front pair ahead of the wings, bigger rear pair on the tail booms
+  const engine = k => { const e = new THREE.Group(); e.name = 'eng'; loft(e, B, [[-1.35, 0.5, 0.52, -0.52, 0.4, 0.4], [-0.5, 0.74, 0.74, -0.74, 0.38, 0.38], [0.7, 0.78, 0.78, -0.78, 0.38, 0.38], [1.35, 0.68, 0.68, -0.68, 0.4, 0.4]]); loft(e, C, [[-0.7, 0.8, 0.8, -0.8, 0.38, 0.38], [-0.25, 0.83, 0.83, -0.83, 0.38, 0.38]]); loft(e, A, [[0.1, 0.5, 0.92, 0.6, 0.3, 0], [1.2, 0.42, 0.84, 0.5, 0.3, 0]]);
+    rod(e, K, 0.56, 0.56, 0.1, 0, 0, 1.33, 'z', 20); rod(e, M, 0.2, 0.03, 0.4, 0, 0, 1.52, 'z', 12); for (let i = 0; i < 7; i++) part(e, 0.08, 1.08, 0.05, M, 0, 0, 1.41).rotation.z = i / 7 * Math.PI; rod(e, D, 0.56, 0.48, 0.55, 0, 0, -1.55, 'z', 18); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, q = part(e, 0.2, 0.06, 0.5, M, Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1.72); q.rotation.z = a + Math.PI / 2; } rod(e, blue, 0.42, 0.42, 0.06, 0, 0, -1.86, 'z', 18); rod(e, hot, 0.24, 0.24, 0.08, 0, 0, -1.88, 'z', 14); part(e, 0.06, 0.3, 0.7, Y, 0.8, 0.0, -0.05); part(e, 0.06, 0.3, 0.7, Y, -0.8, 0, -0.05); paintMerge(e); e.scale.setScalar(k);
+    const JG = new THREE.CylinderGeometry(0.4, 0.1, 2.2, 16, 6, true).rotateX(Math.PI / 2).translate(0, 0, -1.1), jc = [], JP = JG.attributes.position; for (let i = 0; i < JP.count; i++) { const u = clamp(-JP.getZ(i) / 2.2, 0, 1), q = (1 - u) ** 2.2; jc.push(0.45 * q, 0.75 * q, q); } JG.setAttribute('color', new THREE.Float32BufferAttribute(jc, 3));
+    const jet = new THREE.Mesh(JG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); jet.name = 'jet'; jet.position.z = -1.88; e.add(jet); return e; };
+  const E1 = engine(0.86), E2 = engine(1.05); for (const s of [-1, 1]) { const a = E1.clone(), b = E2.clone(); a.position.set(s * 3.25, 0.2, 2.55); b.position.set(s * 3.2, 1.2, -5.6); g.add(a, b); const arm = grp(g, 0, 0, 0); bar(arm, D, [s * 2.0, 0.2, 2.55], [s * 2.7, 0.2, 2.55], 0.4); rod(arm, C, 0.36, 0.36, 0.3, s * 2.5, 0.2, 2.55, 'x', 14); paintMerge(arm); }
+  const ramp = grp(g, 0, -1.2, -5.2); ramp.name = 'ramp'; part(ramp, 3.3, 0.16, 2.7, B, 0, 0, -1.35); part(ramp, 2.9, 0.06, 2.4, D, 0, 0.1, -1.35); for (let i = 0; i < 7; i++) part(ramp, 2.7, 0.05, 0.08, M, 0, 0.14, -0.3 - i * 0.34); for (const s of [-1, 1]) { part(ramp, 0.12, 0.05, 2.4, Y, s * 1.4, 0.13, -1.35); part(ramp, 0.16, 0.3, 2.5, C, s * 1.6, 0.08, -1.35); } paintMerge(ramp);
+  for (const [x, z] of [[0, 4.0], [-1.55, -2.4], [1.55, -2.4]]) { const l = grp(g, x, -1.6, z); l.name = 'gear'; l.userData.y = -1.6; rod(l, M, 0.14, 0.14, 0.9, 0, -0.35, 0, '', 10); rod(l, D, 0.2, 0.2, 0.5, 0, -0.05, 0, '', 10); bar(l, D, [0, 0, 0.6], [0, -0.7, 0.05], 0.1); for (const s of [-1, 1]) { rod(l, K, 0.34, 0.34, 0.2, s * 0.22, -0.82, 0, 'x', 16); rod(l, M, 0.14, 0.14, 0.24, s * 0.22, -0.82, 0, 'x', 10); } paintMerge(l); }
+  return g;
 }
 // Obstacles live in a grid of 8 m cells, so movement, bullets and sight only look at what is close by. Any add or remove rebuilds it on the next lookup.
 const OBS = [], OGC = 8, OPAD = 2.6; let OBG = null, OGN = 0, obsVer = 0, obsStamp = 0; const OGOUT = [];
@@ -10067,7 +10118,7 @@ function m3Aim(s, dt, clock) {   // turrets watch the nearest enemy ship, otherw
 }
 function m3Pelican() {   // the map marker while a Pelican is all you fly: the real Pelican model on a small ship's mount
   const g = m3Ship('U', 60), b = g.userData.b; for (const o of b.children) if (o.isMesh) o.visible = false;
-  const p = buildPelican(); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(75 / len); } b.add(p); return g;
+  const p = buildPelican(); if (p.userData.pel) { p.userData.pel.fly = true; p.userData.pel.k = 1; } if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(75 / len); } b.add(p); return g;
 }
 function m3Ship(f, L, kind) {   // our own ship shapes; nose points +z; the inner group banks
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.userData.b = b; g.userData.f = f; g.userData.tail = -L * (f === 'C' ? 0.52 : 0.4); g.userData.wid = L * (f === 'C' ? 0.11 : 0.13); g.userData.trailCol = new THREE.Color(f === 'C' ? 0xb04cff : f === 'R' ? 0xff8020 : 0x3a90ff); const mt = c => M3.tex['m' + c] || (M3.tex['m' + c] = m3Mat({ color: c, emissive: c, emissiveIntensity: 0.16 })), lit = c => M3.tex['l' + c] || (M3.tex['l' + c] = new THREE.MeshBasicMaterial({ color: c }));
