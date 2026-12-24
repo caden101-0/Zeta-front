@@ -4306,11 +4306,12 @@ function misSetup() {
     cptSetup(); hbExtra(); rocksJoin();
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
-    if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
+    if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), camp.site.pat.k ? 'Allied Marines' : 'UNSC patrol', -38, z), 'hold');
     if (waves) rwStart(camp.site.u, camp.site.c, spots);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'Allied militia', -38, z), 'hold');
     { const hasF = camp.roster.some(id => SQ[id].b === 'falcon'), big = waves && camp.site.c >= 40; if (!foeR && (hasF || big)) for (let i = 0; i < (waves && camp.site.c >= 90 ? 2 : 1); i++) { const k = makeReg('shrike', HALF - 8, i ? 30 : -30); k.ai.cmd = true; k.ai.alert = true; } }
-    if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
+    const kp = !adm.on && camp.site && camp.site.pat && camp.site.pat.k; if (kp) kField();
+    if (foeR) for (let i = 0; i < (kp ? clamp(Math.round(camp.site.c / 5), 1, 8) : 4 + p); i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
     else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
     if (adm.on) { for (let i = 0; i < (adm.cr || 0); i++) makeReg('carap', 112 + i * 6, 12 - i * 20); for (let i = 0; i < (adm.sk || 0); i++) admShrike(i); } else if (!foeR && !waves && !(camp.site && camp.site.pat) && p >= 1) makeReg('carap', 112, 12);
@@ -11442,7 +11443,7 @@ const pfTown = (x, z) => RA.slice().sort((a, b) => Math.hypot(a[2] - x, a[3] - z
 function pfPlace(g) { const p = rRoadPt(g.p, g.q, g.t), q = rRoadPt(g.p, g.q, Math.min(1, g.t + 0.02)), o = rRoadPt(g.p, g.q, Math.max(0, g.t - 0.02)); g.x = p[0]; g.z = p[1]; g.hd = Math.atan2(q[0] - o[0], q[1] - o[1]); }
 function pfSpawn() {
   const s = reachState(), L = pfList(), roll = Math.random(), f = roll < 0.2 ? 'R' : roll < 0.6 ? 'U' : 'C', k = f !== 'R' && Math.random() < 0.35 ? 'convoy' : 'patrol';
-  let p, q; const prey = L.filter(g => g.f !== f && !g.foe && g.t < 0.6);
+  let p, q; const prey = L.filter(g => g.f !== f && !g.foe && !g.held && g.t < 0.6);
   if (prey.length && Math.random() < 0.55) { const v = prey[Math.floor(Math.random() * prey.length)]; p = v.q; q = v.p; }   // coming the other way up the same road
   else { const ways = []; for (const [a, b] of RROADS) for (const [m, n] of [[a, b], [b, a]]) if (rArea(n).own !== 'X' && (f === 'R' || rArea(m).own === f)) ways.push([m, n]); if (!ways.length) return null; [p, q] = ways[Math.floor(Math.random() * ways.length)]; }
   const g = { n: s.pn = (s.pn || 0) + 1, f, k, p, q, t: 0.08, troops: k === 'convoy' ? 10 + Math.floor(Math.random() * 9) : 12 + Math.floor(Math.random() * 17), foe: 0 }; pfPlace(g);
@@ -11458,13 +11459,14 @@ function pfArrive(g) {
 }
 function pfStep(dt) {
   if (typeof adm !== 'undefined' && adm.on) return; const s = reachState(), L = pfList();
-  if ((s.pw = (s.pw == null ? 1 : s.pw) - dt) <= 0) { s.pw = 6 + Math.random() * 6; if (L.length < 8) pfSpawn(); }
+  if ((s.pw = (s.pw == null ? 1 : s.pw) - dt) <= 0) { s.pw = 6 + Math.random() * 6; if (L.length < 12) pfSpawn(); }
   for (const g of L.slice()) {
-    if (g.foe) continue; const a = RAB[g.p], b = RAB[g.q];
+    if (g.held) { const c = kGet(g.held); if (!c || c.foe !== 'p' + g.n) g.held = 0; }
+    if (g.foe || g.held) continue; const a = RAB[g.p], b = RAB[g.q];
     g.t += (g.k === 'convoy' ? 4.5 : 6) * dt / Math.max(20, Math.hypot(b.x - a.x, b.z - a.z)); if (g.t >= 0.94) pfArrive(g); else pfPlace(g);
   }
-  for (const g of L) { if (g.foe) continue;
-    for (const o of L) { if (o === g || o.foe || o.f === g.f || Math.hypot(g.x - o.x, g.z - o.z) > 11) continue; const m = pfTown(g.x, g.z); if (Math.hypot(g.x - m[2], g.z - m[3]) < 22) continue;
+  for (const g of L) { if (g.foe || g.held) continue;
+    for (const o of L) { if (o === g || o.foe || o.held || o.f === g.f || Math.hypot(g.x - o.x, g.z - o.z) > 11) continue; const m = pfTown(g.x, g.z); if (Math.hypot(g.x - m[2], g.z - m[3]) < 22) continue;
       g.foe = o.n; o.foe = g.n; break; } }
   for (const g of L.slice()) { const o = g.foe && pfGet(g.foe); if (!g.foe) continue; if (!o) { g.foe = 0; continue; }
     g.troops -= (0.2 + o.troops * 0.006) * dt;
@@ -11472,7 +11474,7 @@ function pfStep(dt) {
 }
 function pfNear() {   // an enemy group within reach: fighting one of yours, or on its own
   const s = reachState(), d = g => Math.hypot(s.x - g.x, s.z - g.z);
-  for (const g of pfList().slice().sort((a, b) => (a.f === 'C' ? 0 : 1) - (b.f === 'C' ? 0 : 1))) { if (g.f === 'U') continue; const o = g.foe ? pfGet(g.foe) : null, ally = o && o.f === 'U' ? o : null; if (d(g) < 17 || (ally && d(ally) < 17)) return { e: g, ally }; }
+  for (const g of pfList().slice().sort((a, b) => (a.f === 'C' ? 0 : 1) - (b.f === 'C' ? 0 : 1))) { if (g.f === 'U' || g.held) continue; const o = g.foe ? pfGet(g.foe) : null, ally = o && o.f === 'U' ? o : null; if (d(g) < 17 || (ally && d(ally) < 17)) return { e: g, ally }; }
   return null;
 }
 function pfCard(h) {
@@ -11487,6 +11489,7 @@ function pfBattle(n) {
   camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function pfSettle(st, win, u, c) {
+  if (st.pat.k) { kSettle(st, win, u, c); return; }
   const e = pfGet(st.pat.e), a = st.pat.a ? pfGet(st.pat.a) : null;
   if (a) { a.troops = Math.min(a.troops, u); a.foe = 0; if (a.troops < 1) pfDrop(a); }
   if (!e) return;
@@ -11497,19 +11500,268 @@ function pfSettle(st, win, u, c) {
 function pfModel(g, K) {
   const o = new THREE.Group(), body = g.f === 'U' ? K.u : g.f === 'C' ? K.c : K.r, add = (m, sx, sy, sz, x, y, z) => { const q = new THREE.Mesh(K.box, m); q.scale.set(sx, sy, sz); q.position.set(x, y, z); o.add(q); return q; };
   if (g.k === 'convoy') for (const z of [3, -3.4]) { add(body, 2.6, 1.4, 4.6, 0, 1.5, z); add(body, 2.4, 1.3, 1.5, 0, 2.8, z + 1.3); add(K.dark, 2, 1.2, 2.6, 0, 2.8, z - 0.8); for (const x of [-1.4, 1.4]) for (const w of [1.5, -1.5]) add(K.dark, 0.6, 1.1, 1.1, x, 0.6, z + w); }
-  else for (const [x, z] of [[0, 3], [-2, 0.6], [2, 0.6], [-1, -2.2], [1.4, -3.4]]) { add(body, 1, 1.7, 0.8, x, 1.2, z); add(K.dark, 0.7, 0.7, 0.7, x, 2.5, z); add(K.dark, 0.25, 0.25, 1.5, x + 0.55, 1.5, z + 0.6); }
   o.userData.shots = [0, 1, 2].map(() => add(g.f === 'C' ? K.cs : K.us, 0.2, 0.2, 2, 0, 1.8, 0));
   o.scale.setScalar(1.15); return o;
 }
 function pfDraw(t, labs) {
   const S = R3.S, D = S.userData.pf || (S.userData.pf = { m: {}, K: { box: new THREE.BoxGeometry(1, 1, 1), u: new THREE.MeshLambertMaterial({ color: 0x55783f }), c: new THREE.MeshLambertMaterial({ color: 0x8a52c0 }), r: new THREE.MeshLambertMaterial({ color: 0xc0622e }), dark: new THREE.MeshLambertMaterial({ color: 0x25282a }), us: new THREE.MeshBasicMaterial({ color: 0xffe27a }), cs: new THREE.MeshBasicMaterial({ color: 0x7affd8 }) } }), seen = new Set(), s = reachState();
   for (const g of pfList()) { let o = D.m[g.n]; if (!o || o.userData.f !== g.f) { if (o) S.remove(o); o = D.m[g.n] = pfModel(g, D.K); o.userData.f = g.f; S.add(o); }
-    seen.add(String(g.n)); const foe = g.foe ? pfGet(g.foe) : null; let x = g.x, z = g.z, face = g.hd || 0, gap = 0;
+    seen.add(String(g.n)); const foe = g.foe ? pfGet(g.foe) : g.held ? kGet(g.held) : null; let x = g.x, z = g.z, face = g.hd || 0, gap = 0;
     if (foe) { face = g.n < foe.n ? 1.57 : -1.57; const mx = (g.x + foe.x) / 2; x = mx - Math.sin(face) * 9; z = (g.z + foe.z) / 2; gap = 18; }
     o.position.set(x, Math.max(0, rHt(x, z)), z); o.rotation.y = face;
     o.userData.shots.forEach((q, i) => { q.visible = !!foe; if (foe) { const k = (t * 1.6 + i * 0.33 + g.n * 0.17) % 1; q.position.set((i - 1) * 1.3, 1.8, k * gap / 1.15); } });
-    if (R3.zoom <= 1.45 && (foe || Math.hypot(x - s.x, z - s.z) < 90) && !(foe && g.n > foe.n)) labs.push(['p_' + g.n, foe ? (g.x + foe.x) / 2 : x, o.position.y + 7, z, foe ? '<span class="tag F">\u2694 ' + Math.ceil(g.troops) + ' vs ' + Math.ceil(foe.troops) + '</span>' : '<span class="tag ' + (g.f === 'R' ? '' : g.f) + '"' + (g.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + pfName(g) + ' ' + Math.ceil(g.troops) + '</span>', () => rFlyTo(x, z)]); }
+    if (R3.zoom <= 1.45 && (foe || Math.hypot(x - s.x, z - s.z) < 90) && !g.held && !(foe && g.n > foe.n)) labs.push(['p_' + g.n, foe ? (g.x + foe.x) / 2 : x, o.position.y + 7, z, foe ? '<span class="tag F">\u2694 ' + Math.ceil(g.troops) + ' vs ' + Math.ceil(foe.troops) + '</span>' : '<span class="tag ' + (g.f === 'R' ? '' : g.f) + '"' + (g.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + pfName(g) + ' ' + Math.ceil(g.troops) + '</span>', () => rFlyTo(x, z)]); }
   for (const n in D.m) if (!seen.has(n)) { S.remove(D.m[n]); delete D.m[n]; }
+}
+// ---------------------------------------------------------------- captains: low-ranking named leaders with a small warband each. They patrol, raid, hunt, run, hold grudges and climb the ranks
+const KDEF = [
+  ['pike', 'Dorian Pike', 'U', 'marine', 'hunt', 18, 2, 'Lost his squad on the first day. Has been collecting strays ever since.'],
+  ['rusk', 'Tobias Rusk', 'U', 'marine', 'guard', 16, 1, 'Drove supply trucks before the war. Still counts every crate.'],
+  ['obi', 'Emeka Obi', 'U', 'marine', 'guard', 20, 2, 'Sings on the march. His men pretend to hate it.'],
+  ['cruz', 'Mateo Cruz', 'U', 'odst', 'raid', 10, 3, 'Drop trooper cut off from his company. Decided he likes it out here.'],
+  ['dell', 'Hank Dellray', 'U', 'marine', 'prowl', 13, 1, 'A Reach farmer in borrowed armor. Knows every ditch.'],
+  ['vale', 'Soren Vale', 'U', 'marine', 'hunt', 14, 1, 'Nineteen years old and promoted twice this week.'],
+  ['rao', 'Arjun Rao', 'U', 'odst', 'prowl', 11, 2, 'Patient. Can sit in the rain for two days for one good shot.'],
+  ['stahl', 'Viktor Stahl', 'U', 'marine', 'raid', 19, 2, 'Demolitions man. Leaves very little behind.'],
+  ['zaro', 'Zaro Vhalum', 'C', 'elite', 'hunt', 16, 3, 'Fights for his house name and nothing else.'],
+  ['keth', 'Keth Oram', 'C', 'elite', 'guard', 18, 2, 'Once spared a human. Has never told anyone.'],
+  ['isku', 'Isku Daran', 'C', 'elite', 'raid', 12, 2, 'Young, quick, and in far too much of a hurry.'],
+  ['korr', 'Korrubus', 'C', 'brute', 'hunt', 17, 3, 'Wears the helmets of the men he has beaten.'],
+  ['gharn', 'Gharn Ironhide', 'C', 'brute', 'raid', 20, 2, 'Takes farms first. Soldiers can wait, he says. Food cannot.'],
+  ['skerr', 'Skerr Twice-Burned', 'C', 'jackal', 'prowl', 13, 2, 'A pirate long before the war. Always open to a deal.'],
+  ['vixta', 'Vix Tarrak', 'C', 'jackal', 'prowl', 10, 1, 'Sells what he steals back to the people he stole it from.'],
+  ['yip', 'Yipnok the Unpaid', 'C', 'grunt', 'raid', 24, 1, 'Has not been paid in three years. Is starting to take it out on everyone.'],
+  ['dabbo', 'Dabbo', 'C', 'grunt', 'guard', 22, 1, 'Promoted because everyone above him ran.'],
+  ['mercer', 'Red Mercer', 'R', 'rebel', 'prowl', 16, 2, 'Highwayman. Polite about it.'],
+  ['thorne', 'Caleb Thorne', 'R', 'rebel', 'raid', 15, 2, 'Deserted when his town was left off the evacuation list.'],
+  ['krantz', 'Ivo Krantz', 'R', 'rebel', 'hunt', 18, 2, 'Wants the Covenant gone, then the UNSC, in that order.'],
+  ['teague', 'Harlan Teague', 'R', 'rebel', 'prowl', 12, 3, 'Sixty years old and has outlived four governments.'],
+  ['vek', 'Dusan Vek', 'R', 'rebel', 'raid', 14, 1, 'Runs stolen fuel. Smells of it too.'],
+  ['flint', 'Marcus Flint', 'R', 'rebel', 'hunt', 13, 1, 'Picks fights to keep his gang from picking them with him.'],
+  ['pell', 'Jonah Pell', 'R', 'rebel', 'guard', 17, 1, 'Protects the hill camps. Calls himself mayor.']];
+const KNEW = {   // people who step up when a captain is gone for good
+  U: [['Owen Marsh', 'Theo Lindgren', 'Isaac Boone', 'Luca Ferro', 'Nate Holloway', 'Jamal Reddick', 'Petr Novik', 'Callum Reid'], ['marine', 'marine', 'odst']],
+  C: [['Oru Kasheen', 'Vulgrath', 'Rikk Sharptongue', 'Zuzak', 'Tavo Neresh', 'Bracktus', 'Chaleth', 'Pipyap the Bold'], ['elite', 'brute', 'jackal', 'grunt']],
+  R: [['Gus Hallam', 'Wyatt Crane', 'Boris Lenk', 'Eli Strand', 'Rafe Colter', 'Amos Drury', 'Kit Varga', 'Dale Hooks'], ['rebel']] };
+const KRNK = { U: ['Corporal', 'Sergeant', 'Lieutenant', 'Captain'], C: ['Minor', 'Major', 'Ultra', 'Warlord'], R: ['Raider', 'Boss', 'Captain', 'Warlord'] };
+const KCOL = { U: '#8fd0ff', C: '#d9a0ff', R: '#ff9a5a' }, KHEX = { U: 0x3fa8ff, C: 0xb45cff, R: 0xff7a2a };
+const KSPD = { marine: 7, odst: 7.6, rebel: 7.2, elite: 7.6, brute: 6.8, jackal: 8, grunt: 6.4 };
+const RCAMP = [[-166, 4], [106, 122], [66, -114]];   // rebel camps hidden in the hills
+const kMax = c => 12 + c.lv * 4, kStr = o => o.troops * (1 + 0.08 * ((o.lv || 1) - 1)) * (o.id && o.f === 'R' ? 1.25 : 1), kHere = c => !c.dead && !c.cell && !(c.down > 0), kPick = l => l[Math.floor(Math.random() * l.length)];
+const kName = c => KRNK[c.f][Math.min(3, Math.floor((c.lv - 1) / 2))] + ' ' + c.n;
+const kMem = (c, t) => { c.mem.unshift({ d: clockDay(), t }); if (c.mem.length > 6) c.mem.length = 6; };
+const kTown = (x, z) => RAB[pfTown(x, z)[0]].n;
+function kHome(c) {   // the nearest place that would take them in
+  const L = c.f === 'R' ? RCAMP.map(p => ({ x: p[0], z: p[1] })) : reachState().areas.filter(a => a.own === c.f).map(a => ({ id: a.id, x: RAB[a.id].x, z: RAB[a.id].z }));
+  return L.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0] || null;
+}
+function kList() {
+  const s = reachState(); if (s.caps) return s.caps;
+  const n = { U: 0, C: 0, R: 0 }; s.caps = KDEF.map(d => { const i = n[d[2]]++, own = s.areas.filter(a => a.own === d[2]), h = d[2] === 'R' || !own.length ? RCAMP[i % 3] : [RAB[own[i % own.length].id].x, RAB[own[i % own.length].id].z];
+    return { id: d[0], n: d[1], f: d[2], sp: d[3], t: d[4], troops: d[5], lv: d[6], bio: d[7], x: h[0] + (i % 3 - 1) * 9, z: h[1] + 20 + (i % 2) * 6, hd: 0, st: 'rest', rest: 1 + i * 2, xp: 0, w: 0, l: 0, op: d[2] === 'U' ? 10 : d[2] === 'C' ? -30 : -5, mem: [], calm: 0 }; });
+  return s.caps;
+}
+const kGet = id => kList().find(c => c.id === id);
+function kA(key) {   // whoever a key points at: k = captain, p = patrol or convoy, y = you
+  if (!key) return null; if (key === 'y') { const s = reachState(); return { f: 'U', x: s.x, z: s.z, troops: myTroops(), lv: 3, me: 1 }; }
+  if (key[0] === 'p') return pfGet(+key.slice(1)) || null; const c = kGet(key.slice(1)); return c && kHere(c) ? c : null;
+}
+const KP = {};   // the way each one is walking (worked out again after loading)
+function kRoute(c, x, z, id) {   // by road when heading for a town, joining it at the closest point
+  if (!id) return [[x, z]]; const from = pfTown(c.x, c.z)[0]; if (from === id) return [[x, z]]; const P = []; for (let i = 0; i <= 40; i++) { const p = rAlong(from, id, i / 40); if (p) P.push(p); }
+  if (!P.length) return [[x, z]]; let b = 0, bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p[0] - c.x, p[1] - c.z); if (d < bd) { bd = d; b = i; } }); return P.slice(b);
+}
+function kNews(t, x, z, big) { const s = reachState(); if (big) warNews(t, false); if (R3.on && !(R3.msgT > 0) && (big || Math.hypot(s.x - x, s.z - z) < 110)) rSay(t); }
+function kWon(c, who, o) {   // they win one: more men, more experience, maybe a promotion
+  const was = kName(c); c.w++; c.xp++; c.foe = null; c.calm = 10; c.troops = Math.min(kMax(c), c.troops + 3 + Math.random() * 3); kMem(c, 'Beat ' + who + ' near ' + kTown(c.x, c.z) + '.');
+  if (c.xp >= 1 + c.lv / 2 && c.lv < 8) { c.xp = 0; c.lv++; if (kName(c) !== was) { kMem(c, 'Made ' + kName(c).split(' ')[0] + '.'); kNews(was + ' is now ' + kName(c) + '.', c.x, c.z, true); } }
+  if (o && c.riv === o.id) { c.riv = null; kMem(c, 'Settled the score with ' + o.n + '.'); kNews(c.n + ' has settled his score with ' + o.n + '.', c.x, c.z, true); }
+}
+function kLost(c, who, o, rout) {   // they lose one: a rout sends them home to lick their wounds
+  c.l++; c.foe = null; if (o && o.id) c.riv = o.id; kMem(c, (rout ? 'Routed by ' : 'Had to run from ') + who + ' near ' + kTown(c.x, c.z) + '.');
+  if (rout) { wrAdd(c.x, c.z); c.troops = 0; c.down = 45 + Math.random() * 30; c.lv = Math.max(1, c.lv - 1); c.st = 'rest'; delete KP[c.id]; } else { c.st = 'run'; c.calm = 22; c.go = null; c.until = 30; }
+}
+function kFight(c, dt) {
+  const o = kA(c.foe); if (!o || (o.id ? o.foe !== 'k' + c.id : o.held !== c.id)) { c.foe = null; return; }
+  c.troops -= (0.2 + kStr(o) * 0.006) * dt; const who = o.id ? o.n : 'a ' + pfName(o);
+  if (o.id) { if (c.troops < 1.5) { kLost(c, who, o, true); kWon(o, c.n, c); kNews(o.n + ' routed ' + c.n + ' near ' + kTown(c.x, c.z) + '.', c.x, c.z, true); }
+    else if (c.troops < c.t0 * 0.45 && kStr(o) > kStr(c) * 1.3) { kLost(c, who, o, false); kWon(o, c.n, c); kNews(c.n + ' breaks off and runs from ' + o.n + '.', c.x, c.z); } return; }
+  o.troops -= (0.2 + kStr(c) * 0.006) * dt;
+  if (o.troops < 1) { const conv = o.k === 'convoy'; wrAdd(o.x, o.z); pfDrop(o); kWon(c, who, null); if (conv) c.troops = Math.min(kMax(c), c.troops + 6); kNews(c.n + (conv ? ' looted ' : ' wiped out ') + who + ' near ' + kTown(c.x, c.z) + '.', c.x, c.z, conv); }
+  else if (c.troops < c.t0 * 0.35 || c.troops < 1.5) { o.held = 0; if (c.troops < 1.5) kLost(c, who, null, true); else kLost(c, who, null, false); }
+}
+function kThink(c) {   // look around, size people up, decide
+  const s = reachState(), me = kStr(c), near = []; const see = (o, key) => { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < (o.f === 'R' && o.id ? 27 : 48)) near.push({ o, key, d, r: me / Math.max(1, kStr(o)) }); };
+  for (const o of kList()) if (o.f !== c.f && kHere(o) && !o.foe && o.st !== 'with') see(o, 'k' + o.id);
+  for (const g of pfList()) if (g.f !== c.f && !g.foe && !g.held) see(g, 'p' + g.n);
+  if (c.f !== 'U' && c.op < 15 && !rFlying() && !fleeing() && !(s.kcool > 0) && !rNear() && clockDay() > 1) see(kA('y'), 'y');
+  near.sort((a, b) => a.d - b.d); const foeTown = o => { if (o.f === 'R' && RCAMP.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < 34)) return true; const a = pfTown(o.x, o.z); return rArea(a[0]).own !== c.f && rArea(a[0]).own !== 'X' && rArea(a[0]).own && Math.hypot(a[2] - o.x, a[3] - o.z) < 36; };
+  const bad = near.find(q => q.o.id && q.r < (c.f === 'R' ? 0.9 : 0.65) && q.d < 36 && q.o.calm <= 0), nerve = (c.t === 'hunt' ? 0.85 : c.t === 'guard' ? 1.15 : 1) * (c.f === 'R' ? 1.25 : 1);   // rebels pick their fights: everyone is after them
+  if (bad) { if (c.st !== 'run') { c.st = 'run'; c.go = null; c.until = 18; } return; }
+  if (c.st === 'run' && c.until > 0) return;
+  if (!(c.calm > 0) && c.troops >= 6) { const prey = near.find(q => q.r >= nerve * (q.key === 'k' + c.riv ? 0.8 : 1) && !foeTown(q.o) && q.o.troops >= 1); if (prey) { if (c.st !== 'chase') c.until = 24; c.st = 'chase'; c.tg = prey.key; c.go = null; delete KP[c.id]; if (c.until > 0) return; } }
+  if (c.st === 'chase') { if (c.until > 0 && kA(c.tg) && !foeTown(kA(c.tg))) return; c.st = 'rest'; c.rest = 2; c.tg = null; c.calm = 12; return; }
+  if (c.st === 'run') { c.st = 'rest'; c.rest = 6; return; }
+  if (c.st === 'rest' && (c.rest > 0 || (c.f === 'R' && c.troops < kMax(c) * 0.7 && RCAMP.some(p => Math.hypot(p[0] - c.x, p[1] - c.z) < 34)))) return;
+  if (c.st === 'go' && c.go) return;
+  const all = s.areas.filter(a => a.own !== 'X'), own = all.filter(a => a.own === c.f), foe = all.filter(a => a.own && a.own !== c.f && a.g < 190), to = a => { c.st = 'go'; c.go = { x: RAB[a.id].x, z: RAB[a.id].z, id: a.id }; }, by = l => kPick(l.slice().sort((a, b) => Math.hypot(RAB[a.id].x - c.x, RAB[a.id].z - c.z) - Math.hypot(RAB[b.id].x - c.x, RAB[b.id].z - c.z)).slice(0, 3));
+  delete KP[c.id]; const h = kHome(c), riv = c.riv && kGet(c.riv);
+  if (c.troops < kMax(c) * 0.45 && h) { c.st = 'go'; c.go = Object.assign({ home: 1 }, h); return; }
+  if (riv && kHere(riv) && kStr(c) > kStr(riv) && Math.random() < 0.6) { c.st = 'go'; c.go = { x: riv.x, z: riv.z, hunt: riv.n }; return; }
+  if (c.t === 'raid' && foe.length && Math.random() < 0.6) { to(by(foe)); c.go.raid = 1; return; }
+  if (c.t === 'prowl' && Math.random() < 0.7) { const [p, q] = kPick(RROADS), w = rRoadPt(p, q, 0.35 + Math.random() * 0.3), a = Math.random() * 6.28; if (Math.hypot(w[0] - c.x, w[1] - c.z) < 190) { c.st = 'go'; c.go = { x: w[0] + Math.cos(a) * 9, z: w[1] + Math.sin(a) * 9, lurk: 1 }; return; } }
+  const l = c.f === 'R' || c.t === 'hunt' || !own.length ? all : own; if (l.length) to(by(l)); else { c.st = 'rest'; c.rest = 10; }
+}
+function kArrive(c) {
+  const g = c.go || {}, a = g.id && rArea(g.id); c.go = null; delete KP[c.id]; c.st = 'rest'; c.rest = 8 + Math.random() * 14;
+  if (g.lurk) { c.rest = 25 + Math.random() * 20; c.lurk = 1; return; }
+  if (g.raid && a && a.own && a.own !== c.f && a.own !== 'X') { const n = Math.min(Math.max(0, a.g - 8), 4 + c.lv); a.g -= n; c.troops -= 1 + Math.random() * 3; c.xp += 0.5; c.calm = 14; kMem(c, 'Raided ' + RAB[a.id].n + '.'); kNews(c.n + ' raided the edge of ' + RAB[a.id].n + '.', c.x, c.z, a.own === 'U'); c.st = 'run'; c.until = 16; if (c.troops < 1.5) c.troops = 1.5; }
+}
+function kStep(dt) {
+  if (typeof adm !== 'undefined' && adm.on) return; const s = reachState(), L = kList(); if (s.kcool > 0) s.kcool -= dt;
+  for (const c of L) {
+    if (c.dead || c.cell) { if ((c.back -= dt) <= 0) { if (c.cell) { if ((s.brig || []).includes(c.id)) { c.back = 30; continue; } c.cell = 0; c.down = 1; kMem(c, 'Walked out of a UNSC cell.'); kNews(c.n + ' has escaped from custody.', c.x, c.z, true); } else kNext(c); } continue; }
+    if (c.down > 0) { c.down -= dt; if (c.down <= 0) { const h = kHome(c); if (!h) { c.down = 30; continue; } c.down = 0; c.x = h.x + 14; c.z = h.z + 24; c.troops = 7 + c.lv * 2; c.st = 'rest'; c.rest = 14; } continue; }
+    if (c.calm > 0) c.calm -= dt; if (c.until > 0) c.until -= dt; if (c.rest > 0) c.rest -= dt; if (c.st !== 'rest') c.lurk = 0;
+    if (c.foe) { kFight(c, dt); continue; }
+    if (c.st === 'with') { if ((c.wt -= dt) <= 0 || fleeing()) { c.st = 'rest'; c.rest = 5; kNews(c.n + ' heads off on his own again.', c.x, c.z, true); continue; } const i = L.filter(o => o.st === 'with').indexOf(c); kWalk(c, s.x - Math.sin(s.hd) * (19 + i * 13), s.z - Math.cos(s.hd) * (19 + i * 13), 30, dt); continue; }
+    if ((c.th = (c.th || 0) - dt) <= 0) { c.th = 1 + Math.random() * 0.8; kThink(c); }
+    const v = KSPD[c.sp] || 7;
+    if (c.st === 'chase') { const o = kA(c.tg); if (!o) { c.st = 'rest'; c.rest = 1; continue; } if (kWalk(c, o.x, o.z, v * 1.12, dt, 7)) kMeet(c, o); }
+    else if (c.st === 'run') { const h = kHome(c); if (!h || kWalk(c, h.x, h.z, v * 1.15, dt, 26)) { c.st = 'rest'; c.rest = 10; } }
+    else if (c.st === 'go' && c.go) { const P = KP[c.id] || (KP[c.id] = kRoute(c, c.go.x, c.go.z, c.go.id)), p = P[0], end = P.length < 2; if (Math.hypot(c.go.x - c.x, c.go.z - c.z) < (c.go.lurk ? 2 : c.go.id || c.go.home ? 26 : 8)) kArrive(c); else if (kWalk(c, p[0], p[1], v, dt, end ? 1 : 4)) { P.shift(); if (!P.length) kArrive(c); } }
+    else if (c.st === 'rest' && !c.lurk && c.troops < kMax(c)) { const h = kHome(c); if (h && Math.hypot(h.x - c.x, h.z - c.z) < 34) c.troops = Math.min(kMax(c), c.troops + 0.35 * dt); }
+  }
+  if (s.brig && s.brig.length) { const id = rNear(); if (id && rArea(id).own === 'U' && !rForce(id, 'C') && !fleeing()) { let pay = 0; const who = s.brig.map(kGet).filter(Boolean); for (const c of who) { pay += 200 + 80 * c.lv; c.back = DAY * 5; } s.brig = []; camp.cr += pay; addRenown(4 * who.length); rSay('You hand over ' + who.map(c => c.n).join(' and ') + ' at ' + RAB[id].n + ': +' + pay + ' credits.'); } }
+}
+function kWalk(c, x, z, v, dt, near) {   // true once they are close enough
+  const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); if (d <= (near || 1)) return true; const m = Math.min(d, v * dt); c.x = clamp(c.x + dx / d * m, -262, 262); c.z = clamp(c.z + dz / d * m, -192, 192); c.hd = Math.atan2(dx, dz); return false;
+}
+function kMeet(c, o) {   // blades out
+  if (o.me) { c.st = 'rest'; c.rest = 3; reachState().kcool = 70; if (!R3.on || HUB.on) return; kAsk({ k: 'catch', id: c.id }); return; }
+  if (o.foe || o.held || o.st === 'with') { c.st = 'rest'; c.rest = 2; c.calm = 8; return; }
+  { const x = (c.x + o.x) / 2, z = (c.z + o.z) / 2, r = rRiver(x); if (Math.abs(z - r) < 19) { const to = r + (z < r ? -20 : 20); c.z += to - z; if (o.id) o.z += to - z; else c.z += to - z; } }   // nobody stands and shoots in the river: they take it to the bank
+  c.st = 'rest'; c.t0 = c.troops; if (o.id) { o.foe = 'k' + c.id; o.t0 = o.troops; o.st = 'rest'; o.go = null; delete KP[o.id]; c.foe = 'k' + o.id; } else { o.held = c.id; c.foe = 'p' + o.n; }
+  kNews(c.n + ' attacks ' + (o.id ? o.n : 'a ' + pfName(o)) + ' near ' + kTown(c.x, c.z) + '.', c.x, c.z);
+}
+function kNext(c) {   // somebody new steps up in a dead man's place
+  const s = reachState(), K = KNEW[c.f], used = kList().map(q => q.n).concat(s.kgone || []), n = K[0].find(q => !used.includes(q)) || kPick(['Rolf', 'Anton', 'Cole', 'Dax', 'Finn', 'Hector', 'Jonah', 'Liam', 'Omar', 'Wade']) + ' ' + kPick(VLAST), sp = c.f === 'C' ? ({ Vulgrath: 'brute', Bracktus: 'brute', 'Rikk Sharptongue': 'jackal', Chaleth: 'jackal', Zuzak: 'grunt', 'Pipyap the Bold': 'grunt' }[n] || 'elite') : kPick(K[1]);
+  Object.assign(c, { id: 'n' + (s.kn = (s.kn || 0) + 1), n, sp, t: kPick(['hunt', 'raid', 'guard', 'prowl']), lv: 1, xp: 0, w: 0, l: 0, troops: 12, dead: 0, cell: 0, down: 1, foe: null, riv: null, calm: 0, vs: 0, mem: [], op: c.f === 'U' ? 10 : c.f === 'C' ? -30 : -10, st: 'rest', bio: 'Took over when ' + c.n + ' was killed.' }); kNews('A new leader has stepped up: ' + kName(c) + '.', 0, 0, true);
+}
+// ---- meeting you
+const kWho = c => ({ marine: 'UNSC', odst: 'ODST', rebel: 'Rebel gang', elite: 'Covenant Elite', brute: 'Covenant Brute', jackal: 'Covenant Jackal', grunt: 'Covenant Grunt' }[c.sp]);
+const kMood = c => c.op >= 40 ? 'Owes you' : c.op >= 15 ? (c.f === 'U' ? 'Trusts you' : 'Will leave you alone') : c.op > -15 ? 'Wary of you' : c.op > -45 ? 'Hostile' : 'Wants you dead';
+function kDoing(c) {
+  if (c.foe) { const o = kA(c.foe); return 'fighting ' + (o ? o.id ? o.n : 'a ' + pfName(o) : ''); }
+  if (c.st === 'chase') { const o = kA(c.tg); return 'chasing ' + (!o ? 'someone' : o.me ? 'you' : o.id ? o.n : 'a ' + pfName(o)); }
+  if (c.st === 'with') return 'riding with you'; if (c.st === 'run') return 'running'; if (c.lurk) return 'lying in wait';
+  const g = c.go; return c.st === 'go' && g ? g.home ? 'going home for men' : g.hunt ? 'hunting ' + g.hunt : g.raid ? 'off to raid ' + RAB[g.id].n : g.id ? 'marching to ' + RAB[g.id].n : 'moving' : 'resting';
+}
+function kNear() {
+  const s = reachState(), d = c => Math.hypot(s.x - c.x, s.z - c.z), L = kList().filter(kHere).filter(c => d(c) < 19).sort((a, b) => d(a) - d(b));
+  const e = L.find(c => c.f !== 'U') || L.map(c => c.foe && kA(c.foe)).find(o => o && o.id && o.f !== 'U'); if (e) return e; return rNear() || pfNear() ? null : L[0] || null;   // a friend can wait if there is an enemy to deal with
+}
+function kCard(c) {
+  const col = KCOL[c.f], o = c.foe && kA(c.foe), help = c.f !== 'U' && o && o.f === 'U', b = (id, t, x) => '<button class="rb ' + (x || '') + '" id="' + id + '">' + t + '</button>';
+  return '<div style="background:#0a1220ee;border:1px solid ' + col + ';border-radius:10px;padding:10px 12px"><b style="color:' + col + '">' + kName(c) + '</b><div style="font-size:12px;opacity:.9">' + kWho(c) + ' \u00b7 ' + Math.ceil(c.troops) + ' troops \u00b7 ' + kDoing(c) + '<br>' + kMood(c) + '</div><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+    (c.f === 'U' ? (c.foe ? '' : b('rjoin', c.st === 'with' ? 'Send him off' : 'Ride with me')) : b('rjoin', help ? 'Help ' + (o.id ? o.n.split(' ')[0] : 'them') : 'Attack', 'go')) + b('rkst', 'His story') + '</div></div>';
+}
+function kCardWire(c) {
+  if ($('rkst')) $('rkst').onclick = () => kShow(c.id); if (!$('rjoin')) return;
+  $('rjoin').onclick = c.f !== 'U' ? () => kBattle(c.id) : () => { if (c.st === 'with') { c.st = 'rest'; c.rest = 6; rSay(c.n + ' peels off.'); } else if (rFlying()) rSay('They cannot keep up with a Pelican.'); else if (kList().filter(q => q.st === 'with').length >= 2) rSay('Two warbands at a time is all you can lead.'); else { c.st = 'with'; c.wt = 110; c.go = null; delete KP[c.id]; rSay(c.n + ' and ' + Math.floor(c.troops) + ' men fall in behind you.'); } rHud(); };
+}
+function kShow(id) {
+  const c = kGet(id); if (!c) return; mindHide(); let el = $('kstory'); if (!el) { el = document.createElement('div'); el.id = 'kstory'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,90vw);max-height:80vh;overflow:auto;background:#0a1220f7;border:1px solid #4a5a7a;border-radius:12px;padding:14px 16px;color:#e8f0ff;font:14px system-ui;z-index:9400'; document.body.appendChild(el); }
+  const riv = c.riv && kGet(c.riv), sec = (t, h) => '<div style="margin-top:10px"><div style="font-size:12px;opacity:.65">' + t + '</div>' + h + '</div>';
+  el.innerHTML = '<button id="kstx" style="float:right;background:#1b2740;color:#e8f0ff;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;font:600 13px system-ui">Close</button><b style="font-size:17px;color:' + KCOL[c.f] + '">' + kName(c) + '</b><div style="font-size:13px;opacity:.8">' + kWho(c) + ' \u00b7 Level ' + c.lv + ' \u00b7 ' + Math.ceil(c.troops) + ' of ' + kMax(c) + ' troops</div><div style="margin-top:8px">' + c.bio + '</div>' +
+    sec('Record', c.w + ' won, ' + c.l + ' lost' + (c.vs ? '. You have beaten him ' + (c.vs > 1 ? c.vs + ' times' : 'once') : '') + '.') + sec('About you', kMood(c)) + (riv ? sec('Grudge', 'Wants to get even with ' + riv.n + '.') : '') + sec('What he remembers', c.mem.length ? c.mem.map(m => 'Day ' + m.d + ': ' + m.t).join('<br>') : 'Nothing worth telling yet.');
+  el.style.display = 'block'; $('kstx').onclick = () => { el.style.display = 'none'; };
+}
+function kBattle(id) {
+  const e = kGet(id); if (!e || !kHere(e)) return; if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
+  const s = reachState(), o = e.foe && kA(e.foe), al = []; if (o && o.f === 'U') al.push(e.foe); for (const c of kList()) if (c.st === 'with' && kHere(c) && Math.hypot(c.x - s.x, c.z - s.z) < 60) al.push('k' + c.id);
+  const u = al.reduce((n, k) => n + Math.ceil(kA(k).troops), 0), c = Math.max(4, Math.ceil(e.troops)), near = pfTown(e.x, e.z)[0]; mindHide(); if ($('kstory')) $('kstory').style.display = 'none';
+  camp.site = { kind: 'reach', pat: { k: e.id, a: al }, u, c, area: null, id: 'reach_' + near, n: 'Road near ' + RAB[near].n, title: e.n.toUpperCase() + ' BEATEN', tier: 0, foe: e.f === 'R' ? 'R' : 'C', cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
+  camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
+}
+function kField() {   // he fights at the front of his own men, and so do the captains who came with you
+  const st = camp.site.pat, e = kGet(st.k); if (!e) return; const add = (c, x, z) => { const D = DEFS[c.sp] || DEFS.marine, k = 2.2 + c.lv * 0.3, r = makeReg(c.sp, x, z, Object.assign({}, D, { n: 1, name: kName(c), hp: Math.round(D.hp * k), dmg: D.dmg * (1.15 + c.lv * 0.04), mLoss: 130 })); r.boss = true; for (const q of r.soldiers) q.g.scale.setScalar((D.scale || 1) * 1.15); return r; };
+  const r = add(e, 66, 4); r.ai.alert = true; if (e.f === 'R') r.ai.cmd = true; else freeUnit(r, 'hunt'); say(kName(e) + ' is on the field');
+  st.a.filter(k => k[0] === 'k').forEach((k, i) => { const c = kGet(k.slice(1)); if (c) { freeUnit(add(c, -36, -16 + i * 30), 'push'); say(kName(c) + ' is with you'); } });
+}
+function kSettle(st, win, u, c) {
+  const e = kGet(st.pat.k), al = st.pat.a.map(kA).filter(Boolean), k = st.u ? clamp(u / st.u, 0, 1) : 1; if (e) e.foe = null;
+  for (const a of al) { a.troops = Math.max(a.id ? 2 : 0, a.troops * k); a.held = 0; if (a.id) { a.foe = null; a.op = Math.min(100, a.op + (win ? 14 : -3)); if (win && e) kWon(a, e.n, e); else kMem(a, 'Lost beside the Spartan.'); } else if (a.troops < 1) pfDrop(a); } if (!e) return;
+  if (!win) { e.troops = clamp(c, 3, kMax(e)); kWon(e, 'the Spartan', null); e.calm = 40; e.op = Math.min(14, e.op + 5); reachState().kcool = 90; return; }
+  const pay = [150 + 60 * e.lv, 5 + 2 * e.lv]; camp.cr += pay[0]; addRenown(pay[1]); e.vs = (e.vs || 0) + 1; kLost(e, 'the Spartan', null, true); reachState().kask = { k: 'fate', id: e.id, pay }; rSay(e.n + ' beaten: +' + pay[0] + ' credits, +' + pay[1] + ' renown.');
+}
+function kAsk(q) { const s = reachState(); s.kask = q; kAskShow(); }
+function kAskShow() {   // two moments that stop the clock: he has caught you, or you have caught him
+  const s = reachState(), q = s.kask, c = q && kGet(q.id); if (!c || c.dead) { s.kask = null; return; }
+  let el = $('kask'); if (!el) { el = document.createElement('div'); el.id = 'kask'; el.style.cssText = 'position:fixed;inset:0;z-index:9300;background:#050810b8;color:#e6f4ff;font:15px system-ui;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(el); }
+  const toll = 80 + 40 * c.lv, deal = c.f === 'R' || c.sp === 'jackal', shut = () => { s.kask = null; el.style.display = 'none'; campSave(); if (R3.on) rHud(); };
+  const O = q.k === 'catch' ? [['Fight', 'Your ' + myTroops() + ' against his ' + Math.ceil(c.troops), () => { shut(); kBattle(c.id); }], ['Break away', 'You might not make it', () => { shut(); if (Math.random() < 0.65) { c.calm = 45; rSay('You lose them in the dust.'); } else { kBattle(c.id); } }]].concat(deal ? [['Pay ' + toll + ' credits', camp.cr >= toll ? 'He lets you through' : 'You cannot afford it', () => { if (camp.cr < toll) return; camp.cr -= toll; c.calm = 80; c.op += 8; kMem(c, 'Took a toll from the Spartan.'); shut(); rSay(c.n + ' waves you through.'); }]] : [])
+    : [['Take him prisoner', 'Hand him over at any UNSC base for ' + (200 + 80 * c.lv) + ' credits', () => { c.cell = 1; c.down = 0; c.back = 60; c.op -= 10; kMem(c, 'Taken prisoner by the Spartan.'); (s.brig || (s.brig = [])).push(c.id); shut(); rSay(c.n + ' is your prisoner. Bring him to a UNSC base.'); }],
+      ['Let him go', 'He will remember it and stop hunting you', () => { c.op = Math.max(c.op + 30, 30); c.down = 25; kMem(c, 'The Spartan had me and let me walk.'); shut(); rSay(c.n + ' limps away. He will not forget this.'); }],
+      ['Execute him', 'Gone for good. His side will hate you for it', () => { c.dead = 1; c.down = 0; c.back = DAY * 2; (s.kgone || (s.kgone = [])).push(c.n); addRenown(6); for (const o of kList()) if (o !== c && o.f === c.f && !o.dead) { o.op = Math.max(-100, o.op - 12); kMem(o, 'Heard what the Spartan did to ' + c.n + '.'); } shut(); kNews('You executed ' + c.n + '. Word is spreading.', 0, 0, true); }]];
+  const key = ['A', 'X', 'B']; el.innerHTML = '<div style="width:min(420px,92vw);background:#0a1220;border:1px solid ' + KCOL[c.f] + ';border-radius:12px;padding:16px"><b style="font-size:18px;color:' + KCOL[c.f] + '">' + kName(c) + '</b><p style="margin:6px 0 12px">' + (q.k === 'catch' ? 'He has run you down with ' + Math.ceil(c.troops) + ' troops. ' + (deal ? '\u201cToll road, friend. Pay or bleed.\u201d' : c.f === 'C' ? '\u201cDemon. Stand and die.\u201d' : '') : 'Beaten and on his knees, with nobody left to help him. What do you do?') + '</p>' + O.map((o, i) => '<button data-k="' + i + '" style="display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;min-height:44px;border-radius:8px;border:1px solid ' + (i ? '#3a4a6a' : '#ff5a7a') + ';background:' + (i ? '#1b2740' : '#7a1f3a') + ';color:#e8f0ff;font:14px system-ui"><span style="float:right;opacity:.6">' + key[i] + '</span><b>' + o[0] + '</b><div style="font-size:12px;opacity:.8;font-weight:400">' + o[1] + '</div></button>').join('') + '</div>';
+  el.style.display = 'flex'; el._o = O; el._w = true; el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => O[+b.dataset.k][2]());
+}
+function kAskPad(gp) {   // A, X and B pick an answer; whatever was held down when it opened has to be let go first
+  const el = $('kask'); if (!el || el.style.display === 'none' || !el.style.display || !gp) return; const on = [0, 2, 1].findIndex(i => gp.buttons[i] && gp.buttons[i].pressed); if (on < 0) { el._w = false; return; } if (el._w) return; el._w = true; R3.padA = true; if (el._o[on]) el._o[on][2]();
+}
+// ---- their columns on the map: real soldier models, cut down and drawn in bulk, so hundreds cost very little
+const KBK = {}, KPOSE = 5, KCAP = 90;
+function kBake(sp, pose) {
+  const veh = sp === 'hog' || sp === 'troop' || sp === 'wraith', b = sp === 'elite' ? BUILD.elite(ELOOKS.minor) : BUILD[sp](), r = b.rig, cell = veh ? 0.17 : sp === 'brute' || sp === 'odst' ? 0.115 : 0.095, root = b.g || b;
+  if (!veh && r && r.lT) { mapWalk({ rig: r, k: 0, ph: pose * Math.PI / 2, go: pose < 4 ? 1 : 0 }, pose < 4 ? 8 : 0, 0, 0); if (pose === 4) { r.lT.rotation.x = -0.35; r.rT.rotation.x = 0.3; r.lS.rotation.x = 0.4; r.rS.rotation.x = 0.25; r.torso.rotation.x = 0.12; r.rU.rotation.set(-0.95, 0, -0.1); r.rL.rotation.x = -0.65; r.lU.rotation.set(-1.2, 0, 0.35); r.lL.rotation.x = -0.4; } }
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), sum = new Map(), T = [];
+  root.traverse(o => { if (!o.isMesh || !o.visible || o.material.transparent || !o.geometry.attributes || !o.geometry.attributes.position) return; for (let q = o.parent; q; q = q.parent) if (!q.visible) return;
+    const G = o.geometry, P = G.attributes.position, C = o.material.vertexColors && G.attributes.color, I = G.index, n = I ? I.count : P.count, m = o.material.color, lit = o.material.isMeshBasicMaterial ? 1.5 : 1.15, flip = o.matrixWorld.determinant() < 0;
+    for (let i = 0; i + 2 < n; i += 3) { const t = [], c = [0, 0, 0]; for (const j of flip ? [0, 2, 1] : [0, 1, 2]) { const k = I ? I.getX(i + j) : i + j; v.fromBufferAttribute(P, k).applyMatrix4(o.matrixWorld); const key = Math.round(v.x / cell) * 1e6 + Math.round(v.y / cell) * 1e3 + Math.round(v.z / cell); let s = sum.get(key); if (!s) sum.set(key, s = [0, 0, 0, 0]); s[0] += v.x; s[1] += v.y; s[2] += v.z; s[3]++; t.push(key); c[0] += (C ? C.getX(k) * m.r : m.r) / 3; c[1] += (C ? C.getY(k) * m.g : m.g) / 3; c[2] += (C ? C.getZ(k) * m.b : m.b) / 3; }
+      if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) T.push([t, c.map(x => Math.min(1, x * lit))]); } });
+  const pos = [], col = [], seen = new Set(); for (const [t, c] of T) { const k = t.slice().sort().join(); if (seen.has(k)) continue; seen.add(k); for (const q of t) { const s = sum.get(q); pos.push(s[0] / s[3], s[1] / s[3], s[2] / s[3]); col.push(c[0], c[1], c[2]); } }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.computeVertexNormals(); return G;
+}
+function kMesh(S, sp, pose) {   // one shape per kind and step of the walk; at most one is made each frame
+  const key = sp + pose; if (KBK[key]) { if (KBK[key].parent !== S) S.add(KBK[key]); return KBK[key]; } if (R3.kb) return null; R3.kb = 1;
+  const D = KBK.mat || (KBK.mat = new THREE.MeshLambertMaterial({ vertexColors: true })), m = KBK[key] = new THREE.InstancedMesh(kBake(sp, pose), D, KCAP); m.frustumCulled = false; m.count = 0; S.add(m); return m;
+}
+const KG = {};   // where every soldier on the map is standing right now (looks only)
+function kDraw(t, labs) {
+  const S = R3.S, s = reachState(), dt = clamp(t - (R3.kt || t), 0, 0.1), O = R3.ko || (R3.ko = new THREE.Object3D()), used = {}, seen = new Set(); R3.kt = t; R3.kb = 0;
+  let X = R3.kx; if (!X) { const bx = new THREE.BoxGeometry(1, 1, 1), I = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; if (q.setColorAt) q.setColorAt(0, new THREE.Color(1, 1, 1)); q.count = 0; S.add(q); return q; }; X = R3.kx = { pole: I(bx, new THREE.MeshLambertMaterial({ color: 0x3a3a3a }), 40), flag: I(bx, new THREE.MeshBasicMaterial({ color: 0xffffff }), 40), shot: I(bx, new THREE.MeshBasicMaterial({ color: 0xffffff }), 160) }; kCamps(S); }
+  const n = { pole: 0, flag: 0, shot: 0 }, C = new THREE.Color(), put = (k, x, y, z, rx, ry, sx, sy, sz, c) => { const m = X[k]; if (n[k] >= m.instanceMatrix.count) return; O.rotation.order = 'YXZ'; O.position.set(x, y, z); O.rotation.set(rx, ry, 0); O.scale.set(sx, sy, sz); O.updateMatrix(); m.setMatrixAt(n[k], O.matrix); if (c != null && m.setColorAt) m.setColorAt(n[k], C.setHex(c)); n[k]++; };
+  const L = []; for (const c of kList()) if (kHere(c)) L.push({ key: 'k' + c.id, c, f: c.f, sp: c.sp, x: c.x, z: c.z, hd: c.hd, n: c.troops, o: c.foe && kA(c.foe) });
+  for (const g of pfList()) if (g.k === 'patrol') L.push({ key: 'p' + g.n, g, f: g.f, sp: g.f === 'U' ? 'marine' : g.f === 'R' ? 'rebel' : 'elite', x: g.x, z: g.z, hd: g.hd, n: g.troops, o: g.foe ? pfGet(g.foe) : g.held ? kGet(g.held) : null });
+  const far = 150 * Math.max(0.8, R3.zoom); let tot = 0; L.sort((a, b) => Math.hypot(a.x - R3.fx, a.z - R3.fz) - Math.hypot(b.x - R3.fx, b.z - R3.fz));
+  for (const q of L) { const dist = Math.hypot(q.x - R3.fx, q.z - R3.fz); if (dist > far) continue; seen.add(q.key); const me = q.c || q.g; let face = q.hd || 0, x = q.x, z = q.z;
+    if (q.o) { const first = q.g ? (q.g.foe ? q.g.n < q.g.foe : false) : q.o.id ? q.c.id < q.o.id : true; face = first ? 1.57 : -1.57; x = (q.x + q.o.x) / 2 - Math.sin(face) * 9; z = (q.z + q.o.z) / 2; }
+    let U = KG[q.key]; if (!U || Math.hypot(U.x - x, U.z - z) > 60) U = KG[q.key] = { x, z, tr: [[x, z]], m: [], go: 0 }; const d = Math.hypot(x - U.x, z - U.z), v = dt > 0 ? d / dt : 0; U.x = x; U.z = z; if (d > 0.001) U.lt = t; const mov = !q.o && t - (U.lt || -9) < 0.5;
+    if (Math.hypot(x - U.tr[0][0], z - U.tr[0][1]) > 1) { U.tr.unshift([x, z]); if (U.tr.length > 34) U.tr.length = 34; }
+    const big = q.c && q.n >= 18, ve = big ? { U: 'hog', R: 'troop', C: q.sp === 'grunt' || q.sp === 'jackal' ? null : 'wraith' }[q.f] : null, cnt = Math.min(tot > 130 ? 5 : 14, Math.max(2, Math.ceil(q.n * 0.6))); tot += cnt;
+    for (let i = 0; i < cnt; i++) { let tx, tz, th = face;   // a double file on the move, a loose ring at rest, a firing line in a fight
+      if (q.o) { const row = i ? (i - 1) % 7 : 3, bk = i > 7 ? 3 : i ? (i * 5 % 3) * 0.8 : 1.2; tx = x - Math.sin(face) * bk; tz = z + (row - 3) * 2.1 + (i > 7 ? 1 : 0); }
+      else if (mov) { const back = (ve ? 5 : 0) + (i ? 2.6 + ((i - 1) >> 1) * 2.3 : 0), k = Math.min(back, U.tr.length - 1), a = U.tr[Math.floor(k)], sd = i ? ((i - 1) % 2 ? 0.95 : -0.95) : 0; tx = a[0] + Math.cos(face) * sd; tz = a[1] - Math.sin(face) * sd; }
+      else { const a = i * 2.4 + q.key.length, R = i ? 2.6 + (i % 3) * 1.5 : 0; tx = x + Math.cos(a) * R; tz = z + Math.sin(a) * R; th = i ? -a - Math.PI / 2 : face; }
+      let m = U.m[i]; if (!m) m = U.m[i] = { x: tx, z: tz, h: th, ph: i * 1.7 }; const dx = tx - m.x, dz = tz - m.z, l = Math.hypot(dx, dz), w = Math.min(l, Math.max(9, v * 1.4, l * 2.5) * dt); if (l > 0.02) { m.x += dx / l * w; m.z += dz / l * w; } const sp = dt > 0 ? w / dt : 0, run = l > 0.25 || mov;
+      const want = run && l > 0.05 ? Math.atan2(dx, dz) : th; m.h += Math.atan2(Math.sin(want - m.h), Math.cos(want - m.h)) * Math.min(1, dt * 8); if (run) m.ph += dt * (5.5 + Math.min(sp, 12) * 0.45);
+      const pose = run ? Math.floor(m.ph / (Math.PI / 2)) & 3 : 4, M = kMesh(S, q.sp, pose); if (!M) continue; const key = q.sp + pose, k = used[key] || 0; if (k >= KCAP) continue; used[key] = k + 1;
+      const y = Math.max(0, rHt(m.x, m.z)) + 0.1, big1 = i === 0 && q.c ? 1.3 : 1, sc = 1.55 * big1, duck = q.o && Math.sin(t * 2.1 + i * 2.7 + q.key.length) > 0.5 ? 0.72 : 1; O.position.set(m.x, y, m.z); O.rotation.set(0, m.h, 0); O.scale.set(sc, sc * duck, sc); O.updateMatrix(); M.setMatrixAt(k, O.matrix);
+      if (!i && q.c) { put('pole', m.x - Math.sin(m.h) * 0.8, y + 3.6, m.z - Math.cos(m.h) * 0.8, 0, m.h, 0.14, 7.2, 0.14); put('flag', m.x - Math.sin(m.h) * 2.1, y + 6.3 + Math.sin(t * 5 + q.key.length) * 0.08, m.z - Math.cos(m.h) * 2.1, 0, m.h + Math.sin(t * 4 + q.x) * 0.15, 0.12, 1.6, 2.5, KHEX[q.f]); } }
+    U.m.length = Math.min(U.m.length, cnt);
+    if (ve) { const M = kMesh(S, ve, 0); if (M) { const k = used[ve + 0] || 0; used[ve + 0] = k + 1; let vx = x + Math.cos(face) * (mov ? 0 : 6), vz = z - Math.sin(face) * (mov ? 0 : 6); if (q.o) { vx = x - Math.sin(face) * 5; vz = z + 9; } const V = U.v || (U.v = { x: vx, z: vz, h: face }); const g = 1 - Math.exp(-dt * 4); V.x += (vx - V.x) * g; V.z += (vz - V.z) * g; V.h += Math.atan2(Math.sin(face - V.h), Math.cos(face - V.h)) * g; const fx = Math.sin(V.h) * 2, fz = Math.cos(V.h) * 2, y = (a, b) => Math.max(0, rHt(a, b)); O.rotation.order = 'YXZ'; O.position.set(V.x, y(V.x, V.z) + 0.1, V.z); O.rotation.set(-Math.atan2(y(V.x + fx, V.z + fz) - y(V.x - fx, V.z - fz), 4), V.h, 0); O.scale.setScalar(ve === 'wraith' ? 0.95 : 1.25); O.updateMatrix(); if (k < KCAP) M.setMatrixAt(k, O.matrix); } }
+    if (q.o && q.c) for (let i = 0; i < 4; i++) { const k = (t * 1.7 + i * 0.27 + q.key.charCodeAt(1) * 0.13) % 1, z0 = z + ((i * 5 + Math.floor(t * 1.7 + i * 0.27)) % 7 - 3) * 2, sx = x + Math.sin(face) * k * 18; put('shot', sx, Math.max(0, rHt(sx, z0)) + 2, z0, 0, face, 0.2, 0.2, 2.2, q.f === 'C' ? 0x7affd8 : 0xffe27a); }
+    if (q.c && R3.zoom <= 1.45 && dist < 125 * R3.zoom) { const c = q.c, y = Math.max(0, rHt(x, z)) + 11; if (q.o) { if (!q.o.id || c.id < q.o.id) labs.push(['k_' + c.id, (q.x + q.o.x) / 2, y, z, '<span class="tag F">\u2694 ' + c.n + ' ' + Math.ceil(c.troops) + ' vs ' + (q.o.id ? q.o.n : pfName(q.o)) + ' ' + Math.ceil(q.o.troops) + '</span>', () => rFlyTo(q.x, q.z)]); }
+      else labs.push(['k_' + c.id, x, y, z, '<span class="tag ' + (c.f === 'R' ? '' : c.f) + '"' + (c.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + kName(c) + ' ' + Math.ceil(c.troops) + (R3.zoom < 1.05 ? '<br><span style="opacity:.75">' + kDoing(c) + '</span>' : '') + '</span>', () => rFlyTo(q.x, q.z)]); } }
+  for (const key in KG) if (!seen.has(key)) delete KG[key];
+  for (const key in KBK) if (KBK[key].isInstancedMesh) { const m = KBK[key]; m.count = used[key] || 0; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
+  for (const k in n) { X[k].count = n[k]; X[k].visible = n[k] > 0; X[k].instanceMatrix.needsUpdate = true; if (X[k].instanceColor) X[k].instanceColor.needsUpdate = true; }
+}
+function kCamps(S) {   // tents, crates, a fire and a watch post
+  const M = c => new THREE.MeshLambertMaterial({ color: c }), cv = [M(0x8a6a42), M(0x6f5a3c), M(0x7a4a30)], wood = M(0x5a4630), fire = new THREE.MeshBasicMaterial({ color: 0xff9a3a }), add = (g, geo, m, x, y, z, ry) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry || 0; g.add(o); return o; };
+  RCAMP.forEach(([x, z], c) => { const g = new THREE.Group(), y = (a, b) => rHt(x + a, z + b), tent = new THREE.ConeGeometry(2.9, 3.4, 4), box = new THREE.BoxGeometry(1.4, 1.2, 1.4); for (let i = 0; i < 6; i++) { const a = i * 1.05 + c, r = 9 + i % 2 * 2.5, px = Math.cos(a) * r, pz = Math.sin(a) * r; add(g, tent, cv[(i + c) % 3], px, y(px, pz) + 1.6, pz, a); if (i % 2) add(g, box, wood, px * 0.65, y(px * 0.65, pz * 0.65) + 0.6, pz * 0.65, a); }
+    add(g, new THREE.ConeGeometry(0.8, 2, 6), fire, 0, y(0, 0) + 1, 0); for (const a of [0, 2.1, 4.2]) add(g, new THREE.CylinderGeometry(0.2, 0.2, 2.6, 5), wood, Math.cos(a) * 0.8, y(0, 0) + 0.3, Math.sin(a) * 0.8).rotation.z = 1.4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(g, new THREE.BoxGeometry(0.25, 7, 0.25), wood, 13 + a, y(13, 0) + 3.5, b); add(g, new THREE.BoxGeometry(3, 0.8, 3), wood, 13, y(13, 0) + 7, 0); g.position.set(x, 0, z); S.add(g); });
 }
 // ---- what the war leaves behind, what's in the sky, and who's fighting where
 const WRECK_T = 200;
@@ -11533,7 +11785,9 @@ function wrDraw(t) {
 function rSpots() {   // every fight going on right now
   return rFights().map(id => ({ k: 't' + id, x: RAB[id].x, z: RAB[id].z, txt: RAB[id].n + ': <span class="u">' + Math.ceil(rForce(id, 'U')) + '</span> vs <span class="c">' + Math.ceil(rForce(id, 'C')) + '</span>' }))
     .concat(rfList().map(f => ({ k: 'f' + f.u.id, x: f.x, z: f.z, txt: f.u.n + ' vs ' + f.c.n })))
-    .concat(pfList().filter(g => g.foe && pfGet(g.foe) && g.n < g.foe).map(g => ({ k: 'p' + g.n, x: g.x, z: g.z, txt: pfName(g) + ' vs ' + pfName(pfGet(g.foe)) })));
+    .concat(pfList().filter(g => g.foe && pfGet(g.foe) && g.n < g.foe).map(g => ({ k: 'p' + g.n, x: g.x, z: g.z, txt: pfName(g) + ' vs ' + pfName(pfGet(g.foe)) })))
+    .concat(kList().filter(c => c.foe && kHere(c) && kA(c.foe) && (c.foe[0] === 'p' || 'k' + c.id < c.foe)).map(c => { const o = kA(c.foe); return { k: 'k' + c.id, x: c.x, z: c.z, txt: c.n + ' vs ' + (o.id ? o.n : pfName(o)) }; }))
+    .sort((a, b) => Math.hypot(a.x - reachState().x, a.z - reachState().z) - Math.hypot(b.x - reachState().x, b.z - reachState().z));
 }
 function sky3(t) {   // fighters and Banshees dogfighting over the battles
   const S = R3.S; let D = S.userData.sky;
@@ -11582,7 +11836,7 @@ function rStep(dt) {
     if (b.ex && b.id !== exWrit()) { const own = s.areas.filter(a => a.own === 'C' && !exUp().some(q => q !== b && (q.to || q.at) === a.id)); go = help || (own.length && Math.random() < 0.3 ? own[Math.floor(Math.random() * own.length)].id : null); }   // without the Writ they sit apart and sulk
     if (go && go !== b.at) b.to = go; else b.rest = 10;
   }
-  rfStep(dt); pfStep(dt); wrStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
+  rfStep(dt); pfStep(dt); kStep(dt); wrStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
 function reachLeave(won) {
   const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
@@ -11725,7 +11979,7 @@ function evDraw(t, labs) {
 // ---- the 3D view
 const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
 const rSay = t => { R3.msg = t; R3.msgT = 6; };
-function reachHide() { talkClose(); mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
+function reachHide() { talkClose(); for (const k of ['kask', 'kstory']) if ($(k)) $(k).style.display = 'none'; mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
@@ -11950,7 +12204,7 @@ function reachShow() {
   if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
   else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to drive your Warthog, drag to look around. Red rings are fights: drive in and join them.'); }
   if (!R3.R && THREE.WebGLRenderer) rBuild();
-  campSave(); if (camp.escape && camp.escape.held) captiveShow();
+  campSave(); if (camp.escape && camp.escape.held) captiveShow(); else if (reachState().kask) kAskShow();
   if (window.requestAnimationFrame && !R3.raf) { R3.last = performance.now(); R3.raf = requestAnimationFrame(rLoop); }
 }
 function rCentre() { R3.free = false; R3.yaw = 0; }
@@ -11963,11 +12217,12 @@ function rFlyTo(x, z) {   // tapping near a place or an army flies you right to 
   let area = null; for (const a of RA) if (Math.hypot(x - a[2], z - a[3]) < 22) area = a[0];
   R3.tgArea = area; R3.tg = area ? { x: RAB[area].x, z: RAB[area].z + 10 } : { x: clamp(x, -265, 265), z: clamp(z, -195, 195) };
 }
-const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
+const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp', 'kask', 'kstory'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
 function rNear() { const s = reachState(); let best = null, bd = 24; for (const a of RA) { const d = Math.hypot(s.x - a[2], s.z - a[3]); if (d < bd) { bd = d; best = a[0]; } } return best; }
 function rCard() {
   const ev = fleeing() ? null : evNear(); if (ev) { const el0 = $('rcard'), h0 = evCard(ev); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => evBattle(ev.n); return; }
   const rf = fleeing() ? null : rfNear(); if (rf) { const el0 = $('rcard'), h0 = rfCard(rf); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => rfBattle(rf.u.id); return; }
+  const kc = fleeing() ? null : kNear(); if (kc) { const el0 = $('rcard'), h0 = kCard(kc); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } kCardWire(kc); return; }
   const pf = fleeing() || rNear() ? null : pfNear(); if (pf) { const el0 = $('rcard'), h0 = pfCard(pf); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => pfBattle(pf.e.n); return; }
   const id = rNear(); let h = '';
   if (id && !fleeing() && rArea(id).own === 'X') h = '<div style="background:#0a1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b><br>Glassed. Nothing is left here.</div>';
@@ -11988,7 +12243,7 @@ function rHud() {
   rCard(); rFeed();
 }
 function rTick(dt) {   // the planet's clock: your flight, the armies, the war
-  const s = reachState(); if (rBusy()) return false;
+  const s = reachState(); if (rBusy()) { kAskPad(navigator.getGamepads && [...navigator.getGamepads()].find(Boolean)); return false; }
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0, rx = 0, ry = 0;
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
     const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
@@ -12046,7 +12301,7 @@ function rDraw(t) {
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
   const roads = rfList();
   for (const f of roads) labs.push(['rf_' + f.u.id, f.x, Math.max(0, rHt(f.x, f.z)) + 13, f.z, '<span class="tag F">\u2694 ' + (R3.zoom > 1.45 ? '' : f.u.n + ' vs ' + f.c.n + '<br>') + '<span class="u">' + Math.ceil(f.u.troops) + '</span> vs <span class="c">' + Math.ceil(f.c.troops) + '</span></span>', () => rFlyTo(f.x, f.z)]);
-  rWar(t, fights, s, roads); evDraw(t, labs); pfDraw(t, labs); wrDraw(t); sky3(t);
+  rWar(t, fights, s, roads); evDraw(t, labs); pfDraw(t, labs); kDraw(t, labs); wrDraw(t); sky3(t);
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
   for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || (1 - v.y) / 2 * H < top + 24) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
@@ -12084,6 +12339,7 @@ function rMini(t, fights, top, W) {   // the whole planet at a glance: who holds
     if (fights.includes(a[0])) { g.strokeStyle = '#ff5a6a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15 + Math.sin(t * 5) * 3, 0, 7); g.stroke(); } }
   for (const f of rfList()) { const x = X(f.x), y = Z(f.z); g.strokeStyle = '#ff5a6a'; g.lineWidth = 5; const q = 9 + Math.sin(t * 5) * 2; g.beginPath(); g.moveTo(x - q, y - q); g.lineTo(x + q, y + q); g.moveTo(x + q, y - q); g.lineTo(x - q, y + q); g.stroke(); }
   for (const q of pfList()) { g.fillStyle = q.foe ? '#ff5a6a' : q.f === 'U' ? '#4fd0ff' : q.f === 'C' ? '#c77cff' : '#ff9a5a'; g.fillRect(X(q.x) - 3, Z(q.z) - 3, 6, 6); }
+  for (const c of kList()) if (kHere(c)) { const x = X(c.x), y = Z(c.z), r = c.foe ? 7 : 5; g.fillStyle = c.foe ? '#ff5a6a' : KCOL[c.f]; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.fill(); }
   for (const e of evList()) { const x = X(e.x), y = Z(e.z), r = e.k === 'glass' ? 13 + Math.sin(t * 8) * 3 : 10; g.fillStyle = EVK[e.k].c; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); g.fill(); }
   g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(Math.atan2(Math.cos(s.hd), Math.sin(s.hd))); g.fillStyle = '#6bff9a'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 0); g.lineTo(-10, 9); g.lineTo(-10, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
   if (R3.free) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X(R3.fx) - 30, Z(R3.fz) - 22, 60, 44); }
