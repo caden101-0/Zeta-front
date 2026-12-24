@@ -2869,7 +2869,7 @@ function initBattle() {
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
-  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null;
+  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
@@ -2918,16 +2918,81 @@ function dirTick() {
   const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && e.alive.length);
   for (const q of regs) {
     if (!q.dir || q.gone || q.routing || q.aboard || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
-    if (!foes.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
-    let e = foes.reduce((b, c) => d(c) < d(b) ? c : b);
-    if (q.dir === 'hunt') e = foes.reduce((b, c) => (c.boss ? 1e4 : 0) + c.alive.length * 5 - d(c) > (b.boss ? 1e4 : 0) + b.alive.length * 5 - d(b) ? c : b);
+    if (!foes.length && !cpts.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
+    let e = foes.length ? foes.reduce((b, c) => d(c) < d(b) ? c : b) : { x: 999, z: 999 };
+    if (q.dir === 'hunt' && foes.length) e = foes.reduce((b, c) => (c.boss ? 1e4 : 0) + c.alive.length * 5 - d(c) > (b.boss ? 1e4 : 0) + b.alive.length * 5 - d(b) ? c : b);
+    if (cpts.length && q.dir !== 'hunt') { const p = cptGoal(q, 'U'), away = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d(e) < q.def.range * 1.05 && away < 20 && Math.hypot(e.x - p.x, e.z - p.z) < 26) q.order = { type: 'attack', target: e };
+      else if (away > 8) q.order = { type: 'move', x: p.x - 3 + rnd() * 3, z: p.z - 5 + rnd() * 10 };
+      else q.order = null;   // dug in: hold and fire
+      continue; }
     if (q.dir === 'hold' && Math.hypot(e.x - q.home.x, e.z - q.home.z) < 70) {
       if (Math.hypot(q.x - q.home.x, q.z - q.home.z) > 16) q.order = { type: 'move', x: q.home.x, z: q.home.z };
       else if (d(e) < q.def.range * 1.1) q.order = { type: 'attack', target: e };
       continue; }
+    if (!foes.length) continue;
     if (q.dir === 'flank' && d(e) > 34) q.order = { type: 'move', x: e.x, z: clamp(e.z + q.side0 * 26, -HALF + 6, HALF - 6) };
     else q.order = { type: 'attack', target: e };
   }
+}
+// ---- strongpoints: three points to hold in a ground battle. Both sides fight for them instead of rushing each other
+let cpts = [], cptDrain = 0, cptEarn = 0;
+const CPT = [['A', 'Armory', 'grenades and healing'], ['B', 'Comms', 'faster reinforcements'], ['C', 'High ground', 'range and damage']];
+const cptHas = (k, side) => cpts.some(p => p.k === k && p.own === side);
+const cptCount = side => cpts.reduce((n, p) => n + (p.own === side ? 1 : 0), 0);
+function cptSetup() {
+  if (!navReady) buildNav();
+  const tz = [-48, 0, 48];
+  CPT.forEach(([k, name, what], i) => {
+    let x = i === 1 ? 4 : 14, z = tz[i];
+    const g = MAP.ridge && RIDGE.gaps.find(q => Math.abs(q.z - z) < 30);
+    if (g) { x = 0; z = g.z; }   // a pass through the ridge is the natural choke
+    else { let bd = 26; for (const q of POSTS) { if (q.bld) continue; const d = Math.hypot(q.x - (i === 1 ? 4 : 14), q.z - tz[i]); if (d < bd) { bd = d; x = q.x; z = q.z; } } }
+    if (nblocked(navI, x, z)) { const c = nearestFree(navI, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
+    const y = H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const rm = mat(), ring = new THREE.Mesh(new THREE.RingGeometry(9.8, 11.2, 40).rotateX(-Math.PI / 2), rm); ring.position.y = 0.6;
+    const dm = mat(); dm.opacity = 0.16; dm.depthWrite = false; const disc = new THREE.Mesh(new THREE.RingGeometry(0.1, 9.8, 40).rotateX(-Math.PI / 2), dm); disc.position.y = 0.55; G.add(disc);
+    const pole = new THREE.Mesh(geo(0.28, 9, 0.28), mat()); pole.position.y = 4.5;
+    const flag = new THREE.Mesh(geo(2.6, 2.6, 0.2), mat()); flag.position.y = 10;
+    G.add(ring, pole, flag);
+    const c = document.createElement('canvas'); c.width = c.height = 64; const cx = c.getContext && c.getContext('2d');
+    if (cx && THREE.CanvasTexture) { cx.font = 'bold 50px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 8; cx.strokeStyle = '#000'; cx.strokeText(k, 32, 34); cx.fillStyle = '#fff'; cx.fillText(k, 32, 34);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); sp.position.y = 13.5; sp.scale.set(3.6, 3.6, 1); G.add(sp); }
+    G.position.set(x, y, z); battle.add(G);
+    cpts.push({ k, name, what, x, z, v: 0, own: null, mats: [rm, dm, pole.material, flag.material], flag });
+  });
+}
+function cptGoal(q, side) {   // which point a squad makes for: near, not already crowded, and preferably not yet ours
+  if (q.cpt && simT < q.cptT && cpts.includes(q.cpt)) return q.cpt;
+  let best = null, bs = 1e9;
+  for (const p of cpts) { const crowd = regs.reduce((n, o) => n + (o !== q && o.side === side && !o.gone && o.cpt === p ? 1 : 0), 0), sc = Math.hypot(p.x - q.x, p.z - q.z) + 55 * crowd + (p.own === side ? 30 : 0); if (sc < bs) { bs = sc; best = p; } }
+  q.cpt = best; q.cptT = simT + 14 + rnd() * 6; return best;
+}
+function cptHigh(q, on) {   // squads holding the high ground shoot further and harder
+  if (on === !!q.hg) return;
+  if (on) { q.hg = q.def; q.def = Object.assign({}, q.def, { range: Math.round(q.def.range * 1.25), dmg: q.def.dmg * 1.12 }); }
+  else { q.def.range = q.hg.range; q.def.dmg = q.hg.dmg; q.hg = null; }
+}
+let cptT = 0;
+function cptStep(dt) {
+  if (!cpts.length || over) return;
+  const mine = regs.filter(q => !q.gone && !q.struct && !q.def.fly);
+  for (const p of cpts) {
+    let u = 0, c = 0; for (const q of mine) { if (q.routing || q.rebel) continue; for (const o of q.alive) if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 121) { if (q.side === 'U') u++; else c++; } }
+    if ((u > 0) !== (c > 0)) p.v = clamp(p.v + (u ? 1 : -1) * dt / 8, -1, 1);
+    const own = p.v >= 1 ? 'U' : p.v <= -1 ? 'C' : (p.own === 'U' && p.v > 0) || (p.own === 'C' && p.v < 0) ? p.own : null;
+    if (own !== p.own) { say(own ? (own === 'U' ? 'We hold ' : 'The Covenant hold ') + p.k + ' \u00b7 ' + p.name : p.k + ' \u00b7 ' + p.name + ' is up for grabs'); p.own = own; }
+    const col = p.own === 'U' ? 0x6bff9a : p.own === 'C' ? 0xc070ff : (u && c) ? 0xffb347 : 0xffffff; for (const m of p.mats) if (m.color && m.color.setHex) m.color.setHex(col);
+    p.flag.rotation.y += dt * 1.2;
+    if (p.own === 'U') cptEarn += dt;
+  }
+  for (const q of mine) {
+    const near = p => p && p.own === q.side && Math.hypot(q.x - p.x, q.z - p.z) < 22;
+    cptHigh(q, near(cpts[2]));
+    if (near(cpts[0])) { if (q.abCd > 0) q.abCd = Math.max(0, q.abCd - dt); if (q.act && q.act.frag && q.act.frag.cd > 0) q.act.frag.cd = Math.max(0, q.act.frag.cd - dt); for (const o of q.alive) if (o.hp < o.def.hp) o.hp = Math.min(o.def.hp, o.hp + 3 * dt); }
+  }
+  cptT += dt; if (cptT < 6) return; cptT = 0;
+  if (rw) for (const [side, foe, k] of [['U', 'c', 'c'], ['C', 'u', 'u']]) if (cptCount(side) >= 2 && rw[foe] > 0) { rw[foe]--; if (!cptDrain++) say('Holding two points drains their reserves'); }
 }
 function rwSquad(side, x, z, n) {
   if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return freeUnit(r); }
@@ -2987,8 +3052,8 @@ function rwStep(dt) {
       for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.struct || !us.length) continue; const e = us.reduce((b, q) => Math.hypot(q.x - r.x, q.z - r.z) < Math.hypot(b.x - r.x, b.z - r.z) ? q : b);
         if (Math.hypot(e.x - r.x, e.z - r.z) > 6) { r.order = { type: 'move', x: e.x, z: e.z }; r.ai.until = simT + 4; } } } }
   if (rw.stall && rw.c === 0 && !rw.pend.C && rwAlive('C') > 0 && rwAlive('C') <= 4) { say('The last of the Covenant are running'); for (const r of regs.slice()) if (r.side === 'C' && !r.rebel && !r.gone && !r.routing && !r.struct && !r.def.veh) startRout(r); }   // no hunting hidden stragglers
-  if (rw.c > 0 && rwAlive('C') + rw.pend.C <= RWCAP - 6) { const n = Math.min(6, rw.c); rw.c -= n; rwDrop('C', n); }
-  if (rw.u > 0 && rwAlive('U') + rw.pend.U <= RWCAP - 5) { const n = Math.min(5, rw.u); rw.u -= n; rwDrop('U', n); }
+  if (rw.c > 0 && rwAlive('C') + rw.pend.C <= RWCAP - 6 + (cptHas('B', 'C') ? 4 : 0)) { const n = Math.min(6, rw.c); rw.c -= n; rwDrop('C', n); }
+  if (rw.u > 0 && rwAlive('U') + rw.pend.U <= RWCAP - 5 + (cptHas('B', 'U') ? 4 : 0)) { const n = Math.min(5, rw.u); rw.u -= n; rwDrop('U', n); }
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct);   // the lances left on the field come looking for you
   if (mine.length) for (const r of regs) if (r.side === 'C' && !r.rebel && !r.gone && !r.struct) r.ai.alert = true;
 }
@@ -3010,6 +3075,7 @@ function misSetup() {
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
+    cptSetup();
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
     if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
@@ -4796,7 +4862,16 @@ function aiTick(dt) {
       let px = MAP.hold[0], pz = MAP.hold[1];
       if (tut) { const o = tut.odst && !deadReg(tut.odst) ? tut.odst : nearestReg(reg); px = o ? o.x : -60; pz = o ? o.z : 0; } else if (mis && mis.type === 'rescue') { const o = mis.allies.find(r => !deadReg(r)) || nearestReg(reg); px = o ? o.x : -60; pz = o ? o.z : 0; } else if (a.fl === 1 && simT < 90) { px = -12; pz = 80; } else if (simT >= 90) { const n = nearestReg(reg); if (n) { px = n.x; pz = n.z; } else px = -70; }   // late on, squads sweep toward where the enemy probably is
       e = { reg: null, x: px, z: pz, facing: 0, fresh: false };
-      if (reg.key === 'elite' && !tut && !(mis && mis.type === 'rescue')) continue;
+      if (reg.key === 'elite' && !tut && !(mis && mis.type === 'rescue') && !cpts.length) continue;
+    }
+    if (cpts.length && !reg.def.veh && !reg.boss && !(rw && rw.stall)) {
+      const p = cptGoal(reg, 'C'), away = Math.hypot(reg.x - p.x, reg.z - p.z), close = e.reg && Math.hypot(e.x - reg.x, e.z - reg.z) < 18;
+      if (!close && !(away < 20 && Math.hypot(e.x - p.x, e.z - p.z) < 26)) {
+        if (away > 8) { e = { reg: null, x: p.x, z: p.z, facing: 0, fresh: false }; if (reg.order && reg.order.type === 'attack') reg.order = null;
+          if (simT >= a.until) { const w = navWaypoint(reg.x, reg.z, p.x, p.z, false), tx = w ? w[0] : p.x, tz = w ? w[1] : p.z, L = Math.hypot(tx - reg.x, tz - reg.z) || 1, st = Math.min(16, L); reg.order = { type: 'move', x: reg.x + (tx - reg.x) / L * st, z: reg.z + (tz - reg.z) / L * st }; a.until = simT + st / reg.def.spd + 1 + rnd(); } }
+        else { reg.order = null; a.until = simT + 1.5; }   // dug in: hold and fire
+        continue;
+      }
     }
     let dx = e.x - reg.x, dz = e.z - reg.z, dist = Math.hypot(dx, dz); const d = reg.def, realDist = dist;
     const wpt = navWaypoint(reg.x, reg.z, e.x, e.z, d.veh), viaGap = !!wpt;
@@ -6693,7 +6768,7 @@ function step(dt) {
   if (!over) dirTick();
   autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
-  foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
+  foeRefresh(); updatePosts(); cptStep(dt); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
 }
 function updatePosts() {
   for (const q of POSTS) {
@@ -6919,6 +6994,7 @@ function drawMini() {
   for (const q of POSTS) { const p = mmPos(q.x, q.z); g.fillStyle = q.occ === 'both' ? '#ffb347' : q.occ === 'U' ? '#6bff9a' : q.occ === 'C' ? '#b04cff' : '#ffffffcc'; g.fillRect(p[0] - 3, p[1] - 3, 6, 6); }
   if (base && base.tg) { const t = base.tg; for (const [x, z, c, on] of [[t.ox, t.oz, '#ff9a3a', !deadReg(t.camp)], [t.allies ? t.allies.x : 0, t.allies ? t.allies.z : 0, '#4aa8ff', !!t.allies && !t.freed && !deadReg(t.allies)]]) if (on) { const q = mmPos(x, z); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], 8, 0, 7); g.stroke(); } }
   for (const n of NODES) { const p = mmPos(n.x, n.z); g.fillStyle = n.owner === 'U' ? '#39e08a' : n.owner === 'C' ? '#b04cff' : '#d8d8d8'; g.beginPath(); g.moveTo(p[0], p[1] - 5); g.lineTo(p[0] + 5, p[1]); g.lineTo(p[0], p[1] + 5); g.lineTo(p[0] - 5, p[1]); g.closePath(); g.fill(); }
+  for (const q of cpts) { const p = mmPos(q.x, q.z); g.fillStyle = q.own === 'U' ? '#6bff9a' : q.own === 'C' ? '#c070ff' : '#fff'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(q.k, p[0], p[1] + 4); }
   for (const r of regs) {
     if (r.gone) continue; if (r.side === 'C' && !(visAt(r.x, r.z) && r.spotU)) continue;
     const p = mmPos(r.x, r.z), sz = r.struct ? (WALLT[r.def.key] ? 3 : 9) : r.def.veh ? 8 : 6; g.fillStyle = r.struct ? '#e6ff8a' : r.allied ? '#4aa8ff' : r.side === 'U' ? '#35e08a' : '#c070ff'; g.fillRect(p[0] - sz / 2, p[1] - sz / 2, sz, sz);
@@ -7350,6 +7426,7 @@ function campEnd(win) {
   camp.t = (camp.t || 0) + DAY / 12;   // a battle takes a couple of hours
   const p = campP, items = []; let bonus = 0;
   if (objs) for (const b of objs.bonus) { const ok = win && bonusState(b, win) === true; items.push([b.t, ok]); if (ok) bonus += 100; }
+  if (cpts.length) { const held = cptCount('U'), pts = Math.round(cptEarn / 4) + held * 40; if (pts > 0) { bonus += win ? pts : Math.round(pts / 3); items.push(['Strongpoints held' + (held ? ' (' + held + ' at the end)' : ''), true]); } }
   const kills = stats.C, fl = win && fleetRes === 'win' ? 100 : 0;
   const pay = (fleetRes === 'inv' ? 0.8 : 1) * (soloRun ? 3 : 1), cr = Math.round(((win ? 150 + 90 * p : 40) + kills * 3 + bonus + fl) * pay), xp = Math.round(((win ? 120 + 60 * p : 30) + kills * 2 + bonus / 2) * pay), lv0 = campLvl();
   camp.cr += cr; camp.xp += xp; let unlock = '', freeF = '';
