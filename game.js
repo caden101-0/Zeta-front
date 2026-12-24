@@ -1135,14 +1135,14 @@ function dome(p, m, rx, ry, rz, y, z) { if (!domeG) return; const o = new THREE.
 const JG = new Map();
 let vcL = null, vcB = null;   // shared vertex-colour materials: plates of any colour can then be one shape
 function joinGeo(list, near, paint) {   // bake a joint's plates into one shape; identical soldiers share it
-  const key = (near ? 'n' : 'f') + list.map(o => { const q = o.userData.lo || o.geometry; return ((o.userData.hi && o.userData.hi.userData.k) || (q.userData && q.userData.k) || q.id) + (paint ? '#' + o.material.color.getHex() : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
+  const key = (near ? 'n' : 'f') + list.map(o => { const q = o.userData.lo || o.geometry; return ((o.userData.hi && o.userData.hi.userData.k) || (q.userData && q.userData.k) || q.id) + (paint ? '#' + o.material.color.getHex() + (o.material.userData && o.material.userData.camo ? 'c' + o.material.id : '') : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
   let bg = JG.get(key); if (bg) return bg;
   const P = [], N = [], C = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const o of list) {
     let q = near && o.userData.hi || o.userData.lo || o.geometry; const w = o.userData.hi ? null : q.parameters;
     if (near && w && w.width !== undefined && Math.min(w.width, w.height, w.depth) >= 0.04) q = chamfer(w.width, w.height, w.depth);
-    const pa = q.attributes.position, na = q.attributes.normal, ix = q.index, n = ix ? ix.count : pa.count; o.updateMatrix(); nm.getNormalMatrix(o.matrix);
-    for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i; v.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P.push(v.x, v.y, v.z); v.fromBufferAttribute(na, j).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); if (paint) C.push(o.material.color.r, o.material.color.g, o.material.color.b); }
+    const pa = q.attributes.position, na = q.attributes.normal, ix = q.index, n = ix ? ix.count : pa.count; o.updateMatrix(); nm.getNormalMatrix(o.matrix); const cam = paint && o.material.userData && o.material.userData.camo; let cc = null;
+    for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i; if (cam && i % 3 === 0) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pa, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrix); x += v.x; y += v.y; z += v.z; } cc = camoAt(o.material, x / 3, y / 3, z / 3); } v.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P.push(v.x, v.y, v.z); v.fromBufferAttribute(na, j).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); if (paint) { if (cc) C.push(cc[0], cc[1], cc[2]); else C.push(o.material.color.r, o.material.color.g, o.material.color.b); } }
   }
   bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (paint) bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); JG.set(key, bg); return bg;
 }
@@ -2475,11 +2475,12 @@ function suitKit(G) {
 function suitKit1(G) {
   const K = gunKit(G), put = (q, m, x, y, z) => { const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); G.add(o); return o; };
   K.W = (m, r, t, arc, h, x, y, z, ry, tp, sz) => { const o = put(shaped(['aw', r, t, arc, h, tp, ry, sz].join(), () => {   // a curved plate with real thickness, bent round the body. tp: how much wider the top is
-    const s = new THREE.Shape(), n = SUITLO ? Math.max(3, Math.ceil(arc * 1.8)) : Math.max(4, Math.ceil(arc * 4.2)); for (let i = 0; i <= n; i++) { const a = -arc / 2 + arc * i / n; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, -Math.cos(a) * r); } for (let i = n; i >= 0; i--) { const a = -arc / 2 + arc * i / n; s.lineTo(Math.sin(a) * (r - t), -Math.cos(a) * (r - t)); } s.closePath();
+    const s = new THREE.Shape(), n = SUITLO ? Math.max(3, Math.ceil(arc * 1.8)) : Math.max(4, Math.ceil(arc * (r < 0.13 ? 2.6 : 3.4))); for (let i = 0; i <= n; i++) { const a = -arc / 2 + arc * i / n; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, -Math.cos(a) * r); } for (let i = n; i >= 0; i--) { const a = -arc / 2 + arc * i / n; s.lineTo(Math.sin(a) * (r - t), -Math.cos(a) * (r - t)); } s.closePath();
     const b = Math.min(t * 0.35, h * 0.2), g = new THREE.ExtrudeGeometry(s, { depth: h - b * 2, bevelEnabled: !SUITLO, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1 }).translate(0, 0, -(h - b * 2) / 2).rotateX(-Math.PI / 2), v = g.attributes.position, k = tp === undefined ? 1 : tp;
     if (k !== 1) for (let i = 0; i < v.count; i++) { const u = 1 + (k - 1) * (v.getY(i) / h + 0.5); v.setX(i, v.getX(i) * u); v.setZ(i, v.getZ(i) * u); } if (ry) g.rotateY(ry); if (sz) g.scale(1, 1, sz); return softNormals(g, 0.72); }), m, x, y, z); return o; };
   K.F = (m, pts, d, x, y, z, holes, bv) => { const o = put(shaped('af' + JSON.stringify([pts, d, holes, bv]), () => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); for (const h of holes || []) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1])))); const b = bv === undefined ? Math.min(0.014, d * 0.3) : bv; return new THREE.ExtrudeGeometry(s, { depth: d - b * 2, bevelEnabled: b > 0 && !SUITLO, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1 }).translate(0, 0, -(d - b * 2) / 2); }), m, x, y, z); return o; };   // a plate seen from the front
   K.D = (m, r, th, x, y, z, sx, sy, sz) => { const o = put(shaped(['ad', r, th].join(), () => new THREE.SphereGeometry(r, SUITLO ? 9 : 18, SUITLO ? 4 : 8, 0, Math.PI * 2, 0, th)), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; };   // dome
+  K.C = (m, r0, r1, len, x, y, z, f) => put(shaped(['ac', r0, r1, len, f].join(), () => clothGeo(r0, r1, len, f || 0)), m, x, y, z);   // a cloth tube with folds, r0 at the bottom
   K.H = (m, r, gap, x, y, z) => put(shaped(['ah', r, gap].join(), () => hoodGeo(r, gap)), m, x, y, z);
   return K;
 }
@@ -2510,10 +2511,16 @@ function dropSuit(o) {   // drop trooper: quilted cloth under lapped plates, reb
   // head: soft cowl, ribbed crown, two round lenses and a breather with side canisters
   H.O(CL2, 0.15, 0, 0.17, -0.01, 0.95, 1.12, 1.05); H.D(PL, 0.166, 1.62, 0, 0.2, -0.012, 0.98, 1.0, 1.08); H.W(PL2, 0.172, 0.022, 6.2, 0.035, 0, 0.2, -0.012, 0, 1, 1.08); for (const x of [-0.05, 0, 0.05]) { const t = H.T(PL2, 0.166, 0.011, x, 0.2, -0.012, Math.PI); t.rotation.y = Math.PI / 2; t.scale.set(1.08, 1 - Math.abs(x) * 1.1, 1); }
   H.F(RB, [[-0.12, 0.0], [-0.06, -0.085], [0.06, -0.085], [0.12, 0.0], [0.115, 0.07], [-0.115, 0.07]], 0.06, 0, 0.14, 0.135);
-  for (const s of [-1, 1]) { const a = H.R(DK, 0.05, 0.046, 0.05, s * 0.056, 0.17, 0.17, 'z', 18); a.rotation.y = s * 0.2; const l = H.R(LN, 0.034, 0.034, 0.006, s * 0.061, 0.17, 0.197, 'z', 18); l.rotation.y = s * 0.2; const m = H.T(MT, 0.043, 0.007, s * 0.061, 0.17, 0.194); m.rotation.y = s * 0.2;
+  if (o.v === 1 || o.v === 3) {   // wide one-piece visor over a closed jaw
+    H.W(DK, 0.156, 0.03, 2.5, 0.105, 0, 0.178, 0.004, 0, 1.0, 1.1); H.W(LN, 0.163, 0.014, 2.0, 0.05, 0, 0.186, 0.004, 0, 1.0, 1.1); H.W(PL2, 0.16, 0.03, 2.1, 0.075, 0, 0.098, 0.006, 0, 1.12, 1.08); H.F(PL, [[-0.045, -0.035], [0.045, -0.035], [0.06, 0.03], [-0.06, 0.03]], 0.04, 0, 0.095, 0.175); for (const x of [-0.022, 0, 0.022]) H.P(DK, 0.01, 0.034, 0.012, x, 0.093, 0.198); H.W(PL, 0.182, 0.022, 1.9, 0.035, 0, 0.24, 0.0, 0, 0.96, 1.08);
+    for (const s of [-1, 1]) { H.B(PL2, 0.036, 0.1, 0.1, s * 0.158, 0.16, -0.01, 0.012); H.R(DK, 0.03, 0.03, 0.02, s * 0.18, 0.16, -0.01, 'x', 14); } if (o.v === 3) { H.B(DK, 0.034, 0.05, 0.1, 0.176, 0.25, 0.04, 0.01); H.R(LN, 0.014, 0.014, 0.008, 0.176, 0.256, 0.094, 'z', 10); H.S(OR, [[-0.15, 0.3], [-0.04, 0.402], [0.07, 0.392], [0.03, 0.372], [-0.05, 0.374], [-0.14, 0.285]], 0.045, 0, null, 0.006); }
+  } else for (const s of [-1, 1]) { const a = H.R(DK, 0.05, 0.046, 0.05, s * 0.056, 0.17, 0.17, 'z', 18); a.rotation.y = s * 0.2; const l = H.R(LN, 0.034, 0.034, 0.006, s * 0.061, 0.17, 0.197, 'z', 18); l.rotation.y = s * 0.2; const m = H.T(MT, 0.043, 0.007, s * 0.061, 0.17, 0.194); m.rotation.y = s * 0.2;
     const c = H.R(MT, 0.036, 0.036, 0.07, s * 0.1, 0.06, 0.15, 'z', 16); c.rotation.y = s * 0.75; const d = H.R(DK, 0.038, 0.038, 0.02, s * 0.124, 0.06, 0.172, 'z', 16); d.rotation.y = s * 0.75; H.B(PL2, 0.04, 0.1, 0.1, s * 0.158, 0.16, -0.01, 0.012); H.R(DK, 0.03, 0.03, 0.02, s * 0.18, 0.16, -0.01, 'x', 14); }
-  H.F(PL2, [[-0.05, -0.04], [0.05, -0.04], [0.065, 0.03], [-0.065, 0.03]], 0.06, 0, 0.075, 0.175); for (let i = 0; i < 3; i++) H.P(DK, 0.06, 0.008, 0.01, 0, 0.056 + i * 0.016, 0.205); H.P(OR, 0.05, 0.03, 0.01, 0, 0.292, 0.133).rotation.x = -0.75;
+  if (!(o.v % 2)) { H.F(PL2, [[-0.05, -0.04], [0.05, -0.04], [0.065, 0.03], [-0.065, 0.03]], 0.06, 0, 0.075, 0.175); for (let i = 0; i < 3; i++) H.P(DK, 0.06, 0.008, 0.01, 0, 0.056 + i * 0.016, 0.205); } H.P(OR, 0.05, 0.03, 0.01, 0, 0.292, 0.133).rotation.x = -0.75;
   { const c = new THREE.CatmullRomCurve3([[0.05, 0.62, 0.19], [0.16, 0.56, 0.27], [0.14, 0.47, 0.3], [-0.02, 0.47, 0.31], [-0.13, 0.47, 0.28]].map(p => new THREE.Vector3(...p))), h = new THREE.Mesh(shaped('dhose', () => new THREE.TubeGeometry(c, 20, 0.016, 7)), RB); h.userData.hi = h.geometry; h.userData.lo = shaped('dhose~', () => new THREE.TubeGeometry(c, 7, 0.016, 4)); r.torso.add(h); }
+  if (o.v === 2) { const q = H.H(mat(0x4a4f48), 0.212, 2.6, 0, 0.2, -0.012); q.userData.keep = 1; T.W(mat(0x4a4f48), 0.4, 0.02, 6.2, 0.2, 0, 0.58, -0.02, 0, 0.72, 0.78); T.W(OR, 0.404, 0.012, 6.2, 0.02, 0, 0.485, -0.02, 0, 0.98, 0.78); }   // scout: hood and half cape
+  if (o.v === 3) for (const x of [-0.17, 0.17]) { T.R(MT, 0.04, 0.04, 0.3, x, 0.5, -0.36, '', 12); T.R(OR, 0.042, 0.042, 0.03, x, 0.6, -0.36, '', 12); T.R(DK, 0.02, 0.03, 0.06, x, 0.68, -0.36, '', 10); }   // demolition: rocket tubes
+  if (o.v === 1) { T.R(DK, 0.009, 0.004, 0.6, 0.15, 0.86, -0.3, '', 6); T.B(DK, 0.1, 0.16, 0.05, -0.12, 0.42, -0.39, 0.01); T.P(LN, 0.05, 0.012, 0.01, -0.12, 0.46, -0.417); }   // signals: radio and whip aerial
   // cloth skirts front and back
   for (const a of [0, Math.PI]) HP.W(CL, 0.26, 0.022, 0.75, 0.26, 0, -0.1, 0, a, 0.86, 0.78);
   mir(r, (s, U, L, Th, S, F) => {
@@ -2527,7 +2534,7 @@ function dropSuit(o) {   // drop trooper: quilted cloth under lapped plates, reb
     for (const x of [-1, 1]) { k.R(MT, 0.012, 0.012, 0.2, x * 0.062, -0.24, -0.062, '', 8); k.R(DK, 0.02, 0.02, 0.1, x * 0.062, -0.15, -0.062, '', 10); } k.B(DK, 0.16, 0.03, 0.045, 0, -0.345, -0.062, 0.008);   // landing brace
     f.S(RB, [[-0.1, -0.12], [0.2, -0.12], [0.22, -0.085], [0.18, -0.04], [0.06, 0.02], [-0.09, 0.03]], 0.17); f.S(PL2, [[0.08, -0.095], [0.225, -0.095], [0.2, -0.045], [0.1, -0.015]], 0.18, 0); f.W(ST, 0.095, 0.02, 6.2, 0.03, 0, 0.02, 0.01);
   });
-  r.sp = 'marine'; ownBody(b, r.torso, PL); return b;
+  r.sp = 'marine'; r.troop = 2; ownBody(b, r.torso, PL); return b;
 }
 function ownBody(b, G, m) {   // the plate that flashes when he is hit gets its own paint
   for (const o of G.children) if (o.isMesh && o.material === m) { o.material = m.clone ? m.clone() : m; b.body = o; return; }
@@ -2583,7 +2590,8 @@ function plateSuit(o) {   // the Spartan's suit: smooth shells that slide over e
   } else { T.B(C2, 0.11, 0.1, 0.06, -0.17, 0.11, 0.225, 0.014).rotation.y = -0.4; T.B(C2, 0.11, 0.1, 0.06, 0.17, 0.11, 0.225, 0.014).rotation.y = 0.4; const t = suitKit(r.rT); t.B(DK, 0.05, 0.19, 0.11, 0.18, -0.2, 0.0, 0.014); }
   r.sp = 'spartan'; r.suit = { C, C2 }; r.big = hv; ownBody(b, r.torso, C); return b;
 }
-BUILD.odst = () => THREE.Shape && THREE.ExtrudeGeometry ? dropSuit() : BUILD.marine();   // (the plain body stands in where shapes cannot be cut, as in tests)
+const OSUIT = [{ v: 0, c: 0x6a716c, c2: 0x4c5350, acc: 0xd9722a, lens: 0xffb347 }, { v: 1, c: 0x596068, c2: 0x3b4149, acc: 0x4fa6d8, lens: 0x7fd4ff }, { v: 2, c: 0x70705e, c2: 0x504f42, acc: 0xc9b04a, lens: 0xffc46a }, { v: 3, c: 0x5c5754, c2: 0x3e3a38, acc: 0xc2382c, lens: 0xff8a5a }]; let odstN = 0;
+BUILD.odst = o => THREE.Shape && THREE.ExtrudeGeometry ? dropSuit(Object.assign({}, OSUIT[(o && o.n !== undefined ? o.n : TRC && TRC.i !== undefined ? TRC.i + TRC.r : TRC && TRC.me ? armorPick().h || 0 : odstN++) % 4], TRC && TRC.me && TRC.me.col ? { c: TRC.me.col.pl, c2: TRC.me.col.pl2 } : null, TRC && TRC.ally ? { c: 0x44689c, c2: 0x2d4a78 } : null, o && o.c ? o : null)) : BUILD.marine();   // (the plain body stands in where shapes cannot be cut, as in tests)
 BUILD.spartan = o => !THREE.Shape || !THREE.ExtrudeGeometry ? BUILD.marine() : plateSuit(typeof o === 'string' ? { spec: o || 'all' } : {});
 BUILD.rebel = function () {   // a Marine body recoloured to dusty tan and brown rags
   const b = BUILD.marine(), tone = new Map();
@@ -3723,6 +3731,126 @@ for (const k of ['spartan', 'marine', 'elite', 'grunt', 'jackal', 'brute']) { co
 BUILD.flamer = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.24, 0.5, 0.2, mat(0xb03a1a), 0, 0.36, -0.38); part(r.torso, 0.1, 0.1, 0.1, mat(0x555555), 0, 0.66, -0.38); part(r.wp, 0.08, 0.08, 0.5, mat(0x555555), 0, -0.02, 0.9); part(r.wp, 0.05, 0.05, 0.16, glow(0xff8a2a), 0, -0.02, 1.2); part(r.head, 0.29, 0.05, 0.32, mat(0xb03a1a), 0, 0.3, 0); return b; };
 BUILD.sniper = () => { const b = BUILD.marine(), r = b.rig; giveGun(r, 'dmr', 0.86); part(r.torso, 0.4, 0.05, 0.3, mat(0x2a3320), 0, 0.64, -0.1); part(r.head, 0.3, 0.05, 0.34, mat(0x1d2a16), 0, 0.4, 0); return b; };
 BUILD.medic = () => { const b = BUILD.marine(), r = b.rig; part(r.torso, 0.36, 0.38, 0.14, mat(0xeeeeee), 0, 0.38, -0.4); part(r.torso, 0.2, 0.06, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.torso, 0.06, 0.2, 0.02, mat(0xcc2222), 0, 0.38, -0.48); part(r.head, 0.29, 0.06, 0.32, mat(0xeeeeee), 0, 0.28, 0); part(r.torso, 0.5, 0.05, 0.3, mat(0xeeeeee), 0, 0.6, 0.03); return b; };
+// ---------------------------------------------------------------- our troopers: one body, many soldiers. Helmet, face, vest, pads, pack and camo are picked per man and suit the ground he fights on
+const TPAL = {   // cloth, cloth patches, plates, dark plates, webbing
+  green:  { cl: 0x66694d, ca: [0x454a34, 0x85846a, 0x4a3d2e], pl: 0x565c42, pl2: 0x3e4331, wb: 0x2f2f28, wb2: 0x57503a },
+  jungle: { cl: 0x4a5a40, ca: [0x2e3d2c, 0x6d7753, 0x33302a], pl: 0x414c36, pl2: 0x2e3628, wb: 0x292c26, wb2: 0x4b4938 },
+  tan:    { cl: 0xa5916b, ca: [0x7c6a4b, 0xc0ae86, 0x8a745a], pl: 0x7f7050, pl2: 0x5b4f39, wb: 0x43392a, wb2: 0x6e5d40 },
+  grey:   { cl: 0x7f8483, ca: [0x5a5f61, 0x9ea3a2, 0x474b4d], pl: 0x5c6052, pl2: 0x41443c, wb: 0x2e3032, wb2: 0x4d4b44 },
+  snow:   { cl: 0xcfd4d6, ca: [0xa6afb4, 0xeceff0, 0x848e95], pl: 0x9aa3a6, pl2: 0x6e777b, wb: 0x43494d, wb2: 0x686f73 },
+  rebel:  { cl: 0x7a6a52, ca: [0x5b4c39, 0x9a8a6c, 0x6a4a38], pl: 0x6b5a48, pl2: 0x4a3d32, wb: 0x3c2f25, wb2: 0x6e5236 },
+  ally:   { cl: 0x515d70, ca: [0x38445a, 0x6c7a90, 0x2b3547], pl: 0x44689c, pl2: 0x2d4a78, wb: 0x282d38, wb2: 0x444a56 }
+};
+const palHere = () => { const k = MAP && (MAP.skin || MAP.theme) || ''; return k === 'desert' || k === 'canyon' ? 'tan' : k === 'snow' ? 'snow' : k === 'jungle' || k === 'forest' ? 'jungle' : k === 'ash' || k === 'city' || (MAP && MAP.urb) ? 'grey' : k === 'autumn' ? 'tan' : 'green'; };
+const CAMO = {};
+function camoMat(id, base, L) { let m = CAMO[id]; if (!m) { m = CAMO[id] = new THREE.MeshLambertMaterial({ color: base }); const c = new THREE.Color(); m.userData.camo = [base].concat(L).map(h => { c.setHex(h); return [c.r, c.g, c.b]; }); } return m; }
+function camoAt(m, x, y, z) {   // sharp-edged patches: which colour this little triangle gets
+  const L = m.userData.camo, a = Math.sin(x * 31 + y * 13) + Math.sin(y * 27 - z * 21 + 1.7) + Math.sin(z * 34 + x * 11 + 4.1), b = Math.sin(x * 19 - z * 23 + 2.6) + Math.sin(y * 37 + x * 7); return a > 0.95 ? L[2] : a < -0.75 ? L[1] : b > 1.45 ? L[3] : L[0];
+}
+function clothGeo(r0, r1, len, f) {   // a sleeve or trouser leg with folds bunched up at both ends
+  const nr = SUITLO ? 7 : 14, nh = SUITLO ? 2 : 8, P = [], pt = (i, j) => { const t = j / nh, a = i / nr * 6.2832, e = Math.pow(Math.abs(t - 0.5) * 2, 1.5), r = (r0 + (r1 - r0) * t) * (1 + (SUITLO ? 0 : f * (Math.sin(t * 21 + Math.sin(a * 2) * 1.4) * (0.35 + e) + Math.sin(a * 3 + t * 9) * 0.5))); return [Math.sin(a) * r, (t - 0.5) * len, Math.cos(a) * r]; };
+  for (let j = 0; j < nh; j++) for (let i = 0; i < nr; i++) { const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1); if ((i + j) % 2) P.push(...a, ...b, ...c, ...a, ...c, ...d); else P.push(...a, ...b, ...d, ...b, ...c, ...d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return softNormals(g, 0.55);
+}
+const TSKIN = [0xc99670, 0xb07c54, 0x8a5a3a, 0x5f3d28, 0xd8a884, 0x9c6b48], THAIR = [0x2a1d14, 0x15110e, 0x5a3a20, 0x8a6a3c, 0x6c6660];
+const TKIT = [   // helmet, vest, shoulders, pack, legs
+  { h: 0, v: 0, s: 1, b: 0, l: 0 }, { h: 1, v: 1, s: 2, b: 1, l: 1 }, { h: 2, v: 2, s: 3, b: 3, l: 2 }, { h: 3, v: 0, s: 0, b: 2, l: 0 }, { h: 4, v: 1, s: 1, b: 0, l: 1 }, { h: 5, v: 2, s: 0, b: 1, l: 0 }, { h: 1, v: 0, s: 3, b: 2, l: 2 }, { h: 0, v: 2, s: 2, b: 3, l: 1 }
+];
+let TRC = null, troopN = 0;   // who is being built: set for allies, for your own soldier, and for each place in a squad
+function troopSuit(o) {
+  o = o || {}; const n = o.n === undefined ? troopN++ : o.n, k = Object.assign({}, TKIT[n % TKIT.length], o.kit), h = gHash('t' + n + (o.role || '')), pn = o.pal || (TRC && TRC.ally ? 'ally' : palHere()), P = Object.assign({}, TPAL[pn], o.col), ck = pn + (o.col ? P.pl : '');
+  const CL = camoMat('cl' + ck, P.cl, P.ca), PL = mat(P.pl), PL2 = mat(P.pl2), WB = mat(P.wb), WB2 = mat(P.wb2), DK = mat(0x17191b), MT = mat(0x868d90), RB = mat(0x25282a), SK = mat(TSKIN[o.skin === undefined ? h % 6 : o.skin]), SK2 = mat(new THREE.Color(TSKIN[o.skin === undefined ? h % 6 : o.skin]).multiplyScalar(0.8).getHex()), HR = mat(THAIR[(h >> 3) % 5]), HV = camoMat('hv' + ck, P.pl, [P.pl2, P.pl, P.wb2]);
+  const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.16, hipW: 0.125, chestW: 0.5, chestD: 0.28, torsoH: 0.58, armW: 0.105, upArm: 0.3, foreArm: 0.28, hunch: 0.05, armor: P.cl, armor2: P.cl, under: P.wb, pants: P.cl, boot: 0x23201c, skin: 0x25231f, glove: 0x25231f,
+    weapon(wp, rig) { rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.96); rig.muzzle.visible = false; giveGun(rig, 'ar', 0.82, null, [0, -0.09, 0.22]); }, extra() {} }), r = b.rig;
+  for (const q of ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'lF', 'rF']) for (const m of r[q].children.slice()) if (m.isMesh) r[q].remove(m);
+  const T = suitKit(r.torso), H = suitKit(r.head), HP = suitKit(r.hips), hv = k.v === 1;
+  // ---- jacket and trousers seat
+  HP.O(CL, 0.17, 0, -0.01, 0, 1.17, 0.85, 0.86); T.C(CL, 0.2, 0.25, 0.34, 0, 0.18, 0, 0.022).scale.set(1, 1, 0.68); T.C(CL, 0.25, 0.19, 0.22, 0, 0.455, 0, 0.018).scale.set(1, 1, 0.7); T.O(CL, 0.205, 0, 0.53, -0.012, 1.0, 0.4, 0.66);
+  T.T(CL, 0.095, 0.03, 0, 0.605, 0.01).rotation.x = Math.PI / 2 + 0.12;
+  // ---- belt with pouches
+  T.W(WB, 0.252, 0.03, 6.2, 0.062, 0, 0.035, 0, 0, 1, 0.7); T.B(MT, 0.07, 0.045, 0.02, 0, 0.035, 0.187, 0.008); for (const a of [-1.15, -0.62, 0.62, 1.15, 2.3, -2.3]) { const q = T.B(Math.abs(a) < 1 ? WB2 : WB, 0.09, 0.11, 0.06, Math.sin(a) * 0.262, 0.02, Math.cos(a) * 0.185, 0.012); q.rotation.y = a; const f = T.B(WB, 0.094, 0.03, 0.066, Math.sin(a) * 0.263, 0.062, Math.cos(a) * 0.187, 0.006); f.rotation.y = a; }
+  T.O(PL2, 0.036, -0.27, 0.1, 0.05, 1, 1.25, 1); T.R(DK, 0.012, 0.012, 0.03, -0.27, 0.145, 0.05, '', 8);   // a grenade
+  // ---- vest
+  if (k.v === 0) {   // soft carrier covered in magazine pouches
+    T.W(PL2, 0.262, 0.03, 2.2, 0.2, 0, 0.255, 0.004, 0, 1.1, 0.72); T.W(PL2, 0.27, 0.03, 2.1, 0.19, 0, 0.445, 0.002, 0, 0.9, 0.72); T.W(PL2, 0.268, 0.03, 2.3, 0.36, 0, 0.36, -0.004, Math.PI, 1.02, 0.72);
+    for (const x of [-1, 0, 1]) { const q = T.B(WB, 0.1, 0.14, 0.055, x * 0.118, 0.235, 0.212 - Math.abs(x) * 0.018, 0.012), f = T.B(WB2, 0.105, 0.045, 0.062, x * 0.118, 0.292, 0.214 - Math.abs(x) * 0.018, 0.008); q.rotation.y = f.rotation.y = x * 0.3; T.P(MT, 0.014, 0.02, 0.008, x * 0.118, 0.272, 0.248 - Math.abs(x) * 0.018); }
+    for (const x of [-1, 1]) { const q = T.B(WB2, 0.13, 0.085, 0.045, x * 0.1, 0.43, 0.2, 0.012); q.rotation.y = x * 0.32; } T.B(DK, 0.05, 0.1, 0.035, -0.17, 0.5, 0.165, 0.008); T.R(DK, 0.005, 0.004, 0.14, -0.19, 0.6, 0.155, '', 6);
+  } else if (k.v === 1) {   // hard breastplate over a pouched rig, metal clasps
+    T.W(PL2, 0.255, 0.028, 2.1, 0.17, 0, 0.215, 0.0, 0, 1.08, 0.72); T.W(PL, 0.292, 0.04, 2.1, 0.14, 0, 0.36, 0.0, 0, 1.07, 0.73); T.W(PL, 0.292, 0.04, 2.0, 0.13, 0, 0.485, -0.002, 0, 0.84, 0.73); T.F(PL2, [[-0.06, -0.09], [0.06, -0.09], [0.075, 0.05], [0.04, 0.09], [-0.04, 0.09], [-0.075, 0.05]], 0.03, 0, 0.435, 0.222); T.W(PL, 0.282, 0.036, 2.3, 0.36, 0, 0.37, -0.004, Math.PI, 0.98, 0.72);
+    for (let i = 0; i < 3; i++) { const q = T.B(WB, 0.13, 0.044, 0.04, 0.135, 0.32 - i * 0.055, 0.205, 0.01); q.rotation.y = 0.42; T.P(MT, 0.014, 0.025, 0.008, 0.12, 0.32 - i * 0.055, 0.236); } for (const y of [0.3, 0.21]) { const q = T.B(WB, 0.11, 0.075, 0.05, -0.135, y, 0.205, 0.012); q.rotation.y = -0.42; }
+    for (const s of [-1, 1]) { T.B(MT, 0.05, 0.035, 0.02, s * 0.14, 0.545, 0.155, 0.006).rotation.x = -0.5; T.W(PL, 0.13, 0.024, 1.7, 0.085, s * 0.012, 0.618, -0.01, s * 1.95, 1.18, 0.9); }
+  } else {   // light chest rig over bare camo
+    T.W(WB, 0.283, 0.025, 2.6, 0.13, 0, 0.27, 0, 0, 1, 0.68); for (const a of [-0.85, -0.42, 0, 0.42, 0.85]) { const q = T.B(WB2, 0.088, 0.15, 0.052, Math.sin(a) * 0.29, 0.265, Math.cos(a) * 0.205, 0.012); q.rotation.y = a; T.P(DK, 0.05, 0.03, 0.02, Math.sin(a) * 0.29, 0.348, Math.cos(a) * 0.205).rotation.y = a; }
+    for (const s of [-1, 1]) { const q = T.F(WB, [[-0.024, -0.14], [0.024, -0.14], [0.03, 0.14], [-0.03, 0.14]], 0.02, s * 0.12, 0.45, 0.185); q.rotation.set(-0.12, 0, s * 0.18); } T.W(WB, 0.283, 0.025, 2.4, 0.09, 0, 0.27, 0, Math.PI, 1, 0.68); const q = T.B(DK, 0.055, 0.11, 0.04, -0.13, 0.46, 0.195, 0.01); q.rotation.y = -0.3;
+  }
+  for (const s of [-1, 1]) { const q = T.F(k.v === 1 ? PL2 : WB, [[-0.034, -0.125], [0.034, -0.125], [0.034, 0.125], [-0.034, 0.125]], 0.024, s * 0.125, 0.588, -0.012); q.rotation.set(Math.PI / 2, 0, s * 0.1); }
+  // ---- pack
+  if (k.b === 0) { T.B(WB2, 0.3, 0.3, 0.12, 0, 0.36, -0.265, 0.03); T.B(WB, 0.22, 0.14, 0.06, 0, 0.3, -0.345, 0.02); T.R(CL, 0.062, 0.062, 0.36, 0, 0.56, -0.255, 'x', 14); for (const x of [-0.11, 0.11]) { T.R(DK, 0.066, 0.066, 0.02, x, 0.56, -0.255, 'x', 14); T.P(DK, 0.02, 0.3, 0.125, x, 0.36, -0.266); } }
+  else if (k.b === 1) { T.B(PL2, 0.24, 0.34, 0.12, 0.03, 0.4, -0.27, 0.02); T.B(DK, 0.17, 0.09, 0.02, 0.03, 0.5, -0.335, 0.01); for (const x of [-0.02, 0.03, 0.08]) T.R(MT, 0.012, 0.012, 0.02, x, 0.42, -0.335, 'z', 8); T.R(DK, 0.009, 0.004, 0.62, -0.06, 0.86, -0.27, '', 6); T.R(DK, 0.016, 0.016, 0.06, -0.06, 0.58, -0.27, '', 8); T.P(glow(0x7be36a), 0.02, 0.012, 0.01, 0.1, 0.52, -0.336); }
+  else if (k.b === 2) { const q = T.F(WB, [[-0.11, -0.17], [0.11, -0.17], [0.13, 0.08], [0.08, 0.16], [-0.08, 0.16], [-0.13, 0.08]], 0.07, 0, 0.37, -0.24); for (const y of [0.3, 0.44]) T.P(DK, 0.23, 0.018, 0.075, 0, y, -0.241); T.R(RB, 0.011, 0.011, 0.24, 0.12, 0.56, -0.12, 'z', 6); }
+  else { T.B(PL2, 0.27, 0.23, 0.1, 0, 0.3, -0.255, 0.02); for (const s of [-1, 1]) { T.R(PL2, 0.048, 0.048, 0.24, s * 0.19, 0.3, -0.225, '', 12); T.R(DK, 0.05, 0.05, 0.025, s * 0.19, 0.36, -0.225, '', 12); } T.R(WB2, 0.045, 0.045, 0.3, 0, 0.47, -0.25, 'x', 12); }
+  // ---- neck and face
+  H.C(SK, 0.066, 0.062, 0.13, 0, 0.03, 0.0, 0); const mask = k.h === 2 || o.mask;
+  H.O(SK, 0.105, 0, 0.185, 0.0, 0.92, 1.12, 1.03); H.O(SK, 0.074, 0, 0.105, 0.038, 0.98, 0.78, 0.98);
+  if (!mask) {
+    H.S(SK, [[0.098, 0.2], [0.112, 0.196], [0.137, 0.152], [0.13, 0.142], [0.1, 0.143]], 0.028, 0, null, 0.008); H.O(SK2, 0.02, 0, 0.146, 0.115, 1.1, 0.6, 0.8); H.W(SK2, 0.108, 0.012, 1.0, 0.016, 0, 0.212, 0.002); H.B(mat(0x7d4a3c), 0.044, 0.01, 0.012, 0, 0.112, 0.106, 0.003); H.O(SK, 0.026, 0, 0.078, 0.086, 1.15, 0.8, 0.8);
+    for (const s of [-1, 1]) { H.O(mat(0xe6e0d4), 0.0135, s * 0.038, 0.188, 0.094, 1.25, 0.75, 0.7); H.O(mat(0x23180f), 0.0072, s * 0.037, 0.188, 0.104, 1, 1, 0.6); const q = H.B(HR, 0.042, 0.009, 0.014, s * 0.039, 0.208, 0.099, 0.003); q.rotation.set(0, s * 0.35, -s * 0.12); H.O(SK2, 0.022, s * 0.098, 0.17, -0.005, 0.5, 1.15, 0.8); H.O(SK, 0.034, s * 0.042, 0.15, 0.062, 1, 0.72, 0.85); }
+    const f = h % 7; if (f === 1 || f === 4) { H.O(HR, 0.0745, 0, 0.099, 0.0385, 1.0, 0.72, 1.0); H.B(HR, 0.05, 0.011, 0.014, 0, 0.127, 0.108, 0.004); H.B(mat(0x7d4a3c), 0.036, 0.009, 0.012, 0, 0.113, 0.112, 0.003); } else if (f === 2) H.B(HR, 0.062, 0.014, 0.016, 0, 0.126, 0.111, 0.005); else if (f === 5) H.B(SK2, 0.008, 0.05, 0.008, 0.055, 0.14, 0.098, 0.002).rotation.z = 0.4;
+  } else { H.O(WB, 0.08, 0, 0.108, 0.038, 1.08, 0.95, 1.08); H.C(WB, 0.092, 0.088, 0.1, 0, 0.04, 0.0, 0.05); H.B(WB2, 0.07, 0.05, 0.03, 0, 0.115, 0.116, 0.014); }
+  // ---- helmet
+  if (k.h === 0) {   // brimmed steel pot, cloth cover, goggles pushed up
+    H.D(HV, 0.158, 1.72, 0, 0.215, -0.008, 1.0, 1.0, 1.12); H.W(PL2, 0.17, 0.02, 6.2, 0.022, 0, 0.2, -0.008, 0, 1, 1.12); H.S(PL2, [[0.12, 0.205], [0.225, 0.19], [0.225, 0.2], [0.13, 0.228]], 0.2, 0, null, 0.006); H.W(DK, 0.164, 0.014, 6.2, 0.03, 0, 0.262, -0.008, 0, 0.95, 1.12);
+    for (const s of [-1, 1]) { const g = H.R(DK, 0.036, 0.038, 0.035, s * 0.046, 0.275, 0.16, 'z', 14); g.rotation.x = -0.35; const l = H.R(glow(0x86c8d6), 0.027, 0.027, 0.006, s * 0.046, 0.281, 0.178, 'z', 14); l.rotation.x = -0.35; H.B(WB, 0.012, 0.13, 0.02, s * 0.098, 0.12, 0.035, 0.004); }
+  } else if (k.h === 1) {   // hard shell with ear cups, dark glasses and a boom mic
+    H.D(PL, 0.162, 1.6, 0, 0.21, -0.008, 0.98, 1.05, 1.1); H.W(PL, 0.166, 0.028, 4.4, 0.08, 0, 0.185, -0.012, Math.PI, 1.02, 1.1); H.W(PL2, 0.172, 0.02, 1.9, 0.045, 0, 0.243, -0.002, 0, 0.96, 1.12); H.S(PL2, [[-0.12, 0.36], [0.06, 0.372], [0.12, 0.345], [0.11, 0.335], [0.04, 0.35], [-0.12, 0.34]], 0.06, 0, null, 0.006); H.B(DK, 0.05, 0.03, 0.02, 0, 0.262, 0.178, 0.006);
+    for (const s of [-1, 1]) { H.B(PL2, 0.036, 0.1, 0.1, s * 0.148, 0.165, -0.01, 0.018); H.R(DK, 0.032, 0.032, 0.014, s * 0.17, 0.165, -0.01, 'x', 14); H.B(WB, 0.012, 0.11, 0.018, s * 0.1, 0.1, 0.045, 0.004); } H.W(DK, 0.114, 0.012, 2.2, 0.036, 0, 0.19, 0.003); H.B(WB, 0.08, 0.026, 0.05, 0, 0.055, 0.07, 0.01); H.R(DK, 0.007, 0.007, 0.13, -0.13, 0.115, 0.075, 'z', 6).rotation.y = 0.35; H.B(DK, 0.03, 0.022, 0.024, -0.065, 0.108, 0.128, 0.006);
+  } else if (k.h === 2) {   // closed-in shell, wide tinted visor, scarf over the face
+    H.D(PL, 0.168, 1.75, 0, 0.215, -0.012, 0.98, 1.0, 1.12); H.W(PL2, 0.174, 0.026, 3.8, 0.11, 0, 0.16, -0.014, Math.PI, 1.03, 1.08); H.W(DK, 0.128, 0.016, 2.5, 0.078, 0, 0.186, 0.006, 0, 1.05, 1.05); H.W(mat(0xe09a2c), 0.133, 0.01, 2.2, 0.052, 0, 0.187, 0.007, 0, 1.05, 1.05); H.W(PL, 0.178, 0.024, 1.8, 0.04, 0, 0.25, -0.004, 0, 0.97, 1.1); H.B(DK, 0.034, 0.05, 0.07, 0.172, 0.24, 0.03, 0.01); H.R(glow(0xbfeaff), 0.012, 0.012, 0.008, 0.172, 0.248, 0.068, 'z', 10); H.S(PL2, [[-0.15, 0.3], [-0.05, 0.385], [0.06, 0.38], [0.02, 0.36], [-0.06, 0.362], [-0.15, 0.285]], 0.05, 0, null, 0.006);
+  } else if (k.h === 3) {   // field cap and headset
+    H.D(CL, 0.128, 1.6, 0, 0.215, -0.004, 0.98, 0.98, 1.08); H.W(CL, 0.131, 0.016, 6.2, 0.045, 0, 0.222, -0.004, 0, 1, 1.07); H.S(PL2, [[0.115, 0.215], [0.215, 0.192], [0.215, 0.201], [0.12, 0.23]], 0.15, 0, null, 0.006); H.T(DK, 0.138, 0.01, 0, 0.19, -0.02, Math.PI); for (const s of [-1, 1]) { H.R(DK, 0.036, 0.036, 0.03, s * 0.118, 0.17, -0.01, 'x', 14); H.B(HR, 0.014, 0.07, 0.08, s * 0.096, 0.18, -0.035, 0.004); } H.R(DK, 0.006, 0.006, 0.11, 0.105, 0.125, 0.06, 'z', 6).rotation.y = -0.3; H.O(DK, 0.013, 0.07, 0.115, 0.12); H.O(HR, 0.1, 0, 0.17, -0.03, 0.98, 0.9, 0.9);
+  } else if (k.h === 4) {   // netted pot with scraps of cloth and a match box in the band
+    H.D(HV, 0.162, 1.75, 0, 0.212, -0.008, 1.02, 0.98, 1.1); H.W(WB, 0.173, 0.018, 6.2, 0.026, 0, 0.235, -0.008, 0, 0.98, 1.1); for (let i = 0; i < 9; i++) { const a = i * 0.7 + (h % 5), y = 0.27 + (i % 3) * 0.035, q = 0.155 - (i % 3) * 0.03; const f = H.B(i % 2 ? CL : WB2, 0.06, 0.02, 0.035, Math.sin(a) * q, y, Math.cos(a) * q * 1.1 - 0.008, 0.006); f.rotation.set(0.3, a, 0.3 - (i % 3) * 0.3); } H.B(mat(0xd8cdb0), 0.045, 0.03, 0.02, 0.13, 0.24, 0.115, 0.004).rotation.y = 0.85; for (const s of [-1, 1]) H.B(WB, 0.012, 0.13, 0.02, s * 0.1, 0.12, 0.035, 0.004); H.B(WB, 0.06, 0.02, 0.04, 0, 0.056, 0.075, 0.008);
+  } else if (k.h === 6) {   // sniper: loose hood hung with strips
+    const q = H.H(CL, 0.185, 2.5, 0, 0.19, -0.012); q.userData.keep = 1; for (let i = 0; i < 12; i++) { const a = 0.9 + i * 0.4, f = H.B(i % 3 ? WB2 : CL, 0.03, 0.09, 0.014, Math.sin(a) * 0.178, 0.16 + (i % 4) * 0.04, Math.cos(a) * 0.19 - 0.012, 0.004); f.rotation.set(0.25, a, (i % 3 - 1) * 0.3); }
+  } else {   // bare head, short hair, headset band
+    H.O(HR, 0.11, 0, 0.208, -0.018, 0.94, 1.0, 1.02); H.W(HR, 0.105, 0.016, 4.0, 0.07, 0, 0.18, -0.006, Math.PI, 1.02, 1.02); H.T(DK, 0.128, 0.009, 0, 0.195, -0.005, Math.PI); H.R(DK, 0.036, 0.036, 0.03, -0.112, 0.17, 0, 'x', 14); H.R(DK, 0.006, 0.006, 0.12, -0.1, 0.128, 0.06, 'z', 6).rotation.y = 0.3;
+  }
+  // ---- arms and legs
+  mir(r, (s, U, L, Th, S, F) => {
+    const u = suitKit(U), l = suitKit(L), t = suitKit(Th), q = suitKit(S), f = suitKit(F), hd = s < 0 ? r.lH : r.rH; if (hd) hd.scale.setScalar(0.88);
+    u.O(CL, 0.078, 0, 0, 0); u.C(CL, 0.058, 0.074, 0.3, 0, -0.15, 0, 0.05); u.O(CL, 0.056, 0, -0.3, 0); const roll = k.v === 2 && k.h !== 2; if (roll) { l.C(CL, 0.06, 0.062, 0.09, 0, -0.035, 0, 0.1); l.T(CL, 0.052, 0.014, 0, -0.085, 0).rotation.x = Math.PI / 2; l.C(SK, 0.034, 0.048, 0.2, 0, -0.17, 0, 0); } else l.C(CL, 0.042, 0.06, 0.27, 0, -0.135, 0, 0.05); l.W(DK, 0.05, 0.016, 6.2, 0.045, 0, -0.265, 0);
+    if (k.s === 1) { const d = u.D(PL, 0.096, 1.75, s * 0.012, -0.012, 0, 0.98, 1, 1.1); d.rotation.z = -s * 0.5; u.W(PL2, 0.092, 0.014, 2.4, 0.045, s * 0.008, -0.075, 0, s * 1.57, 0.97); }
+    else if (k.s === 2) { { const d = u.D(PL, 0.094, 1.3, s * 0.01, 0.0, 0, 1, 0.95, 1.08); d.rotation.z = -s * 0.5; } u.W(PL, 0.099, 0.024, 2.5, 0.12, s * 0.008, -0.055, 0, s * 1.57, 0.93); u.W(PL2, 0.104, 0.014, 1.6, 0.026, s * 0.008, -0.03, 0, s * 1.57, 0.96); u.W(PL, 0.088, 0.02, 2.2, 0.075, s * 0.008, -0.17, 0, s * 1.57, 0.95); }
+    else if (k.s === 3) { const g = s < 0 ? 1.1 : 0.95, d = u.D(PL, 0.105 * g, 1.5, s * 0.014, 0.0, 0, 1, 0.92, 1.1); d.rotation.z = -s * 0.55; if (s < 0) { const e = u.D(PL2, 0.106, 1.45, s * 0.014, -0.05, 0, 0.98, 0.9, 1.1); e.rotation.z = -s * 0.45; } }
+    else { u.B(WB2, 0.02, 0.07, 0.08, s * 0.072, -0.1, 0, 0.005); }
+    if (hv || k.s === 2) { l.D(PL2, 0.062, 1.4, 0, 0, -0.015, 1, 1, 0.8).rotation.x = -1.5; l.W(PL, 0.068, 0.016, 2.4, 0.13, 0, -0.16, 0, s * 1.1, 1.1); } if (o.role === 'medic') u.W(mat(0xeef0ee), 0.072, 0.012, 6.2, 0.06, 0, -0.15, 0);
+    t.C(CL, 0.082, 0.116, 0.45, 0, -0.215, 0, 0.045); t.O(CL, 0.1, 0, -0.01, 0); t.B(CL, 0.03, 0.15, 0.13, s * 0.098, -0.24, 0.0, 0.012); t.B(WB2, 0.036, 0.03, 0.135, s * 0.1, -0.17, 0.0, 0.006); q.O(CL, 0.078, 0, 0, 0); q.C(CL, 0.062, 0.079, 0.3, 0, -0.14, -0.004, 0.06);
+    if (k.l === 1) { q.D(PL, 0.088, 1.45, 0, 0.0, 0.022, 0.95, 1.1, 0.75).rotation.x = 1.45; q.W(PL2, 0.09, 0.018, 1.7, 0.05, 0, -0.075, 0.006, 0, 1.08); q.W(PL, 0.088, 0.022, 2.0, 0.18, 0, -0.19, 0.004, 0, 1.1); q.W(WB, 0.08, 0.012, 6.2, 0.02, 0, -0.16, 0); }
+    else if (k.l === 0) { q.B(DK, 0.12, 0.14, 0.05, 0, -0.005, 0.074, 0.03); for (const x of [-0.03, 0.03]) for (const y of [-0.035, 0.03]) q.O(RB, 0.015, x, y, 0.1); q.W(WB, 0.086, 0.012, 6.2, 0.022, 0, 0.03, 0); q.W(WB, 0.084, 0.012, 6.2, 0.022, 0, -0.05, 0); }
+    else { if (s < 0) { q.D(PL2, 0.084, 1.4, 0, 0, 0.02, 0.95, 1.05, 0.7).rotation.x = 1.45; } q.W(WB2, 0.074, 0.012, 6.2, 0.09, 0, -0.27, 0, 0, 1.05); }
+    if (s > 0) { t.B(DK, 0.045, 0.17, 0.09, s * 0.128, -0.2, 0.01, 0.012); t.B(RB, 0.03, 0.07, 0.045, s * 0.13, -0.1, -0.015, 0.008); t.W(WB, 0.108, 0.012, 6.2, 0.024, 0, -0.15, 0); t.W(WB, 0.104, 0.012, 6.2, 0.024, 0, -0.25, 0); } else if (k.v !== 2) { t.B(WB, 0.045, 0.13, 0.1, s * 0.122, -0.2, 0, 0.014); t.W(WB, 0.106, 0.012, 6.2, 0.022, 0, -0.2, 0); }
+    const BT = k.l === 0 ? mat(0x2a241d) : k.l === 1 ? RB : mat(0x5a4a34); q.C(BT, 0.058, 0.066, 0.14, 0, -0.32, 0, 0.02); q.T(CL, 0.062, 0.016, 0, -0.255, 0).rotation.x = Math.PI / 2; for (let i = 0; i < 3; i++) q.P(DK, 0.05, 0.008, 0.012, 0, -0.29 - i * 0.03, 0.062);
+    f.S(BT, [[-0.075, -0.09], [0.17, -0.09], [0.185, -0.065], [0.165, -0.03], [0.06, 0.02], [-0.06, 0.035], [-0.085, 0.0]], 0.125, 0, null, 0.02); f.S(DK, [[-0.085, -0.11], [0.18, -0.11], [0.19, -0.085], [-0.085, -0.082]], 0.135, 0, null, 0.006);
+  });
+  // ---- what his job adds
+  const RD = mat(0xc22a22), WH = mat(0xe9ebe6);
+  if (o.role === 'medic') { T.B(WH, 0.3, 0.3, 0.05, 0, 0.36, -0.35, 0.02); T.P(RD, 0.17, 0.05, 0.012, 0, 0.36, -0.378); T.P(RD, 0.05, 0.17, 0.012, 0, 0.36, -0.378); H.W(WH, 0.178, 0.012, 6.2, 0.026, 0, 0.268, -0.008, 0, 0.94, 1.12); H.P(RD, 0.035, 0.012, 0.012, 0, 0.268, 0.198); H.P(RD, 0.012, 0.035, 0.012, 0, 0.268, 0.198); T.B(WH, 0.12, 0.1, 0.07, -0.2, 0.1, 0.16, 0.014).rotation.y = -0.8; }
+  if (o.role === 'flamer') { for (const s of [-1, 1]) { T.R(mat(0xa63d1c), 0.085, 0.085, 0.42, s * 0.1, 0.38, -0.31, '', 16); T.D(mat(0xa63d1c), 0.085, 1.57, s * 0.1, 0.59, -0.31); T.R(DK, 0.088, 0.088, 0.03, s * 0.1, 0.45, -0.31, '', 16); T.R(DK, 0.088, 0.088, 0.03, s * 0.1, 0.28, -0.31, '', 16); } T.R(MT, 0.03, 0.03, 0.16, 0, 0.64, -0.31, 'x', 10); T.B(mat(0xd8a62c), 0.1, 0.03, 0.02, 0, 0.2, -0.4, 0.004); part(r.wp, 0.08, 0.08, 0.5, mat(0x555555), 0, -0.02, 0.9); part(r.wp, 0.05, 0.05, 0.16, glow(0xff8a2a), 0, -0.02, 1.2); }
+  if (o.role === 'sniper') { giveGun(r, 'dmr', 0.86); T.W(CL, 0.36, 0.018, 6.2, 0.22, 0, 0.53, -0.02, 0, 0.72, 0.8); for (let i = 0; i < 14; i++) { const a = i * 0.45, q = T.B(i % 3 ? WB2 : i % 2 ? PL2 : CL, 0.035, 0.12, 0.014, Math.sin(a) * 0.345, 0.42 + (i % 3) * 0.05, Math.cos(a) * 0.275 - 0.02, 0.004); q.rotation.set(0.1, a, (i % 3 - 1) * 0.25); } }
+  if (o.role === 'gunner') { T.B(PL2, 0.17, 0.17, 0.1, -0.24, 0.18, 0.09, 0.02); for (let i = 0; i < 7; i++) { const u = i / 6, q = T.R(mat(0xc59a3c), 0.011, 0.008, 0.075, -0.17 + u * 0.33, 0.52 - Math.sin(u * 3.1) * 0.03 - u * 0.2, 0.235 - Math.abs(u - 0.5) * 0.05, '', 6); q.rotation.z = 0.5; } }
+  r.sp = 'marine'; r.troop = 1; ownBody(b, r.torso, k.v === 1 ? PL : k.v === 0 ? PL2 : WB); return b;
+}
+// who stands where in a squad: everyone gets a different kit, and the fourth man carries the machine gun
+BUILD.marine0 = BUILD.marine;
+const trMine = () => { const a = armorPick(), L = ARM.col[1][a.col], hx = L && L[2]; return { n: 4242, skin: 0, kit: { h: [0, 1, 2][a.h] || 0, v: [0, 2, 1][a.c] || 0, s: [1, 2, 3][a.s] || 0, b: 0, l: a.c === 2 ? 1 : 0 }, col: hx ? { pl: hx, pl2: new THREE.Color(hx).multiplyScalar(0.7).getHex() } : null }; };   // your own soldier wears what you picked in the armory
+let TOK = null; const TROOPOK = () => { if (TOK === null) try { TOK = !!(THREE.Shape && THREE.ExtrudeGeometry && THREE.Matrix3 && typeof new THREE.Color().setHex(0x102030).multiplyScalar(1).getHex() === 'number'); } catch (e) { TOK = false; } return TOK; };   // the plain bodies stand in where shapes cannot be cut, as in tests
+BUILD.marine = o => heroPal || !TROOPOK() ? BUILD.marine0() : troopSuit(Object.assign({}, TRC && TRC.i !== undefined ? { n: TRC.i + TRC.r, role: TRC.i === 3 ? 'gunner' : '' } : null, typeof o === 'object' && o ? o : null, TRC && TRC.me ? TRC.me : null));
+{ const old = BUILD.rebel, RK = [{ h: 3, v: 2, s: 0, b: 2, l: 0 }, { h: 5, v: 0, s: 3, b: 0, l: 2 }, { h: 4, v: 2, s: 1, b: 2, l: 0 }, { h: 5, v: 2, s: 0, b: 1, l: 1 }, { h: 3, v: 1, s: 3, b: 3, l: 2 }]; let rn = 0;
+  BUILD.rebel = () => { if (!TROOPOK()) return old(); const n = TRC && TRC.i !== undefined ? TRC.i + TRC.r : rn++, b = troopSuit({ n: n + 31, pal: 'rebel', kit: RK[n % 5], mask: n % 3 === 1 }), T = suitKit(b.rig.torso), U = suitKit(b.rig.lU), O = mat([0xd8702a, 0xc9582a, 0xe09a3a][n % 3]); const q = T.T(O, 0.105, 0.036, 0, 0.6, 0.012); q.rotation.x = Math.PI / 2 + 0.2; T.F(O, [[-0.05, 0.05], [0.05, 0.05], [0.0, -0.1]], 0.02, 0.02, 0.53, 0.185); U.W(O, 0.074, 0.012, 6.2, 0.05, 0, -0.17, 0); return b; }; }   // rebels: salvaged kit, an orange scarf and armband
+BUILD.medic0 = BUILD.medic; BUILD.sniper0 = BUILD.sniper; BUILD.flamer0 = BUILD.flamer;
+BUILD.medic = () => TROOPOK() ? troopSuit({ role: 'medic', kit: { h: 0, v: 0, b: 0 } }) : BUILD.medic0();
+BUILD.sniper = () => TROOPOK() ? troopSuit({ role: 'sniper', kit: { h: 6, v: 2, s: 0, b: 2 }, mask: troopN % 2 === 0 }) : BUILD.sniper0();
+BUILD.flamer = () => TROOPOK() ? troopSuit({ role: 'flamer', kit: { h: 2, v: 1, s: 2, b: 9, l: 1 } }) : BUILD.flamer0();
 function tintBlue(reg) {   // allied forces get blue armour so they are not mistaken for your own squads
   for (const s of reg.soldiers) {
     if (!s.g || !s.g.traverse) continue;
@@ -3814,9 +3942,11 @@ function makeReg(key, x, z, dOver, roles) {
   const reg = { key, def: d, side: d.side, x, z, facing: d.side === 'U' ? Math.PI / 2 : -Math.PI / 2, order: null, morale: 100,
     soldiers: [], alive: [], wide: false, boost: 0, boostMul: 1, crush: false, abCd: 0, lastCas: -99, fireT: -99, conceal: false, spotU: false, routing: false, gone: false,
     downed: false, fort: null, routT: 0, deaths: 0, ai: { t: 0.5 + rnd(), until: 0, side: 0, fT: 0 } };
+  const tr0 = Math.floor(Math.random() * 8), ally = (d.name || '').startsWith('Allied');
   for (let i = 0; i < d.n; i++) {
+    TRC = dOver && dOver.cmdr || (dOver && dOver.model) ? { me: trMine() } : { i, r: tr0, ally };
     const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = dOver && dOver.hero ? heroBuild(dOver.heroes ? dOver.heroes[i] : dOver.hero) : BUILD[roles ? roles[i] : (dOver && dOver.model) || key]((roles ? roles[i] : key) === 'brute' ? BLOOKS[(dOver && dOver.blook) || (i === 0 ? 'captain' : (i + packN) % 2 ? 'shag' : 'guard')] : look || (dOver && dOver.spec) || undefined);
-    b.g.scale.setScalar(sd.scale || 1);
+    TRC = null; b.g.scale.setScalar(sd.scale || 1);
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
     if (sd.veh && !sd.struct) joinVeh(b);
@@ -7043,7 +7173,7 @@ const ARM = {
 const suitSpec = () => stageIx() >= 4 ? clsNow() || 'all' : undefined;   // your specialization decides what your suit carries
 const armorPick = () => Object.assign({ h: 0, c: 0, s: 0, col: 0, gold: 0 }, camp.armor);
 function applyArmor(sol, a) {   // your locker choices on top of the suit. Returns what has to cast shadows
-  if (sol.rig.suit) return suitArmor(sol, a);
+  if (sol.rig.suit) return suitArmor(sol, a); if (sol.rig.troop) return [sol.g];   // troopers are already dressed from your choices
   const hex = ARM.col[1][a.col] && ARM.col[1][a.col][2];
   if (hex) {
     const tc = new THREE.Color(hex), done = new Map();
@@ -7108,8 +7238,8 @@ function gunKit(G) {
     S(m, pts, w, x, holes, bv) {   // cut from plate: a side outline [z, y] with holes
       const o = put(shaped('gs' + JSON.stringify([pts, w, holes, bv]), () => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); for (const h of holes || []) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1])))); const b = bv === undefined ? Math.min(0.012, w * 0.2) : bv; return new THREE.ExtrudeGeometry(s, { depth: w - b * 2, bevelEnabled: b > 0 && !SUITLO, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1 }).translate(0, 0, -(w - b * 2) / 2).rotateY(-Math.PI / 2); }), m, x || 0, 0, 0); return o; },
     R(m, r0, r1, l, x, y, z, ax, n) { return rod(G, m, r0, r1, l, x, y, z, ax === undefined ? 'z' : ax, n || 14); },
-    O(m, r, x, y, z, sx, sy, sz) { const o = put(shaped('go' + r, () => new THREE.SphereGeometry(r, SUITLO ? 8 : 16, SUITLO ? 6 : 12)), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; },
-    T(m, R, r, x, y, z, arc) { return put(shaped(['gt', R, r, arc].join(), () => new THREE.TorusGeometry(R, r, SUITLO ? 4 : 6, SUITLO ? 9 : 20, arc || Math.PI * 2)), m, x, y, z); },
+    O(m, r, x, y, z, sx, sy, sz) { const o = put(shaped('go' + r, () => new THREE.SphereGeometry(r, SUITLO ? 8 : r < 0.03 ? 8 : r < 0.09 ? 11 : 14, SUITLO ? 6 : r < 0.03 ? 6 : r < 0.09 ? 8 : 10)), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; },
+    T(m, R, r, x, y, z, arc) { return put(shaped(['gt', R, r, arc].join(), () => new THREE.TorusGeometry(R, r, SUITLO ? 4 : 6, SUITLO ? 9 : 16, arc || Math.PI * 2)), m, x, y, z); },
     P(m, w, h, d, x, y, z) { return part(G, w, h, d, m, x, y, z); }
   };
   return K;
@@ -7433,7 +7563,7 @@ const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : nu
 function lkOpts(id) {   // [value, name, note, open, picked] for one slot
   const ws = lkWs(id), rk = rankIx();
   if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : rk >= w.rank ? 'Buy at a port' : 'Unlocks at ' + CRANK[w.rank][0] + (SKGUN[k] ? ' or in the skill tree' : ''), open, loadPick()[ws] === k]; });
-  return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id !== 'col' ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
+  return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id === 'gold' || STAGE[stageIx()].model === 'odst' && (id === 'c' || id === 's') ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
 }
 function lkPick(id, v) {
   const o = lkOpts(id).find(q => String(q[0]) === String(v)); if (!o || !o[3]) return;
@@ -7441,8 +7571,8 @@ function lkPick(id, v) {
   if (!adm.on) campSave(); pmDraw();
 }
 function lkModel() {
-  const st = stageIx(), b = BUILD[STAGE[st].model](suitSpec()), a = armorPick();
-  applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0 } : a);
+  TRC = stageIx() < 4 ? { me: trMine() } : null; const st = stageIx(), b = BUILD[STAGE[st].model](suitSpec()), a = armorPick(); TRC = null;
+  if (st >= 4 || !TROOPOK()) applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0 } : a); else { const u = { g: b.g, rig: b.rig, body: b.body }; b.g.updateMatrixWorld(true); joinSoldier(u); b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); }
   const ws = lkWs(LK.sl) || 'p', k = loadPick()[ws] === 'none' ? loadPick().p : loadPick()[ws];
   if (b.rig.wp) { for (const o of b.rig.wp.children) o.visible = false; b.rig.wp.add(gunTemplate(k)); }
   return b.g;
