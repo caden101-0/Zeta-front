@@ -7836,6 +7836,7 @@ function talkShow(p, extra, offer) {
     if (p.f === 'U' && n && w.siege[n.id] && w.siege[n.id].by === p.id && gOwn(n) === 'C' && canFightAt(n)) b('assault', 'Join the assault on ' + n.n, 1);
     if (p.f !== 'U') b('attack', p.f === 'R' ? 'Attack (angers the rebels)' : 'Attack their fleet', p.f === 'C');
     if (camp.job) b('drop', 'Drop current job');
+    b('face', 'Talk face to face', 1);
     btn.push(mindBtn(p.id, 'Read them'));
     b('leave', 'Leave');
   }
@@ -7844,6 +7845,7 @@ function talkShow(p, extra, offer) {
     const a = el.dataset.tk;
     if (a === 'leave') { gCard(''); gal.pause = false; galHud(); }
     else if (a === 'back') talkShow(p);
+    else if (a === 'face') talkOpen(p.id, p.ship);
     else if (a === 'job') { const o = jobOffer(p); if (o) talkShow(p, '', o); else talkShow(p, 'Nothing for you right now. Get some experience and come back.'); }
     else if (a === 'accept') { camp.job = Object.assign({ until: campDay() + 12 }, offer); campSave(); talkShow(p, 'Job accepted. It is marked with a gold star.'); }
     else if (a === 'drop') { camp.job = null; relAdd(p.id, 0); campSave(); talkShow(p, 'Job dropped.'); }
@@ -8456,7 +8458,115 @@ function hubShop(tab) { camp.tab = tab; campSave(); $('hpan').style.display = 'n
 function hubPanel(title, body) {
   const el = $('hpan'); el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:17px">' + title + '</b><button class="rb" id="hx">Close</button></div>' + body; el.style.display = 'block'; $('hx').onclick = () => { el.style.display = 'none'; };
 }
+const hubWork = id => { HUB.workFrom = id; hubUse('work'); };
 const hubRow = (name, sub, act) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#111a2b;border:1px solid #2b3a5a;border-radius:8px;padding:8px 10px;margin-bottom:6px"><span><b>' + name + '</b><br><span style="font-size:12px;opacity:.75">' + sub + '</span></span>' + act + '</div>';
+// ---------------------------------------------------------------- face to face: a conversation built from who they are, what they remember and how the war is going
+const HELLO = {
+  vance: ['Stand easy. I have ninety ships to worry about, so make it count.', 'You again. Good. Sit, if you can find a chair without a report on it.'],
+  okoro: ['You want something, or did you come to admire the view?', 'There you are. I saved you the bad coffee.'],
+  singh: ['Hi. Mind the crates, we are still unloading.', 'Good, a friendly face. How are you holding up?'],
+  kane: ['Hands where my people can see them. Now, what is it?', 'Look what drifted in. Drink first, business second.'],
+  doyle: ['You have a lot of nerve walking up to me in that uniform.', 'Huh. You came back without an arrest warrant.'],
+  r_jackson: ['Well, look what the Pelican dragged in. Talk to me, Marine.', 'Hah! My favourite headache. What do you need?'],
+  r_kane: ['At ease. I can spare a few minutes.', 'Good to see you in one piece. Come, tell me what you have seen.'],
+  r_echo: ['Keep your voice down. What is it?', 'You are all right. Pull up a crate.']
+};
+// their memories and thoughts, said to your face
+const tYou = t => t.replace(/The Spartan\? I would follow that one anywhere\./g, 'And you? I would follow you anywhere.').replace(/The Spartan is /g, 'You are ').replace(/The Spartan was /g, 'You were ').replace(/The Spartan /g, 'You ').replace(/the Spartan/g, 'you');
+const tStyle = m => { const [a, c, p, , w] = m.tr, l = [['bold', a], ['careful', c], ['proud', p], ['warm', w]].sort((x, y) => y[1] - x[1])[0]; return l[1] >= 6 ? l[0] : 'plain'; };
+const tSay = (m, o, salt) => mPick(m, o[tStyle(m)] || o.plain, 'talk' + (salt || ''));
+function tGreet(m) {
+  const vet = m.k.startsWith('v_'), recent = m.mem.find(e => /Spartan/.test(e.t) && clockDay() - e.d <= 4);
+  if (vet) return m.mood <= -1 ? 'Hey, boss. Still shaking a bit, if I am honest.' : tSay(m, { bold: ['Boss! Tell me we are moving out.'], careful: ['Hey. I was just checking my kit again.'], proud: ['You saw my count last time, right?'], warm: ['Hey! Good to see you on your feet.'], plain: ['Hey, boss. Need me?'] }, 'g');
+  if (!m.met) return 'I don\u2019t think we have spoken. I am ' + mindName(m.k) + '.';
+  if (m.op <= -30) return tSay(m, { bold: ['Say what you came to say before I lose my temper.'], proud: ['You. After everything.'], plain: ['I have nothing friendly to say to you.'] }, 'g');
+  if (recent && /fought beside|what the Spartan can do/.test(recent.t)) return 'I have been telling people about that last fight. Good work out there.';
+  if (recent && /still lost/.test(recent.t)) return 'That last one went badly. For both of us.';
+  if (m.mood <= -2) return tSay(m, { bold: ['Not a good day. Somebody is going to pay for it.'], careful: ['Sorry. I have been going over the casualty list.'], proud: ['If you are here to gloat, leave.'], warm: ['Forgive me. It has been a hard few days.'], plain: ['Rough week.'] }, 'g');
+  const h = HELLO[m.k] || ['What can I do for you?']; return h[m.op >= 25 ? 1 : 0] || h[0];
+}
+function tWar(m) {
+  const side = mindSide(m.k); if (onReach() && camp.reach) { const t = rTotals(), hot = rFights().map(id => RAB[id].n), us = side === 'U' ? t.share : 1 - t.share;
+    const st = us > 0.65 ? 'We are winning, for once.' : us > 0.45 ? 'It could go either way.' : 'We are losing ground, and everyone knows it.';
+    return st + (hot.length ? ' There is shooting at ' + hot.join(' and ') + ' right now.' : ' It is quiet, and I do not like quiet.') + ' ' + tSay(m, { bold: ['I say we hit them before they dig in.'], careful: ['I would hold what we have and pick our moment.'], warm: ['I just want the civilians out of the way of it.'], proud: ['My people will be the ones who turn it.'], plain: ['We do the job in front of us.'] }, 'w'); }
+  const w = warInit(), sieges = Object.keys(w.siege).filter(id => gOwn(WNB[id]) === side).map(id => WNB[id].n);
+  return (sieges.length ? sieges.join(' and ') + (sieges.length > 1 ? ' are' : ' is') + ' under siege. ' : 'No sieges against us today. ') + tSay(m, { bold: ['We should be the ones besieging.'], careful: ['Use the calm to rearm.'], warm: ['Every world we hold is people who get to sleep.'], proud: ['History will say who held the line.'], plain: ['Long war yet.'] }, 'w');
+}
+const tMemory = m => { const e = m.mem[0]; if (!e) return 'Nothing worth telling. That is how I like it.'; const d = clockDay() - e.d; return (d <= 0 ? 'Today? ' : d === 1 ? 'Yesterday. ' : 'A few days back. ') + tYou(e.t); };
+function tGoal(m) {
+  return 'Right now? ' + mindGoalText(m) + '. ' + tSay(m, { bold: ['And I do not plan to wait around for it.'], careful: ['Slowly, and without wasting lives.'], proud: ['People will remember who did it.'], warm: ['It would mean something to my people.'], plain: ['That is the plan, anyway.'] }, 'goal');
+}
+let TALKING = null;
+function talkOpen(key, place) {
+  const m = mindOf(key); if (!m) return; const day = clockDay(); if (!m.talk || m.talk.day !== day) m.talk = { day, used: {} };
+  const wasPaused = gal.pause; if (gal.on) gal.pause = true; mindHide();
+  TALKING = { key, m, place, line: tGreet(m), mine: '', node: 'main', sel: 0, wasPaused };
+  campSave(); talkDraw(); talkPad();
+}
+function talkClose() {
+  if (!TALKING) return; { const m = TALKING.m; if (!m.met) { m.met = 1; mindMem(m, 'Met the Spartan face to face' + (TALKING.place ? ' at ' + TALKING.place : '') + '.'); } } if (gal.on) { gal.pause = TALKING.wasPaused && !!$('galcard').innerHTML; galHud(); } TALKING = null; const el = $('talkui'); if (el) el.style.display = 'none'; campSave();
+}
+function tReact(id, good, okLine, badLine) {   // each kind of reply counts once a day, so it cannot be farmed
+  const T = TALKING, m = T.m, fresh = !m.talk.used[id]; m.talk.used[id] = 1;
+  if (fresh) { m.op = Math.max(-100, Math.min(100, m.op + (good ? 4 : -4))); if (good && m.mood < 0) m.mood++; }
+  T.line = good ? okLine : badLine; T.note = fresh ? (good ? 'They think better of you.' : 'They did not like that.') : ''; T.node = 'main';
+}
+function tOptions() {
+  const T = TALKING, m = T.m, k = T.key, vet = k.startsWith('v_'), [aggr, caut, pride, , warm] = m.tr, o = [];
+  const add = (text, fn) => o.push({ text, fn }), say = (line, node) => () => { T.line = line; T.node = node || 'main'; T.note = ''; };
+  if (T.node === 'memory') {
+    add(m.mood < 0 ? 'That is hard. I am sorry.' : 'Sounds like you earned it.', () => m.mood < 0 ? tReact('mem', warm >= 4, 'Thanks. Not many stop to say that.', 'Save the sympathy.') : tReact('mem', pride >= 4, 'I did. Glad somebody noticed.', 'I was not fishing for praise.'));
+    add('Shake it off. There is more fighting to do.', () => tReact('mem', aggr >= 6, 'Ha. That is the answer I wanted.', 'Easy for you to say.'));
+    add('Something else.', say('Go on.'));
+  } else if (T.node === 'goal') {
+    add('I will back you on that.', () => tReact('goal', m.op > -30, pride >= 7 ? 'I will not need it. But I will take it.' : 'I will hold you to that.', 'From you? I will believe it when I see it.'));
+    add('That sounds reckless.', () => tReact('goal', caut >= 7, 'It might be. Good that somebody says so.', 'Then stay out of my way.'));
+    add('Something else.', say('Go on.'));
+  } else if (T.node === 'job') {
+    const of = T.offer; add('I will do it. (' + of.cr + ' credits)', () => { camp.job = Object.assign({ until: campDay() + 12 }, of); T.line = 'Good. Twelve days. Do not make me regret it.'; T.node = 'main'; T.note = 'Job accepted and marked with a gold star.'; });
+    add('Not this time.', say('Then somebody else gets the pay.'));
+  } else {
+    add(vet ? 'How are you holding up?' : 'What is on your mind?', () => { mindThink(m); T.line = m.op > -20 ? tYou(m.th[0].t) : 'Why would I tell you that?'; T.node = 'main'; T.note = ''; });
+    add('What are you working toward?', say(tGoal(m), 'goal'));
+    add('What happened lately?', say(tMemory(m), 'memory'));
+    add('How do you see the war?', say(tWar(m)));
+    add('Tell me about yourself.', say(vet ? 'Not much to tell. ' + MIND[k].bio : (m.op >= 0 ? MIND[k].bio.replace(/^/, 'What they say about me? ') : 'Read my file.')));
+    if (!vet && !mindBand(k) && mindSide(k) !== 'C') add('Got any work for me?', () => { if (relOf(k) <= -2) { T.line = 'Not for you.'; return; } if (camp.job) { T.line = 'Finish what you have first.'; return; } const of = jobOffer(NPCB[k]); if (of) { T.offer = of; T.line = of.text; T.node = 'job'; } else T.line = 'Nothing right now. Come back with more experience.'; T.note = ''; });
+    if (mindBand(k) && HUB.on) add('Got any work for me?', () => { talkClose(); hubWork(mindBand(k)); });
+    if (vet) add('You did good out there.', () => tReact('praise', true, pride >= 7 ? 'I know. Still nice to hear.' : warm >= 6 ? 'We all did. But thank you.' : 'Thanks, boss.', ''));
+    add('I should go.', () => talkClose());
+  }
+  return o;
+}
+function talkDraw() {
+  const T = TALKING; if (!T) return; let el = $('talkui');
+  if (!el) { el = document.createElement('div'); el.id = 'talkui'; el.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;background:radial-gradient(circle at 30% 35%,#1b2a48ee,#05080ff5);color:#eef4ff;font-family:system-ui;overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(el); }
+  const m = T.m, col = GCOL[mindSide(T.key)], pic = portrait(T.key), opts = tOptions(); T.sel = Math.min(T.sel, opts.length - 1);
+  const view = m.op >= 40 ? 'Devoted' : m.op >= 20 ? 'Friendly' : m.op > -10 ? 'Undecided' : m.op > -35 ? 'Distrustful' : 'Hostile';
+  el.innerHTML = '<div style="max-width:860px;margin:0 auto;min-height:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box">' +
+    '<div style="flex:0 0 auto;text-align:center">' + (pic ? '<img src="' + pic + '" alt="" style="width:min(260px,38vw);border-radius:16px;border:2px solid ' + col + ';background:radial-gradient(circle at 50% 35%,#33487a,#0c1424)">' : '') + '<div style="font-weight:700;font-size:18px;color:' + col + '">' + mindName(T.key) + '</div><div style="font-size:12px;opacity:.7">' + (T.place ? T.place + ' \u00b7 ' : '') + view + '</div></div>' +
+    '<div style="flex:1 1 320px;min-width:260px"><div style="background:#101a2ee8;border:1px solid ' + col + ';border-radius:14px;padding:14px 16px;font-size:17px;line-height:1.45">&ldquo;' + T.line + '&rdquo;</div>' + (T.note ? '<div style="font-size:12px;color:#9fe8b4;margin-top:6px">' + T.note + '</div>' : '') +
+    '<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">' + opts.map((o, i) => '<button data-op="' + i + '" style="font:600 15px system-ui;text-align:left;color:#eef4ff;background:' + (i === T.sel ? '#25406a' : '#141f36') + ';border:1px solid ' + (i === T.sel ? '#7fc4ff' : '#35476b') + ';border-radius:10px;padding:11px 14px;min-height:44px">' + o.text + '</button>').join('') + '</div></div></div>';
+  el.style.display = 'block'; el.querySelectorAll('[data-op]').forEach(b => b.onclick = () => talkPick(+b.dataset.op));
+}
+function talkPick(i) { const o = tOptions()[i]; if (!o) return; TALKING.sel = 0; o.fn(); if (TALKING) { campSave(); talkDraw(); } }
+function talkPad() {   // controller: d-pad or left stick to choose, A to say it, B to leave
+  const T = TALKING; let was = { a: true, b: true, u: false, d: false };
+  const step = () => { if (TALKING !== T || !T) return; const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
+    if (gp) { const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), now = { a: dn(0), b: dn(1), u: dn(12) || (gp.axes[1] || 0) < -0.6, d: dn(13) || (gp.axes[1] || 0) > 0.6 }, n = tOptions().length;
+      if (now.u && !was.u) { T.sel = (T.sel + n - 1) % n; talkDraw(); } if (now.d && !was.d) { T.sel = (T.sel + 1) % n; talkDraw(); }
+      if (now.b && !was.b) { talkClose(); return; } if (now.a && !was.a) { was = now; talkPick(T.sel); } was = now; }
+    requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// who is at this hub or base to talk to: the commanders posted there, then your own named soldiers
+const talkHere = () => (camp.reach ? rHere(HUB.id, 'U').map(b => 'r_' + b.id) : []).concat(vets().filter(v => !v.fallen && (camp.roster || []).includes(v.sqId)).map(v => v.key));
+function talkList() {
+  const who = talkHere(), n = RAB[HUB.id].n;
+  if (!who.length) { hubPanel('Command post', '<div>Nobody you know is at ' + n + ' right now.</div>'); return; }
+  hubPanel('Who do you want to talk to?', who.map(k => hubRow(mindName(k), mindBand(k) ? 'Commander' : 'Your squad', '<button class="rb" data-talk="' + k + '">Talk</button>')).join(''));
+  $('hpan').querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { $('hpan').style.display = 'none'; talkOpen(b.dataset.talk, n); });
+}
 function hubUse(k) {
   if (!k) return; HUB.goal = null; const n = RAB[HUB.id].n;
   if (k === 'gate') { hubLeave(); return; }
@@ -8468,11 +8578,12 @@ function hubUse(k) {
     $('hpan').querySelectorAll('[data-veh]').forEach(b => b.onclick = () => { const id = b.dataset.veh, c = price(id); if (!(st.left[id] > 0) || camp.cr < c || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= c; (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); hubUse('motor'); });
     $('hships').onclick = () => hubShop('ship'); return;
   }
-  if (k === 'officer') {
-    const o = hubOfficer(); if (!o) { hubPanel('Command post', '<div>No named officer is in ' + n + ' right now.</div>'); return; }
+  if (k === 'officer') { talkList(); return; }
+  if (k === 'work') {
+    const o = rHere(HUB.id, 'U').find(b => b.id === HUB.workFrom) || hubOfficer(); if (!o) return;
     const q = camp.quests = camp.quests || [], foes = reachState().areas.filter(a => rForce(a.id, 'C') >= 1).sort((a, b) => rForce(a.id, 'C') - rForce(b.id, 'C')).slice(0, 2);
     hubPanel(o.n, (MIND['r_' + o.id] ? '<div style="margin-bottom:8px">' + mindBtn('r_' + o.id, 'Read them', 'rb') + '</div>' : '') + '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; return hubRow('Clear ' + RAB[a.id].n, Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
-    mindWire($('hpan')); $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('officer'); }); return;
+    mindWire($('hpan')); $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('work'); }); return;
   }
   const t = rTotals(), hot = rFights().map(id => RAB[id].n);
   hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say the Covenant have ' + t.C + ' troops on Reach now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
@@ -8610,7 +8721,7 @@ function reachEscape() {   // break out on the planet: an old transport by the e
 // ---- the 3D view
 const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
 const rSay = t => { R3.msg = t; R3.msgT = 6; };
-function reachHide() { mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
+function reachHide() { talkClose(); mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
@@ -8818,7 +8929,7 @@ function rFlyTo(x, z) {   // tapping near a place or an army flies you right to 
   let area = null; for (const a of RA) if (Math.hypot(x - a[2], z - a[3]) < 22) area = a[0];
   R3.tgArea = area; R3.tg = area ? { x: RAB[area].x, z: RAB[area].z + 10 } : { x: clamp(x, -185, 185), z: clamp(z, -135, 135) };
 }
-const rBusy = () => ['pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
+const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
 function rNear() { const s = reachState(); let best = null, bd = 24; for (const a of RA) { const d = Math.hypot(s.x - a[2], s.z - a[3]); if (d < bd) { bd = d; best = a[0]; } } return best; }
 function rCard() {
   const id = rNear(); let h = '';
@@ -8954,7 +9065,7 @@ function galShow() {
 }
 function galZoom(nz, sx, sy) { const mn = Math.min(gal.W / GW, gal.H / GH), z0 = gal.z; nz = Math.max(mn, Math.min(2.2, nz)); const wx = (sx - gal.W / 2) / z0 + gal.cx, wy = (sy - gal.H / 2) / z0 + gal.cy; gal.z = nz; gal.cx = wx - (sx - gal.W / 2) / nz; gal.cy = wy - (sy - gal.H / 2) / nz; }
 const mindHide = () => { const el = $('mindui'); if (el) el.style.display = 'none'; };
-function galHide() { mindHide(); gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
+function galHide() { talkClose(); mindHide(); gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
 function galHud() {
   if (!$('gal')) return;
   $('galinfo').innerHTML = (fleeing() && !camp.escape.held ? '<span style="color:#ff8a8a">Patrols catch you in ' + escLeft().toFixed(1) + ' days</span> &middot; ' : '') + rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + clockDay() + ' &middot; ' + clockText() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
