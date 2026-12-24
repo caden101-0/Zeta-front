@@ -1874,13 +1874,14 @@ function animHuman(s, dt, aimOn) {
   const lw = one ? 0 : 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q) * (rp < 0 ? 1 : 0);   // sprinting: the off hand lets go of the gun and pumps
   r.rU.rotation.set(ar[0], 0, ar[1]); r.rL.rotation.set(ar[2], 0, ar[3]);
   r.lU.rotation.set(lerp(one ? -0.12 + sw * 0.8 : -0.5 + sw * 1.4, al[0], lw), 0, lerp(one ? -0.34 : 0.1, al[1], lw)); r.lL.rotation.set(lerp(one ? -0.55 : -1.2, al[2], lw), 0, lerp(0, al[3], lw));
-  const c0 = (s.reg.posted || s.cov || s.reg.digging || (s.reg.pin && !s.moving)) ? 1 : 0, lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
+  const atC = s.cov && (s.slotX - s.x) ** 2 + (s.slotZ - s.z) ** 2 < (v > 2.5 ? 2.2 : 1.2), c0 = !s.cvp && (s.reg.posted || atC || s.reg.digging || (s.reg.pin && !s.moving)) ? 1 : 0,   // kneels on getting there, not on the way
+    lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
   if (c0 && !s.pc0 && mf > 0.35) s.dive = 1; s.pc0 = c0;   // arrived at cover at a run: dive in
   s.cr += (c0 - s.cr) * Math.min(1, dt * (c0 ? 8 : 4.5));
-  const hide = s.reg.digging ? 0 : (s.rl > 0.5 || (s.reg.supp || 0) > 6 || s.reg.pin || s.crack > 0 || s.flinch > 0.3) ? 1 : 0, fire = (a > 0.6 && !hide && !s.reg.digging) ? 1 : 0;
+  const hide = s.reg.digging ? 0 : (s.rl > 0.5 || (s.reg.supp || 0) > 6 || s.reg.pin || s.crack > 0 || s.flinch > 0.3 || (s.maxSh && !mine && s.sh < s.maxSh * 0.3 && simT - s.lastHit < 4)) ? 1 : 0, cvN = atC && s.cvh ? clamp((1.35 * (s.def.scale || 1) - s.cvh) / 0.35, 0, 0.9) : 0.5, fire = (a > 0.6 && !hide && !s.reg.digging) ? 1 : 0;
   const top = !!s.rf && !mine && c0 === 1, look = top && !tgt && !hide ? clamp(Math.sin(simT * 0.55 + s.id * 2.3) * 4 - 1.6, 0, 1) : 0;   // on a roof with nothing to shoot: ease up for a look over the wall, then back down
   s.lean = (s.lean || 0) + ((top && fire ? clamp(-s.pitch * 1.6, 0.25, 1) : 0) - (s.lean || 0)) * Math.min(1, dt * 6); s.look = (s.look || 0) + (look - (s.look || 0)) * Math.min(1, dt * 4);
-  const dT = s.reg.digging ? 1 : top && !hide ? (fire ? 0.28 : 0.95 - 0.55 * look) : hide ? 1.15 : fire ? (lip ? 0.62 : 0.5) : 0.85;   // pop up to shoot over the cover, drop down to reload or when pinned
+  const dT = s.reg.digging ? 1 : top && !hide ? (fire ? 0.28 : 0.95 - 0.55 * look) : hide ? 1.15 : fire ? (lip ? 0.62 : cvN) : s.cvh > 1.7 && atC ? 0.55 : 0.85;   // pop up to shoot over the cover, drop down to reload or when pinned
   s.dep = (s.dep === undefined ? 1 : s.dep) + (dT - (s.dep === undefined ? 1 : s.dep)) * Math.min(1, dt * 9);
   if (s.cr > 0.01) {   // posted behind cover: kneel, rise to fire, duck to reload
     const k = s.cr * s.dep, sc = c.legLen / 0.9;
@@ -1892,10 +1893,14 @@ function animHuman(s, dt, aimOn) {
   }
   if (s.lean > 0.01) { const q = s.lean; r.torso.rotation.x += 0.34 * q; r.hips.position.z = 0.12 * q; r.lT.rotation.x -= 0.5 * q; r.lS.rotation.x += 0.45 * q; r.rT.rotation.x += 0.22 * q; }   // roof: a foot up by the wall, chest over the edge to fire down
   else if (r.hips.position.z) r.hips.position.z = 0;
-  if (s.dive > 0) {   // dive into cover: body pitches forward, legs tuck, then settles
-    s.dive = Math.max(0, s.dive - dt * 2.8); const q = Math.sin(clamp(s.dive, 0, 1) * Math.PI);
-    r.torso.rotation.x += 0.55 * q; r.hips.position.y -= 0.14 * q * (c.legLen / 0.9); r.lT.rotation.x -= 0.7 * q; r.rT.rotation.x -= 0.4 * q; r.hips.rotation.z += 0.25 * q * (s.id % 2 ? 1 : -1);
+  if (s.dive > 0) {   // slides in the last bit: front leg out, back leg folded under, a hand down, then settles into the kneel
+    s.dive = Math.max(0, s.dive - dt * 2.1); const q = Math.sin(clamp(s.dive, 0, 1) * Math.PI), sc = c.legLen / 0.9, L = s.id % 2, a1 = L ? r.lT : r.rT, a2 = L ? r.lS : r.rS, b1 = L ? r.rT : r.lT, b2 = L ? r.rS : r.lS;
+    r.hips.position.y -= 0.26 * q * sc; a1.rotation.x = lerp(a1.rotation.x, -1.35, q); a2.rotation.x = lerp(a2.rotation.x, 0.35, q); b1.rotation.x = lerp(b1.rotation.x, -0.45, q); b2.rotation.x = lerp(b2.rotation.x, 2.1, q);
+    r.torso.rotation.x -= 0.22 * q; r.hips.rotation.z += 0.16 * q * (L ? 1 : -1); r.lU.rotation.x = lerp(r.lU.rotation.x, 0.45, q * 0.8); r.lL.rotation.x = lerp(r.lL.rotation.x, -0.25, q * 0.8);
   }
+  { const pk = s.cvp && !s.moving ? s.cvp.sd : 0, wl = atC && !pk && s.cvh > 1.7 && !mine ? (s.id % 2 ? 1 : -1) : 0; s.pkL = (s.pkL || 0) + (pk - (s.pkL || 0)) * Math.min(1, dt * 7); s.wlL = (s.wlL || 0) + (wl * s.cr - (s.wlL || 0)) * Math.min(1, dt * 5);
+    if (Math.abs(s.pkL) > 0.01) { r.hips.rotation.z += 0.1 * s.pkL; r.torso.rotation.z = 0.16 * s.pkL; (s.pkL > 0 ? r.rT : r.lT).rotation.z -= 0.14 * s.pkL; }   // leaning out past the corner
+    if (Math.abs(s.wlL) > 0.01) { r.torso.rotation.y += 0.75 * s.wlL; r.head.rotation.y -= 0.6 * s.wlL; r.torso.rotation.x += 0.06 * Math.abs(s.wlL); } }   // shoulder against the wall, looking back over it
   if (s.rise > 0) {   // back on your feet after a revive: push up out of the kneel
     s.rise = Math.max(0, s.rise - dt * 1.4); const q = s.rise * s.rise;
     r.hips.position.y -= r.baseY * 0.45 * q; r.torso.rotation.x += 0.5 * q; r.head.rotation.x += 0.3 * q; r.lT.rotation.x -= 1.2 * q; r.lS.rotation.x += 1.3 * q; r.rS.rotation.x += 1.2 * q;
@@ -2763,6 +2768,7 @@ function buildNav() {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const cx = i * NC + NC / 2 - HALF, cz = j * NC + NC / 2 - HALF; if (Math.hypot(cx - o.x, cz - o.z) < R) g[j * NN + i] = 1; }
     }
   }
+  for (let j = 1; j < NN - 1; j++) for (let i = 1; i < NN - 1; i++) if (navI[j * NN + i] && footFree(i * NC + NC / 2 - HALF, j * NC + NC / 2 - HALF, 0.55)) navI[j * NN + i] = 2;   // tight but passable: alleys and gaps a man fits through
   if (MAP.hg) for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const s = hgSlope(i * NC + NC / 2 - HALF, j * NC + NC / 2 - HALF); if (s > 0.78) navV[j * NN + i] = 1; if (s > 1.15) navI[j * NN + i] = 1; }
   if (base) for (const b of base.blds) if (b.type === 'gate' && !b.dead) {   // a gate is a real opening: keep its way through clear on the nav grid (3 m cells are coarser than the gap)
     for (const g of [navI, navV]) for (let j = ncell(b.z - 2.5); j <= ncell(b.z + 2.5); j++) for (let i = ncell(b.x - 2.6); i <= ncell(b.x + 2.6); i++) { const cx = i * NC + NC / 2 - HALF; if (Math.abs(cx - b.x) <= 2.6) g[j * NN + i] = 0; }
@@ -2790,17 +2796,17 @@ function edgeOk(a, b) {
 function startCell(x, z) {   // the open cell to set out from: one that can really be reached, not the one on the far side of the wall
   const ci = ncell(x), cj = ncell(z); let best = -1, bd = 1e9;
   for (let j = Math.max(0, cj - 3); j <= Math.min(NN - 1, cj + 3); j++) for (let i = Math.max(0, ci - 3); i <= Math.min(NN - 1, ci + 3); i++) {
-    if (navI[j * NN + i]) continue; const cx = i * NC + NC / 2 - HALF, cz = j * NC + NC / 2 - HALF, d = (cx - x) ** 2 + (cz - z) ** 2; if (d < bd && stepClear(x, z, cx, cz)) { bd = d; best = j * NN + i; } }
+    if (navI[j * NN + i] === 1) continue; const cx = i * NC + NC / 2 - HALF, cz = j * NC + NC / 2 - HALF, d = (cx - x) ** 2 + (cz - z) ** 2; if (d < bd && stepClear(x, z, cx, cz)) { bd = d; best = j * NN + i; } }
   return best;
 }
 function lineFree(g, ax, az, bx, bz) {      // straight walk possible? (the first few steps are forgiven so units hugging an obstacle can leave)
   if (!navReady) buildNav();
   const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.5); if (g === navI && !stepClear(ax, az, bx, bz)) return false;
-  let pc = -1; for (let k = 1; k <= n; k++) { const t = k / n; if (t * L < 3.5) continue; const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (nblocked(g, x, z)) return false; if (g === navI) { const c = ncell(z) * NN + ncell(x); if (pc >= 0 && !edgeOk(pc, c)) return false; pc = c; } }
+  let pc = -1; for (let k = 1; k <= n; k++) { const t = k / n; if (t * L < 3.5) continue; const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (g[ncell(z) * NN + ncell(x)]) return false; if (g === navI) { const c = ncell(z) * NN + ncell(x); if (pc >= 0 && !edgeOk(pc, c)) return false; pc = c; } }
   return true;
 }
 function nearestFree(g, x, z) {
-  const ci = ncell(x), cj = ncell(z); if (!g[cj * NN + ci]) return cj * NN + ci;
+  const ci = ncell(x), cj = ncell(z); if (g[cj * NN + ci] !== 1) return cj * NN + ci;
   for (let r = 1; r < 10; r++) { let best = -1, bd = 1e9;
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
       if (i < 0 || j < 0 || i >= NN || j >= NN || (Math.abs(i - ci) !== r && Math.abs(j - cj) !== r) || g[j * NN + i]) continue;
@@ -2822,14 +2828,14 @@ function findPath(x0, z0, x1, z1, veh) {
     const ci = i % NN, cj = (i / NN) | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= NN || nj >= NN) continue;
-      const n = nj * NN + ni; if (g[n]) continue; if (di && dj && (g[cj * NN + ni] || g[nj * NN + ci])) continue; if (!veh && !edgeOk(i, n)) continue;   // no cutting corners
-      const c = gS[i] + (di && dj ? 1.414 : 1); if (gSt[n] === gStamp && c >= gS[n]) continue;
+      const n = nj * NN + ni; if (g[n] === 1) continue; if (di && dj && (g[cj * NN + ni] || g[nj * NN + ci])) continue; if (!veh && !edgeOk(i, n)) continue;   // no cutting corners
+      const c = gS[i] + (di && dj ? 1.414 : 1) + (g[n] === 2 ? 0.6 : 0); if (gSt[n] === gStamp && c >= gS[n]) continue;
       gSt[n] = gStamp; gS[n] = c; gF[n] = i; push(c + hf(n), n);
     }
   }
   if (!found) return null;
   const cells = []; for (let i = t; i >= 0; i = gF[i]) cells.push([(i % NN) * NC + NC / 2 - HALF, ((i / NN) | 0) * NC + NC / 2 - HALF]); cells.reverse();
-  const pts = [], goalOk = !g[ncell(z1) * NN + ncell(x1)]; if (goalOk) cells.push([x1, z1]);
+  const pts = [], goalOk = g[ncell(z1) * NN + ncell(x1)] !== 1; if (goalOk) cells.push([x1, z1]);
   let ax = x0, az = z0, k = 0;              // pull the string tight: skip every point we can already walk straight to
   while (k < cells.length) { let far = k; for (let m = cells.length - 1; m > k; m--) if (lineFree(g, ax, az, cells[m][0], cells[m][1])) { far = m; break; } pts.push(cells[far]); ax = cells[far][0]; az = cells[far][1]; k = far + 1; }
   return pts;
@@ -2960,6 +2966,8 @@ function fightSpot(q, e, o) {   // where to fight e from. o: want (distance), tu
   const mates = regs.filter(r => r !== q && r.side === q.side && footSquad(r) && Math.hypot(r.x - e.x, r.z - e.z) < 75), brg = (x, z) => Math.atan2(x - e.x, z - e.z);
   for (const p of list) {
     const de = Math.hypot(p[0] - e.x, p[1] - e.z), dm = Math.hypot(p[0] - q.x, p[1] - q.z); let sc = p[2] - dm * 0.45 - Math.abs(de - o.want) * 0.5; if (de < 11) sc -= 30;
+    sc += clamp(H(p[0], p[1]) - H(e.x, e.z), -3, 5) * (q.key === 'jackal' ? 2 : 0.9);   // the higher ground is worth having
+    if (dm > 9 && de > 14) sc -= openRun(q, p, e) * 7;   // and a run across open ground under their guns is not
     if (o.ax !== undefined) sc -= Math.max(0, Math.hypot(p[0] - o.ax, p[1] - o.az) - (o.al || 14)) * 1.2;
     let sep = 9; for (const r of mates) { const jx = r.job ? r.job.x : r.x, jz = r.job ? r.job.z : r.z; if ((jx - p[0]) ** 2 + (jz - p[1]) ** 2 < 100) sc -= 16; if (!r.cmdr) sep = Math.min(sep, Math.abs(angDiff(brg(p[0], p[1]), brg(r.x, r.z)))); }
     if (sep < 9) sc += Math.min(1, sep / 1.3) * (o.turn || 5);   // come at them from a different side than the squad next to you
@@ -2970,6 +2978,10 @@ function fightSpot(q, e, o) {   // where to fight e from. o: want (distance), tu
   for (let i = 0; i < list.length && i < 9; i++) { const p = list[i]; if (nblocked(g, p[0], p[1])) continue; const sc = p[3] + (shotClear(p[0], p[1], e.x, e.z) ? 10 : 0) + rnd(); if (sc > bs) { bs = sc; best = p; } }
   return best;
 }
+function openRun(q, p, e) {   // 0 to 1: how much of the way there is in full view of the enemy
+  let n = 0; for (const k of [0.3, 0.55, 0.8]) if (shotClear(e.x, e.z, q.x + (p[0] - q.x) * k, q.z + (p[1] - q.z) * k)) n++; return n / 3;
+}
+const LEADK = { elite: 1, brute: 1 };
 function brain(q, foes, side) {   // foes: enemy squads this side knows about, each { reg, x, z }
   const J = q.job, d = q.def, near = (x, z) => Math.hypot(x - q.x, z - q.z); let e = null, ed = 1e9;
   for (const f of foes) { const k = near(f.x, f.z) * (q.foe === f.reg ? 0.8 : 1) * (f.reg.alive.length <= f.reg.def.n * 0.4 ? 0.85 : 1); if (k < ed) { ed = k; e = f; } }
@@ -2998,8 +3010,9 @@ function brain(q, foes, side) {   // foes: enemy squads this side knows about, e
     const mover = mates.find(r => r.job && r.job.k === 'fight' && r.order && simT - r.job.t0 < 5 && near(r.x, r.z) < 45);
     if (mover && hits && simT < (q.ovT || (q.ovT = simT + 5))) { q.supT = simT; return; }   // a neighbour is moving: stay put and cover them
     q.ovT = 0;
-    const hold = P && away < 24 && P.own === side, press = !hold && (pinned || odds > 1.35 || !!(rw && rw.stall && side === 'C')), want = d.range * (press ? 0.45 : odds < 0.7 ? 0.9 : 0.68);
-    const s = fightSpot(q, e, { want: Math.max(14, want), turn: q.dir === 'flank' ? 20 : press ? 14 : 7, ax: hold ? P.x : undefined, az: hold ? P.z : undefined, al: 15, R: press ? 36 : 28 });
+    let boss = null; if (q.key === 'grunt') { let bd = 55; for (const r of mates) if (LEADK[r.key]) { const k = near(r.x, r.z); if (k < bd) { bd = k; boss = r; } } }   // small ones fight round the big ones
+    const hold = P && away < 24 && P.own === side, bold = q.key === 'elite' && q.alive.every(s => !s.maxSh || s.sh > s.maxSh * 0.7), press = !hold && (pinned || odds > (bold ? 1.1 : q.key === 'grunt' && !boss ? 1.9 : 1.35) || !!(rw && rw.stall && side === 'C')), want = d.range * (press ? 0.45 : odds < 0.7 ? 0.9 : q.key === 'jackal' ? 0.85 : 0.68);
+    const s = fightSpot(q, e, { want: Math.max(14, want), turn: q.dir === 'flank' ? 20 : press ? 14 : 7, ax: hold ? P.x : boss ? boss.x : undefined, az: hold ? P.z : boss ? boss.z : undefined, al: hold ? 15 : 22, R: press ? 36 : 28 });
     if (s && near(s[0], s[1]) > 4) { if (ed < d.range * 1.1) q.boundT = simT; brainGo(q, s[0], s[1], 'fight', 4 + near(s[0], s[1]) / d.spd * 1.5); }
     else { q.order = null; q.job = { k: 'fight', x: q.x, z: q.z, until: simT + 5, t0: simT }; }
     return;
@@ -4946,7 +4959,7 @@ function coverSpots(reg, R = 17) {   // places close by where a rifleman can cro
     for (const q of obsAt(x, z)) { if (q.solid && !q.water && q.tl > 0.5 && Math.hypot(q.x - x, q.z - z) < q.r + 0.7) { ok = false; break; } }
     if (!ok) continue;
     for (const p of out) if (Math.hypot(p[0] - x, p[1] - z) < 1.9) { ok = false; break; }
-    if (ok) out.push([x, z]);
+    if (ok) out.push([x, z, o.tl === undefined ? o.h - H(o.x, o.z) : o.tl, o]);
   }
   return out;
 }
@@ -4986,7 +4999,7 @@ function layout(reg) {
       }
       reg.cvN = n; reg.cvT = simT; reg.cvF = f; reg.cvX = reg.x; reg.cvZ = reg.z;
     }
-    for (let i = 0; i < n; i++) { const c = reg.cv[i]; if (c) { al[i].slotX = c[0]; al[i].slotZ = c[1]; al[i].cov = true; } }
+    for (let i = 0; i < n; i++) { const c = reg.cv[i]; const q = al[i]; if (c) { q.slotX = c[0]; q.slotZ = c[1]; if (c[3]) { const o = c[3], l = Math.hypot(o.x - c[0], o.z - c[1]) || 1; q.slotX += (o.x - c[0]) / l * 0.42; q.slotZ += (o.z - c[1]) / l * 0.42; } q.cov = true; q.cvh = c[2]; q.cvo = c[3]; } }
   } else reg.cv = null;
   openSlots(reg);
 }
@@ -5170,7 +5183,7 @@ function regDown(reg) {
   if (reg.side === 'U' && reg.def.veh && !reg.struct && !reg.ally && objs) objs.vehLost = true;
   if (reg.downed) return; reg.downed = true;
   sel = sel.filter(r => r !== reg);
-  if (reg.key === 'elite') for (const r of regs) if (r.side === reg.side && r.key === 'grunt' && !r.gone) r.morale -= 30;
+  if (LEADK[reg.key]) for (const r of regs) if (r.side === reg.side && r.key === 'grunt' && !r.gone) { const k = Math.hypot(r.x - reg.x, r.z - reg.z); r.morale -= k < 40 ? 42 : 12; if (k < 40 && r.alive) for (const s of r.alive) s.crack = Math.max(s.crack || 0, 0.8 + rnd()); }   // seeing the big one fall shakes them; those far off barely hear of it
 }
 // ---- suppression: rounds landing close pile up pressure. At 8 a squad is pinned (crawls, fires less, keeps low) until it eases below 3
 function pinStep(reg) {
@@ -5315,14 +5328,45 @@ function updateReg(reg, dt) {
 }
 
 // ---------------------------------------------------------------- soldiers
+function peekTry(s) {   // behind something too tall to shoot over: step out to the side of it, fire, step back in
+  const o = s.cvo, e = s.blk; if (s.cvp || s.tgt || !o || !e || e.dead || !(o.tl >= 1.6) || s.reloadT > 0 || s.reg.pin || s.crack > 0 || simT < (s.pkCd || 0) || Math.hypot(s.slotX - s.x, s.slotZ - s.z) > 1) return;
+  const f = Math.atan2(e.x - s.x, e.z - s.z), fx = Math.sin(f), fz = Math.cos(f), first = s.id % 2 ? 1 : -1; s.pkCd = simT + 1.2;
+  for (const sd of [first, -first]) {
+    const x = o.x + fz * sd * (o.r + 0.75) - fx * 0.5, z = o.z - fx * sd * (o.r + 0.75) - fz * 0.5; if (Math.hypot(x - s.x, z - s.z) > 4 || !footFree(x, z, 0.42) || !shotClear(x, z, e.x, e.z)) continue;
+    s.cvp = { x, z, sd, until: simT + 2 + rnd() * 1.6, hp: s.hp }; s.pkCd = s.cvp.until + 1.4 + rnd() * 1.8; s.tT = 0.55; return;
+  }
+}
+function footFree(x, z, pad, but) {   // is there room for a pair of boots here?
+  if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1) return false;
+  for (const o of obsAt(x, z)) if (o.solid && o !== but && !o.vonly && (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + pad) ** 2) return false;
+  if (MAP.boxes) for (const q of MAP.boxes) if (x > q[0] - pad && x < q[1] + pad && z > q[2] - pad && z < q[3] + pad) return false;
+  return true;
+}
+// ---- over the top: low walls, sandbags and crates are climbed over instead of walked round
+const vaultable = o => o.solid && !o.tree && !o.wall && !o.water && !o.cliff && !o.hard && !o.vonly && !o.bb && !o.rb && !o.tall && o.r <= 1.35 && o.tl > 0.35 && o.tl <= 1.3;
+function vaultLine(ax, az, bx, bz) {   // the straight way is only blocked by things one can hop over
+  const L = Math.hypot(bx - ax, bz - az); if (L < 1.5 || L > 16) return false; const ux = (bx - ax) / L, uz = (bz - az) / L; let n = 0;
+  for (const o of obsRay(ax, az, bx, bz)) { if (!o.solid || o.tree || o.vonly) continue; const t = (o.x - ax) * ux + (o.z - az) * uz; if (t <= 0 || t >= L + o.r) continue; if (Math.hypot(ax + ux * t - o.x, az + uz * t - o.z) > o.r + 0.42) continue; if (!vaultable(o) || t > L - 1 || ++n > 3) return false; }
+  if (MAP.boxes) for (let k = 0.5; k < L; k += 0.8) { const x = ax + ux * k, z = az + uz * k; for (const q of MAP.boxes) if (x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5) return false; }
+  return n > 0;
+}
+function vaultTry(s, o, ux, uz, dist) {   // bumped into something low that is in the way: up and over
+  if (s.vtCd > simT || !(s.ws > 1.6) || !vaultable(o) || s.reg.pin || s.stagT > 0 || s.dodgeT > 0 || s.stp || s.crawl) return false;
+  const rx = o.x - s.x, rz = o.z - s.z, along = rx * ux + rz * uz, side = Math.abs(rx * uz - rz * ux); if (along < 0.25 || side > o.r * 0.9 || dist < along + o.r * 0.7) return false;
+  for (const m of [0.7, 1.3, 2]) { const L = along + Math.sqrt(Math.max(0, o.r * o.r - side * side)) + m; if (L > 4.6) break; const x = s.x + ux * L, z = s.z + uz * L; if (!footFree(x, z, 0.4)) continue;
+    let h = o.tl, ok = true; for (const k of [0.3, 0.5, 0.7]) for (const q of obsAt(s.x + ux * L * k, s.z + uz * L * k)) if (q.solid && Math.hypot(q.x - s.x - ux * L * k, q.z - s.z - uz * L * k) < q.r) { if (!vaultable(q)) ok = false; else h = Math.max(h, q.tl); } if (!ok) break;
+    if (Math.abs(H(x, z) - H(s.x, s.z)) > 1.2) break;
+    s.vt = { t: 0, T: clamp(L / 4.4, 0.5, 0.95), x0: s.x, z0: s.z, x1: x, z1: z, h, px: s.x, pz: s.z, sd: s.id % 2 ? 1 : -1 }; s.ang = Math.atan2(ux, uz); window.VAULTN = (window.VAULTN || 0) + 1; return true; }
+  s.vtCd = simT + 4; return false;
+}
 function pick(s) {   // best enemy in range that this soldier can actually hit; remembers a blocked one so the squad can move for a shot
-  const reg = s.reg, d = s.def, en = enemiesOf(reg.side, reg), ot = reg.order && reg.order.type === 'attack' ? reg.order.target : null, R2 = d.range * d.range;
+  const reg = s.reg, d = s.def, en = enemiesOf(reg.side, reg), ot = reg.order && reg.order.type === 'attack' ? reg.order.target : null, R2 = d.range * d.range, foe = reg.side === 'C' && reg.foe && !reg.foe.gone ? reg.foe : null;   // enemy squads pick one target between them and finish the hurt first
   let near = null, nd = 14 * 14; const c = [];
   for (const e of en) {
     const dx = e.x - s.x, dz = e.z - s.z, q = dx * dx + dz * dz;
     if (q < nd) { nd = q; near = e; }
     if (d.gr && !e.def.fly && q > d.gr * d.gr || d.minR && q < d.minR * d.minR || d.dep && e.def.fly) continue;
-    if (q < R2) c.push([q * (ot && e.reg === ot ? 0.25 : 1) * (d.flak && e.def.fly ? 0.02 : 1) * (d.dep ? (e.def.veh ? 0.6 : 1) * (e.moving ? 1.5 : 1) : 1), e]);
+    if (q < R2) c.push([q * (ot && e.reg === ot ? 0.25 : 1) * (foe && e.reg === foe ? 0.45 : 1) * (foe && e.hp < e.def.hp * 0.5 ? 0.7 : 1) * (d.flak && e.def.fly ? 0.02 : 1) * (d.dep ? (e.def.veh ? 0.6 : 1) * (e.moving ? 1.5 : 1) : 1), e]);
   }
   s.near = near; s.blk = null; if (!c.length) return null;
   c.sort((a, b) => a[0] - b[0]);
@@ -5479,7 +5523,7 @@ const canReact = s => !s.def.veh && !s.def.struct && !s.def.fly && !s.elv && !s.
 function blastThrow(s, x, z, rad) {
   if (!canReact(s) || s.air) return; const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz) || 0.5; if (d > rad) return;
   const k = (1 - d / rad * 0.6) / (s.def.scale || 1), a = d < 0.6 ? rnd() * 6.28 : Math.atan2(dx, dz);
-  s.air = { vx: Math.sin(a) * 11 * k, vz: Math.cos(a) * 11 * k, vy: 9 * k + 2, y: 0.1, spin: (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4), t: 0 }; s.diveIn = s.diveT = s.getUp = 0; s.g.rotation.order = 'YXZ';
+  s.air = { vx: Math.sin(a) * 11 * k, vz: Math.cos(a) * 11 * k, vy: 9 * k + 2, y: 0.1, spin: (rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 4), t: 0 }; s.diveIn = s.diveT = s.getUp = 0; s.vt = null; s.guT = 0; s.cvp = null; s.g.rotation.order = 'YXZ';
 }
 function diveWarn(o) {   // a grenade or mortar shell is on its way: some of the men under it dive clear
   const side = o.from && o.from.reg.side; if (!side) return;
@@ -5489,26 +5533,72 @@ function diveWarn(o) {   // a grenade or mortar shell is on its way: some of the
     const a = d < 0.6 ? rnd() * 6.28 : Math.atan2(dx, dz); s.diveIn = 0.2 + rnd() * 0.3; s.dvx = Math.sin(a) * 7.5; s.dvz = Math.cos(a) * 7.5;
   }
 }
+// ---- whole-body moves, posed joint by joint and pivoted at the hips. Each key: time, body pitch, hip height, roll, torso, head, left thigh/shin, right thigh/shin, left arm up/out/elbow
+const DIVE_T = 1.25, GETUP_T = 1.45;
+const DIVE_K = [
+  [0.10, 0.30, 0.74, 0.00, 0.40, -0.2, -1.00, 1.40, 0.15, 0.80, -0.6, 0.2, -0.9],
+  [0.24, 0.90, 0.92, 0.15, 0.05, -0.6, -1.15, 1.70, 0.55, 0.35, -2.3, 0.3, -0.4],
+  [0.38, 1.28, 0.52, 0.35, -0.15, -0.8, -0.60, 1.30, 0.35, 0.55, -2.6, 0.3, -0.5],
+  [0.47, 1.40, 0.20, 0.55, -0.22, -0.7, -0.35, 0.90, 0.10, 0.70, -2.0, 0.6, -1.5],
+  [0.64, 1.36, 0.19, 0.80, 0.00, -0.5, -0.95, 1.50, -0.20, 0.90, -1.7, 0.7, -1.7],
+  [0.82, 0.62, 0.40, 0.25, 0.30, -0.4, -1.70, 1.75, 0.10, 1.60, -0.9, 0.3, -0.4],
+  [1.00, 0.02, 0.72, 0.00, 0.18, 0.0, -1.15, 1.35, -0.30, 1.90, -0.7, 0.1, -1.2]];
+const GETUP_K = [
+  [0.08, -1.45, 0.18, 0.05, 0.05, 0.2, -0.45, 0.60, -0.15, 0.30, 0.3, -0.9, -0.5],
+  [0.34, -1.42, 0.18, 0.10, 0.12, 0.5, -0.90, 1.30, -0.25, 0.45, 0.2, -0.6, -1.1],
+  [0.56, -0.62, 0.21, 0.15, 0.45, 0.3, -1.60, 1.80, -0.70, 0.90, 0.7, -0.4, -0.3],
+  [0.78, 0.25, 0.42, 0.20, 0.55, 0.0, -1.75, 1.75, -0.10, 1.75, -0.7, -0.4, -0.2],
+  [1.00, 0.02, 0.72, 0.00, 0.18, 0.0, -1.15, 1.35, -0.30, 1.90, -0.7, 0.1, -1.2]];
+const VAULT_K = [
+  [0.24, 0.18, 0.94, -0.05, 0.50, -0.3, -1.45, 1.50, 0.45, 0.35, -1.0, -0.1, -0.2],
+  [0.50, 0.05, 0.98, -0.42, 0.42, -0.2, -1.70, 1.05, -1.25, 1.55, -0.5, -0.1, -0.1],
+  [0.76, 0.02, 0.96, -0.18, 0.30, -0.1, -0.75, 0.45, -1.10, 1.30, 0.3, -0.3, -0.4],
+  [1.00, 0.06, 0.88, 0.00, 0.22, 0.0, 0.10, 0.70, -0.70, 0.85, -0.4, 0.0, -0.9]];
+function poseGrab(s) { const r = s.rig, g = s.g; g.rotation.order = 'YXZ'; if (!r.lT || !r.hips) return; const b = r.baseY || 1, x = g.rotation.x; s.pg = [0, x, clamp((r.hips.position.y / b) * Math.cos(x) + (g.position.y - H(s.x, s.z)) / (b * (g.scale.y || 1)), 0.1, 1.6), g.rotation.z, r.torso.rotation.x, r.head.rotation.x, r.lT.rotation.x, r.lS.rotation.x, r.rT.rotation.x, r.rS.rotation.x, r.lU.rotation.x, r.lU.rotation.z, r.lL.rotation.x]; }   // start from however he stands now
+function posePlay(s, K, u, sd, lift) {
+  const r = s.rig, g = s.g; if (!r.lT || !r.hips) { g.position.set(s.x, H(s.x, s.z) + lift, s.z); return; }
+  let i = 0; while (i < K.length - 1 && u > K[i][0]) i++; const B = K[i], A = i ? K[i - 1] : s.pg || K[0], w = clamp((u - A[0]) / Math.max(1e-4, B[0] - A[0]), 0, 1), e = w * w * (3 - 2 * w), v = j => A[j] + (B[j] - A[j]) * e;
+  const c = r.c, b = r.baseY || 1, sc = g.scale.y || 1, L = sd > 0, th = v(1), ro = (i ? v(3) : lerp(A[3], B[3] * sd, e)) * (i ? sd : 1);
+  r.hips.position.set(0, b, 0); r.hips.rotation.set(0, 0, 0); g.rotation.order = 'YXZ'; g.rotation.set(th, s.ang, ro);
+  const px = -b * Math.sin(ro) * sc, pz = b * Math.cos(ro) * Math.sin(th) * sc, py = b * Math.cos(ro) * Math.cos(th) * sc, cy = Math.cos(s.ang), sy = Math.sin(s.ang);   // where the hips would end up: shift the body so they are where they should be
+  g.position.set(s.x - (px * cy + pz * sy), H(s.x, s.z) + (s.elv || 0) + lift + v(2) * b * sc - py, s.z - (-px * sy + pz * cy));
+  r.torso.rotation.set(v(4), 0, 0); r.head.rotation.set(v(5), 0, 0);
+  const a = L ? ['lT', 'lS', 'rT', 'rS'] : ['rT', 'rS', 'lT', 'lS']; for (let k = 0; k < 4; k++) r[a[k]].rotation.set(v(6 + k), 0, k === 0 ? (L ? -0.12 : 0.12) : k === 2 ? (L ? 0.12 : -0.12) : 0);
+  if (r.lF) for (const f of [r.lF, r.rF]) f.rotation.set(0.35, 0, 0);
+  r.lU.position.set(-(c.chestW / 2 + 0.07), c.torsoH - 0.08, 0); r.lU.rotation.set(v(10), 0, -v(11)); r.lL.rotation.set(v(12), 0, 0);
+  if (r.wp) {   // the gun stays in the right hand, held in close
+    const k = clamp(th, 0, 1.3) / 1.3, x = c.chestW * lerp(0.5, 0.62, k), y = c.torsoH * lerp(0.42, 0.95, k), z = c.chestD / 2 + lerp(0.2, 0.12, k); r.wp.position.set(x, y, z); r.wp.rotation.set(lerp(0.15, -1.45, k), -0.75 * (1 - k * 0.8), 0.2 * (1 - k));
+    const h = r.gripR || [0, -0.14, 0.08], ar = arm2(r.rU, r.rL, c.chestW / 2 + 0.07, c.torsoH - 0.08, 0, x + h[2] * -0.6, y + h[1], z + h[2] * 0.4, c.upArm, c.foreArm); r.rU.rotation.set(ar[0], 0, ar[1]); r.rL.rotation.set(ar[2], 0, ar[3]); for (const q of [r.lH, r.rH]) if (q) q.rotation.set(0, 0, 0);
+  }
+  if (r.muzzle) r.muzzle.visible = false; s.vx = s.vz = 0;
+}
+function poseEnd(s) { const g = s.g; g.rotation.x = g.rotation.z = 0; s.slp = s.roll = 0; s.fromFront = false; s.cr = 1; s.dep = 1; s.pc0 = 1; s.vsm = 0; s.ws = 0; s.aim = 0; s.wait = 0; s.yaw0 = undefined; }   // carries on from the kneel
+function vaultStep(s, dt) {
+  const V = s.vt; if (Math.hypot(s.x - V.px, s.z - V.pz) > 0.6 || s.reg.gone) { s.vt = null; return false; }   // moved by something else meanwhile
+  if (!V.t) poseGrab(s); V.t += dt; const u = Math.min(1, V.t / V.T), m = u < 0.12 ? u * 0.7 : 0.084 + (u - 0.12) * 1.041; s.x = V.px = lerp(V.x0, V.x1, m); s.z = V.pz = lerp(V.z0, V.z1, m); s.px = s.x; s.pz = s.z;
+  const up = Math.max(0.12, V.h - 0.42 * (s.def.scale || 1)), y0 = lerp(H(V.x0, V.z0), H(V.x1, V.z1), u); posePlay(s, VAULT_K, u, V.sd, y0 - H(s.x, s.z) + Math.sin(Math.PI * clamp((u - 0.08) / 0.86, 0, 1)) ** 0.8 * up);
+  s.cd = Math.max(s.cd, 0.25); if (u >= 1) { s.vt = null; s.vtCd = simT + 0.5; s.g.rotation.x = s.g.rotation.z = 0; s.slp = s.roll = 0; s.ws = s.def.spd * 0.9; s.vsm = s.ws; s.cr = 0; s.dep = 0; s.via = null; s.viaT = 0; } return true;
+}
 function reactStep(s, dt) {   // true while he is in the air, diving or getting up
   const base0 = H(s.x, s.z);
   if (s.air) {
     const A = s.air; A.t += dt; A.vy -= 24 * dt; A.y += A.vy * dt; s.x += A.vx * dt; s.z += A.vz * dt;
-    if (A.y <= 0 && A.vy < 0) { s.air = null; puff(s.x, s.z); s.g.rotation.x = -1.57; s.g.position.set(s.x, base0 + 0.25, s.z); if (s.dead) { s.fall = 1; s.dStyle = 0; if (s.dp) { s.dp.kx = s.dp.kz = 0; s.dp.x = s.x; s.dp.z = s.z; deathBlend(s, 1); } } else { s.getUp = 0.9; } return true; }
+    if (A.y <= 0 && A.vy < 0) { s.air = null; puff(s.x, s.z); s.g.rotation.x = -1.57; s.g.position.set(s.x, base0 + 0.25, s.z); if (s.dead) { s.fall = 1; s.dStyle = 0; if (s.dp) { s.dp.kx = s.dp.kz = 0; s.dp.x = s.x; s.dp.z = s.z; deathBlend(s, 1); } } else { const b = (s.rig.baseY || 1) * (s.g.scale.y || 1); s.x -= Math.sin(s.ang) * b; s.z -= Math.cos(s.ang) * b; s.getUp = GETUP_T; s.guT = 0; } return true; }
     s.g.position.set(s.x, base0 + A.y, s.z); s.g.rotation.x = -Math.min(1.57, A.t * Math.abs(A.spin)); if (s.rig.lU) { s.rig.lU.rotation.z = 1.6; s.rig.rU.rotation.z = -1.6; s.rig.lT.rotation.x = -0.7; s.rig.rT.rotation.x = 0.5; }
     return true;
   }
   if (s.dead) return false;
-  if (s.diveIn > 0) { s.diveIn -= dt; if (s.diveIn <= 0) { s.diveT = 0.6; s.ang = Math.atan2(s.dvx, s.dvz); s.g.rotation.order = 'YXZ'; } return false; }
-  if (s.diveT > 0) {
-    s.diveT -= dt; const k = 1 - clamp(s.diveT / 0.6, 0, 1); if (k < 0.75) { s.x += s.dvx * dt; s.z += s.dvz * dt; }
-    s.g.rotation.y = s.ang; s.g.rotation.x = Math.min(1.45, k * 2.6); s.g.position.set(s.x, base0 + Math.sin(Math.min(1, k / 0.75) * Math.PI) * 0.8 + 0.2 * Math.min(1, k * 2), s.z);
-    if (s.rig.rU) { s.rig.rU.rotation.x = -2.6; s.rig.lU.rotation.x = -2.6; }
-    s.cd = Math.max(s.cd, 0.4); if (s.diveT <= 0) { s.getUp = 0.8; s.fromFront = true; } return true;
+  if (s.diveIn > 0) { s.diveIn -= dt; if (s.diveIn <= 0) { s.diveT = DIVE_T; s.diveS = rnd() < 0.5 ? 1 : -1; s.dvW = angDiff(s.ang, Math.atan2(s.dvx, s.dvz)); s.cvp = null; s.vt = null; poseGrab(s); } return false; }
+  if (s.diveT > 0) {   // spring off one leg, stretch out, land on the forearm and shoulder, roll up onto a knee
+    s.diveT -= dt; const u = clamp(1 - s.diveT / DIVE_T, 0, 1), v = u < 0.1 ? 0.45 : u < 0.44 ? 1 : u < 0.68 ? (0.68 - u) / 0.24 * 0.75 : 0;
+    if (v > 0) { const nx = s.x + s.dvx * v * dt, nz = s.z + s.dvz * v * dt; if (footFree(nx, nz, 0.35)) { s.x = nx; s.z = nz; } }
+    if (s.dvW) { const m = clamp(s.dvW, -14 * dt, 14 * dt); s.ang += m; s.dvW -= m; if (Math.abs(s.dvW) < 1e-3) s.dvW = 0; }
+    if (u > 0.44 && !s.dvP) { s.dvP = 1; puff(s.x, s.z); }
+    posePlay(s, DIVE_K, u, s.diveS || 1, 0); s.cd = Math.max(s.cd, 0.3); if (s.diveT <= 0) { s.dvP = 0; poseEnd(s); } return true;
   }
-  if (s.getUp > 0) {   // lie a beat, then push up off the ground
-    s.getUp -= dt; const k = clamp(s.getUp / 0.55, 0, 1), dir = s.fromFront ? 1.45 : -1.5;
-    s.g.rotation.x = dir * k; s.g.position.set(s.x, base0 + 0.22 * k, s.z); if (s.rig.rU) { s.rig.rU.rotation.x = -1.2 * k; s.rig.lU.rotation.x = -1.2 * k; }
-    s.cd = Math.max(s.cd, 0.3); if (s.getUp <= 0) { s.g.rotation.x = 0; s.fromFront = false; } return true;
+  if (s.getUp > 0) {   // on his back: a beat to shake it off, sit up, a hand down, onto a knee
+    if (!s.guT) { s.guT = s.getUp = GETUP_T; s.diveS = rnd() < 0.5 ? 1 : -1; poseGrab(s); }
+    s.getUp -= dt; posePlay(s, GETUP_K, clamp(1 - s.getUp / GETUP_T, 0, 1), s.diveS, 0); s.cd = Math.max(s.cd, 0.3); if (s.getUp <= 0) { s.guT = 0; poseEnd(s); } return true;
   }
   return false;
 }
@@ -5520,6 +5610,7 @@ function updateSoldier(s, dt) {
   if (s.dead && s.rag) { ragStep(s, dt); return; }
   if (s.dead && s.fall >= 1 && s.air) s.air = null;
   if (s.air || ((s.diveIn > 0 || s.diveT > 0 || s.getUp > 0) && !s.dead)) { if (reactStep(s, dt)) return; }
+  if (s.vt && !s.dead) { if (vaultStep(s, dt)) return; }
   if (s.reg.cmdr && !s.dead) { if (s.meleeCd > 0) s.meleeCd -= dt; if (s.onVeh) { vehRide(s, dt); return; } }
   const reg = s.reg, d = s.def;
   if (s.dead) {
@@ -5547,7 +5638,7 @@ function updateSoldier(s, dt) {
   if (s.burnT > 0) { s.burnT -= dt; s.burnTick = (s.burnTick || 0) - dt; if (s.burnTick <= 0) { s.burnTick = 0.5; s.hp -= 1.4; s.flash = 0.15; s.fc = [1, 0.5, 0.1]; if (s.hp <= 0) { kill(s); return; } } }
   if (d.heal && !reg.routing) { s.healT = (s.healT || 0) - dt; if (s.healT <= 0) { s.healT = 0.5; let w = null, wr = 0.97; for (const a of army[reg.side]) { if (a.dead || (a.x - s.x) ** 2 + (a.z - s.z) ** 2 > d.healR * d.healR) continue; const r2 = a.hp / a.def.hp; if (r2 < wr) { wr = r2; w = a; } } if (w) { w.hp = Math.min(w.def.hp, w.hp + d.heal * 0.5); w.flash = 0.3; w.fc = [0.2, 1, 0.4]; } } }
   s.tT -= dt;
-  if (s.tT <= 0) { s.tT = 0.3 + rnd() * 0.25; s.tgt = reg.routing ? null : pick(s);
+  if (s.tT <= 0) { s.tT = 0.3 + rnd() * 0.25; s.tgt = reg.routing ? null : pick(s); if (s.cov) peekTry(s); else s.cvp = null;
     if (d.rush) { s.rushT = null; if (!reg.routing && !reg.posted) { const e = nearestSoldier(enemiesOf(reg.side, reg).filter(q => reg.side === 'C' || (visAt(q.x, q.z) && q.reg.spotU)), s, 42); if (e) s.rushT = e; } } }
   let tg = s.tgt; if (tg && (tg.dead || tg.reg.gone)) tg = s.tgt = null;
   const man = !!(reg.cmdr && VW.man && !reg.routing); if (man) tg = s.tgt = null; if (VW.man && s === VW.ride) tg = s.rig.doors ? null : VW.at || null;
@@ -5565,10 +5656,11 @@ function updateSoldier(s, dt) {
   if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
-  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
+  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cvp && !s.lv && !s.hbS && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (s.cov || (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4)) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) || (!(s.vtCd > simT) && vaultLine(s.x, s.z, tx, tz)) ? null : navWaypoint(s.x, s.z, reg.rf ? reg.rf.door[0] : s.cov ? tx : reg.x, reg.rf ? reg.rf.door[1] : s.cov ? tz : reg.z, false) || (reg.rf ? reg.rf.door : [reg.x, reg.z]); } if (s.via) { tx = s.via[0]; tz = s.via[1]; } } else if (s.via) s.via = null;
   if (s.zerk && s.near && !(s.zT > 0) && !s.near.dead && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 25) {   // his own way round walls, straight for whoever he is after
     if (!navReady) buildNav(); if (!(simT < (s.zvT || 0))) { s.zvT = simT + 0.6; s.zv = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, tx, tz); } if (s.zv && (s.zv[0] - s.x) ** 2 + (s.zv[1] - s.z) ** 2 > 0.6) { tx = s.zv[0]; tz = s.zv[1]; stopD = 0.3; } else if (s.zv) s.zvT = 0;
   }
+  if (s.cvp) { if (!s.cov || reg.pin || simT > s.cvp.until || s.hp < s.cvp.hp - s.def.hp * 0.2 || s.reloadT > 0) { s.cvp = null; } else { tx = s.cvp.x; tz = s.cvp.z; stopD = 0.12; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
@@ -5608,6 +5700,7 @@ function updateSoldier(s, dt) {
   if (!reg.gone && !d.fly && !s.rf) for (const o of obsAt(s.x, s.z)) {
     if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && (!o.tall || (MAP.boxes && MAP.boxes.some(q => o.x > q[0] - 1 && o.x < q[1] + 1 && o.z > q[2] - 1 && o.z < q[3] + 1)))) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
+      if (!man && !drv && !d.veh && dist > 1.4 && vaultTry(s, o, dx / dist, dz / dist, dist)) break;
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
       const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
       if (s.stuck < 0.05 && Math.abs(dm) > 0.02) s.slide = dm > 0 ? 1 : -1;   // pick a side once, then stay committed along the whole rock line
@@ -5637,8 +5730,8 @@ function updateSoldier(s, dt) {
     const sa = Math.sin(s.ang), ca = Math.cos(s.ang), L = d.veh ? 2.2 : 0.9, k = d.struct ? 0 : d.veh ? 1 : 0.55;
     const tp = -Math.atan((H(s.x + sa * L, s.z + ca * L) - H(s.x - sa * L, s.z - ca * L)) / (2 * L)) * k;
     const tr2 = Math.atan((H(s.x + ca * L, s.z - sa * L) - H(s.x - ca * L, s.z + sa * L)) / (2 * L)) * k;
-    s.pitch = (s.pitch || 0) + (tp - (s.pitch || 0)) * Math.min(1, dt * 6); s.roll = (s.roll || 0) + (tr2 - (s.roll || 0)) * Math.min(1, dt * 6);
-    s.g.rotation.order = 'YXZ'; s.g.rotation.x = d.fly ? Math.min(0.2, (s.vs || 0) * 0.03) : s.pitch + 1.45 * (s.stp || 0); s.g.rotation.z = d.fly ? (s.roll = (s.roll || 0) + (clamp(angDiff(s.ang, want), -1, 1) * -0.35 * Math.min(1, (s.vs || 0) / 3) - (s.roll || 0)) * Math.min(1, dt * 3)) : s.roll;
+    s.slp = (s.slp || 0) + (tp - (s.slp || 0)) * Math.min(1, dt * 6); s.roll = (s.roll || 0) + (tr2 - (s.roll || 0)) * Math.min(1, dt * 6);
+    s.g.rotation.order = 'YXZ'; s.g.rotation.x = d.fly ? Math.min(0.2, (s.vs || 0) * 0.03) : s.slp + 1.45 * (s.stp || 0); s.g.rotation.z = d.fly ? (s.roll = (s.roll || 0) + (clamp(angDiff(s.ang, want), -1, 1) * -0.35 * Math.min(1, (s.vs || 0) / 3) - (s.roll || 0)) * Math.min(1, dt * 3)) : s.roll;
   }
   if (s.rig && s.rig.doors) falconStep(s, dt);
   const ddT = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 1e9;
@@ -6819,6 +6912,15 @@ function clashDir(dt) {   // the Covenant come at you in a steady stream, one sq
   MAP.hold = [clamp(t.x + 18, -HALF + 8, HALF - 8), clamp(t.z, -HALF + 8, HALF - 8)];
   cov.forEach((r, i) => { if (!r.ai.alert && simT > 18 + i * 9) r.ai.alert = true; });
 }
+function flushOut(q) {   // somebody sits in one place too long: a grenade to move them on (one thrower, never a volley)
+  const e = q.foe; if (!e || e.gone || !e.alive || !e.alive.length || e.def.veh || e.def.fly || q.pin || q.routing || simT < (q.nadeT || 14) || q.key === 'elite' && q.charge > simT) return;
+  if (e.camp0 === undefined || Math.hypot(e.x - e.camp0, e.z - e.camp1) > 7) { e.camp0 = e.x; e.camp1 = e.z; e.campT = simT; return; }
+  const dd = Math.hypot(e.x - q.x, e.z - q.z); if (simT - e.campT < 9 || dd < 11 || dd > 30 || simT < (flushOut.t || 0)) return;
+  const k = CKNOW.get(e); if (!k || simT - k.t > 5) return;
+  const t = e.alive[(rnd() * e.alive.length) | 0], src = q.alive.filter(o => !o.vt && !(o.diveT > 0) && !(o.getUp > 0) && !o.air).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]; if (!src || regs.some(r => r.side === q.side && !r.gone && r !== q && Math.hypot(r.x - t.x, r.z - t.z) < 8)) return;
+  q.nadeT = simT + 18 + rnd() * 12; flushOut.t = simT + 5; src.ang = Math.atan2(t.x - src.x, t.z - src.z); src.cd = Math.max(src.cd, 0.9);
+  launch({ kind: 'grenade', from: src, sx: src.x, sz: src.z, sy: 1.6, tx: t.x + (rnd() - 0.5) * 3.5, tz: t.z + (rnd() - 0.5) * 3.5, ty: 0.3, tgt: null, dmg: 26, splash: 4.5, side: q.side, wait: 0.35 });
+}
 function aiTick(dt) {
   for (const reg of regs) {
     if (reg.side !== 'C' || reg.gone || reg.routing || reg.struct) continue;
@@ -6827,8 +6929,11 @@ function aiTick(dt) {
     if (adm.on && adm.frz) continue;   // admin: enemy AI off
     const a = reg.ai; a.t -= dt; if (a.t > 0) continue; a.t = 0.4 + rnd() * 0.3;
     if (brainFit(reg) && a.alert && !tut && !raid && !(mis && mis.type === 'rescue')) {
-      const L = []; if (rw && rw.stall) for (const u of regs) if (u.side === 'U' && footSquad(u) && !CKNOW.has(u)) L.push({ reg: u, x: u.x, z: u.z });   // a long quiet spell: they come looking for (const [u, k] of CKNOW) { if (u.gone || !u.alive || !u.alive.length || simT - k.t > 40) continue; const fr = simT - k.t < 1.2; L.push({ reg: u, x: fr ? u.x : k.x, z: fr ? u.z : k.z }); }
-      if (L.length || cpts.length) { brain(reg, L, 'C'); continue; }
+      const L = []; if (rw && rw.stall) for (const u of regs) if (u.side === 'U' && footSquad(u) && !CKNOW.has(u)) L.push({ reg: u, x: u.x, z: u.z });   // a long quiet spell: they come looking
+      for (const [u, k] of CKNOW) {
+        if (u.gone || !u.alive || !u.alive.length || simT - k.t > 40) continue; if (simT - k.t > 5 && Math.hypot(k.x - reg.x, k.z - reg.z) < 11 && losClear(reg.x, reg.z, k.x, k.z)) { CKNOW.delete(u); continue; }   // looked there, nobody home
+        const fr = simT - k.t < 1.2; L.push({ reg: u, x: fr ? u.x : k.x, z: fr ? u.z : k.z }); }
+      if (L.length || cpts.length) { brain(reg, L, 'C'); flushOut(reg); continue; }
     }
     let e = knownTarget(reg);
     if (!reg.def.melee && !reg.def.veh && reg.alive.length <= reg.def.n * 0.4 && !a.ret && simT > (a.rallyAt || 0)) a.ret = simT + 14;   // badly hurt: fall back and regroup
