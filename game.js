@@ -586,11 +586,11 @@ function updateCam() {
   const px = cam.x + Math.sin(cam.yaw) * cp * cam.dist, py = H(cam.x, cam.z) + sp * cam.dist, pz = cam.z + Math.cos(cam.yaw) * cp * cam.dist, ly = H(cam.x, cam.z);
   const cs = VW.vb > 0.001 ? cmdrSoldier() : null;
   if (cs) {   // third-person: behind your Spartan's shoulder, looking where he aims
-    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, D = (VW.ride ? 2.1 : 1) * (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
+    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, RD = VW.ride, D = RD ? (CHASE[RD.def.key] || 10) * (1 - 0.25 * VW.ads) : (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
     const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
-    const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + 2.1 * VW.stH + bob, so = 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads, tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (RD ? (RD.def.fly ? 9 + (RD.elv || 0) + 1.6 : 2.6) : 2.1 * VW.stH + bob), so = RD ? 0 : 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads + (RD ? 1.7 : 0), tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     const eye = fpOn && !VW.ride;
     if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
@@ -606,6 +606,11 @@ function updateCam() {
     camera.position.set(px, py, pz); camera.lookAt(cam.x, ly, cam.z);
     if (camera.fov !== 48) { camera.fov = 48; camera.near = 1; camera.updateProjectionMatrix(); }
     const c2 = cmdrSoldier(); if (c2) c2.g.visible = true;
+  }
+  VW.mb = clamp((VW.mb || 0) + (VW.mort ? 1 : -1) * (VW.cdt || 0.016) * 2.6, 0, 1);
+  if (VW.mb > 0.001 && VW.mk && camera.quaternion && camera.quaternion.slerp) {   // the mortar's eye in the sky
+    const e = VW.mb * VW.mb * (3 - 2 * VW.mb), p0 = camera.position.clone(), q0 = camera.quaternion.clone(), K = VW.mk, f = VW.mkH; if (VW.mc === undefined || VW.mb < 0.05) VW.mc = [K.x, K.z]; const k = Math.min(1, (VW.cdt || 0.016) * 9); VW.mc[0] += (K.x - VW.mc[0]) * k; VW.mc[1] += (K.z - VW.mc[1]) * k; const gy = H(VW.mc[0], VW.mc[1]);
+    camera.position.set(VW.mc[0] - Math.sin(f) * 26, gy + 58, VW.mc[1] - Math.cos(f) * 26); camera.lookAt(VW.mc[0], gy, VW.mc[1]); camera.quaternion.slerp(q0, 1 - e); camera.position.lerp(p0, 1 - e);
   }
   if (VW.shake > 0.01) {   // blasts and hits jolt the camera
     const a = VW.shake * VW.shake * (cs ? 0.35 : 0.9), t = performance.now() * 0.001;
@@ -1760,7 +1765,7 @@ function animVeh(s, dt, tg) {
   const r = s.rig, v = Math.hypot(s.vx, s.vz), key = s.def.key;
   let want = 0;
   if (tg) want = angDiff(0, Math.atan2(tg.x - s.x, tg.z - s.z) - s.ang);
-  r.tur.rotation.y = turnToward(r.tur.rotation.y, want, (s.def.tspd || 2.6) * dt);
+  r.tur.rotation.y = turnToward(r.tur.rotation.y, want, (s.def.tspd || 2.6) * (s === VW.ride && VW.man ? 2.4 : 1) * dt);
   s.turErr = Math.abs(angDiff(r.tur.rotation.y, want));
   const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), k5 = Math.min(1, dt * 5), yaw = dt > 0 ? clamp(angDiff(s.vA === undefined ? s.ang : s.vA, s.ang) / dt, -2.5, 2.5) : 0, acc = dt > 0 ? clamp((fwd - (s.vF || 0)) / dt, -9, 9) : 0; s.vA = s.ang; s.vF = fwd;
   s.vY = (s.vY || 0) + (yaw - (s.vY || 0)) * k5; s.vP = (s.vP || 0) + (acc - (s.vP || 0)) * k5;
@@ -4146,7 +4151,7 @@ function gvDrive(q) {   // close in until there is a clear shot, then stop and f
 }
 function gvStep(dt) {
   for (const a of rw.gv || []) if (!a.done) { a.t -= dt; if (a.t <= 0) { a.done = true; gvSpawn(a.side, a.key); } }
-  for (const q of regs) if (q.gv && !q.gone) { q.gvT -= dt; if (q.gvT <= 0) { q.gvT = 2; gvDrive(q); } }
+  for (const q of regs) if (q.gv && !q.gone && !(VW.ride && VW.ride.reg === q)) { q.gvT -= dt; if (q.gvT <= 0) { q.gvT = 2; gvDrive(q); } }
 }
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const road = camp.site.rf, at = road ? { x: 0, z: 0 } : RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
@@ -4637,7 +4642,7 @@ function boardStep(dt) {
 }
 function unloadBtn() { for (const q of sel) if (q.cargo) { if (ISLIFT(q.key)) { q.dropping = true; q.order = null; say((q.key === 'petrel' ? 'Petrel' : 'Falcon') + ' coming in to drop the squad'); } else { unloadHog(q); say('Squad unloaded'); } } refreshButtons(); }
 function falconLift(h) {   // is it coming down? (a squad waiting to climb in, or one to set down) Never onto a roof
-  const pickup = !h.cargo && regs.some(r => r.boardT === h && Math.hypot(r.x - h.x, r.z - h.z) < 22), want = !h.gone && !h.routing && (h.dropping || pickup);
+  const pickup = !h.cargo && regs.some(r => r.boardT === h && Math.hypot(r.x - h.x, r.z - h.z) < 22), want = !h.gone && !h.routing && (h.dropping || pickup || h.pl > simT);
   if (!want) return false;
   if (MAP.boxes) for (const q of MAP.boxes) if (h.x > q[0] - 4 && h.x < q[1] + 4 && h.z > q[2] - 4 && h.z < q[3] + 4) {   // slide off the building first
     const d = [h.x - q[0] + 4.5, q[1] + 4.5 - h.x, h.z - q[2] + 4.5, q[3] + 4.5 - h.z], m = Math.min(...d), k = d.indexOf(m);
@@ -4834,23 +4839,102 @@ function jumpPress() {   // a short hop: a Marine barely clears a step, shielded
   if (VW.st !== 0) { VW.st = 0; return; }   // from crouch or prone, A stands you up first
   s.jv = s.def.shield ? 4.6 : 3.5; s.jy = 0.001;
 }
-function boardTarget() {
+function boardTarget() {   // the nearest vehicle you could climb on: theirs to hijack, ours to drive
   const s = cmdrSoldier(); if (!s || s.onVeh) return null; let best = null, bd = 8;
   for (const e of army.C) { if (e.dead || !e.def.veh || e.def.struct || e.def.fly) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; best = e; } }
+  for (const e of army.U) { if (e.dead || !e.def.veh || e.def.struct || e.reg.gone || e.reg.routing) continue; const d = Math.hypot(e.x - s.x, e.z - s.z) - (e.def.fly ? 5 : 0); if (d < bd) { bd = d; best = e; } }
   return best;
 }
+const vehLow = w => !w.def.fly || w.alt === undefined || w.alt - H(w.x, w.z) < 3.3, vehNm = w => w.def.name.replace(/^(Allied|Captured) /, '').replace(/s$/, '');
+const boardWord = w => w.reg.side !== 'U' ? (w.hp <= w.def.hp * 0.5 ? 'Hijack' : 'Destroy') : !vehLow(w) ? 'Call down' : (w.reg.ally ? 'Borrow' : w.def.fly ? 'Fly' : 'Drive');
 function boardPress() {
   if (roofPress()) return true;
   const s = cmdrSoldier(); if (!VW.man || !s || over) return false;
-  if (s.onVeh === 'ride') { dismount(s, 0); return true; }
+  if (s.onVeh === 'ride') {
+    const w = s.ride; if (w && w.def.fly && !vehLow(w)) { if (w.reg.pl > simT) { w.reg.pl = 0; say('Staying up'); } else { w.reg.pl = simT + 14; if (w.reg.cargo) w.reg.dropping = true; say('Landing. Press again to stay up'); } return true; }
+    dismount(s, 0); return true; }
   const w = boardTarget(); if (!w) return false;
+  if (w.reg.side === 'U') {
+    if (!vehLow(w)) { w.reg.pl = simT + 14; say(vehNm(w) + ' coming down to you'); return true; }
+    s.onVeh = 'enter'; s.ride = w; s.boardT = 0.4; w.reg.pl = 0; return true; }
   s.onVeh = 'climb'; s.ride = w; s.boardT = 1.6; s.hijack = w.hp <= w.def.hp * 0.5; say(s.hijack ? 'Hijacking it!' : 'Planting a grenade!'); return true;
 }
+function rideOn(s, w) {
+  s.onVeh = 'ride'; VW.ride = w; s.g.visible = false; VW.st = 0; VW.hd = w.ang; VW.fpPit = -0.08; VW.mort = false; VW.rideT = 0; VW.aimT = false; w.tgt = null; w.vs = w.vs || 0; const r = w.reg; r.order = null; r.q = []; r.hold = false; r.follow = null; r.postTo = null;
+  say(w.def.fly ? 'You fly, the door gunners shoot' : w.def.dep ? 'Stop, then press Aim for the mortar view' : 'It\'s yours. You drive and you shoot');
+}
 function dismount(s, dmg) {
-  const w = s.ride; s.onVeh = null; s.ride = null; VW.ride = null; s.g.visible = true;
-  if (w) { s.x = w.x - Math.sin(w.ang) * 5; s.z = w.z - Math.cos(w.ang) * 5; }
+  const w = s.ride; s.onVeh = null; s.ride = null; VW.ride = null; VW.mort = false; VW.aimT = false; s.g.visible = true;
+  if (w) {   // step out beside it, on whichever side is clear
+    let best = null; for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { const x = w.x + Math.sin(w.ang + a) * 4.2, z = w.z + Math.cos(w.ang + a) * 4.2; if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3 || (MAP.boxes && MAP.boxes.some(q => x > q[0] - 0.7 && x < q[1] + 0.7 && z > q[2] - 0.7 && z < q[3] + 0.7)) || obsAt(x, z).some(o => o.solid && Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue; best = [x, z]; break; }
+    s.x = best ? best[0] : w.x - Math.sin(w.ang) * 5; s.z = best ? best[1] : w.z - Math.cos(w.ang) * 5; s.ang = w.ang; w.vs = 0; w.reg.ovT = simT + 1; if (w.def.fly) w.reg.pl = simT + 2; }
   s.slotX = s.reg.x = s.x; s.slotZ = s.reg.z = s.z; s.g.position.set(s.x, H(s.x, s.z), s.z);
   if (dmg) hurt(s, dmg, s.x + 1, s.z);
+}
+// ---- driving: push where you want to go, pull back to reverse. Wheels need to roll to turn; tanks and hover tanks can turn on the spot
+const DRV = { hog: [15, 9, 2.0], troop: [15, 9, 2.0], mongoose: [17, 11, 2.4], scorpion: [7, 5, 1.35], anvil: [9.5, 5, 1.5], hail: [12, 7, 1.8], falcon: [15, 8, 1.7], petrel: [18, 9, 1.8], wraith: [7.5, 5, 1.4], carap: [8.5, 6, 1.6] }, CHASE = { hog: 8, scorpion: 10.5, anvil: 11, hail: 10, falcon: 14, petrel: 15.5, wraith: 11, carap: 11 };
+function driveVeh(s, dt) {
+  const D = DRV[s.def.key] || [s.def.spd * 1.8, 6, 1.6], land = s.reg.pl > simT, m = land || VW.mort ? [0, 0] : VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, wheels = s.rig.wheels && s.rig.wheels.some(w => w.steer); s.stuck = 0; s.ghost = 0; let goal = 0, want = s.ang;
+  if (mg > 0.12) {
+    if (m[1] < -0.35 && s.vs < 3 && !s.def.fly) { goal = -D[0] * 0.42 * mg; want = f + m[0] * 0.9 * -1; if (Math.abs(angDiff(s.ang, want)) > 1.9) want = s.ang; }   // backing up
+    else { want = Math.atan2(Math.sin(f) * m[1] - Math.cos(f) * m[0], Math.cos(f) * m[1] + Math.sin(f) * m[0]); const er = Math.abs(angDiff(s.ang, want)); goal = D[0] * mg * (wheels ? clamp(1.15 - er * 0.42, 0.42, 1) : er > 1.3 ? 0 : Math.cos(er * 0.9)); }
+  }
+  const acc = Math.sign(goal - s.vs) === Math.sign(s.vs) || Math.abs(s.vs) < 0.3 ? D[1] : D[1] * 2.4; s.vs += clamp(goal - s.vs, -acc * dt, acc * dt);
+  const grip = wheels ? clamp(Math.abs(s.vs) / 4, 0, 1) : 1; s.ang = turnToward(s.ang, want, D[2] * grip * dt); s.reg.facing = s.ang;
+  s.x += Math.sin(s.ang) * s.vs * dt; s.z += Math.cos(s.ang) * s.vs * dt; const L = HALF - 4; s.x = clamp(s.x, -L, L); s.z = clamp(s.z, -L, L);
+  if (Math.abs(s.vs) > 5 && !s.def.fly) for (const e of army.C) {   // run them down
+    if (e.dead || e.def.veh || e.def.struct || e.rf || (e.x - s.x) ** 2 + (e.z - s.z) ** 2 > 9 || simT < (e.ranT || 0)) continue; const dx = e.x - s.x, dz = e.z - s.z, lz = (dx * Math.sin(s.ang) + dz * Math.cos(s.ang)) * Math.sign(s.vs), lx = Math.abs(dx * Math.cos(s.ang) - dz * Math.sin(s.ang)); if (lz < 0 || lx > 1.7) continue;
+    e.ranT = simT + 0.9; hurt(e, Math.abs(s.vs) * 7, s.x, s.z, s); if (!e.dead) blastThrow(e, s.x, s.z, 6); jolt(0.25); snd('hurt', e.x, e.z); s.vs *= 0.93; }
+}
+function vehFire(s) {
+  const d = s.def; if (!(VW.fire || VW.tfire) || s.rig.doors || s.cd > 0 || s.reloadT > 0) return;
+  if (d.dep && !VW.mort) { if (!(VW.mtReq > simT)) { VW.mtReq = simT + 1; mortarView(true); } s.cd = 0.4; return; }
+  const A = VW.at; if (!A || s.turErr > 0.2) return; if (d.dep && VW.mortSt !== 'ok') return;
+  s.reg.fireT = simT; if (d.mag && --s.mag <= 0) { s.mag = d.mag; s.reloadT = s.rlDur = d.reload; s.shots = 0; }
+  s.shots = (s.shots || 0) + 1; if (d.burst) { if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4); } else s.cd = d.cd * 0.4; } else s.cd = d.cd; s.cdD = s.cd;
+  s.rec = 1; s.mz = 0.11; flashAt(s); s.rig.muzzle.rotation.z = rnd() * 3; s.g.updateMatrixWorld(true); const o = new THREE.Vector3(d.key === 'hail' ? (s.shots % 2 ? 0.82 : -0.82) : 0, 0, 0); s.rig.muzzle.localToWorld(o); s.rig.muzzle.rotation.z = 0;
+  const dist = Math.hypot(A.x - o.x, A.z - o.z), sg = d.dep ? 0 : dist * Math.min(d.spread * 0.4, 0.014), j = d.dep ? 0.9 + dist * 0.008 : 0;
+  let tx = A.x + gauss() * (sg + j), tz = A.z + gauss() * (sg + j), ty = d.dep ? H(tx, tz) + 0.3 : A.y + gauss() * sg * 0.7; if (!d.dep) { const k = Math.max(1, 90 / Math.max(1, dist)); if (!A.en) { } tx = o.x + (tx - o.x) * k; ty = o.y + (ty - o.y) * k; tz = o.z + (tz - o.z) * k; }
+  const lob = !!d.dep || d.proj === 'mortar'; if (lob && !d.dep) { tx = A.x; tz = A.z; ty = H(tx, tz) + 0.3; }
+  launch({ kind: d.proj, col: d.pcol, from: s, own: true, sx: o.x, sz: o.z, sy: o.y, tx, tz, ty, dmg: d.dmg, splash: d.splash || 0, side: 'U', flat: !lob, flak: d.flak && A.en && A.en.def.fly ? d.flak : 0, lim: lob ? 0 : Math.max(d.range * 1.5, 80) / PK[d.proj].spd });
+  jolt(d.proj === 'shell' ? 0.5 : lob ? 0.42 : 0.08); if (d.dep) for (let i = 0; i < 4; i++) trailPuff(o.x + (rnd() - 0.5), o.y, o.z + (rnd() - 0.5), i < 2); if (d.proj === 'shell') for (let i = 0; i < 3; i++) trailPuff(o.x, o.y, o.z, true);
+}
+// ---- the mortar view: look straight down on the battle, slide the target circle, drop the bombs
+function mortarView(on) {
+  const w = VW.ride; if (!w || !w.def.dep) { VW.mort = false; return; } if (!!VW.mort === on) return; VW.mort = on; VW.mv = [0, 0]; if (!on) return;
+  let e = null, bd = 1e9; for (const c of army.C) { if (c.dead || c.def.fly || !(visAt(c.x, c.z) && c.reg.spotU)) continue; const d = Math.hypot(c.x - w.x, c.z - w.z); if (d < w.def.minR + 2 || d > w.def.range) continue; const v = d + Math.abs(angDiff(VW.hd, Math.atan2(c.x - w.x, c.z - w.z))) * 40; if (v < bd) { bd = v; e = c; } }   // open on the likeliest enemy
+  VW.mk = e ? { x: e.x, z: e.z } : { x: clamp(w.x + Math.sin(VW.hd) * 60, -HALF, HALF), z: clamp(w.z + Math.cos(VW.hd) * 60, -HALF, HALF) }; if (e) VW.hd = Math.atan2(e.x - w.x, e.z - w.z); VW.mkH = VW.hd; VW.mkP = VW.fpPit = -0.08;
+}
+function vehInput(dt) {   // runs right after the controller is read
+  const w = VW.man && VW.ride && !VW.ride.dead ? VW.ride : null; if (!w) { VW.mort = false; vehHud(null); return; }
+  VW.st = 0; VW.lnT = 0; VW.rideT = (VW.rideT || 0) + dt; const press = VW.aimP || VW.aimM || VW.aimT; if (w.def.dep) { if (press && !VW.mtP) { mortarView(!VW.mort); } VW.mtP = press; VW.aimT = false; }
+  if (VW.mort) {
+    const f = VW.mkH, m = VW.mv, st = Math.abs(VW.lx || 0) + Math.abs(VW.ly || 0) > 0.02, sp = 52 * dt; let r = m[0] * sp, u = m[1] * sp; if (st) { r += VW.lx * sp; u -= VW.ly * sp; } else { r += -(VW.hd - f) / 0.005 * 0.13; u += (VW.fpPit - VW.mkP) / 0.004 * 0.13; } VW.hd = f; VW.fpPit = VW.mkP; VW.mv = [0, 0];
+    const K = VW.mk; K.x = clamp(K.x + Math.sin(f) * u - Math.cos(f) * r, -HALF, HALF); K.z = clamp(K.z + Math.cos(f) * u + Math.sin(f) * r, -HALF, HALF); const d = Math.hypot(K.x - w.x, K.z - w.z);
+    VW.mortSt = d < w.def.minR ? 'near' : d > w.def.range ? 'far' : !(w.depl >= 1) ? 'dep' : 'ok'; VW.at = { x: K.x, z: K.z, y: H(K.x, K.z), elv: 0, def: { aimY: 0 }, vx: 0, vz: 0 };
+    const rt = $('reticle'); if (rt) rt.style.display = 'none'; }
+  vehHud(w);
+}
+let MKG = null;
+function mortarMarks(on, w) {
+  if (!THREE.RingGeometry) return; if (!MKG) { const g = MKG = new THREE.Group(), mk = (a, b, c, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 8; g.add(m); return m; }; g.R = mk(0.92, 1, 0xffffff, 0.95); g.F = mk(0, 0.92, 0xffffff, 0.16); g.D = mk(0, 0.5, 0xffffff, 0.95); g.X = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(geo(0.3, 0.05, 1.6), g.R.material); m.renderOrder = 8; g.add(m); return m; }); g.L = [mk(0.985, 1, 0x6bff9a, 0.45), mk(0.95, 1, 0xff6a5a, 0.55)]; g.S = [0, 1, 2, 3, 4, 5].map(() => mk(0.82, 1, 0xffb040, 0.9)); }
+  if (MKG.parent !== battle) battle.add(MKG); MKG.visible = !!on; if (!on) return; const g = MKG, K = VW.mk, y = H(K.x, K.z) + 0.5, r = w.def.splash, c = { ok: 0x6bff9a, dep: 0xffd25a, near: 0xff5a4a, far: 0xff5a4a }[VW.mortSt] || 0xffffff;
+  for (const m of [g.R, g.F]) { m.position.set(K.x, y, K.z); m.scale.set(r, 1, r); m.material.color.setHex(c); } g.D.position.set(K.x, y, K.z); g.D.material.color.setHex(c); g.X.forEach((m, i) => { const a = i * Math.PI / 2 + VW.mkH; m.position.set(K.x + Math.sin(a) * (r + 0.9), y, K.z + Math.cos(a) * (r + 0.9)); m.rotation.y = a; });
+  const gy = H(w.x, w.z) + 0.6; g.L[0].position.set(w.x, gy, w.z); g.L[0].scale.set(w.def.range, 1, w.def.range); g.L[1].position.set(w.x, gy, w.z); g.L[1].scale.set(w.def.minR, 1, w.def.minR);
+  let i = 0; for (const p of projs) { if (i >= 6) break; if (p.kind !== 'mortar' || p.from !== w || !p.vx && !p.vz) continue; const T = Math.hypot(p.tx - p.sx, p.tz - p.sz) / PK.mortar.spd, u = clamp(1 - p.t / T, 0, 1), m = g.S[i++]; m.visible = true; m.position.set(p.tx, H(p.tx, p.tz) + 0.7, p.tz); const q = 1 + u * 7; m.scale.set(q, 1, q); } for (; i < 6; i++) g.S[i].visible = false;   // closing rings: where each bomb will land, and when
+}
+function vehHud(w) {
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return; let el = $('vehHud'); mortarMarks(w && VW.mort, w);
+  if (!el) { if (!w) return; el = document.createElement('div'); el.id = 'vehHud'; el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:7;pointer-events:none;width:min(330px,70vw);background:#0a1220cc;border:1px solid #4a5a7a;border-radius:12px;padding:9px 14px;color:#eaf2ff;font:600 13px system-ui,sans-serif;text-align:center'; el.innerHTML = '<div style="display:flex;justify-content:space-between"><b id="vhN"></b><span id="vhS"></span></div><div style="height:9px;background:#1b2740;border-radius:5px;margin:6px 0;overflow:hidden"><div id="vhH" style="height:100%;background:#6bff9a"></div></div><div id="vhT"></div>'; document.body.appendChild(el); }
+  el.style.display = w ? 'block' : 'none'; if (!w) return; const d = w.def, hp = clamp(w.hp / d.hp, 0, 1), tx = (id, t) => { const e = $(id); if (e._t !== t) e.textContent = e._t = t; }; tx('vhN', vehNm(w)); tx('vhS', Math.round(Math.abs(w.vs || 0) * 3.6) + ' km/h'); $('vhH').style.width = hp * 100 + '%'; $('vhH').style.background = hp < 0.3 ? '#ff5a5a' : hp < 0.6 ? '#ffb347' : '#6bff9a';
+  let t = '', c = '#eaf2ff'; if (w.reg.pl > simT) { t = 'Landing'; c = '#ffd25a'; } else if (VW.mort) { const m = Math.round(Math.hypot(VW.mk.x - w.x, VW.mk.z - w.z)) + ' m \u00b7 '; [t, c] = { near: [m + 'too close', '#ff8a7a'], far: [m + 'too far', '#ff8a7a'], dep: ['Lowering the legs', '#ffd25a'], ok: w.cd > 0.95 ? [m + 'loading ' + w.cd.toFixed(1) + 's', '#ffd25a'] : [m + 'ready to fire', '#6bff9a'] }[VW.mortSt] || ['', c]; } else if (d.fly) t = 'Gunners fire by themselves' + (w.reg.cargo ? ' \u00b7 squad aboard' : ''); else if (d.dep) t = 'Aim (LT): mortar view'; else if (w.reloadT > 0) { t = 'Reloading ' + w.reloadT.toFixed(1) + 's'; c = '#ffd25a'; } else if (d.mag) t = w.mag + ' / ' + d.mag; else if (w.cd > 0.1) { t = 'Loading ' + w.cd.toFixed(1) + 's'; c = '#ffd25a'; } else { t = 'Ready to fire'; c = '#6bff9a'; }
+  if (VW.rideT < 7 && !VW.mort && !(w.reg.pl > simT)) t += '  \u00b7  A: get out'; tx('vhT', t); $('vhT').style.color = c;
+}
+let vehTag = null;
+function vehTip() {   // what the button will do, shown when you stand next to something
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return; const w = VW.man && !paused && !over && !(roofTag && roofTag.style.display === 'block') ? boardTarget() : null; if (!w) { if (vehTag) vehTag.style.display = 'none'; return; }
+  if (!vehTag) { vehTag = document.createElement('button'); vehTag.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:30;padding:10px 18px;border-radius:12px;border:1px solid #6cc8ff;background:rgba(10,16,26,.84);color:#e6f4ff;font:600 16px sans-serif'; vehTag.onclick = () => boardPress(); document.body.appendChild(vehTag); }
+  vehTag.style.display = 'block'; const t = boardWord(w) + ' the ' + vehNm(w) + '  (A)'; if (vehTag.textContent !== t) vehTag.textContent = t;
 }
 function capture(w) {   // the vehicle changes sides
   const r = w.reg; army.C = army.C.filter(q => q !== w); army.U.push(w);
@@ -4862,10 +4946,11 @@ function vehRide(s, dt) {   // climbing onto a vehicle, or driving a captured on
   const w = s.ride;
   if (!w || w.dead || !VW.man) { dismount(s, w && w.dead && s.onVeh === 'ride' ? 40 : 0); return; }
   s.x = w.x; s.z = w.z; s.reg.x = w.x; s.reg.z = w.z;
-  if (s.onVeh === 'ride') { s.g.visible = false; return; }
+  if (s.onVeh === 'ride') { s.g.visible = false; const r = w.reg, bk = r.alive.length > 1 ? 13 : 0; r.x = w.x - Math.sin(w.ang) * bk; r.z = w.z - Math.cos(w.ang) * bk; r.facing = w.ang; r.order = null; if (w.def.fly && r.pl > simT && vehLow(w)) dismount(s, 0); return; }
+  if (s.onVeh === 'enter') { s.boardT -= dt; w.vs = 0; s.g.position.set(w.x, H(w.x, w.z) + (w.def.fly ? 0.6 : 1.2), w.z); if (s.boardT <= 0) rideOn(s, w); return; }
   s.boardT -= dt; s.ang = w.ang; s.g.position.set(w.x, H(w.x, w.z) + 2.4, w.z); s.g.rotation.y = w.ang; if (!(s.meleeT > 0)) s.meleeT = 0.4; animHuman(s, dt, false); w.cd = Math.max(w.cd, 0.6);
   if (s.boardT > 0) return;
-  if (s.hijack) { capture(w); s.onVeh = 'ride'; VW.ride = w; s.g.visible = false; say('It\'s yours. You drive, the gun fires by itself.'); }
+  if (s.hijack) { capture(w); rideOn(s, w); }
   else { w.lastBy = s; w.hp = 0; dismount(s, 0); kill(w); say('Vehicle destroyed'); }
 }
 // ---------------------------------------------------------------- reactions: blast throws, grenade dives, getting back up
@@ -4942,7 +5027,7 @@ function updateSoldier(s, dt) {
   if (s.tT <= 0) { s.tT = 0.3 + rnd() * 0.25; s.tgt = reg.routing ? null : pick(s);
     if (d.rush) { s.rushT = null; if (!reg.routing && !reg.posted) { const e = nearestSoldier(enemiesOf(reg.side, reg).filter(q => reg.side === 'C' || (visAt(q.x, q.z) && q.reg.spotU)), s, 42); if (e) s.rushT = e; } } }
   let tg = s.tgt; if (tg && (tg.dead || tg.reg.gone)) tg = s.tgt = null;
-  const man = !!(reg.cmdr && VW.man && !reg.routing); if (man) tg = s.tgt = null;
+  const man = !!(reg.cmdr && VW.man && !reg.routing); if (man) tg = s.tgt = null; if (VW.man && s === VW.ride) tg = s.rig.doors ? null : VW.at || null;
   if ((reg.board && reg.board.st === 'hack') || reg.jam > 0) tg = s.tgt = null;
   if (raid && !raid.alarm) { tg = s.tgt = null; s.rushT = null; }
   if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !!s.zerk || !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
@@ -4976,7 +5061,8 @@ function updateSoldier(s, dt) {
   if (s.swHit && s.swing < 0.55) { const t = s.swHit; s.swHit = null; if (d.melee && !t.dead && Math.hypot(t.x - s.x, t.z - s.z) < d.melee.r + 1.4) hurt(t, d.melee.dmg, s.x, s.z, s); }
   if (d.veh) {   // vehicles: turn first, then drive along their heading; they speed up and brake gradually
     s.vs = s.vs || 0;
-    if (dist > stopD && !d.struct) {
+    if (drv) { driveVeh(s, dt); moving = true; want = s.ang; }
+    else if (dist > stopD && !d.struct) {
       const wa = Math.atan2(dx, dz); let er = wa - s.ang; er = Math.atan2(Math.sin(er), Math.cos(er)); want = wa; moving = true;
       const tgt = dist < 6 ? Math.min(sp, 1.5 + dist * 0.5) : sp, fac = Math.max(0, Math.cos(Math.min(Math.abs(er), 1.6)));
       const goal = Math.abs(er) > 0.9 ? 0 : tgt * fac;
@@ -5011,7 +5097,8 @@ function updateSoldier(s, dt) {
       if (m === a) s.x = q[0] - pad; else if (m === b) s.x = q[1] + pad; else if (m === c) s.z = q[2] - pad; else s.z = q[3] + pad; hitSolid = true; } }
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
   if (s.rf) roofHold(s); else if (hbs.length && !d.veh && !d.fly) { hb = hbFor(s, reg); hbMove(s); }
-  if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
+  if (hitSolid && drv) { s.vs *= Math.exp(-dt * 5); s.stuck = 0; }
+  else if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
   s.moving = Math.hypot(s.vx, s.vz) > 0.8;
   if (d.veh) { if (!moving) want = reg.facing; }
@@ -5049,6 +5136,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
     if (tg && ddT <= d.range) s.aimT += dt * (s.moving ? 0.35 : 1); else s.aimT = Math.max(0, s.aimT - dt * 2);
   }
   if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire || (s.wpn === 'br' && s.shots > 0)) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
+  else if (drv) vehFire(s);
   else if (tg && (!reg.routing || s.zerk) && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
     if (d.melee && dd < d.melee.r) { s.cd = d.melee.cd; s.swing = 1; s.swAlt = -(s.swAlt || 1); s.swHit = tg; s.swTg = tg; s.lunge = 0.28; }
@@ -5058,6 +5146,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
 function hurt(s, amt, fx, fz, by) {
   if (s.dead || s.onVeh === 'ride') return;
   if (raid && s.reg === raid.core) return;
+  if (by && by === VW.ride && VW.man && s.reg.side === 'C') { VW.hitT = 0.18; VW.hitS = s.sh > 0 ? 1 : 0; VW.hitK = 0; VW.hitD = 0.8; }
   if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
   if (by && by.reg && by.reg.led && by.reg.side === 'U') amt *= 1.15;   // fighting near you, your squads shoot better
   if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; if (by.named) amt *= 1.15 * mCombat(by.named) * (mHas(by.named, 'eye') ? 1.2 : 1); }
@@ -5096,7 +5185,8 @@ function setChev(r) {
   r.flagG.add(g); r.chev = g;
 }
 function kill(s) {
-  if (s.dead) return; skinShow(s, false); s.shFx = 0; snd('die', s.x, s.z, 0.6);
+  if (s.dead) return; if (VW.man && s.lastBy && s.lastBy === VW.ride && s.reg.side === 'C') { VW.hitT = 0.3; VW.hitK = 1; VW.kill = { n: vehNm(s), t: 1.6, c: VW.kill && VW.kill.t > 0 ? (VW.kill.c || 1) + 1 : 1 }; }
+  skinShow(s, false); s.shFx = 0; snd('die', s.x, s.z, 0.6);
   const reg = s.reg; s.dead = true; s.fall = 0;
   if (reg.side === 'C') for (const q of reg.alive) if (q !== s && q.maxAr && !q.dead && !q.zerk && s.maxAr && rnd() < 0.45) goBerserk(q);   // losing a pack brother sets them off
   { const k = s.lastBy; if (k && k.reg && k.reg.side !== reg.side && !k.reg.struct && !k.reg.ally) creditKill(k.reg, reg.def.veh ? 4 : (s.def.hp || 0) > 150 ? 2 : 1); }
@@ -5353,7 +5443,7 @@ function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,s
   projs.push(p);
 }
 function prep(p) { // work out the real launch velocity so the path arrives at the aim point under gravity
-  if (p.from && !p.from.dead) { p.sx = p.from.x; p.sz = p.from.z; }
+  if (p.from && !p.from.dead && !p.own) { p.sx = p.from.x; p.sz = p.from.z; }
   const mine = fpOn && VW.man && !VW.ride && p.from && p.from.reg && p.from.reg.cmdr && !p.lob;
   if (mine) { const r = 0.24 * (1 - VW.ads), fx = Math.sin(VW.hd), fz = Math.cos(VW.hd); p.sx += fx * 1.1 - fz * r; p.sz += fz * 1.1 + fx * r; p.sy -= 0.12 * (1 - VW.ads) - 0.1; }
   if (p.mesh && p.mesh.scale && (p.kind === 'bullet' || p.kind === 'plasma')) p.mesh.scale.set(mine ? 1.3 : 1, mine ? 1.3 : 1, mine ? 1.8 : 1);
@@ -8363,7 +8453,7 @@ function visuals() {
   for (const r of regs) {
     if (!r.pinM) { r.pinM = new THREE.Mesh(geo(1.3, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); battle.add(r.pinM); }
     r.pinM.visible = !r.struct && !r.gone && !r.routing && r.pin && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;
-    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
+    r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !(VW.ride && VW.ride.reg === r) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
     if (r.cmdr) { if (!r.cmM) { r.cmM = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9 })); battle.add(r.cmM); } r.cmM.visible = !r.gone && VW.vb < 0.5; r.cmM.position.set(r.x, H(r.x, r.z) + 0.25, r.z); r.cmM.rotation.y = simT * 1.5; }
     const on = sel.includes(r); r.ring.visible = on && !r.gone; r.ring.position.x = r.x; r.ring.position.z = r.z; r.ring.position.y = H(r.x, r.z) + 0.15;
     let m = false;
@@ -8938,6 +9028,7 @@ function roleTick(reg, dt) {
   if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.roofT || reg.rf || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
+  if (VW.ride && VW.ride.reg === reg || reg.pl > simT) return; if (reg.def.veh && VW.man && cs && !cs.onVeh && Math.hypot(cs.x - reg.x, cs.z - reg.z) < 11) { roleStop(reg); return; }   // you are at the wheel, or walking up to it
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
   const contact = !!e && e.spotU && ed < (d.gr || d.range) && !raidQuiet();
   if (contact && reg.alive.length <= d.n * 0.4 && !d.veh && !d.melee && simT > (reg.pullT || 0)) {   // badly hurt: pull back out of it
@@ -9119,7 +9210,7 @@ function aimTick(dt) {
   if (!on || VW.ride || VW.spr || VW.st === 2) VW.lnT = 0;   // no leaning while sprinting, prone or aboard
   VW.ln = (VW.ln || 0) + ((VW.lnT || 0) - (VW.ln || 0)) * Math.min(1, dt * 11);
   VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2); VW.punch = Math.max(0, (VW.punch || 0) - (VW.punch || 0) * Math.min(1, dt * 11));
-  if (on) recoilTick(dt, s);
+  if (on && !VW.ride) recoilTick(dt, s);
   dirUI(dt, on);
   if (!on) { VW.kickAcc = 0; VW.kickYaw = VW.rkP = VW.rkY = 0; VW.slow = 1; VW.snap = 0; VW.kill = null; }
   if (!window.addEventListener) return;
@@ -9128,7 +9219,7 @@ function aimTick(dt) {
   if (!on) return;
   const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.62 * VW.ads) * (1 + 0.8 * VW.bloomX) * (VW.ads > 0.9 && mf < 0.15 && VW.bloomX < 0.25 ? 0.4 : 1) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
   VW.spread += (tgt - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
-  const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en;
+  const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en; if (!VW.mort) VW.at = { x: h.x, z: h.z, y: h.y, en: h.en, elv: h.y - H(h.x, h.z), def: { aimY: 0 }, vx: 0, vz: 0 };
   aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
   el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
@@ -9194,7 +9285,7 @@ function aimUI(on) {
     const cv = $('canvas') || document.querySelector('canvas');
     window.addEventListener('pointerdown', e => { if (e.button === 2 && VW.man) VW.aimM = true; }); window.addEventListener('pointerup', e => { if (e.button === 2) VW.aimM = false; });
   }
-  { const s = on && cmdrSoldier(), ride = s && s.onVeh === 'ride'; $('fpMelee').style.display = s && !s.onVeh ? 'block' : 'none'; const bd = $('fpBoard'); bd.style.display = s && (ride || boardTarget()) ? 'block' : 'none'; bd.textContent = ride ? 'EXIT' : 'BOARD'; }
+  { const s = on && cmdrSoldier(), ride = s && s.onVeh === 'ride'; $('fpMelee').style.display = s && !s.onVeh ? 'block' : 'none'; const bd = $('fpBoard'); bd.style.display = s && (ride || boardTarget()) ? 'block' : 'none'; bd.textContent = ride ? 'EXIT' : boardTarget() && boardTarget().reg.side === 'U' ? 'DRIVE' : 'BOARD'; }
   const d = on ? 'block' : 'none'; $('fpAim').style.display = d; $('fpCrouch').style.display = d; $('xhBtn').style.display = d; if ($('asBtn')) $('asBtn').style.display = d; if ($('eyeBtn')) $('eyeBtn').style.display = d; { const sw = $('fpSwap'), s = on && cmdrSoldier(); sw.style.display = d; if (s && s.wpn) sw.textContent = WPN[s.wpn].n.split(' ')[0].toUpperCase(); } $('fpAim').style.background = VW.aimT ? '#2f7ac8' : '#1f4a7acc';
   const cr = $('fpCrouch'); cr.textContent = VW.st === 2 ? 'PRONE' : VW.st === 1 ? 'STAND' : 'CROUCH';
 }
@@ -12419,14 +12510,14 @@ function setPR(v) { PERF.pr = Math.max(0.75, Math.min(PERF.max, v)); renderer.se
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  pollPad(rdt);
+  pollPad(rdt); vehInput(paused ? 0 : rdt);
   if (cine) cineStep(rdt);
   if (deploy && (!started || over || document.body.classList.contains('hub'))) deployClear();
   if (started && !paused && !deploy && (!over || (cine && cine.k === 'end')) && !(cine && cine.k === 'open')) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  roofHud(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
+  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
