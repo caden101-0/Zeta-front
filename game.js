@@ -2922,11 +2922,12 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
   rwNamed(spots);
 }
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
-  const at = RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
-  for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
+  const road = camp.site.rf, at = road ? { x: 0, z: 0 } : RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
+  const here = b => road ? b.id === road.u || b.id === road.c : Math.hypot(b.x - at.x, b.z - at.z) <= 15;
+  for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || !here(b)) continue;
     const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); if (b.ex) { (camp.site.ex || (camp.site.ex = [])).push(b.id); for (const q of r.soldiers) { q.hp *= 4; q.def = Object.assign({}, q.def, { hp: q.hp, scale: 1.3 }); q.g.scale.setScalar(1.3); q.sh = q.maxSh = 260; q.shE = 260; } } }
   let j = 0;
-  for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
+  for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || !here(b)) continue;
     if (HERO[key].spar) { const S2 = DEFS.spartan, team = b.id === 'lantern', n = team ? 6 : 1, hp2 = Math.round((team ? 150 : 320) * mCombat(key)), sh = team ? 160 : 320;
       const r2 = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, heroes: team ? ['r_lantern', 'x_brask', 'x_ysolde', 'x_tamsin', 'x_orin', 'x_nyx'] : null, n, name: b.n, mLoss: 130 / n, hp: hp2, sh, shield: sh, scale: S2.scale, hr: S2.hr, hh: S2.hh, aimY: S2.aimY, dmg: DEFS.marine.dmg * (team ? 1.5 : 2.4) * mCombat(key) })); r2.boss = true; say(b.n + ' is with you'); continue; }
     const n = b.id === 'echo' ? 4 : 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
@@ -2973,9 +2974,10 @@ function rwStep(dt) {
   if (mine.length) for (const r of regs) if (r.side === 'C' && !r.rebel && !r.gone && !r.struct) r.ai.alert = true;
 }
 function rwSettle(win) {   // what's left of both armies goes back onto the Reach map
-  const id = camp.site.area; if (!id) { rw = null; return; } const left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
+  const id = camp.site.area, road = camp.site.rf; if (!id && !road) { rw = null; return; } const left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
   const c = win ? 0 : left('C', r => r.side === 'C' && !r.rebel && !r.boss && !r.struct && !r.def.veh), u = left('U', r => r.rwAlly);
   const lostC = Math.max(0, rw.c0 - c), lostU = Math.max(0, rw.u0 - u); rw = null;
+  if (road) { rfSettle(camp.site, win, u, c); return; }
   rHurt(id, 'C', win ? 1e6 : lostC); rHurt(id, 'U', lostU);
 }
 function misSetup() {
@@ -9072,6 +9074,51 @@ function rSettle(id) {   // an area with no defenders left goes to whoever is st
   const a = rArea(id), u = rForce(id, 'U'), c = rForce(id, 'C'), w = u >= 1 && c < 1 ? 'U' : c >= 1 && u < 1 ? 'C' : '';
   if (a.own === 'X' || !w || a.own === w) return; const b = rHere(id, w)[0]; for (const q of rHere(id, w)) mindDid('r_' + q.id, 'took', { at: id }); for (const q of reachState().bands) if (q.at === id && q.f === a.own) mindDid('r_' + q.id, 'lost', { at: id }); a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; rSay((w === 'U' ? 'UNSC' : 'The Covenant') + ' took ' + RAB[id].n + '.');
 }
+// ---- road fights: armies that run into each other between towns stop and have it out
+function rPos(b) {   // where a marching army really is (on the road, not the straight line)
+  if (!b.to) return [b.x, b.z];
+  const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1);
+  return (RRIDE[b.id] !== 'air' && rAlong(b.at, b.to, k)) || [b.x, b.z];
+}
+const rfList = () => reachState().bands.filter(b => b.f === 'U' && b.foe).map(u => ({ u, c: reachState().bands.find(q => q.id === u.foe), x: u.fx, z: u.fz })).filter(f => f.c);
+const rfNear = () => { const s = reachState(); return rfList().find(f => Math.hypot(s.x - f.x, s.z - f.z) < 22) || null; };
+function rfStep(dt) {
+  const s = reachState(), live = b => b && !b.down && !b.dead && b.to && b.troops >= 1;
+  for (const b of s.bands) if (b.foe) {   // one side gone: the other carries on down the road
+    const q = s.bands.find(o => o.id === b.foe); if (live(b) && q && live(q) && q.foe === b.id) continue;
+    b.foe = 0; b.calm = 12; }
+  for (const f of rfList()) {
+    const lose = (b, o) => { b.troops = Math.max(0, b.troops - (0.12 + o.troops * 0.0025) * dt * mGuard('r_' + b.id)); };
+    const cn = f.c.troops, un = f.u.troops; lose(f.u, f.c); lose(f.c, { troops: un });
+    for (const [b, w] of [[f.u, f.c], [f.c, f.u]]) if (b.troops < 1 && !b.down) rfBeat(b, w);
+  }
+  const out = s.bands.filter(b => { if (b.calm > 0) b.calm -= dt; return live(b) && !b.foe && !(b.calm > 0) && RRIDE[b.id] !== 'air'; }).map(b => [b, rPos(b)]);
+  for (const [u, p] of out) { if (u.f !== 'U' || u.foe) continue;
+    for (const [c, q] of out) { if (c.f !== 'C' || c.foe || Math.hypot(p[0] - q[0], p[1] - q[1]) > 12) continue;
+      const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2; if (RA.some(a => Math.hypot(x - a[2], z - a[3]) < 34)) continue;   // that close to a town it is the town's fight
+      u.foe = c.id; c.foe = u.id; u.fx = c.fx = x; u.fz = c.fz = z; rSay(u.n + ' and ' + c.n + ' have run into each other on the road.'); break; } }
+}
+function rfBeat(b, w) {
+  b.troops = 0; b.down = 40 * mRecover('r_' + b.id); b.to = null; b.foe = 0; w.foe = 0; w.calm = 12;
+  const at = w.at; mindDid('r_' + b.id, 'beaten', { who: 'r_' + w.id, at }); mindDid('r_' + w.id, 'beat', { who: 'r_' + b.id, at });
+  liveNews(w.n + ' routed ' + b.n + ' on the road.');
+}
+function rfCard(f) {
+  return '<div style="background:#0a1220ee;border:1px solid #ff5a7a;border-radius:10px;padding:10px 12px"><b style="color:#ff8a9a">Road battle</b><div style="font-size:12px;opacity:.9"><span style="color:#8fd0ff">' + f.u.n + ' ' + Math.ceil(f.u.troops) + '</span> vs <span style="color:#d9a0ff">' + f.c.n + ' ' + Math.ceil(f.c.troops) + '</span></div><div style="margin-top:8px"><button class="rb go" id="rjoin">Join the fight</button></div></div>';
+}
+function rfBattle(uid) {
+  const f = rfList().find(q => q.u.id === uid); if (!f) return;
+  if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
+  const u = Math.ceil(f.u.troops), c = Math.ceil(f.c.troops), near = RA.slice().sort((a, b) => Math.hypot(a[2] - f.x, a[3] - f.z) - Math.hypot(b[2] - f.x, b[3] - f.z))[0][0], name = 'Road near ' + RAB[near].n;
+  camp.site = { kind: 'reach', rf: { u: f.u.id, c: f.c.id }, u, c, area: null, id: 'reach_' + near, n: name, title: 'ROAD CLEARED', tier: c > 200 ? 1 : 0, foe: 'C', cn: clamp(Math.round(c / 30), 2, 5), an: clamp(Math.ceil(u / 30), 0, 4) };
+  camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
+}
+function rfSettle(st, win, u, c) {   // what walked off your battlefield goes back onto the road
+  const s = reachState(), U = s.bands.find(b => b.id === st.rf.u), C = s.bands.find(b => b.id === st.rf.c); if (!U || !C) return;
+  C.troops = win ? 0 : Math.min(C.troops, c); U.troops = Math.min(U.troops, u);
+  if (win) { camp.cr += 350; addRenown(15); mindDid('r_' + U.id, 'together', { at: U.at }); mindDid('r_' + C.id, 'youBeat', { at: C.at }); rfBeat(C, U); rSay('You won the road battle: +350 credits, +15 renown.'); }
+  else { mindDid('r_' + U.id, 'letDown', { at: U.at }); mindDid('r_' + C.id, 'beatYou', { at: C.at }); if (U.troops < 1) rfBeat(U, C); }
+}
 function rStep(dt) {
   const s = reachState(); mindTick();
   for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
@@ -9081,6 +9128,7 @@ function rStep(dt) {
     if (b.ex) { if (b.dead) continue;
       if (b.wait) { if (clockDay() < b.wait) continue; b.wait = 0; b.down = 0; const mine = s.areas.filter(a => a.own === 'U'); mine.forEach(a => a.g += Math.round(80 / mine.length)); liveNews(b.n + ' of the Vhal has landed with a great army. UNSC reinforcements are arriving.'); } }
     if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = b.ex ? 80 : mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
+    if (b.foe) continue;
     if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * mSpeed('r_' + b.id) * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
     if (fights.includes(b.at)) continue; if (serveArea(b) || (camp.mo && camp.mo.reach && moFor('r_' + b.id) && moFor('r_' + b.id) !== b.at)) b.rest = 0; b.rest -= dt; if (b.rest > 0) continue;
     const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f && a.own !== 'X').sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
@@ -9090,7 +9138,7 @@ function rStep(dt) {
     if (b.ex && b.id !== exWrit()) { const own = s.areas.filter(a => a.own === 'C' && !exUp().some(q => q !== b && (q.to || q.at) === a.id)); go = help || (own.length && Math.random() < 0.3 ? own[Math.floor(Math.random() * own.length)].id : null); }   // without the Writ they sit apart and sulk
     if (go && go !== b.at) b.to = go; else b.rest = 10;
   }
-  evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
+  rfStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
 function reachLeave(won) {
   const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
@@ -9107,6 +9155,7 @@ function reachBattle(id) {
 }
 function reachEnd(st, win) {
   if (st.ev) { evEnd(st, win); return; }
+  if (st.rf) { if (rw) rwSettle(win); return; }
   const id = st.area;
   if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; addRenown(8); rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id); if (win) for (const k of st.ex || []) exFall(k);
 }
@@ -9288,14 +9337,15 @@ function rWarBuild(S) {
   const M = c => new THREE.MeshLambertMaterial({ color: c }), B = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: o != null, opacity: o == null ? 1 : o, depthWrite: o == null });
   const bx = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 8, 6), mesh = (g, m, par) => { const o = new THREE.Mesh(g, m); par.add(o); return o; };
   const uBody = M(0x4b6b3a), uHead = M(0x2e3f26), cBody = M(0x7a4aa8), cHead = M(0xe0a040), uShot = B(0xffe27a), cShot = B(0x7affd8), W = { fights: {}, dust: {}, ships: [], beam: null };
-  for (const a of RA) { const g = new THREE.Group(); g.visible = false; S.add(g); const spot = rSpot(a), f = { g, x: a[2] + spot[0], z: a[3] + spot[1],   // open ground beside the place
+  W.road = [];
+  for (const a of RA.concat([null, null, null])) { const g = new THREE.Group(); g.visible = false; S.add(g); const spot = a ? rSpot(a) : [0, 0], f = { g, x: (a ? a[2] : 0) + spot[0], z: (a ? a[3] : 0) + spot[1],   // open ground beside the place
       men: [], shots: [], smoke: [], boom: [] };
     for (let i = 0; i < 14; i++) { const cov = i >= 7, k = i % 7, man = new THREE.Group(), body = mesh(bx, cov ? cBody : uBody, man), head = mesh(bx, cov ? cHead : uHead, man); body.scale.set(0.9, 1.6, 0.7); body.position.y = 0.8; head.scale.set(0.65, 0.6, 0.65); head.position.y = 1.95;
       const x = f.x + (cov ? 1 : -1) * (9 + (k % 3) * 2.2), z = f.z + (k - 3) * 2.3; man.position.set(x, Math.max(0, rHt(x, z)), z); man.scale.setScalar(1.15); g.add(man); f.men.push(man); }
     for (let i = 0; i < 12; i++) { const o = mesh(bx, i % 2 ? cShot : uShot, g); o.scale.set(2.2, 0.22, 0.22); f.shots.push(o); }
     for (let i = 0; i < 9; i++) f.smoke.push(mesh(ball, B(0x2a2a30, 0.5), g));
     for (let i = 0; i < 2; i++) f.boom.push(mesh(ball, B(0xff9a3a, 0.8), g));
-    W.fights[a[0]] = f; }
+    if (a) W.fights[a[0]] = f; else W.road.push(f); }
   for (const b of RB_) W.dust[b[0]] = [0, 1, 2, 3, 4].map(() => { const o = mesh(ball, B(0xc8b890, 0.4), S); o.visible = false; return o; });
   for (let i = 0; i < 3; i++) { const g = new THREE.Group(), hull = M(0x6b3f9c), glow = B(0xd07cff);
     for (const x of [-2, 2]) { const p = mesh(ball, hull, g); p.scale.set(1.1, 0.9, 4); p.position.set(x, 0, 0); const e = mesh(ball, glow, g); e.scale.set(0.6, 0.5, 0.6); e.position.set(x, 0, -4); }
@@ -9304,13 +9354,15 @@ function rWarBuild(S) {
   W.hit = mesh(ball, B(0xf0c8ff, 0.8), S); W.hit.visible = false;
   return W;
 }
-function rWar(t, fights, st) {
+function rWar(t, fights, st, roads) {
   const W = R3.war; if (!W) return;
-  for (const a of RA) { const f = W.fights[a[0]], on = fights.includes(a[0]); f.g.visible = on; if (!on) continue;
+  const scenes = RA.map(a => ({ f: W.fights[a[0]], on: fights.includes(a[0]), seed: a[2] }));
+  W.road.forEach((f, i) => { const q = roads && roads[i]; if (q && (f.x !== q.x || f.z !== q.z)) { f.x = q.x; f.z = q.z; f.men.forEach((m, j) => { const cov = j >= 7, k = j % 7, x = f.x + (cov ? 1 : -1) * (9 + (k % 3) * 2.2), z = f.z + (k - 3) * 2.3; m.position.set(x, Math.max(0, rHt(x, z)), z); }); } scenes.push({ f, on: !!q, seed: i * 17 }); });
+  for (const { f, on, seed } of scenes) { f.g.visible = on; if (!on) continue;
     f.men.forEach((m, i) => { m.rotation.y = i < 7 ? Math.PI / 2 : -Math.PI / 2; m.scale.y = 1.15 * (Math.sin(t * 2.1 + i * 2.7) > 0.45 ? 0.65 : 1); });   // ducking and popping up
     f.shots.forEach((o, i) => { const k = (t * 1.9 + i * 0.29) % 1, n = Math.floor(t * 1.9 + i * 0.29), dir = i % 2 ? -1 : 1, z0 = ((n * 5 + i * 3) % 13) - 6, z1 = ((n * 7 + i * 11) % 13) - 6, x = f.x + dir * (-9 + 18 * k), z = f.z + z0 + (z1 - z0) * k; o.visible = k < 0.8; o.position.set(x, Math.max(0, rHt(x, z)) + 1.8, z); o.rotation.y = -Math.atan2(z1 - z0, dir * 18); });
     f.smoke.forEach((o, i) => { const k = (t * 0.22 + i / 9) % 1, c = i % 3, x = f.x + (c - 1) * 8 + k * 6, z = f.z + (c === 1 ? -6 : 4); o.position.set(x, Math.max(0, rHt(x, z)) + 1 + k * 20, z); o.scale.setScalar(1 + k * 3.6); o.material.opacity = 0.55 * (1 - k); });
-    f.boom.forEach((o, i) => { const k = (t * 0.55 + i * 0.5 + a[2] * 0.01 + 8) % 1, n = Math.floor(t * 0.55 + i * 0.5 + a[2] * 0.01 + 8), x = f.x + ((n * 13 + i * 7) % 21) - 10, z = f.z + ((n * 5 + i) % 11) - 5; o.visible = k < 0.3; o.position.set(x, Math.max(0, rHt(x, z)) + 1, z); o.scale.setScalar(1 + k * 13); o.material.opacity = 0.9 * (1 - k / 0.3); }); }
+    f.boom.forEach((o, i) => { const k = (t * 0.55 + i * 0.5 + seed * 0.01 + 8) % 1, n = Math.floor(t * 0.55 + i * 0.5 + seed * 0.01 + 8), x = f.x + ((n * 13 + i * 7) % 21) - 10, z = f.z + ((n * 5 + i) % 11) - 5; o.visible = k < 0.3; o.position.set(x, Math.max(0, rHt(x, z)) + 1, z); o.scale.setScalar(1 + k * 13); o.material.opacity = 0.9 * (1 - k / 0.3); }); }
   // Covenant dropships ferrying troops out to the fighting from their nearest ground
   const covered = fights.filter(id => rForce(id, 'C') >= 1);
   W.ships.forEach((g, i) => { const id = covered[i]; g.visible = false; if (!id) return; const to = RAB[id], home = st.areas.filter(a => a.own === 'C' && a.id !== id).map(a => RAB[a.id]).sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z))[0] || { x: 150, z: -110 };
@@ -9469,6 +9521,7 @@ const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'armor', 'loadout',
 function rNear() { const s = reachState(); let best = null, bd = 24; for (const a of RA) { const d = Math.hypot(s.x - a[2], s.z - a[3]); if (d < bd) { bd = d; best = a[0]; } } return best; }
 function rCard() {
   const ev = fleeing() ? null : evNear(); if (ev) { const el0 = $('rcard'), h0 = evCard(ev); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => evBattle(ev.n); return; }
+  const rf = fleeing() ? null : rfNear(); if (rf) { const el0 = $('rcard'), h0 = rfCard(rf); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => rfBattle(rf.u.id); return; }
   const id = rNear(); let h = '';
   if (id && !fleeing() && rArea(id).own === 'X') h = '<div style="background:#0a1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b><br>Glassed. Nothing is left here.</div>';
   else if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
@@ -9533,16 +9586,20 @@ function rDraw(t) {
     labs.push(['a_' + a[0], a[2], rHt(a[2], a[3]) + RTALL[a[0]], a[3], '<span class="tag ' + (on ? 'F' : own) + '">' + (on ? '\u2694 ' : '') + (far ? a[1].split(' ')[0] + ' ' : '<b>' + a[1] + '</b><br>') + (own === 'X' ? 'glassed' : nums) + '</span>', () => rFlyTo(a[2], a[3])]); }
   for (const b of s.bands) { const g = R3.bands[b.id]; g.visible = !b.down; const moving = !!b.to, off = moving ? [0, 0] : [b.f === 'U' ? -27 : 27, b.id.length % 3 * 7 - 3];
     let x = b.x + off[0], z = b.z + off[1], face = 0;
+    const rf = b.foe && b.fx != null;
     const fly = RRIDE[b.id] === 'air';
-    if (moving && fly) face = Math.atan2(RAB[b.to].x - b.x, RAB[b.to].z - b.z);
+    if (rf) { x = b.fx + (b.f === 'U' ? -17 : 17); z = b.fz; face = b.f === 'U' ? 1.57 : -1.57; }
+    else if (moving && fly) face = Math.atan2(RAB[b.to].x - b.x, RAB[b.to].z - b.z);
     else if (moving) { const from = RAB[b.at], to = RAB[b.to], k = clamp(1 - Math.hypot(to.x - b.x, to.z - b.z) / Math.max(1, Math.hypot(to.x - from.x, to.z - from.z)), 0, 1), p = rAlong(b.at, b.to, k), q = rAlong(b.at, b.to, Math.min(1, k + 0.02)); if (p) { x = p[0]; z = p[1]; face = Math.atan2(q[0] - x, q[1] - z); } }
     const u = g.userData; if (u.x == null || Math.hypot(x - u.x, z - u.z) > 80) { u.x = x; u.z = z; } else { u.x += (x - u.x) * 0.12; u.z += (z - u.z) * 0.12; } x = u.x; z = u.z;   // ease on and off the road
     const gy = Math.max(0, rHt(x, z)); u.lift = (u.lift || 0) + ((moving && fly ? 9 : 0) - (u.lift || 0)) * 0.05;
-    g.position.set(x, gy + u.lift, z); if (moving) u.face = face; else face = u.face || (b.f === 'U' ? 1.57 : -1.57); g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 6); mapGroup(g, x, z, g.rotation.y, t, dt);
-    if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down && !fly; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
-    if (moving && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' \u00b7 ' + rRideName(b) + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
+    g.position.set(x, gy + u.lift, z); if (moving && !rf) u.face = face; else if (rf) u.face = face; else face = u.face || (b.f === 'U' ? 1.57 : -1.57); g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 6); mapGroup(g, x, z, g.rotation.y, t, dt);
+    if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down && !fly && !rf; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
+    if (moving && !rf && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' \u00b7 ' + rRideName(b) + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
-  rWar(t, fights, s); evDraw(t, labs);
+  const roads = rfList();
+  for (const f of roads) labs.push(['rf_' + f.u.id, f.x, Math.max(0, rHt(f.x, f.z)) + 13, f.z, '<span class="tag F">\u2694 ' + (R3.zoom > 1.45 ? '' : f.u.n + ' vs ' + f.c.n + '<br>') + '<span class="u">' + Math.ceil(f.u.troops) + '</span> vs <span class="c">' + Math.ceil(f.c.troops) + '</span></span>', () => rFlyTo(f.x, f.z)]);
+  rWar(t, fights, s, roads); evDraw(t, labs);
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
   for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || (1 - v.y) / 2 * H < top + 24) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
@@ -9556,6 +9613,11 @@ function rEdges(fights, W, H, top) {   // arrows at the screen edge for battles 
     v.set(a.x, 0, a.z).applyMatrix4(R3.cam.matrixWorldInverse); const an = Math.atan2(-v.y, v.x), cy = (y0 + y1) / 2, k = Math.min((x1 - x0) / 2 / Math.max(1e-3, Math.abs(Math.cos(an))), (y1 - y0) / 2 / Math.max(1e-3, Math.abs(Math.sin(an))));
     let e = els[id]; if (!e) { e = els[id] = document.createElement('button'); e.className = 'edge'; e.innerHTML = '<span style="display:inline-block">\u27a4</span> \u2694 ' + a.n.split(' ')[0]; $('rlabs').appendChild(e); }
     e.onclick = () => rFlyTo(a.x, a.z); e.firstChild.style.transform = 'rotate(' + an + 'rad)'; e.style.left = W / 2 + Math.cos(an) * k + 'px'; e.style.top = cy + Math.sin(an) * k + 'px'; e.style.display = 'block'; used.add(id); }
+  for (const f of rfList()) { const id = 'rf' + f.u.id; v.set(f.x, 6, f.z).project(R3.cam); const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
+    if (v.z < 1 && sx > 20 && sx < W - 20 && sy > top + 30 && sy < H - 40) continue;
+    v.set(f.x, 0, f.z).applyMatrix4(R3.cam.matrixWorldInverse); const an = Math.atan2(-v.y, v.x), cy = (y0 + y1) / 2, k = Math.min((x1 - x0) / 2 / Math.max(1e-3, Math.abs(Math.cos(an))), (y1 - y0) / 2 / Math.max(1e-3, Math.abs(Math.sin(an))));
+    let e = els[id]; if (!e) { e = els[id] = document.createElement('button'); e.className = 'edge'; e.innerHTML = '<span style="display:inline-block">\u27a4</span> \u2694 Road'; $('rlabs').appendChild(e); }
+    e.onclick = () => rFlyTo(f.x, f.z); e.firstChild.style.transform = 'rotate(' + an + 'rad)'; e.style.left = W / 2 + Math.cos(an) * k + 'px'; e.style.top = cy + Math.sin(an) * k + 'px'; e.style.display = 'block'; used.add(id); }
   for (const ev of evList()) { const id = 'ev' + ev.n; v.set(ev.x, 6, ev.z).project(R3.cam); const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
     if (v.z < 1 && sx > 20 && sx < W - 20 && sy > top + 30 && sy < H - 40) continue;
     v.set(ev.x, 0, ev.z).applyMatrix4(R3.cam.matrixWorldInverse); const an = Math.atan2(-v.y, v.x), cy = (y0 + y1) / 2, k = Math.min((x1 - x0) / 2 / Math.max(1e-3, Math.abs(Math.cos(an))), (y1 - y0) / 2 / Math.max(1e-3, Math.abs(Math.sin(an))));
@@ -9573,6 +9635,7 @@ function rMini(t, fights, top, W) {   // the whole planet at a glance: who holds
   for (const b of s.bands) if (!b.down && b.to) { g.fillStyle = col(b.f); g.fillRect(X(b.x) - 4, Z(b.z) - 4, 8, 8); }
   for (const a of RA) { const x = X(a[2]), y = Z(a[3]); g.fillStyle = col(rArea(a[0]).own); g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke(); g.fill();
     if (fights.includes(a[0])) { g.strokeStyle = '#ff5a6a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15 + Math.sin(t * 5) * 3, 0, 7); g.stroke(); } }
+  for (const f of rfList()) { const x = X(f.x), y = Z(f.z); g.strokeStyle = '#ff5a6a'; g.lineWidth = 5; const q = 9 + Math.sin(t * 5) * 2; g.beginPath(); g.moveTo(x - q, y - q); g.lineTo(x + q, y + q); g.moveTo(x + q, y - q); g.lineTo(x - q, y + q); g.stroke(); }
   for (const e of evList()) { const x = X(e.x), y = Z(e.z), r = e.k === 'glass' ? 13 + Math.sin(t * 8) * 3 : 10; g.fillStyle = EVK[e.k].c; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); g.fill(); }
   g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(Math.atan2(Math.cos(s.hd), Math.sin(s.hd))); g.fillStyle = '#6bff9a'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 0); g.lineTo(-10, 9); g.lineTo(-10, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
   if (R3.free) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X(R3.fx) - 30, Z(R3.fz) - 22, 60, 44); }
