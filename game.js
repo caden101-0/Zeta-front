@@ -2140,6 +2140,7 @@ function shotClear(sx, sz, tx, tz, hi, thi) {   // hi: the shooter stands on the
     if (o.x < minx || o.x > maxx || o.z < minz || o.z > maxz) continue;
     const ds = Math.hypot(sx - o.x, sz - o.z); if (ds < o.r + 0.2) continue;
     if (o.bb && Math.hypot(tx - o.x, tz - o.z) < 3.4) continue;   // aiming at that building itself
+    if (o.rb && ((hi && inRoof(o.rb, sx, sz)) || (thi && inRoof(o.rb, tx, tz)))) continue;   // firing from, or at, the top of that building
     if (!o.tree && !o.cliff && o.h - H(o.x, o.z) < 1.7 && (ds < o.r + 3.2 || Math.hypot(tx - o.x, tz - o.z) < o.r + 2.2)) continue;
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t);
     if (ex * ex + ez * ez < o.r * o.r) return false;
@@ -2221,7 +2222,7 @@ function tactics(reg, dt) {
 }
 let terrainGroup = null;
 // ---- the detail pass: street furniture and building trim in the city, camps, fences and growth elsewhere. Its own random numbers, so old layouts stay put
-const LOTS = [[-51, -48], [18, -16], [-17, 48], [54, 16], [18, -112], [-51, 112]];
+const LOTS = [];   // open blocks for stair buildings; none now that the city's own roofs can be held
 function detailPass(T, addObs) {
   MAP.pits = [];
   let seed = ((MAP.seed || 5) * 7919 + 13) % 2147483646 + 1; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)];
@@ -2270,7 +2271,7 @@ function detailPass(T, addObs) {
         if (r() < 0.3) at((r() - 0.5) * (len - 3), 0.14, 3.0, 1.9, 0.55, 0.12, pick([0xd8cfa8, 0x2c3a48, 0x8a2a2a]), (r() - 0.5) * 0.1);   // shop sign
         for (let u = -len / 2 + 0.8; u < len / 2; u += 2.2) if (r() < 0.45) at(u, 0.4 + r() * 0.3, 0.14, 0.4 + r() * 0.5, 0.2 + r() * 0.2, 0.4, pick([0x6c675f, 0x8a857c, 0x5a554c]), (r() - 0.5) * 0.6);   // fallen masonry along the wall
       }
-      const roof = (u, v) => prop(cx + u * (w / 2 - 1.3), cz + v * (d / 2 - 1.3), r() * 6);
+      const roof = (u, v) => { const g = prop(cx + u * (w / 2 - 1.3), cz + v * (d / 2 - 1.3), r() * 6); if (MAP.theme === 'city') g.visible = false; return g; };
       if (r() < 0.5) { const g = roof(r() * 1.2 - 0.6, r() * 1.2 - 0.6); C(g, 0.9, 1.3, 0x7a6248, 0, h + 1.75, 0, 0, 10); C(g, 0.95, 0.14, 0x4a3a2a, 0, h + 2.45, 0, 0, 10); for (const u of [-0.6, 0.6]) for (const v of [-0.6, 0.6]) B(g, 0.12, 0.8, 0.12, 0x2e2e30, u, h + 0.8, v); }   // water tank
       { const g = roof(r() * 1.6 - 0.8, r() * 1.6 - 0.8); B(g, 0.07, 2.6, 0.07, 0x2e3032, 0, h + 1.6, 0); B(g, 1.0, 0.05, 0.05, 0x2e3032, 0, h + 2.6, 0); B(g, 0.7, 0.05, 0.05, 0x2e3032, 0, h + 2.2, 0); }   // aerial
     }
@@ -2620,7 +2621,7 @@ function buildTerrain() {
       }
       for (const sx of [-1, 1]) block(x + sx * (w / 2 + 0.06), z, 0.14, 2.2, 1.6, 0x26211d).position.y = 1.1;
       }
-      for (let i = 0; i < 5; i++) { const s = 0.8 + tr() * 2; block(x + (tr() - 0.5) * (w - 3), z + (tr() - 0.5) * (d - 3), s, s, s * (0.5 + tr()), tr() < 0.5 ? col : 0x55524e, tr() * 3).position.y = h + 0.6; }
+      for (let i = 0; i < 5; i++) { const s = 0.8 + tr() * 2; const rc = block(x + (tr() - 0.5) * (w - 3), z + (tr() - 0.5) * (d - 3), s, s, s * (0.5 + tr()), tr() < 0.5 ? col : 0x55524e, tr() * 3); rc.position.y = h + 0.6; if (MAP.theme === 'city') rc.visible = false; }
       const nx = Math.ceil(w / 4), nz = Math.ceil(d / 4), r = Math.max(w / nx, d / nz) * 0.64;
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { solid(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h); OBS[OBS.length - 1].tall = true; }
       MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h]);
@@ -3116,7 +3117,7 @@ function initBattle() {
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
-  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; hb = null; hbs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
+  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; ROOFS = []; hb = null; hbs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
@@ -3268,6 +3269,122 @@ function hbExtra() {   // more buildings with stairs, spread around the field
   if (keepHb) hb = keepHb;
   return hbs.length - n;
 }
+// ---------------------------------------------------------------- city roofs: walk to the door of a building and you come out on top. One squad holds a roof at a time
+let ROOFS = [];
+const inRoof = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
+const roofAt = (x, z) => ROOFS.find(R => inRoof(R, x, z)) || null;
+function roofsInit() {
+  ROOFS = []; if (MAP.theme !== 'city' || !MAP.boxes) return;
+  if (!navReady) buildNav();
+  const G = new THREE.Group(); battle.add(G);
+  for (const [x0, x1, z0, z1, h] of MAP.boxes) {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (w < 5 || d < 5) continue;
+    const faces = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([nx, nz]) => ({ nx, nz, x: cx + nx * (w / 2 + 2.8), z: cz + nz * (d / 2 + 2.8) }))
+      .filter(f => !nblocked(navI, f.x, f.z) && !MAP.boxes.some(q => f.x > q[0] - 1 && f.x < q[1] + 1 && f.z > q[2] - 1 && f.z < q[3] + 1))
+      .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+    if (!faces.length) continue;
+    const f = faces[0], R = { x0, x1, z0, z1, cx, cz, top: h + 0.4 + H(cx, cz), door: [f.x, f.z], who: null }; ROOFS.push(R);
+    for (const o of OBS) if (o.tall && inRoof(R, o.x, o.z)) o.rb = R;
+    // the door, with a lit sign above it
+    const px = cx + f.nx * (w / 2 + 0.16), pz = cz + f.nz * (d / 2 + 0.16), y = H(f.x, f.z), put = (bw, bh, bd, m, u, ly, out) => part(G, f.nx ? bd : bw, bh, f.nx ? bw : bd, m, px + (f.nx ? f.nx * out : u), y + ly, pz + (f.nz ? f.nz * out : u));
+    put(1.9, 2.7, 0.12, mat(0x1d1a18), 0, 1.35, 0); for (const u of [-1.05, 1.05]) put(0.22, 2.9, 0.22, mat(0xd8d2c2), u, 1.45, 0.02); put(2.32, 0.22, 0.22, mat(0xd8d2c2), 0, 2.85, 0.02); put(1.1, 0.26, 0.1, glow(0x6bff9a), 0, 3.2, 0.06);
+    // a solid deck and a low wall all round
+    part(G, w, 0.06, d, mat(0x74716a), cx, R.top + 0.02, cz);
+    for (const sg of [-1, 1]) { part(G, w + 0.5, 0.65, 0.35, mat(0x8f8a80), cx, R.top + 0.3, cz + sg * d / 2); part(G, 0.35, 0.65, d + 0.5, mat(0x8f8a80), cx + sg * w / 2, R.top + 0.3, cz); }
+  }
+  mergeStatic(G);
+}
+function roofSeen(p) {   // the building you are pointing at: the line from the camera to that spot on the ground passes through it
+  const c = camera.position, y = H(p.x, p.z);
+  for (let i = 0; i <= 80; i++) { const t = i / 80, x = c.x + (p.x - c.x) * t, z = c.z + (p.z - c.z) * t; if (c.y + (y - c.y) * t > 14) continue; const R = ROOFS.find(R => inRoof(R, x, z) && c.y + (y - c.y) * t <= R.top + 0.7); if (R) return R; }
+  return null;
+}
+function roofPlace(s, x, z, R) {
+  s.x = x; s.z = z; s.px = x; s.pz = z; s.rf = R; s.lv = R ? 1 : 0; s.elv = R ? R.top + 0.05 - H(x, z) : 0; s.via = null; s.ws = 0; s.cov = false; s.rise = 1;   // rise: climbs up into view
+  if (s.g) s.g.position.set(x, H(x, z) + s.elv, z);
+}
+function roofLeave(q) {
+  const R = q.rf; if (!R) return;
+  q.rf = null; q.rfO = null; q.rfPl = false; q.roofNext = simT + 30; if (R.who === q) R.who = null;
+  let up = 0; for (const s of q.soldiers) if (!s.dead && s.rf) { roofPlace(s, R.door[0] + (up % 3 - 1) * 1.1, R.door[1] + ((up / 3 | 0) - 1) * 1.1, null); up++; }
+  if (up) { q.x = R.door[0]; q.z = R.door[1]; }
+}
+function roofTake(q, R, secs) {
+  if (R.who && R.who !== q && !R.who.gone && R.who.alive.length) return false;
+  if (q.rf !== R) roofLeave(q);
+  R.who = q; q.rf = R; q.rfT = simT + secs; q.rfPl = secs > 1e6; q.rfO = q.order = { type: 'move', x: R.door[0], z: R.door[1] }; q._ro = q.order; q.q = []; q.hold = false; q.follow = null; q.postTo = null;
+  return true;
+}
+const roofCan = q => !q.gone && !q.routing && !q.aboard && !q.struct && !q.def.veh && !q.def.fly;
+function roofStep() {
+  if (!ROOFS.length) return;
+  for (const q of regs) {
+    if (q.rf && !roofCan(q)) roofLeave(q);
+    if (!roofCan(q)) continue;
+    const o = q.order;
+    if (o && o !== q.rfO) {
+      const R = o.type === 'move' ? roofAt(o.x, o.z) : null;
+      if (R) { if (!roofTake(q, R, 45)) q.order = { type: 'move', x: R.door[0], z: R.door[1] }; }   // sent at a building: go in the door
+      else if (q.rf) { if (!q.rfPl && simT > q.rfT) roofLeave(q); else q.order = q.rfO; }   // holding the roof: other ideas wait
+    }
+    if (q.rf) {
+      if (!q.rfPl && simT > q.rfT) { roofLeave(q); continue; }
+      if (q.alive.length && q.alive.every(s => s.rf === q.rf)) { q.x = q.rf.cx; q.z = q.rf.cz; q.order = null; q.rfO = null; }
+    }
+  }
+  for (const R of ROOFS) if (R.who && (R.who.gone || R.who.rf !== R)) R.who = null;
+  if (simT < (roofStep.next || 0) && simT > (roofStep.next || 0) - 6) return; roofStep.next = simT + 4;
+  const held = { U: 0, C: 0 }; for (const q of regs) if (q.rf && !q.gone) held[q.side]++;
+  for (const q of regs) {   // squads that are not yours take a nearby roof by themselves
+    if (held[q.side] >= 3 || !roofCan(q) || q.rf || q.rebel || q.cmdr || q.def.melee || q.follow || q.hold || q.postTo || q.boardT || q.dig || q.patrol || simT < (q.roofNext || 0) || rnd() > 0.5) continue;
+    if (q.side === 'U' && !q.ally && q.order && q.order !== q._ro) continue;
+    const R = ROOFS.find(R => !R.who && Math.hypot(R.door[0] - q.x, R.door[1] - q.z) < 30);
+    if (R && roofTake(q, R, 40)) { held[q.side]++; q.roofNext = simT + 100; }
+  }
+}
+function roofSoldier(s, reg, man, tx, tz) {   // where this soldier should head: the door, then a place along the wall facing the enemy
+  if (s.rf && reg.rf !== s.rf) roofPlace(s, s.rf.door[0], s.rf.door[1], null);
+  const R = reg.rf; if (!R) return null;
+  if (!s.rf) {
+    if (man) return null;
+    if (Math.hypot(R.door[0] - s.x, R.door[1] - s.z) > 2.6) return Math.hypot(R.door[0] - s.x, R.door[1] - s.z) < 14 ? [R.door[0], R.door[1]] : null;
+    roofPlace(s, R.cx + (reg.soldiers.indexOf(s) % 3 - 1) * 0.8, R.cz + ((reg.soldiers.indexOf(s) / 3 | 0) - 1) * 0.8, R);
+  }
+  if (man) return null;
+  if (!(simT < reg.rfFaceT)) { reg.rfFaceT = simT + 3; const e = nearestReg(reg, 150); if (e) reg.rfFace = Math.abs(e.x - R.cx) > Math.abs(e.z - R.cz) ? [Math.sign(e.x - R.cx), 0] : [0, Math.sign(e.z - R.cz) || 1]; }
+  const [nx, nz] = reg.rfFace || [R.x0 + R.x1 < 0 ? 1 : -1, 0], len = (nx ? R.z1 - R.z0 : R.x1 - R.x0) - 1.8, depth = (nx ? R.x1 - R.x0 : R.z1 - R.z0) / 2 - 0.9;
+  const i = reg.soldiers.indexOf(s), per = Math.max(2, Math.floor(len / 1.5) + 1), row = i / per | 0, u = -len / 2 + (i % per) * len / (per - 1) + (row % 2 ? 0.7 : 0), v = depth - row * 1.8;
+  const t = [clamp(R.cx + nx * v + (nx ? 0 : u), R.x0 + 0.8, R.x1 - 0.8), clamp(R.cz + nz * v + (nz ? 0 : u), R.z0 + 0.8, R.z1 - 0.8)];
+  s.cov = Math.hypot(t[0] - s.x, t[1] - s.z) < 0.8;   // in place: kneel behind the wall and pop up to shoot
+  return t;
+}
+function roofHold(s) { const R = s.rf; if (!R) return; s.x = clamp(s.x, R.x0 + 0.6, R.x1 - 0.6); s.z = clamp(s.z, R.z0 + 0.6, R.z1 - 0.6); s.lv = 1; s.elv = R.top + 0.05 - H(s.x, s.z); }
+function roofNear(s) { return s.rf || ROOFS.find(R => Math.hypot(R.door[0] - s.x, R.door[1] - s.z) < 4.5) || null; }
+function roofPress() {   // your Spartan: A (or the on-screen button) at a door goes up, and again on the roof comes down
+  const s = cmdrSoldier(); if (!VW.man || !s || over || s.onVeh) return false;
+  const R = roofNear(s); if (!R) return false;
+  const q = s.reg;
+  if (s.rf) { roofLeave(q); say('Back on the street'); return true; }
+  if (R.who && R.who !== q && !R.who.gone) { say('That roof is taken'); return true; }
+  R.who = q; q.rf = R; q.rfPl = true; q.rfT = 1e9; q.rfO = null; q.order = null; q.q = [];
+  for (const m of q.alive) roofPlace(m, R.cx, R.cz, R);
+  say('On the roof'); return true;
+}
+function roofBtn() {   // selected squads: take the nearest free roof, or come down
+  if (sel.some(q => q.rf)) { for (const q of sel) roofLeave(q); say('Coming down'); refreshButtons(); return; }
+  if (!sel.length) { say('Select a squad first'); return; }
+  let n = 0;
+  for (const q of sel) { if (!roofCan(q)) continue; let best = null, bd = 80; for (const R of ROOFS) { const d = Math.hypot(R.door[0] - q.x, R.door[1] - q.z); if (d < bd && (!R.who || R.who === q || R.who.gone)) { bd = d; best = R; } } if (best && roofTake(q, best, 1e9)) n++; }
+  say(n ? (n > 1 ? n + ' squads heading for roofs' : 'Squad heading for the roof') : ROOFS.length ? 'No free roof nearby' : 'No roofs to take here'); refreshButtons();
+}
+let roofTag = null;
+function roofHud() {
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+  const s = VW.man && ROOFS.length && !paused && !over ? cmdrSoldier() : null, R = s && !s.onVeh ? roofNear(s) : null;
+  if (!R) { if (roofTag) roofTag.style.display = 'none'; return; }
+  if (!roofTag) { roofTag = document.createElement('button'); roofTag.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:30;padding:10px 18px;border-radius:12px;border:1px solid #6bff9a;background:rgba(10,20,14,.82);color:#dfffe9;font:600 16px sans-serif'; roofTag.onclick = () => roofPress(); document.body.appendChild(roofTag); }
+  roofTag.style.display = 'block'; const t = (s.rf ? 'Leave roof' : 'Occupy roof') + '  (A)'; if (roofTag.textContent !== t) roofTag.textContent = t;
+}
 // ---- what stands on the other two points
 function cptDress(k, x, z) {
   const G = new THREE.Group(); G.position.set(x, H(x, z), z); battle.add(G);
@@ -3289,6 +3406,7 @@ function cptDress(k, x, z) {
 let hb_dish = null;
 function cptSetup() {
   if (!navReady) buildNav();
+  roofsInit();
   const tz = HALF >= 200 ? [-80, 0, 80] : [-48, 0, 48];
   CPT.forEach(([k, name, what], i) => {
     let x = i === 1 ? 4 : 14, z = tz[i];
@@ -3296,8 +3414,9 @@ function cptSetup() {
     if (g) { x = 0; z = g.z; }   // a pass through the ridge is the natural choke
     else { let bd = 26; for (const q of POSTS) { if (q.bld) continue; const d = Math.hypot(q.x - (i === 1 ? 4 : 14), q.z - tz[i]); if (d < bd) { bd = d; x = q.x; z = q.z; } } }
     if (nblocked(navI, x, z)) { const c = nearestFree(navI, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
-    if (k === 'C') { const lot = MAP.lots && MAP.lots.slice().sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0]; const sp = lot ? hbFlat(lot[0], lot[1]) : hbSpot(x, z); if (sp) { x = sp.x; z = sp.z; hbBuild(sp); } } else cptDress(k, x, z);
-    const y = k === 'C' && hb ? hb.top : H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const rc = k === 'C' && ROOFS.length ? ROOFS.slice().sort((a, b) => Math.hypot(a.cx - x, a.cz - z) - Math.hypot(b.cx - x, b.cz - z))[0] : null;
+    if (rc) { x = rc.cx; z = rc.cz; } else if (k === 'C') { const lot = MAP.lots && MAP.lots.slice().sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0]; const sp = lot ? hbFlat(lot[0], lot[1]) : hbSpot(x, z); if (sp) { x = sp.x; z = sp.z; hbBuild(sp); } } else cptDress(k, x, z);
+    const y = rc ? rc.top : k === 'C' && hb ? hb.top : H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
     const rm = mat(), ring = new THREE.Mesh(new THREE.RingGeometry(9.8, 11.2, 40).rotateX(-Math.PI / 2), rm); ring.position.y = 0.6 - (y - H(x, z));
     const dm = mat(); dm.opacity = 0.16; dm.depthWrite = false; const disc = new THREE.Mesh(new THREE.RingGeometry(0.1, 9.8, 40).rotateX(-Math.PI / 2), dm); disc.position.y = 0.55 - (y - H(x, z)); G.add(disc);
     const pole = new THREE.Mesh(geo(0.28, 9, 0.28), mat()); pole.position.y = 4.5;
@@ -4072,6 +4191,7 @@ function boardTarget() {
   return best;
 }
 function boardPress() {
+  if (roofPress()) return true;
   const s = cmdrSoldier(); if (!VW.man || !s || over) return false;
   if (s.onVeh === 'ride') { dismount(s, 0); return true; }
   const w = boardTarget(); if (!w) return false;
@@ -4184,7 +4304,8 @@ function updateSoldier(s, dt) {
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
-  if (!d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
+  if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
+  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
@@ -4197,7 +4318,7 @@ function updateSoldier(s, dt) {
   if (s.stagT > 0) s.stagT -= dt;
   if (s.dodgeT > 0) { s.dodgeT -= dt; s.x += s.ddx * dt; s.z += s.ddz * dt; }
   if (s.lunge > 0) { s.lunge -= dt; if (s.swTg && !s.swTg.dead) { const lx = s.swTg.x - s.x, lz = s.swTg.z - s.z, ll = Math.hypot(lx, lz) || 1; if (ll > 1.4) { s.x += lx / ll * 3.5 * dt; s.z += lz / ll * 3.5 * dt; } } }
-  if (s.swHit && s.swing < 0.55) { const t = s.swHit; s.swHit = null; if (!t.dead && Math.hypot(t.x - s.x, t.z - s.z) < d.melee.r + 1.4) hurt(t, d.melee.dmg, s.x, s.z, s); }
+  if (s.swHit && s.swing < 0.55) { const t = s.swHit; s.swHit = null; if (d.melee && !t.dead && Math.hypot(t.x - s.x, t.z - s.z) < d.melee.r + 1.4) hurt(t, d.melee.dmg, s.x, s.z, s); }
   if (d.veh) {   // vehicles: turn first, then drive along their heading; they speed up and brake gradually
     s.vs = s.vs || 0;
     if (dist > stopD && !d.struct) {
@@ -4221,7 +4342,7 @@ function updateSoldier(s, dt) {
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
   if (!reg.gone && !d.fly) for (const o of OBS) {
-    if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
+    if (!o.solid || s.rf || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
       const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
@@ -4230,11 +4351,11 @@ function updateSoldier(s, dt) {
       s.x += -nz * sg * sp * dt * 0.9; s.z += nx * sg * sp * dt * 0.9;
     } }
   }
-  if (MAP.boxes && !d.fly) { const pad = d.veh ? 1.8 : 0.45;   // buildings are solid boxes: whatever got inside is put back out of the nearest face
+  if (MAP.boxes && !d.fly && !s.rf) { const pad = d.veh ? 1.8 : 0.45;   // buildings are solid boxes: whatever got inside is put back out of the nearest face
     for (const q of MAP.boxes) { const a = s.x - (q[0] - pad), b = q[1] + pad - s.x, c = s.z - (q[2] - pad), e = q[3] + pad - s.z; if (a <= 0 || b <= 0 || c <= 0 || e <= 0) continue; const m = Math.min(a, b, c, e);
       if (m === a) s.x = q[0] - pad; else if (m === b) s.x = q[1] + pad; else if (m === c) s.z = q[2] - pad; else s.z = q[3] + pad; hitSolid = true; } }
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
-  if (hbs.length && !d.veh && !d.fly) { hb = hbFor(s, reg); hbMove(s); }
+  if (s.rf) roofHold(s); else if (hbs.length && !d.veh && !d.fly) { hb = hbFor(s, reg); hbMove(s); }
   if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
   s.moving = Math.hypot(s.vx, s.vz) > 0.8;
@@ -4562,6 +4683,7 @@ function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,s
   if (VW.man && o.from && o.from.reg && o.from.reg.cmdr) snd('kick', undefined, undefined, feelOf(o.from).thump);
   p.col = o.col || ({ bullet: 0xffe9a0, shell: 0xffa040, mortar: 0xc070ff, grenade: 0xb8ff9a, rocket: 0xffa060 }[o.kind] || 0xffffff);
   p.mesh = projMesh(o.kind, p.col);
+  p.rbS = (o.from && o.from.rf) || null; p.rbT = ROOFS.length && p.ty > H(p.tx, p.tz) + 3 ? roofAt(p.tx, p.tz) || ROOFS.find(R => p.tx > R.x0 - 2.5 && p.tx < R.x1 + 2.5 && p.tz > R.z0 - 2.5 && p.tz < R.z1 + 2.5) || null : null;
   if (p.wait > 0) p.mesh.visible = false; else prep(p);
   projs.push(p);
 }
@@ -4652,7 +4774,7 @@ function updateProjs(dt) {
       }
       let ob = null, ot = 2;   // rocks, walls, sandbags and trees stop shots
       for (const o of OBS) {
-        if (p.ign.includes(o)) continue; if (o.bb && best && best.reg.bld === o.bb) continue;
+        if (p.ign.includes(o) || (o.rb && (o.rb === p.rbS || o.rb === p.rbT))) continue; if (o.bb && best && best.reg.bld === o.bb) continue;
         const t = L2 > 1e-6 ? clamp(((o.x - ox) * ex + (o.z - oz) * ez) / L2, 0, 1) : 0, dx = o.x - (ox + ex * t), dz = o.z - (oz + ez * t);
         if (dx * dx + dz * dz < o.r * o.r && oy + (p.y - oy) * t < o.h && t < ot) { ot = t; ob = o; }
       }
@@ -4945,6 +5067,7 @@ function followTick(reg, dt) {   // convoy: stay just behind the squad you are a
   if (Math.hypot(gx - reg.x, gz - reg.z) > 3.5) { reg.postTo = null; reg._fo = reg.order = { type: 'move', x: gx, z: gz }; } else if (reg.order === reg._fo) { reg.order = null; reg._fo = null; }
 }
 function followBtn() {
+  for (const q of sel) roofLeave(q);
   if (sel.some(r => r.follow)) { for (const r of sel) { if (r.follow) { r.follow = null; if (r.order === r._fo) r.order = null; } } say('Convoy ended'); refreshButtons(); return; }
   if (!sel.length) { say('Select a squad first'); return; }
   armedFollow = !armedFollow; armed = false; armedBoard = false; armedShip = null; $('hint').style.opacity = 1; $('hint').textContent = armedFollow ? 'Tap the squad to follow' : ''; refreshButtons();
@@ -5026,6 +5149,11 @@ function ordUnits() { return sel.filter(r => !r.struct && !r.routing && !r.gone 
 function issueMove(p, fv, am) {   // p: ground point; fv: drag vector {x,z} for facing (or null)
   VW.fol = null;
   const us = ordUnits(); if (!us.length) return;
+  for (const q of us) roofLeave(q);   // your order brings them down first
+  const aimR = ROOFS.length ? roofAt(p.x, p.z) || roofSeen(p) : null;
+  if (aimR) { const q = us.filter(roofCan).sort((a, b) => Math.hypot(a.x - aimR.door[0], a.z - aimR.door[1]) - Math.hypot(b.x - aimR.door[0], b.z - aimR.door[1]))[0];   // pointing at a building: the nearest squad goes up, the rest gather at its door
+    if (q && roofTake(q, aimR, 1e9)) { say('Heading for the roof'); if (us.length === 1) return; us.splice(us.indexOf(q), 1); }
+    p = { x: aimR.door[0], z: aimR.door[1] }; }
   let cx = 0, cz = 0; for (const r of us) { cx += r.x; cz += r.z; } cx /= us.length; cz /= us.length;
   let f = fv && Math.hypot(fv.x, fv.z) > 2 ? Math.atan2(fv.x, fv.z) : Math.atan2(p.x - cx, p.z - cz);
   const fm = fv && ofm === 'keep' && us.length > 1 ? 'line' : ofm, n = us.length, fx = Math.sin(f), fz = Math.cos(f), rx = Math.cos(f), rz = -Math.sin(f);
@@ -7298,7 +7426,7 @@ function step(dt) {
   if (!over) dirTick();
   autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
-  foeRefresh(); updatePosts(); cptStep(dt); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
+  foeRefresh(); updatePosts(); cptStep(dt); roofStep(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
 }
 function updatePosts() {
   for (const q of POSTS) {
@@ -7350,6 +7478,7 @@ function updateVision() {
       if (losClear(q.x, q.z, cx, cz)) visNow[j * VN + i] = 1;
     }
   }
+  for (const e of army.C) if (e.rf) { const c = vcell(e.x, e.z); if (c >= 0 && !visNow[c]) for (const q of src.values()) if (Math.hypot(e.x - q.x, e.z - q.z) < q.r) { visNow[c] = 1; break; } }   // enemies up on a roof can be spotted
   const d = visData;
   for (let j = 0; j < VN; j++) for (let i = 0; i < VN; i++) {
     const c = j * VN + i; if (visNow[c]) visExp[c] = 1;
@@ -7560,6 +7689,7 @@ function refreshButtons() {
   $('al').textContent = !rs.length ? '-' : ready.length ? rs[0].def.abName : Math.ceil(Math.min(...rs.map(r => r.abCd))) + 's';
   $('bAb').classList.toggle('on', armed); $('bFollow').classList.toggle('on', armedFollow); { const hv = sel.some(q => q.def.veh); $('gPatrol').style.display = hv ? '' : 'none'; $('bPatrol').classList.toggle('on', patrolMode || sel.some(q => q.patrol)); $('pl').textContent = patrolMode ? (patrolPts.length >= 2 ? 'Start (' + patrolPts.length + ')' : 'Tap points ' + patrolPts.length) : sel.some(q => q.patrol) ? 'Stop' : 'Loop'; }  $('bDig').classList.toggle('on', !!armedDig); $('dg').textContent = armedDig === 2 ? 'Tap end' : armedDig ? 'Tap start' : sel.some(q => q.dig) ? 'Building' : 'Cover'; $('fol').textContent = sel.some(q => q.follow) ? 'Stop' : armedFollow ? 'Tap squad' : 'Attach';
   { const cg = sel.some(q => q.cargo); $('gUnload').style.display = cg ? '' : 'none'; }
+  if ($('gRoof')) { $('gRoof').style.display = ROOFS.length && sel.some(q => !q.def.veh && !q.def.fly) ? '' : 'none'; $('rfl').textContent = sel.some(q => q.rf) ? 'Come down' : 'Occupy'; }
   { const sp = sel.filter(q => q.key === 'spartan'); $('gBoard').style.display = sp.length ? '' : 'none'; $('bBoard').classList.toggle('on', armedBoard);
     $('bl').textContent = sp.some(q => q.board) ? 'working' : sp.every(q => q.boardCd > 0) && sp.length ? Math.ceil(Math.min(...sp.map(q => q.boardCd))) + 's' : 'ready'; }
   $('bRange').classList.toggle('on', showRange);
@@ -7575,6 +7705,7 @@ function refreshButtons() {
 }
 $('bAll').onclick = () => select(regs.filter(r => r.side === 'U'));
 $('bForm').onclick = toggleForm;
+if ($('bRoof')) $('bRoof').onclick = roofBtn;
 $('bAb').onclick = abilityBtn; $('bFollow').onclick = followBtn; $('bBoard').onclick = boardBtn; $('bUnload').onclick = unloadBtn; $('bDig').onclick = digBtn;
 $('bPause').onclick = () => { if (started && !over) { paused = !paused; refreshButtons(); if (paused) pmOpen('battle'); else { const el = $('pmenu'); if (el) el.style.display = 'none'; } } };
 document.querySelectorAll('#spd .sp').forEach(b => { b.onclick = () => { speed = +b.dataset.s; refreshButtons(); }; });
@@ -7996,7 +8127,7 @@ const SQROLE = { follow: 'Follow me', defend: 'Defend here', assault: 'Assault' 
 const picked = () => VW.pick && mySquads().includes(VW.pick) ? [VW.pick] : mySquads();
 function setRole(k) {
   const us = picked(), cs = cmdrSoldier(); if (!us.length) { say('No squads to command'); return; }
-  us.forEach((r, i) => { r.hbUp = false; r.role = k; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.repo = null; r.ovT = 0; r.roleT = 0; r.folA = null;
+  us.forEach((r, i) => { roofLeave(r); r.hbUp = false; r.role = k; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.repo = null; r.ovT = 0; r.roleT = 0; r.folA = null;
     if (k === 'defend') { const f = cs ? cs.ang : r.facing, lat = (i - (us.length - 1) / 2) * 10; r.anchor = cs ? { x: clamp(cs.x + Math.cos(f) * lat, -HALF + 4, HALF - 4), z: clamp(cs.z - Math.sin(f) * lat, -HALF + 4, HALF - 4) } : { x: r.x, z: r.z }; } });
   say((us.length === 1 ? us[0].def.name : 'All squads') + ': ' + SQROLE[k].toLowerCase()); refreshButtons();
 }
@@ -8019,7 +8150,7 @@ function roleTick(reg, dt) {
   reg.roleT = (reg.roleT || 0) - dt; if (reg.roleT > 0) return; reg.roleT = 0.4 + rnd() * 0.2;
   reg.led = !!cs && Math.hypot(reg.x - cs.x, reg.z - cs.z) < 24;
   if (reg.routing || reg.gone || reg.aboard || (mis.allies && mis.allies.includes(reg))) return;
-  if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.roofT || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
+  if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.roofT || reg.rf || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
@@ -11123,7 +11254,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
+  roofHud(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
   renderer.render(scene, camera); fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;
