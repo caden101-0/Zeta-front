@@ -729,9 +729,9 @@ const DEFS = {
   shrike:   { name: 'Shrike', tag: 'COV', side: 'C', n: 1, hp: 140, sh: 0, spd: 15, turn: 1.7, range: 34, dmg: 6, cd: 0.16, acc: 0.6, sp: 8, veh: true, fly: true, proj: 'plasma', pcol: 0x55ff9a, spread: 0.04, movePen: 0 },
   falcon:   { name: 'Falcon',    tag: 'UNSC', side: 'U', n: 1,  hp: 150, sh: 0, settle: 0.3, mag: 30, reload: 1.4, spd: 7.0, turn: 1.5, acc2: 3.2, range: 40, dmg: 6.5, cd: 0.14, acc: 0.6, sp: 7, veh: true, fly: true, proj: 'bullet', spread: 0.045, movePen: 0.6, tspd: 2.6, ab: 'lift', abName: 'Pick up / Drop', abCd: 2 },
   scorpion: { name: 'Scorpions',tag: 'UNSC', side: 'U', n: 1,  hp: 520, sh: 0,  spd: 3.0, turn: 1.0, acc2: 1.6, settle: 0.9, tspd: 1.1, range: 48, dmg: 122, cd: 4.6,  acc: 0.85, sp: 8,   veh: true, proj: 'shell', splash: 6, spread: 0.025, movePen: 3 },
-  grunt:    { name: 'Grunts',   tag: 'COV',  side: 'C', n: 6,  hp: 22, sh: 0,   spd: 3.9, range: 24, dmg: 3.2, cd: 0.55, acc: 0.5, sp: 2.0, scale: 1.0, aim: 0.6, burst: 2, kick: 0.5, mag: 16, reload: 1.4, proj: 'plasma', spread: 0.06, movePen: 1.5, pcol: 0x6dff7a },
-  jackal:   { name: 'Jackals',  tag: 'COV',  side: 'C', n: 2,  hp: 26, sh: 0, shield: 70, spd: 4.6, range: 26, dmg: 4.2, cd: 0.7, acc: 0.8, sp: 2.0, scale: 1.08, aim: 0.5, burst: 1, kick: 0.3, mag: 12, reload: 1.5, proj: 'plasma', spread: 0.03, movePen: 1.3, pcol: 0x7fffd0 },
-  elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 7,  cd: 0.5,  acc: 0.75, sp: 3.0, scale: 1.35, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
+  grunt:    { name: 'Grunts',   tag: 'COV',  side: 'C', n: 6,  hp: 22, sh: 0,   spd: 3.9, range: 24, dmg: 2.2, cd: 0.38, acc: 0.5, sp: 2.0, scale: 1.0, aim: 0.6, burst: 2, kick: 0.5, mag: 16, reload: 1.4, proj: 'plasma', spread: 0.06, movePen: 1.5, pcol: 0x6dff7a },
+  jackal:   { name: 'Jackals',  tag: 'COV',  side: 'C', n: 2,  hp: 26, sh: 0, shield: 70, spd: 4.6, range: 26, dmg: 3, cd: 0.5, acc: 0.8, sp: 2.0, scale: 1.08, aim: 0.5, burst: 1, kick: 0.3, mag: 12, reload: 1.5, proj: 'plasma', spread: 0.03, movePen: 1.3, pcol: 0x7fffd0 },
+  elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 4.9, cd: 0.35, acc: 0.75, sp: 3.0, scale: 1.35, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
   wraith:   { name: 'Wraiths',  tag: 'COV',  side: 'C', n: 1,  hp: 380, sh: 0,  spd: 2.8, turn: 1.0, acc2: 1.5, settle: 1.2, tspd: 1.0, range: 58, dmg: 109, cd: 5.4,  acc: 0.8,  sp: 9,   veh: true, proj: 'mortar', splash: 6.5, spread: 0.05, movePen: 3 }
 };
 DEFS.odst = Object.assign({}, DEFS.marine, { name: 'ODST', n: 4, hp: 75, sh: 25, spd: 4.0, range: 32, dmg: 6, acc: 0.82, scale: 1.1, aim: 0.4, kick: 0.25, spread: 0.02, abCd: 20 });
@@ -2711,6 +2711,35 @@ BUILD.troop = () => {   // Warthog with the gun taken off and a canvas-covered t
   part(ch, 0.5, 0.18, 0.5, glow(0x6bff9a), 0, 2.4, -0.85);
   return b;
 };
+// ---- squad loadouts: riflemen carry a mix of guns; some Covenant carry a fast plasma repeater. dmg/cd are multipliers, so damage over time stays close to before
+const ISSUE = {
+  ar:       { dmg: 0.5,  cd: 0.22, burst: 0, mag: 32, reload: 1.8, range: 0.95, spread: 1.2, kick: 0.15, snd: 'br' },
+  br:       { dmg: 0.7,  cd: 0.3,  burst: 3, mag: 36, reload: 1.9, range: 1.15, spread: 0.6, kick: 0.3,  snd: 'br' },
+  magnum:   { dmg: 1.3,  cd: 0.55, burst: 0, mag: 8,  reload: 1.4, range: 0.85, spread: 0.7, kick: 0.7,  snd: 'magnum' },
+  mg:       { dmg: 0.36, cd: 0.12, burst: 10, mag: 80, reload: 3.6, range: 1.0, spread: 1.8, kick: 0.1,  snd: '' },
+  repeater: { dmg: 0.45, cd: 0.13, burst: 8, mag: 60, reload: 2.6, range: 1.0,  spread: 1.6, kick: 0.1,  snd: '', pcol: 0xff5ad0 }
+};
+function repeaterKit(s) {   // a heavier, pink-hot gun so you can tell who is carrying one
+  const wp = s.rig.wp, D = mat(0x3a2858), P = glow(0xff5ad0);
+  part(wp, 0.16, 0.18, 0.5, D, 0, 0.03, 0.25); for (const sx of [-0.05, 0.05]) { part(wp, 0.05, 0.05, 0.55, D, sx, 0.05, 0.7); part(wp, 0.03, 0.03, 0.34, P, sx, 0.1, 0.45); }
+}
+function issueGuns(reg) {
+  let man = 0, gr = 0, el = 0; const big = reg.soldiers.length >= 4;
+  for (const s of reg.soldiers) {
+    const B = s.def, k = B.key; let g = null;
+    if (k === 'marine' || k === 'rebel') g = (big ? ['br', 'ar', 'magnum', 'mg', 'ar', 'br'] : ['ar', 'br', 'magnum'])[man++ % (big ? 6 : 3)];
+    else if (k === 'odst') g = ['br', 'ar', 'br', 'mg'][man++ % 4];
+    else if (k === 'grunt') { if (gr++ === 0) g = 'repeater'; }
+    else if (k === 'elite') { if (el++ === 1) g = 'repeater'; }
+    if (!g) continue;
+    const w = ISSUE[g], d = Object.assign({}, B, { dmg: +(B.dmg * w.dmg).toFixed(2), cd: w.cd, burst: w.burst, mag: w.mag, reload: w.reload, range: Math.round(B.range * w.range), spread: B.spread * w.spread, kick: w.kick, snd: w.snd });
+    if (w.pcol) d.pcol = w.pcol;
+    s.gBase = B; s.iss = d; s.def = d; s.mag = d.mag; s.wk = g;
+    if (!s.rig || !s.rig.wp) continue;
+    if (g === 'repeater') repeaterKit(s);
+    else { const keep = s.rig.muzzle; for (const o of s.rig.wp.children || []) if (o !== keep) o.visible = false; const gm = gunTemplate(g); if (gm.scale) gm.scale.setScalar(0.82); s.rig.wp.add(gm); if (keep) keep.position.z = WPN[g].mz * 0.82; if (g === 'magnum') s.rig.gripL = [0.02, -0.11, 0.02]; }
+  }
+}
 function makeReg(key, x, z, dOver, roles) {
   const d = upgraded(dOver || DEFS[key]);
   const look = key === 'elite' || (roles && roles.includes('elite')) ? ELOOKS[(dOver && dOver.look) || eliteRank()] : undefined;   // a whole squad shares a rank
@@ -2726,6 +2755,7 @@ function makeReg(key, x, z, dOver, roles) {
       tT: rnd() * 0.4, dead: false, fall: 0, flash: 0, fc: [1, 1, 1], lastHit: -99, g: b.g, body: b.body, ang: reg.facing, crushed: null, id: i + rnd() * 6, px: x, pz: z, vx: 0, vz: 0, moving: false, slide: (i % 2) ? 1 : -1, stuck: 0, cr: 0, aimT: 0, aimTg: null, bloom: 0, shots: 0, mag: sd.mag || 0, reloadT: 0, rl: 0, flinch: 0, flinchDir: 1, rig: b.rig, ph: rnd() * 6, aim: 0, rec: 0, swing: 0, mz: 0, turErr: 0 };
     reg.soldiers.push(s); army[d.side].push(s);
   }
+  if (!(dOver && (dOver.hero || dOver.model))) issueGuns(reg);
   reg.alive = reg.soldiers.slice();
   layout(reg);
   for (const s of reg.alive) { s.x = s.slotX; s.z = s.slotZ; s.g.position.set(s.x, H(s.x, s.z) + (s.def.fly ? 9 : 0), s.z); s.g.rotation.y = reg.facing; }
@@ -4232,9 +4262,9 @@ const SNDK = { bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell'
 function sndToggle() { SND.muted = !SND.muted; try { localStorage.setItem('zeta.mute', SND.muted ? '1' : '0'); } catch (e) {} if (SND.master) SND.master.gain.value = SND.muted ? 0 : 0.55; const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sndInit(); }
 if (typeof document !== 'undefined' && document.addEventListener) { for (const ev of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(ev, () => sndInit(), true); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
 const PK = {
-  bullet:  { spd: 130, g: 9.8, hit: true },
+  bullet:  { spd: 260, g: 9.8, hit: true },
   flame:   { spd: 26,  g: 1.5, hit: true },
-  plasma:  { spd: 50,  g: 3,   hit: true },
+  plasma:  { spd: 90,  g: 3,   hit: true },
   shell:   { spd: 62,  g: 15,  hit: true },
   mortar:  { spd: 26,  g: 30 },
   grenade: { spd: 22,  g: 25 },
@@ -5563,13 +5593,13 @@ function swapWeapon() {
 // ---------------------------------------------------------------- pause menu: your squads and their gear, inventory, quests and player in one place
 const SQW = ['ar', 'plasma', 'smg', 'shotgun', 'dmr', 'rail', 'mg'];   // what a squad can carry instead of its default weapons
 const squadGear = () => camp.gear || (camp.gear = {});
-function gunTemplate(k) { const c = gunTemplate.c || (gunTemplate.c = {}); if (!c[k]) { const m = gunModel(k); mergeStatic(m); shade(m, true); c[k] = m; } return c[k].clone(); }
+function gunTemplate(k) { const c = gunTemplate.c || (gunTemplate.c = {}); if (!c[k]) { const m = gunModel(k); mergeStatic(m); shade(m, true); c[k] = m; } return c[k].clone ? c[k].clone() : c[k]; }
 function applyGear(reg) {   // swap the guns (model and numbers) of every soldier in a squad; no choice means the default kit
   const k = squadGear()[reg.sqId], w = SQW.includes(k) ? WPN[k] : null;
   for (const s of reg.soldiers) {
     if (!s.rig || !s.rig.wp) continue; const B = s.gBase || (s.gBase = s.def);
     if (s.gGun) { s.rig.wp.remove(s.gGun); s.gGun = null; for (const o of s.gHid) o.visible = true; s.gHid = null; }
-    if (!w) { s.def = B; s.mag = B.mag; continue; }
+    if (!w) { s.def = s.iss || B; s.mag = s.def.mag; continue; }
     const d = Object.assign({}, B), R = DEFS[B.key === 'spartan' || B.base === 'spartan' ? 'spartan' : 'marine'], up = B.dmg / ((DEFS[B.base || B.key] || R).dmg || B.dmg);   // every gun is measured from the rifle, keeping this squad's upgrades
     d.dmg = +(R.dmg * up * w.dmg * (w.pellets ? w.pellets * 0.5 : 1)).toFixed(2); d.range = Math.round(R.range * w.range); d.cd = w.cd; d.burst = 0; d.mag = w.mag; d.reload = w.reload; d.spread = R.spread * w.spread; d.proj = w.proj || R.proj; d.splash = w.splash || 0; if (w.col) d.pcol = w.col; d.snd = w.snd || '';
     s.def = d; s.mag = d.mag; s.reloadT = 0;
