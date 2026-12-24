@@ -17,7 +17,7 @@
 8. **Arcadia.** Jungle planet under attack, working the way Reach does.
 9. **Freeport.** Rebel-run desert planet.
 10. **All planets at once.** The war goes on everywhere, with news and calls for help. A planet can fall while you are away.
-11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones.
+11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones. *Shrike done (Dec 24); Wraith and Carapace still to go in.*
 
 ## Done lately (Dec 24)
 - Headshots and injuries: damage by body part and by gun, leg wounds limp, arm wounds spoil aim, heavy body hits bleed, limbs only come off to heavy rounds and blasts, body figure on the HUD.
