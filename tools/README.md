@@ -16,6 +16,8 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | sm | every map loads (a `gen_reach_sword ERR` line is an old test name, harmless) |
 | hd, hd4 | HUD, pause menu, shops and skill tree by controller |
 | h1, k4, st1 | hub shops, captain battles and an old save, riding vehicles |
+| sk | skills screen: points, perks, gun rules, controller, gains |
+| gs | gunsmith: every part on every gun, buying by controller, sight views |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 

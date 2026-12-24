@@ -10,6 +10,7 @@
 4. **Skills screen.** 18 skills that grow as you use them, attribute and focus points, pick-one-of-two perks. Skills decide which guns you can carry. Marines small arms only, ODSTs more, Spartans nearly everything.
    - Done (Dec 24).
 5. **Gun customization.** Suppressors, sights with their own view, grips, stocks, magazines, barrels. Changes how the gun looks, sounds and shoots. Bought in hubs.
+   - Done (Dec 24): the gunsmith, 23 parts and 7 paints.
 6. **Headshots and injuries.** Damage by body part, limping, bad aim, bleeding, instead of limbs just flying off.
 
 ## Then: the world
