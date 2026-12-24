@@ -5237,10 +5237,10 @@ function pmOpen(from) {
   if (!el) {
     if (!document.head) return;
     el = document.createElement('div'); el.id = 'pmenu'; el.style.cssText = 'position:fixed;inset:0;z-index:9050;background:#070c16ee;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 14px';
-    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center;padding:9px 4px}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
+    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center;padding:9px 4px}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
     document.head.appendChild(st); document.body.appendChild(el);
   }
-  pm = { from, tab: (pm && pm.tab) || 'squads', pick: pm && pm.pick, who: pm && pm.who }; el.style.display = 'block'; pmDraw();
+  pm = { from, tab: 'locker', pick: pm && pm.pick, who: pm && pm.who }; el.style.display = 'block'; pmDraw();
 }
 function pmBattleBar(el) {   // speed, retreat and ship calls live here when you're on a controller
   if (!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean))) return;
@@ -5259,17 +5259,18 @@ function pmClose(resume) {
   if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
   if (pm.from !== 'gal') refreshButtons();
 }
-function pmDraw() { pmBody(); if (pm.from === 'battle') pmBattleBar($('pmenu')); }
+function pmDraw() { pmBody(); if (pm.from === 'battle') pmBattleBar($('pmenu')); if (pm.tab === 'locker') lkShow(); }
 function pmBody() {
   const el = $('pmenu'), tab = pm.tab, box = h => '<div class="box">' + h + '</div>';
   const roster = camp.roster || [], types = [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
   let body = '';
-  if (tab === 'squads') {
+  if (tab === 'locker') body = lkBody(box);
+  else if (tab === 'squads') {
     if (pm.pick !== 'me' && !types.includes(pm.pick)) pm.pick = types[0] || 'me';
     const list = types.map(id => { const n = roster.filter(x => x === id).length; return '<button data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '>' + SQ[id].n + (n > 1 ? ' \u00d7' + n : '') + '<small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('') +
       '<button data-sq="me"' + (pm.pick === 'me' ? ' class="on"' : '') + '>You<small>' + STAGE[stageIx()].n + '</small></button>';
     let right;
-    if (pm.pick === 'me') right = '<b>Your gear</b><div class="col" style="margin-top:8px"><button data-go="load">Weapons</button><button data-go="armor">Armor' + (stageIx() < 4 ? '<small>Only the color shows until you are a Spartan</small>' : '') + '</button></div><small style="margin-top:8px">Weapon changes apply from your next battle.</small>';
+    if (pm.pick === 'me') right = '<b>Your gear</b><div class="col" style="margin-top:8px"><button data-tab="locker">Open locker<small>Armor and weapons</small></button></div><small style="margin-top:8px">Weapon changes apply from your next battle.</small>';
     else if (!gearable(pm.pick)) right = '<b>' + SQ[pm.pick].n + '</b><small style="margin-top:8px">Vehicles use their built-in weapons.</small>';
     else {
       const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue for this troop type', true]].concat(SQW.map(k => { const w = WPN[k], open = adm.on || canUse(k); return [k, w.n, open ? w.d : rankIx() < w.rank ? 'Unlocks at ' + CRANK[w.rank][0] : 'Buy it at a port shop', open]; }));
@@ -5292,7 +5293,9 @@ function pmBody() {
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
   }
   el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits \u00b7 Day ' + clockDay() + ' ' + clockText() + '</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
-    '<div class="tabs">' + [['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['war', 'War'], ['people', 'People'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
+    '<div class="tabs">' + [['locker', 'Locker'], ['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['war', 'War'], ['people', 'People'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
+  el.querySelectorAll('[data-lks]').forEach(b => b.onclick = () => { LK.sl = b.dataset.lks; pmDraw(); });
+  el.querySelectorAll('[data-lkv]').forEach(b => b.onclick = () => lkPick(LK.sl, b.dataset.lkv));
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pm.tab = b.dataset.tab; pmDraw(); });
   el.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); });
   el.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { pm.who = b.dataset.who; pmDraw(); });
@@ -5304,6 +5307,52 @@ function pmBody() {
     pmDraw();
   });
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const a = b.dataset.go; if (a === 'resume') pmClose(true); else if (a === 'look') pmClose(false); else if (a === 'load') loadShow(); else if (a === 'armor') armShow(); else skShow(); });
+}
+// ---- the Locker: your soldier in 3D with everything you're wearing and carrying
+const LK = { sl: 'p', ang: 0.55, drag: null };
+const LKSLOT = [['h', 'Helmet'], ['c', 'Chest'], ['s', 'Shoulders'], ['col', 'Color'], ['gold', 'Trim'], ['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
+const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : null;
+function lkOpts(id) {   // [value, name, note, open, picked] for one slot
+  const ws = lkWs(id), rk = rankIx();
+  if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : rk >= w.rank ? 'Buy at a port' : 'Unlocks at ' + CRANK[w.rank][0], open, loadPick()[ws] === k]; });
+  return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id !== 'col' ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
+}
+function lkPick(id, v) {
+  const o = lkOpts(id).find(q => String(q[0]) === String(v)); if (!o || !o[3]) return;
+  const ws = lkWs(id); if (ws) { camp.load = loadPick(); camp.load[ws] = o[0]; } else { camp.armor = armorPick(); camp.armor[id] = o[0]; }
+  if (!adm.on) campSave(); pmDraw();
+}
+function lkBody(box) {
+  const name = id => { const o = lkOpts(id).find(q => q[4]); return o ? o[1] : 'None'; };
+  const i = rankIx(), next = CRANK[i + 1];
+  return '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start"><div style="flex:1 1 280px;max-width:340px"><div id="lkv"></div><small>' + STAGE[stageIx()].n + ' \u00b7 level ' + campLvl() + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] + ' XP' : '') + '<br>Drag or right stick to turn</small></div>' +
+    '<div class="col" style="flex:1 1 150px">' + LKSLOT.map(([id, n]) => '<button data-lks="' + id + '"' + (LK.sl === id ? ' class="on"' : '') + '>' + n + '<small>' + name(id) + '</small></button>').join('') + '</div>' +
+    '<div class="col" style="flex:1 1 200px">' + lkOpts(LK.sl).map(o => '<button data-lkv="' + o[0] + '"' + (o[4] ? ' class="on"' : '') + (o[3] ? '' : ' style="opacity:.45"') + '>' + (o[3] ? '' : '\ud83d\udd12 ') + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>').join('') +
+    '<button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div></div>';
+}
+function lkModel() {
+  const st = stageIx(), b = BUILD[STAGE[st].model](), a = armorPick();
+  applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0 } : a);
+  const ws = lkWs(LK.sl) || 'p', k = loadPick()[ws] === 'none' ? loadPick().p : loadPick()[ws];
+  if (b.rig.wp) { for (const o of b.rig.wp.children) o.visible = false; b.rig.wp.add(gunModel(k)); }
+  return b.g;
+}
+function lkShow() {   // the 3D view is made once and moved into the page each time it redraws
+  const host = $('lkv'); if (!host) return;
+  if (!LK.R) {
+    const cv = document.createElement('canvas'); cv.style.cssText = 'width:100%;aspect-ratio:300/420;border-radius:12px;background:#121c30;touch-action:none;display:block';
+    const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(300, 420, false);
+    const sc = new THREE.Scene(), cm = new THREE.PerspectiveCamera(32, 300 / 420, 0.1, 30); cm.position.set(0, 1.35, 4.6); cm.lookAt(0, 1.05, 0);
+    sc.add(new THREE.HemisphereLight(0xdde8ff, 0x26303a, 0.85)); const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 3, 4); sc.add(dl);
+    Object.assign(LK, { R, sc, cm, cv });
+    cv.onpointerdown = e => { LK.drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (LK.drag !== null) { LK.ang += (e.clientX - LK.drag) * 0.012; LK.drag = e.clientX; } }; cv.onpointerup = cv.onpointercancel = () => { LK.drag = null; };
+  }
+  host.appendChild(LK.cv);
+  if (LK.man) LK.sc.remove(LK.man); LK.man = lkModel(); LK.sc.add(LK.man);
+  const loop = () => { const pe = $('pmenu'); if (!pe || pe.style.display === 'none' || pm.tab !== 'locker') { LK.on = false; return; }
+    const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean), rx = gp ? gp.axes[2] || 0 : 0; if (Math.abs(rx) > 0.25) LK.ang += rx * 0.05;
+    LK.man.rotation.y = LK.ang; LK.R.render(LK.sc, LK.cm); requestAnimationFrame(loop); };
+  if (!LK.on) { LK.on = true; loop(); }
 }
 function loadShow() {
   let el = $('loadout'); if (!el) { el = document.createElement('div'); el.id = 'loadout'; el.style.cssText = 'position:fixed;inset:0;z-index:9100;background:#0a0f18f5;color:#e6f4ff;overflow:auto;font:14px system-ui,sans-serif;padding:14px'; document.body.appendChild(el); }
