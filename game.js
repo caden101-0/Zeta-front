@@ -1627,6 +1627,34 @@ Object.assign(ELOOKS, {
   murai: { lv: 3, armor: 0x1c2f6a, armor2: 0x101c42, trim: 0xc9d6ea, cape: 0x14202e, crest: 'fan', gun: 'long', gunC: 0xb46aff }   // Fleetmaster Tavo 'Murai
 });
 Object.assign(ELOOKS.vorak, { gun: 'sword' }); Object.assign(ELOOKS.ruun, { gun: 'heavy', gunC: 0xff7a22 }); Object.assign(ELOOKS.tel, { gun: 'long', gunC: 0x6fffe0 });
+Object.assign(ELOOKS, {
+  ovaun: { exarch: 1, lv: 4, armor: 0x2a3a6a, armor2: 0x1a2444, trim: 0xd8c070, robe: 0x23305c, skin: 0xb8c4b0, gunC: 0x6fd8ff, crest: 'fan' },
+  sethra: { exarch: 1, lv: 4, armor: 0x7a2018, armor2: 0x4a120e, trim: 0xffa030, robe: 0x5a1610, skin: 0xc8a890, gunC: 0xff6a2a, crest: 'horns' },
+  ilu: { exarch: 1, lv: 4, armor: 0xd8a830, armor2: 0x9a7418, trim: 0xfff0b0, robe: 0xb88c22, skin: 0xd0c0a8, gunC: 0xffe060, crest: 'sun' },
+  maru: { exarch: 1, lv: 4, armor: 0xe8e4d8, armor2: 0xa8a290, trim: 0x8a5ac8, robe: 0xd8d2c0, skin: 0xa8b8c0, gunC: 0xc080ff, crest: 'veil' },
+  quor: { exarch: 1, lv: 4, armor: 0x1e3a30, armor2: 0x10241e, trim: 0x70e0a0, robe: 0x17302a, skin: 0x98a890, gunC: 0x50ffa0, crest: 'spikes' } });
+function exarchBuild(L) {   // the Vhal: tall robed lords with long pale skulls and tall crests
+  const b = BUILD.elite(L), r = b.rig, hd = r.head, to = r.torso, SK = mat(L.skin), R = mat(L.robe), A = mat(L.trim), D = mat(0x101216), C = glow(L.gunC);
+  if (hd.children) for (const o of hd.children.slice()) hd.remove(o);
+  const piece = (par, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); par.add(o); return o; };
+  part(hd, 0.08, 0.24, 0.08, SK, 0, 0.05, -0.02);
+  ball(hd, 0.13, SK, 0.27, 0.85, 1.45, 1.0, 0, -0.01); ball(hd, 0.07, SK, 0.14, 0.9, 0.8, 1.1, 0, 0.08);
+  for (const x of [-1, 1]) { part(hd, 0.045, 0.028, 0.02, C, x * 0.055, 0.27, 0.125); part(hd, 0.02, 0.16, 0.02, A, x * 0.1, 0.1, 0.07); }
+  part(hd, 0.05, 0.012, 0.02, D, 0, 0.13, 0.155);
+  if (L.crest === 'fan') for (let i = -3; i <= 3; i++) { const o = part(hd, 0.05, 0.42, 0.025, i % 2 ? A : R, i * 0.07, 0.55 - Math.abs(i) * 0.035, -0.1); o.rotation.z = -i * 0.2; }
+  else if (L.crest === 'horns') for (const x of [-1, 1]) { const o = piece(hd, new THREE.ConeGeometry(0.05, 0.55, 6), A, x * 0.17, 0.55, -0.06); o.rotation.z = -x * 0.55; piece(hd, new THREE.ConeGeometry(0.035, 0.3, 6), R, x * 0.09, 0.58, -0.04).rotation.z = -x * 0.2; }
+  else if (L.crest === 'sun') { piece(hd, new THREE.TorusGeometry(0.27, 0.025, 6, 24), A, 0, 0.38, -0.14); for (let i = 0; i < 9; i++) { const an = i / 9 * Math.PI * 2, o = part(hd, 0.022, 0.13, 0.02, A, Math.sin(an) * 0.34, 0.38 + Math.cos(an) * 0.34, -0.14); o.rotation.z = -an; } }
+  else if (L.crest === 'veil') { piece(hd, new THREE.ConeGeometry(0.15, 0.5, 8), R, 0, 0.64, -0.04); part(hd, 0.3, 0.55, 0.02, R, 0, 0.14, -0.13); ball(hd, 0.04, C, 0.45, 1, 1, 1, 0, 0.11); }
+  else for (let i = -2; i <= 2; i++) { const o = piece(hd, new THREE.ConeGeometry(0.028, 0.46 - Math.abs(i) * 0.08, 5), A, i * 0.065, 0.6 - Math.abs(i) * 0.05, -0.06); o.rotation.z = -i * 0.22; }
+  // mantle, high collar and a long robe over the legs
+  for (const x of [-1, 1]) { const o = part(to, 0.34, 0.09, 0.34, A, x * 0.4, 0.68, 0); o.rotation.z = x * 0.28; part(to, 0.2, 0.3, 0.05, R, x * 0.17, 0.82, -0.16).rotation.z = -x * 0.3; }
+  part(to, 0.16, 0.62, 0.04, R, 0, 0.3, 0.22); part(to, 0.03, 0.62, 0.02, A, 0, 0.3, 0.245); ball(to, 0.06, C, 0.55, 1, 1, 0.6, 0, 0.235);
+  const hips = r.hips || to; piece(hips, new THREE.CylinderGeometry(0.24, 0.5, 0.98, 12, 1, true), new THREE.MeshLambertMaterial({ color: L.robe, side: THREE.DoubleSide }), 0, -0.44, 0);
+  piece(hips, new THREE.TorusGeometry(0.49, 0.022, 6, 24), A, 0, -0.91, 0).rotation.x = Math.PI / 2;
+  if (r.blade) r.blade.visible = false; if (r.hilt) r.hilt.visible = false;
+  part(r.wp, 0.05, 0.05, 1.1, A, 0, 0, 0.45); ball(r.wp, 0.1, C, 0, 1, 1, 1.4, 0, 1.05);
+  return b;
+}
 const heroElite = key => ELOOKS[key.startsWith('r_') ? key.slice(2) : key];
 const hasHero = key => !!(HERO[key] || (heroElite(key) && heroElite(key).crest));
 function heroGun(rig, type, acc) {   // swap the issue rifle for their own weapon
@@ -1668,6 +1696,7 @@ function heroBody(rig, H_) {
 }
 function heroBuild(key) {
   const L = heroElite(key);
+  if (L && L.exarch && !HERO[key]) return exarchBuild(L);
   if (!HERO[key]) {
     const b = BUILD.elite(L), r = b.rig, C = glow(L.gunC || 0x7fd0ff);
     if (L.gun === 'sword' && r.hilt) { r.blade.visible = true; r.hilt.visible = true; }
@@ -1701,7 +1730,7 @@ function portrait(key) {
     const elite = !HERO[key] && !vr, wp = r.wp; r.lU.rotation.z = -0.12; r.rU.rotation.z = 0.12;
     wp.position.set(0.02, elite ? 0.5 : 0.42, elite ? -0.5 : -0.4); wp.rotation.set(-1.25, 0, 0); wp.rotation.order = 'ZYX'; wp.rotation.z = 0.62; if (elite && r.blade) r.blade.visible = false;
     b.g.rotation.y = 0.32; P.S.add(b.g); b.g.updateMatrixWorld(true);
-    const hp = new THREE.Vector3(); r.head.getWorldPosition(hp); const y = hp.y - (elite ? 0.02 : 0.1), dist = elite ? 3.95 : 2.35;
+    const hp = new THREE.Vector3(); r.head.getWorldPosition(hp); const ex = !!(heroElite(key) || {}).exarch, y = hp.y - (ex ? -0.14 : elite ? 0.02 : 0.1), dist = ex ? 4.6 : elite ? 3.95 : 2.35;
     P.C.position.set(0, y + 0.08, dist); P.C.lookAt(0, y, 0); P.R.render(P.S, P.C); PORT[key] = P.R.domElement.toDataURL('image/png'); P.S.remove(b.g);
   } catch (e) { PORT[key] = ''; }
   return PORT[key];
@@ -2758,7 +2787,7 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const at = RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
   for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
-    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); }
+    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); if (b.ex) { (camp.site.ex || (camp.site.ex = [])).push(b.id); for (const q of r.soldiers) { q.hp *= 4; q.def = Object.assign({}, q.def, { hp: q.hp, scale: 1.3 }); q.g.scale.setScalar(1.3); q.sh = q.maxSh = 260; q.shE = 260; } } }
   let j = 0;
   for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
     const n = b.id === 'echo' ? 4 : 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
@@ -7606,7 +7635,12 @@ const MIND = {
   r_kane: { tr: [3, 8, 5, 8, 6], st: [8, 5, 8, 7], foe: 'r_tel', bio: 'Careful officer who would rather trade ground than lives.' },
   r_vorak: { tr: [9, 2, 8, 6, 1], st: [6, 9, 4, 6], foe: 'r_echo', bio: 'Wants a worthy kill and says so often.' },
   r_ruun: { tr: [5, 7, 6, 7, 3], st: [7, 6, 7, 6], foe: 'r_jackson', bio: 'Old campaigner. Trusts his own eyes over any prophet.' },
-  r_tel: { tr: [4, 8, 7, 3, 2], st: [8, 4, 9, 5], foe: 'r_kane', bio: 'A schemer who lets others bleed first.' }
+  r_tel: { tr: [4, 8, 7, 3, 2], st: [8, 4, 9, 5], foe: 'r_kane', bio: 'A schemer who lets others bleed first.' },
+  r_ovaun: { tr: [3, 9, 7, 5, 2], st: [9, 4, 9, 6], foe: 'r_sethra', bio: 'Eldest of the Exarchs. Has outlived every rival by waiting.' },
+  r_sethra: { tr: [9, 2, 8, 4, 1], st: [6, 7, 5, 8], foe: 'r_ovaun', bio: 'Believes a world is only pure once it is glass.' },
+  r_ilu: { tr: [5, 5, 10, 2, 2], st: [7, 5, 6, 4], foe: 'r_maru', bio: 'Wants a statue on every world, this one first.' },
+  r_maru: { tr: [5, 6, 6, 8, 9], st: [8, 3, 6, 8], foe: 'r_ilu', bio: 'A gentle voice that sends thousands to die for the faith.' },
+  r_quor: { tr: [6, 7, 5, 3, 3], st: [7, 5, 8, 7], foe: 'r_sethra', bio: 'Watches the other four and keeps a list.' }
 };
 const MPERK = {
   drive: ['Forced March', 'Travels 20% faster', m => m.tr[0] + 1, m => !m.k.startsWith('v_')],
@@ -7808,14 +7842,20 @@ const AFOE = { bold: ['The next victory is mine. Stay behind your own lines.', '
 function argue(a, b, o, kind) {
   const ma = mindOf(a), mb = mindOf(b); if (!ma || !mb) return;
   const line = (m, set, salt) => mPick(m, set[tStyle(m)] || set.plain, salt + clockDay()).replace('{p}', o ? moPlace(o) : 'the front');
-  const set = kind === 'blame' ? ABLAME : kind === 'foe' ? AFOE : AOPEN;
-  const lines = [[a, line(ma, set, 'a1')], [b, line(mb, kind === 'foe' ? AFOE : AREPLY, 'a2')]];
+  const set = kind === 'blame' ? ABLAME : kind === 'foe' ? AFOE : kind === 'ex' ? AEX : AOPEN;
+  const lines = [[a, line(ma, set, 'a1')], [b, line(mb, kind === 'foe' ? AFOE : kind === 'ex' ? AEX : AREPLY, 'a2')]];
   (camp.chatter || (camp.chatter = [])).unshift({ d: clockDay(), lines }); if (camp.chatter.length > 10) camp.chatter.length = 10;
   bondAdd(a, b, -1); ma.mood = Math.max(-3, ma.mood - (kind === 'blame' ? 1 : 0)); mindMem(ma, 'Had words with ' + mindName(b) + '.'); mindMem(mb, 'Had words with ' + mindName(a) + '.');
   liveNews(mindName(a) + ' and ' + mindName(b) + ' are arguing.');
 }
+const AEX = { bold: ['The Writ is mine. Your caution shames the Vhal.', 'I will burn this world while you count your guards.'], careful: ['Spend your own legions. Mine stay where they are.', 'Haste is how lesser houses die.'], proud: ['You were not born high enough to command me.', 'The council will carve my name, not yours.'], warm: ['My faithful will not bleed for your vanity.', 'We were sent as five. Why do you act as one?'], plain: ['I did not come here to take your orders.'] };
+function exTick(day) {
+  if (!camp.reach || !onReach()) return; const l = exUp(), w = exWrit(); if (!w || l.length < 2) return;
+  if (camp.writ !== w) { camp.writ = w; liveNews(mindName('r_' + w) + ' has seized the Writ. Only that army advances.'); const o = l.filter(b => b.id !== w); argue('r_' + o[day % o.length].id, 'r_' + w, null, 'ex'); }
+  else if (day % 2 === 0) argue('r_' + l[day % l.length].id, 'r_' + l[(day + 1) % l.length].id, null, 'ex');
+}
 function liveTick() {
-  if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); moCheck(); if (camp.liveDay === day) return; camp.liveDay = day; const o = camp.mo, r = gHash('live:' + day);
+  if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); moCheck(); if (camp.liveDay === day) return; camp.liveDay = day; exTick(day); const o = camp.mo, r = gHash('live:' + day);
   if (day % 6 === 0) for (const p in (camp.bonds || {})) camp.bonds[p] -= Math.sign(camp.bonds[p]);   // old quarrels cool
   if (o && r % 5 === 0) { const w = Object.keys(o.stance).filter(k => o.stance[k] === 'with'), n = Object.keys(o.stance).filter(k => o.stance[k] === 'own'); if (w.length && n.length) argue(w[r % w.length], n[(r >> 3) % n.length], o); }
   else if (r % 4 === 1) { const c = ['vakar', 'kesa', 'murai'], i = (r >> 2) % 3; if (!warInit().broken.C) argue(c[i], c[(i + 1) % 3], null, 'foe'); }
@@ -8782,14 +8822,24 @@ function hubTick(dt) {
 // ================================================================ REACH: a planet-side campaign map in 3D. Armies move and fight by themselves; you fly your Pelican to them.
 const RA = [['aszod', 'Aszod Yards', -130, 75, 'U', 130], ['sword', 'Sword Base', -105, -35, 'U', 150], ['city', 'Alexandria City', 40, 85, 'U', 160], ['ridge', 'Szurdok Ridge', 0, -5, '', 0], ['relay', 'Visgrad Relay', -20, -100, 'C', 140], ['spire', 'Covenant Spire', 135, -65, 'C', 230],
   ['docks', 'Saltmarsh Docks', -205, 150, 'U', 80], ['harmony', 'Harmony Farms', -60, 160, 'U', 60], ['dam', 'Kessel Dam', 160, 40, '', 0], ['highpoint', 'Highpoint Array', -205, -130, '', 0], ['flats', 'Black Glass Flats', 100, -160, 'C', 70], ['lz', 'Phantom Landing', 225, -140, 'C', 80]];
-const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70]];
+const RB_ = [['echo', 'Echo Team', 'U', 'sword', 40], ['jackson', 'Sgt. Jackson', 'U', 'aszod', 60], ['kane', 'Captain Kane', 'U', 'city', 80], ['vorak', 'Zealot Vorak', 'C', 'relay', 60], ['ruun', 'Field Master Ruun', 'C', 'spire', 80], ['tel', 'Shipmaster Tel', 'C', 'spire', 70],
+  ['ovaun', 'Exarch Ovaun', 'C', 'relay', 110], ['sethra', 'Exarch Sethra', 'C', 'lz', 110], ['ilu', 'Exarch Ilu', 'C', 'spire', 110], ['maru', 'Exarch Maru', 'C', 'flats', 110], ['quor', 'Exarch Quor', 'C', 'lz', 110]];
+// the five Exarchs of the Vhal: they arrive one at a time, and only the one holding the Writ marches on you
+const EXL = ['ovaun', 'sethra', 'ilu', 'maru', 'quor'], EXDAY = { ovaun: 2, sethra: 5, ilu: 8, maru: 11, quor: 14 };
+const mkBand = (b, i) => Object.assign({ id: b[0], n: b[1], f: b[2], x: RAB[b[3]].x, z: RAB[b[3]].z, at: b[3], to: null, troops: b[4], rest: 6 + i * 7, down: 0 }, EXDAY[b[0]] ? { ex: 1, wait: (typeof clockDay === 'function' ? clockDay() : 1) + EXDAY[b[0]] - 1, down: 1, rest: 8 } : {});
+const exUp = () => reachState().bands.filter(b => b.ex && !b.wait && !b.dead);
+const exWrit = () => { const l = exUp(); return l.length ? l[Math.floor(clockDay() / 3) % l.length].id : null; };
 // rank decides the ride: top commanders fly, mid ranks drive, small teams walk
-const RRIDE = { kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk' }, RSPD = { air: 11, drive: 7.5, walk: 5 };
-const rRideName = b => RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : 'Wraith');
+const RRIDE = { kane: 'air', tel: 'air', jackson: 'drive', ruun: 'drive', echo: 'walk', vorak: 'walk', ovaun: 'throne', sethra: 'throne', ilu: 'throne', maru: 'throne', quor: 'throne' }, RSPD = { air: 11, drive: 7.5, walk: 5, throne: 6 };
+const rRideName = b => RRIDE[b.id] === 'throne' ? 'grav throne' : RRIDE[b.id] === 'walk' ? 'on foot' : RRIDE[b.id] === 'air' ? (b.f === 'U' ? 'Pelican' : 'Phantom') : (b.f === 'U' ? 'Warthog' : 'Wraith');
 function rideModel(id, f) {
   const g = new THREE.Group(), r = RRIDE[id], units = g.userData.units = [];
   const add = (b, sc, x, z, k) => { const o = b.g || b; o.scale.setScalar(sc); o.position.set(x || 0, 0, z || 0); g.add(o); units.push({ o, rig: b.rig, x: x || 0, z: z || 0, sc, k, ph: k * 2.1 }); };
-  if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
+  if (r === 'throne') {
+    const x = exarchBuild(ELOOKS[id]); add({ g: x.g }, 3, 0, 0, 0); x.g.position.y = 1.6;
+    const base = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.8, 1.2, 12), mat(0xc9a23a)), glowr = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.6, 0.6, 12), glow(ELOOKS[id].gunC)); glowr.position.y = -0.9; base.add(disc, glowr); base.position.y = 0.9; g.add(base);
+    [[-4, 1], [4, 0], [0, -4.5]].forEach(([px, pz], i) => add(BUILD.elite(ELOOKS.major), 1.5, px, pz, i + 1));
+  } else if (r === 'air') add(f === 'U' ? buildPelican() : buildPhantom(), f === 'U' ? 0.65 : 0.5, 0, 0, 0);
   else if (r === 'drive') { if (f === 'U') add(BUILD.hog(), 1.5, 0, 0, 0); else [[-2.5, 2], [3, -4]].forEach(([x, z], i) => add(BUILD.wraith(), 1.05, x, z, i)); }   // one Warthog per friendly group keeps the map readable
   else [[-1.6, 2.2], [1.8, 0.8], [-0.6, -1.2], [1.2, -3]].forEach(([x, z], i) => add(f === 'U' ? BUILD.marine() : BUILD.elite(), 1.6, x, z, i));
   return g;
@@ -8830,7 +8880,8 @@ const RAB = {}; RA.forEach(a => RAB[a[0]] = { id: a[0], n: a[1], x: a[2], z: a[3
 const onReach = () => camp.planet === 'reach' && !adm.on;
 function reachState() {
   if (camp.reach && camp.reach.areas.length < RA.length) for (const a of RA) if (!camp.reach.areas.some(q => q.id === a[0])) camp.reach.areas.push({ id: a[0], own: a[4], g: a[5] });
-  return camp.reach || (camp.reach = { x: -105, z: 45, hd: 0, day: 0, areas: RA.map(a => ({ id: a[0], own: a[4], g: a[5] })), bands: RB_.map((b, i) => ({ id: b[0], n: b[1], f: b[2], x: RAB[b[3]].x, z: RAB[b[3]].z, at: b[3], to: null, troops: b[4], rest: 6 + i * 7, down: 0 })) });
+  if (camp.reach) RB_.forEach((b, i) => { if (!camp.reach.bands.some(q => q.id === b[0])) camp.reach.bands.push(mkBand(b, i)); });
+  return camp.reach || (camp.reach = { x: -105, z: 45, hd: 0, day: 0, areas: RA.map(a => ({ id: a[0], own: a[4], g: a[5] })), bands: RB_.map(mkBand) });
 }
 const rArea = id => reachState().areas.find(a => a.id === id), rHere = (id, f) => reachState().bands.filter(b => !b.down && !b.to && b.at === id && b.f === f);
 const rForce = (id, f) => { const a = rArea(id); return (a.own === f ? a.g : 0) + rHere(id, f).reduce((t, b) => t + b.troops, 0); };
@@ -8849,13 +8900,17 @@ function rStep(dt) {
   for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
   const fights = rFights();
   for (const b of s.bands) {
-    if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
+    if (b.ex) { if (b.dead) continue;
+      if (b.wait) { if (clockDay() < b.wait) continue; b.wait = 0; b.down = 0; const mine = s.areas.filter(a => a.own === 'U'); mine.forEach(a => a.g += Math.round(80 / mine.length)); liveNews(b.n + ' of the Vhal has landed with a great army. UNSC reinforcements are arriving.'); } }
+    if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = b.ex ? 80 : mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
     if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * mSpeed('r_' + b.id) * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
     if (fights.includes(b.at)) continue; if (serveArea(b) || (camp.mo && camp.mo.reach && moFor('r_' + b.id) && moFor('r_' + b.id) !== b.at)) b.rest = 0; b.rest -= dt; if (b.rest > 0) continue;
     const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f && a.own !== 'X').sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
     const want = (mindOf('r_' + b.id) || {}).goal, mine = want && want.k === 'take' && foes.some(a => a.id === want.id) && Math.random() < 0.7 ? want.id : null;
     const mo = camp.mo && camp.mo.reach ? moFor('r_' + b.id) : null, to = serveArea(b) || (mo && mo !== b.at ? mo : null) || help || rivalArea(b) || mine || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
-    if (to && to !== b.at) b.to = to; else b.rest = 10;
+    let go = to;
+    if (b.ex && b.id !== exWrit()) { const own = s.areas.filter(a => a.own === 'C' && !exUp().some(q => q !== b && (q.to || q.at) === a.id)); go = help || (own.length && Math.random() < 0.3 ? own[Math.floor(Math.random() * own.length)].id : null); }   // without the Writ they sit apart and sulk
+    if (go && go !== b.at) b.to = go; else b.rest = 10;
   }
   evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
@@ -8875,7 +8930,13 @@ function reachBattle(id) {
 function reachEnd(st, win) {
   if (st.ev) { evEnd(st, win); return; }
   const id = st.area;
-  if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; addRenown(8); rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
+  if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; addRenown(8); rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id); if (win) for (const k of st.ex || []) exFall(k);
+}
+function exFall(id) {   // an Exarch dies: their army is gone and the Covenant's garrisons waver
+  const s = reachState(), b = s.bands.find(q => q.id === id); if (!b || b.dead) return; b.dead = 1; b.troops = 0; b.down = 1; b.to = null;
+  for (const a of s.areas) if (a.own === 'C') a.g = Math.round(a.g * 0.8);
+  camp.cr += 1200; camp.xp += 400; addRenown(60); liveNews(b.n + ' is dead. Their legions scatter. +1200 credits, +60 renown.');
+  if (s.bands.every(q => !q.ex || q.dead)) { for (const a of s.areas) if (a.own === 'C') a.g = Math.round(a.g / 2); camp.cr += 3000; liveNews('All five Exarchs are dead. The Covenant command on Reach is broken. +3000 credits.'); }
 }
 function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
   const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
