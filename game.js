@@ -726,6 +726,7 @@ const DEFS = {
   rebel:    { name: 'Rebels',  tag: 'Rebels', side: 'C', n: 4, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5 },
   spartan:  { name: 'Spartan', tag: 'UNSC', side: 'U', n: 1,  hp: 90, sh: 140, spd: 4.6, range: 34, dmg: 9,  cd: 0.35, acc: 0.9,  sp: 3.2, scale: 1.3, aim: 0.35, burst: 3, kick: 0.2, mag: 32, reload: 1.6, proj: 'bullet', spread: 0.012, movePen: 1, ab: 'overshield', abName: 'Overshield',  abCd: 25 },
   hog:      { name: 'Warthogs', tag: 'UNSC', side: 'U', n: 2,  hp: 160, sh: 0,  settle: 0.5, mag: 14, reload: 0.9, spd: 6.0, turn: 1.9, acc2: 3.5, range: 28, dmg: 8.4,  cd: 0.16, acc: 0.6,  sp: 6,   veh: true, proj: 'bullet', spread: 0.05, movePen: 1, ab: 'charge',      abName: 'Boost Charge', abCd: 14, targeted: true, abRange: 60 },
+  shrike:   { name: 'Shrike', tag: 'COV', side: 'C', n: 1, hp: 140, sh: 0, spd: 15, turn: 1.7, range: 34, dmg: 6, cd: 0.16, acc: 0.6, sp: 8, veh: true, fly: true, proj: 'plasma', pcol: 0x55ff9a, spread: 0.04, movePen: 0 },
   falcon:   { name: 'Falcon',    tag: 'UNSC', side: 'U', n: 1,  hp: 150, sh: 0, settle: 0.3, mag: 30, reload: 1.4, spd: 7.0, turn: 1.5, acc2: 3.2, range: 40, dmg: 6.5, cd: 0.14, acc: 0.6, sp: 7, veh: true, fly: true, proj: 'bullet', spread: 0.045, movePen: 0.6, tspd: 2.6, ab: 'lift', abName: 'Pick up / Drop', abCd: 2 },
   scorpion: { name: 'Scorpions',tag: 'UNSC', side: 'U', n: 1,  hp: 520, sh: 0,  spd: 3.0, turn: 1.0, acc2: 1.6, settle: 0.9, tspd: 1.1, range: 48, dmg: 122, cd: 4.6,  acc: 0.85, sp: 8,   veh: true, proj: 'shell', splash: 6, spread: 0.025, movePen: 3 },
   grunt:    { name: 'Grunts',   tag: 'COV',  side: 'C', n: 6,  hp: 22, sh: 0,   spd: 3.9, range: 24, dmg: 3.2, cd: 0.55, acc: 0.5, sp: 2.0, scale: 1.0, aim: 0.6, burst: 2, kick: 0.5, mag: 16, reload: 1.4, proj: 'plasma', spread: 0.06, movePen: 1.5, pcol: 0x6dff7a },
@@ -1209,6 +1210,24 @@ const BUILD = {
     for (const sx of [-1, 1]) { part(ch, 0.45, 0.4, 1.1, P2, sx * 0.55, -0.6, -1.0); }   // benches
     const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0.35); rig.brl = brl;
     rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 2.75, 0, 0); rig.muzzle.visible = false;   // flash at the right-hand door gun
+    return { g, body, rig };
+  },
+  shrike() {   // Covenant light flyer: swept purple hull, two wing pods, twin plasma cannons
+    const g = new THREE.Group(), bm = bmat(0x6a3f9e), D = mat(0x2c1a48), L = mat(0x9468cc), E = glow(0x55ff9a), P = glow(0xd07cff), rig = { wheels: [], jet: true };
+    const ch = grp(g, 0, 0, 0); rig.ch = ch;
+    const taper = (p, w, h, d, m, x, y, z, fw, fh, bw) => { const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position; if (v && v.getX) { for (let i = 0; i < v.count; i++) { const f = v.getZ(i) > 0; v.setXYZ(i, v.getX(i) * (f ? fw : bw || 1), v.getY(i) * (f ? fh : 1), v.getZ(i)); } if (G.computeVertexNormals) G.computeVertexNormals(); } const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o; };
+    const body = taper(ch, 1.7, 0.85, 2.6, bm, 0, 0, 0.3, 0.45, 0.5); taper(ch, 1.7, 0.85, 1.5, bm, 0, 0, -1.7, 1, 1, 0.35);
+    taper(ch, 1.0, 0.5, 2.0, L, 0, 0.55, -0.1, 0.4, 0.4, 0.6); taper(ch, 0.6, 0.25, 0.7, P, 0, 0.72, 0.6, 0.4, 0.5);   // hump and canopy
+    for (const sx of [-1, 1]) {
+      const w = grp(ch, sx * 0.8, 0, -0.3); w.rotation.y = -sx * 0.34; w.rotation.z = sx * 0.12;
+      taper(w, 2.0, 0.16, 1.1, bm, sx * 1.0, 0, 0, 1, 1);
+      const pod = grp(w, sx * 2.1, -0.05, 0.1); taper(pod, 0.55, 0.62, 2.6, D, 0, 0, 0, 0.25, 0.35, 0.6); taper(pod, 0.6, 0.12, 2.0, L, 0, 0.34, -0.1, 0.2, 1); part(pod, 0.28, 0.28, 0.1, P, 0, 0, -1.34);
+      const tip = taper(pod, 0.1, 0.9, 0.9, bm, sx * 0.1, 0.5, -0.8, 1, 0.3); tip.rotation.z = -sx * 0.35;
+      part(ch, 0.24, 0.24, 1.5, D, sx * 0.5, -0.38, 1.5); part(ch, 0.14, 0.14, 0.14, E, sx * 0.5, -0.38, 2.3);   // cannons
+      taper(ch, 0.14, 0.2, 1.8, D, sx * 0.55, -0.6, -0.6, 0.5, 0.5);
+    }
+    const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0); rig.brl = brl;
+    rig.muzzle = part(brl, 0.25, 0.25, 0.25, E, 0.5, -0.38, 2.4); rig.muzzle.visible = false;
     return { g, body, rig };
   },
   scorpion() {
@@ -2954,7 +2973,7 @@ const DIRTXT = { push: 'pushing the enemy', flank: 'swinging round the flank', h
 let dirK = 0;
 function freeUnit(q, dir) { q.ally = true; q.dir = dir || ['push', 'flank', 'hold'][dirK++ % 3]; q.home = { x: q.x, z: q.z }; q.dirT = 0; q.side0 = dirK % 2 ? 1 : -1; return q; }
 function dirTick() {
-  const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && e.alive.length);
+  const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && !e.def.fly && e.alive.length);
   for (const q of regs) {
     if (!q.dir || q.gone || q.routing || q.aboard || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
     if (!foes.length && !cpts.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
@@ -3204,6 +3223,7 @@ function misSetup() {
     if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
     if (waves) rwStart(camp.site.u, camp.site.c, spots);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'Allied militia', -38, z), 'hold');
+    { const hasF = camp.roster.some(id => SQ[id].b === 'falcon'), big = waves && camp.site.c >= 40; if (!foeR && (hasF || big)) for (let i = 0; i < (waves && camp.site.c >= 90 ? 2 : 1); i++) { const k = makeReg('shrike', HALF - 8, i ? 30 : -30); k.ai.cmd = true; k.ai.alert = true; } }
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
     else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
@@ -3820,6 +3840,7 @@ function reactStep(s, dt) {   // true while he is in the air, diving or getting 
 function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
   if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? 34 : 30) : cam.dist < (s.lod ? 24 : 20); lodSoldier(s, near); }
+  if (s.rig && s.rig.jet && !s.dead) { shrikeStep(s, dt); return; }
   if (s.dead && s.rag) { ragStep(s, dt); return; }
   if (s.dead && s.fall >= 1 && s.air) s.air = null;
   if (s.air || ((s.diveIn > 0 || s.diveT > 0 || s.getUp > 0) && !s.dead)) { if (reactStep(s, dt)) return; }
@@ -4063,6 +4084,36 @@ function falconStep(s, dt) {
   if (s !== VW.ride && !s.moving && !s.rig.doors.some(g => g.tg)) {   // nothing in either door: swing broadside to the nearest enemy
     for (const e of foes) { if (e.dead) continue; const q = Math.hypot(e.x - s.x, e.z - s.z); if (q < nd && (s.reg.side !== 'U' || (e.reg && e.reg.spotU))) { nd = q; near = e; } }
     if (near) { const b = Math.atan2(near.x - s.x, near.z - s.z), a1 = b - Math.PI / 2, a2 = b + Math.PI / 2; s.reg.facing = Math.abs(angDiff(s.ang, a1)) < Math.abs(angDiff(s.ang, a2)) ? a1 : a2; }
+  }
+}
+// ---- the Shrike flies attack runs: line up, strafe, pull away, come round again. Falcons first, then infantry
+function shrikeStep(s, dt) {
+  const d = s.def, reg = s.reg; if (dt <= 0) return;
+  if (s.flash > 0) { s.flash -= dt; const k = Math.max(0, s.flash) * 6; s.body.material.emissive.setRGB(s.fc[0] * k, s.fc[1] * k, s.fc[2] * k); }
+  if (s.wait === undefined || s.sa === undefined) { s.sa = -Math.PI / 2; s.sv = 14; s.wait = 18; s.outT = 0; s.scan = 0; s.cd = 0; s.g.visible = false; }
+  if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) { s.g.visible = true; say('Covenant Shrike inbound'); } s.x = HALF - 8; reg.x = s.x; reg.z = s.z; s.elv = -999; return; }   // not on the field yet
+  s.scan -= dt;
+  if (s.scan <= 0 || (s.foe && (s.foe.dead || s.foe.reg.gone))) { s.scan = 1.2; let best = null, bs = 1e9; for (const e of army.U) { if (e.dead || e.reg.gone || e.reg.aboard) continue; const q = Math.hypot(e.x - s.x, e.z - s.z) - (e.def.fly ? 400 : 0); if (q < bs) { bs = q; best = e; } } s.foe = best; }
+  const leaving = !army.C.some(e => !e.def.fly && !e.def.struct && !e.reg.rebel) && !(rw && rwLeft('C') > 0);
+  const e = s.foe, dx = e ? e.x - s.x : -s.x, dz = e ? e.z - s.z : -s.z, dist = Math.hypot(dx, dz), edge = HALF - 14;
+  let want = Math.atan2(dx, dz); if (s.outT > 0) { s.outT -= dt; want = s.outA; }
+  else if (dist < 11) { s.outT = 1.8 + rnd() * 1.4; s.outA = s.sa + (rnd() - 0.5) * 0.9; if (rnd() < 0.3) s.spinB = 1; }
+  if (Math.abs(s.x) > edge || Math.abs(s.z) > edge) { want = Math.atan2(-s.x, -s.z); s.outT = 0; }
+  if (leaving) { want = Math.PI / 2; if (s.x > edge) { s.g.visible = false; reg.gone = true; army.C = army.C.filter(o => o !== s); say('The Shrike pulls out'); return; } }
+  const was = s.sa; s.sa = turnToward(s.sa, want, d.turn * dt); const yr = angDiff(was, s.sa) / dt;
+  s.sv += (d.spd * (s.outT > 0 ? 1.15 : 0.85) - s.sv) * Math.min(1, dt * 1.5);
+  s.vx = Math.sin(s.sa) * s.sv; s.vz = Math.cos(s.sa) * s.sv; s.x += s.vx * dt; s.z += s.vz * dt; s.moving = true; s.ang = s.sa; reg.x = s.x; reg.z = s.z; reg.facing = s.sa; reg.order = null;
+  const attacking = !leaving && e && s.outT <= 0 && dist < d.range + 14;
+  let alt = H(s.x, s.z) + (attacking ? 10 : 14); if (MAP.boxes) for (const q of MAP.boxes) { const ax = s.x + s.vx * 0.6, az = s.z + s.vz * 0.6; if (ax > q[0] - 4 && ax < q[1] + 4 && az > q[2] - 4 && az < q[3] + 4) alt = Math.max(alt, q[4] + 3); }
+  s.alt = s.alt === undefined ? alt : s.alt + (alt - s.alt) * Math.min(1, dt * 1.8); s.elv = s.alt - H(s.x, s.z) - 9;
+  s.roll = (s.roll || 0) + (clamp(-yr * 0.6, -0.9, 0.9) - (s.roll || 0)) * Math.min(1, dt * 3);
+  if (s.spinB > 0) { s.spinB = Math.max(0, s.spinB - dt * 1.1); }   // a barrel roll on the way out
+  s.g.position.set(s.x, s.alt, s.z); s.g.rotation.order = 'YXZ'; s.g.rotation.y = s.sa; s.g.rotation.x = attacking ? clamp(Math.atan2(s.alt - H(e.x, e.z) - (e.def.fly ? 10 + (e.elv || 0) : 1), dist), -0.2, 0.45) : -0.05; s.g.rotation.z = s.roll + (s.spinB > 0 ? (1 - s.spinB) * Math.PI * 2 : 0);
+  s.cd -= dt; s.rig.muzzle.visible = s.cd > 0.1;
+  if (attacking && s.cd <= 0 && dist > 8 && dist < d.range && Math.abs(angDiff(s.sa, Math.atan2(dx, dz))) < 0.22) {
+    s.cd = d.cd; s.gun = -(s.gun || 1); s.rig.muzzle.position.x = s.gun * 0.5; reg.fireT = simT;
+    const mx = s.x + Math.cos(s.sa) * s.gun * 0.5 + Math.sin(s.sa) * 2.3, mz = s.z - Math.sin(s.sa) * s.gun * 0.5 + Math.cos(s.sa) * 2.3, ey = H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1.1), sp = 0.035 * dist;
+    launch({ kind: 'plasma', col: d.pcol, from: s, sx: mx, sz: mz, sy: s.alt - 0.4, tx: e.x + (e.vx || 0) * dist / 90 + gauss() * sp, tz: e.z + (e.vz || 0) * dist / 90 + gauss() * sp, ty: ey, tgt: e, dmg: d.dmg, splash: 0, side: 'C' });
   }
 }
 function vehicleFx(s, dt) {
@@ -6954,7 +7005,7 @@ function updatePosts() {
 // ---------------------------------------------------------------- fog of war: unexplored ground is shadowy, explored ground is dimmed, units only show in sight
 let VN = 75, VC = HALF * 2 / VN;
 let visNow = new Uint8Array(VN * VN), visExp = new Uint8Array(VN * VN), visTex = null, visData = null, visT = 0, visCliffs = [], visBlk = [], visTall = false;
-const SIGHT = { troop: 55, marine: 45, spartan: 50, hog: 55, scorpion: 55, falcon: 62 };
+const SIGHT = { shrike: 60, troop: 55, marine: 45, spartan: 50, hog: 55, scorpion: 55, falcon: 62 };
 const vcell = (x, z) => { const ix = Math.floor((x + HALF) / VC), iz = Math.floor((z + HALF) / VC); return ix < 0 || iz < 0 || ix >= VN || iz >= VN ? -1 : iz * VN + ix; };
 function visAt(x, z) { const c = vcell(x, z); return c >= 0 && visNow[c] === 1; }
 let shroudMesh = null;
