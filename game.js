@@ -586,17 +586,18 @@ function updateCam() {
   const px = cam.x + Math.sin(cam.yaw) * cp * cam.dist, py = H(cam.x, cam.z) + sp * cam.dist, pz = cam.z + Math.cos(cam.yaw) * cp * cam.dist, ly = H(cam.x, cam.z);
   const cs = VW.vb > 0.001 ? cmdrSoldier() : null;
   if (cs) {   // third-person: behind your Spartan's shoulder, looking where he aims
-    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, RD = VW.ride, D = RD ? (CHASE[RD.def.key] || 10) * (1 - 0.25 * VW.ads) : (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
+    const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, RD = VW.ride || (cs.onVeh === 'enter' ? cs.ride : null), D = RD ? (CHASE[RD.def.key] || 10) * (1 - 0.25 * VW.ads) : (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
     const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
     const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (RD ? (RD.def.fly ? 9 + (RD.elv || 0) + 1.6 : RD.def.key === 'hog' ? 3 : 2.6) : 2.1 * VW.stH + bob), so = RD ? 0 : 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads + (RD ? 1.7 : 0), tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
-    const eye = fpOn && !VW.ride;
+    const eye = fpOn && !RD;
     if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
       const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
       if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
     }
+    if (!!RD !== !!VW.rdP) { VW.rdP = !!RD; VW.cT = 0; VW.cP = [camera.position.x, camera.position.y, camera.position.z]; } if (VW.cT < 1) { VW.cT = Math.min(1, VW.cT + (VW.cdt || 0.016) * 2.4); const q = 1 - VW.cT, z = q * q * (3 - 2 * q), P = VW.cP; tx += (P[0] - tx) * z; ty += (P[1] - ty) * z; tz += (P[2] - tz) * z; }
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
     const fv = 48 + ((eye ? 18 : 10) - ((eye ? 26 : 22) + (VW.zm || 0)) * VW.ads + (VW.fvs || 0) + 1.3 * (VW.punch || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? (eye ? 0.15 : 0.5) : 1; camera.updateProjectionMatrix(); }
@@ -1261,7 +1262,7 @@ const BUILD = {
     hull(ch, G2, [[0.36, 1.28, 0.96], [0.74, 1.3, 0.94], [0.66, 1.56, 0.86], [0.36, 1.5, 0.9]]);   // dash
     { const w = part(ch, 1.6, 0.56, 0.04, glass, 0, 1.86, 0.5); w.rotation.x = -0.32; for (const sx of [-0.84, 0.84]) part(ch, 0.07, 0.64, 0.08, D, sx, 1.86, 0.5).rotation.x = -0.32; const t = part(ch, 1.75, 0.07, 0.08, D, 0, 2.14, 0.41); t.rotation.x = -0.32; }   // raked windscreen
     for (const sx of [-0.45, 0.45]) { part(ch, 0.5, 0.16, 0.5, D, sx, 1.2, -0.12); const b = part(ch, 0.5, 0.6, 0.12, D, sx, 1.5, -0.4); b.rotation.x = -0.12; }   // seats
-    seatMan(ch, -0.45, 1.26, -0.14, 0.82); { const w = rod(ch, D, 0.17, 0.17, 0.04, -0.45, 1.6, 0.26, 'z', 12); w.rotation.x = -0.5; }   // driver and wheel
+    { const dr = BUILD.marine(), k = 0.85, dg = dr.rig; dr.g.scale.setScalar(k); dr.g.position.set(-0.45, 1.3 - (dg.baseY || 0.9) * k + 0.08, -0.16); dg.wp.visible = false; ch.add(dr.g); rig.driver = dr.g; rig.dRig = dg; try { driverPose(dg, 0, 1, 0); } catch (e) { } } { const w = rod(ch, D, 0.17, 0.17, 0.04, -0.45, 1.6, 0.26, 'z', 12); w.rotation.x = -0.5; }   // driver and wheel
     for (const sx of [-1, 1]) {
       for (const z of [1.2, -1.2]) hull(ch, G2, [[-0.72, -0.12, 0.23], [-0.6, -0.12, 0.23], [-0.42, 0.14, 0.23], [0.42, 0.14, 0.23], [0.6, -0.12, 0.23], [0.72, -0.12, 0.23], [0.48, 0.24, 0.23], [-0.48, 0.24, 0.23]], sx * 1.15, 1.06, z);   // arched fenders
       part(ch, 0.24, 0.1, 1.1, D, sx * 1.02, 0.66, 0);   // step
@@ -1803,6 +1804,7 @@ function animVeh(s, dt, tg) {
   }
   if (r.brl) r.brl.position.z = (key === 'scorpion' ? 1.2 : key === 'hog' ? 0 : 0) - s.rec * (key === 'scorpion' ? 0.6 : 0.15);
   if (r.fans) { for (const f of r.fans) f.rotation.y += dt * 38; for (const p of r.pods) p.rotation.x = lerp(p.rotation.x, -clamp(v * 0.05, 0, 0.35), Math.min(1, dt * 4)); }
+  if (r.dRig && r.driver && r.driver.visible) driverPose(r.dRig, (s.vY || 0) * 0.55, dt, clamp((s.vP || 0) * -0.01, -0.15, 0.15));
   if (r.radar) r.radar.rotation.y += dt * 2.4;
   if (r.elev) { const dd = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) + 0.1 : 1, up = tg ? clamp(Math.atan2(H(tg.x, tg.z) + (tg.elv || 0) + (tg.def.aimY || 1) - H(s.x, s.z) - 2.7, dd), -0.12, 1.25) : 0.35; r.brl.rotation.x += (-up - r.brl.rotation.x) * Math.min(1, dt * 7); }
   if (r.legs) { s.depl = clamp((s.depl || 0) + (v < 0.25 && (tg || s.depl > 0.5) ? dt : -dt * 2.2) / (s.def.dep || 1), 0, 1); const e = s.depl * s.depl * (3 - 2 * s.depl); for (const l of r.legs) l.position.y = 0.12 - e * 0.52; r.brl.rotation.x = -0.35 - 0.6 * e; }   // legs down, tubes up; then it can fire
@@ -2447,7 +2449,7 @@ function paintMerge(root) {   // everything under root becomes at most three sha
 let PELM = null;
 function buildPelican() {
   try { if (!PELT) PELT = pelicanMake(); } catch (e) { PELT = null; return joinVeh(BUILD.falcon()).g; }
-  const g = PELT.clone(), rig = { eng: [], gear: [], ramp: null, f: [], k: 0, last: null, t: 0 }; g.traverse(o => { const n = o.name; if (n === 'eng') rig.eng.push(o); else if (n === 'gear') rig.gear.push(o); else if (n === 'ramp') rig.ramp = o; else if (n === 'jet') { rig.f.push(o); Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); } });
+  const g = PELT.clone(), rig = { eng: [], gear: [], troops: [], ramp: null, f: [], k: 0, last: null, t: 0 }; g.traverse(o => { const n = o.name; if (n === 'eng') rig.eng.push(o); else if (n === 'gear') rig.gear.push(o); else if (n === 'troop') rig.troops.push(o); else if (n === 'ramp') rig.ramp = o; else if (n === 'jet') { rig.f.push(o); Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); } });
   g.userData.pel = rig; const main = g.children.find(o => o.isMesh), w = new THREE.Vector3(), sc = new THREE.Vector3(); pelPose(rig, 0, 0);
   if (main) main.onBeforeRender = () => {   // hover: engines down, wheels out, ramp open. Flying: everything tucks in
     const now = performance.now() / 1000, dt = now - rig.t; if (dt < 0.008) return; rig.t = now; main.getWorldPosition(w); main.getWorldScale(sc); if (!rig.last) { rig.last = w.clone(); return; } if (dt > 0.5) { rig.last.copy(w); return; }
@@ -2511,6 +2513,9 @@ function pelicanMake() {
     const JG = new THREE.CylinderGeometry(0.4, 0.1, 2.2, 16, 6, true).rotateX(Math.PI / 2).translate(0, 0, -1.1), jc = [], JP = JG.attributes.position; for (let i = 0; i < JP.count; i++) { const u = clamp(-JP.getZ(i) / 2.2, 0, 1), q = (1 - u) ** 2.2; jc.push(0.45 * q, 0.75 * q, q); } JG.setAttribute('color', new THREE.Float32BufferAttribute(jc, 3));
     const jet = new THREE.Mesh(JG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); jet.name = 'jet'; jet.position.z = -1.88; e.add(jet); return e; };
   const E1 = engine(0.86), E2 = engine(1.05); for (const s of [-1, 1]) { const a = E1.clone(), b = E2.clone(); a.position.set(s * 3.6, -0.32, 1.75); b.position.set(s * 3.2, 1.2, -5.6); g.add(a, b); const arm = grp(g, 0, 0, 0); bar(arm, D, [s * 2.0, -0.32, 1.75], [s * 3.0, -0.32, 1.75], 0.4); rod(arm, C, 0.36, 0.36, 0.3, s * 2.75, -0.32, 1.75, 'x', 14); bar(arm, C, [s * 2.7, 1.2, 1.5], [s * 2.75, -0.2, 1.75], 0.26); paintMerge(arm); }
+  {   // six marines on the benches, rifles between their knees
+    const m = BUILD.marine(), r = m.rig, F = new THREE.Group(); r.torso.rotation.x = 0.1; seatLegs(r, 'sit', 1); r.hips.position.y = r.baseY; if (r.wp) { r.wp.position.set(0.05, 0.12, 0.42); r.wp.rotation.set(-1.45, 0, 0); } r.rU.rotation.set(-0.85, 0, -0.25); r.lU.rotation.set(-0.85, 0, 0.25); r.rL.rotation.set(-0.5, 0, 0); r.lL.rotation.set(-0.5, 0, 0); m.g.position.y = -(r.baseY || 0.9); F.add(m.g); if (r.muzzle) r.muzzle.visible = false; paintMerge(F);
+    for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, f = F.clone(); f.name = 'troop'; f.position.set(s * 1.32, -0.46, -4.35 + (i >> 1) * 1.25); f.rotation.y = -s * Math.PI / 2; f.visible = false; g.add(f); } }
   const ramp = grp(g, 0, -1.2, -5.2); ramp.name = 'ramp'; part(ramp, 3.3, 0.16, 2.7, B, 0, 0, -1.35); part(ramp, 2.9, 0.06, 2.4, D, 0, 0.1, -1.35); for (let i = 0; i < 7; i++) part(ramp, 2.7, 0.05, 0.08, M, 0, 0.14, -0.3 - i * 0.34); for (const s of [-1, 1]) { part(ramp, 0.12, 0.05, 2.4, Y, s * 1.4, 0.13, -1.35); part(ramp, 0.16, 0.3, 2.5, C, s * 1.6, 0.08, -1.35); } paintMerge(ramp);
   for (const [x, z] of [[0, 4.0], [-1.55, -2.4], [1.55, -2.4]]) { const l = grp(g, x, -1.6, z); l.name = 'gear'; l.userData.y = -1.6; rod(l, M, 0.14, 0.14, 0.9, 0, -0.35, 0, '', 10); rod(l, D, 0.2, 0.2, 0.5, 0, -0.05, 0, '', 10); bar(l, D, [0, 0, 0.6], [0, -0.7, 0.05], 0.1); for (const s of [-1, 1]) { rod(l, K, 0.34, 0.34, 0.2, s * 0.22, -0.82, 0, 'x', 16); rod(l, M, 0.14, 0.14, 0.24, s * 0.22, -0.82, 0, 'x', 10); } paintMerge(l); }
   return g;
@@ -2743,7 +2748,7 @@ function tactics(reg, dt) {
   const fs = d.veh || d.melee ? null : fightSpot(reg, bt, { want: d.range * 0.7, R: 20, turn: 4 }), p = fs && shotClear(fs[0], fs[1], bt.x, bt.z) ? fs : findFirePos(reg, bt); reg.blkT = 0; reg.repo = { x: p[0], z: p[1], until: simT + 9 };
 }
 // ---- squad brains: both armies' foot squads think the same way. Pick a job, fight from cover, work round the side, take turns moving, fall back when beaten
-const brainFit = q => !q.def.veh && !q.def.fly && !q.struct && !q.cmdr && !q.boss && !q.gone && !q.routing && !q.rf && !q.aboard && !!q.alive && q.alive.length > 0;
+const brainFit = q => !q.def.veh && !q.def.fly && !q.struct && !q.cmdr && !q.boss && !q.gone && !q.routing && !q.rf && !q.aboard && !q.mount && !!q.alive && q.alive.length > 0;
 const footSquad = r => !r.gone && !r.routing && !r.struct && !r.def.fly && !r.aboard && r.alive && r.alive.length > 0;
 const squadPow = r => (r.def.veh ? 9 : r.alive.reduce((n, s) => n + 0.35 + 0.65 * s.hp / s.def.hp, 0) * ((r.def.hp + (r.def.shield || 0)) > 150 ? 2.6 : 1)) * (r.pin || r.supp > 6 ? 0.55 : 1);
 const brainGo = (q, x, z, job, t) => { q.order = { type: 'move', x: clamp(x, -HALF + 5, HALF - 5), z: clamp(z, -HALF + 5, HALF - 5) }; openGoal(q); { const gx = q.order.x - q.x, gz = q.order.z - q.z, l = Math.hypot(gx, gz) || 1; q.lastGo = [gx / l, gz / l, simT]; } q.job = { k: job, x: q.order.x, z: q.order.z, until: simT + t, t0: simT }; };
@@ -3878,7 +3883,7 @@ function freeUnit(q, dir) { q.ally = true; q.dir = dir || ['push', 'flank', 'hol
 function dirTick() {
   const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && !e.def.fly && e.alive.length);
   for (const q of regs) {
-    if (!q.dir || q.gone || q.routing || q.aboard || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
+    if (!q.dir || q.gone || q.routing || q.aboard || q.mount || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
     if (brainFit(q) && !(q.dir === 'hold' && !cpts.length)) { q.dirT = simT + 0.5 + rnd() * 0.4; if (foes.length || cpts.length) brain(q, foes.map(r => ({ reg: r, x: r.x, z: r.z })), 'U'); continue; }
     if (!foes.length && !cpts.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
     let e = foes.length ? foes.reduce((b, c) => d(c) < d(b) ? c : b) : { x: 999, z: 999 };
@@ -3973,7 +3978,7 @@ function hbStep() {
   if (simT < (hbStep.next || 0) && simT > (hbStep.next || 0) - 6) return; hbStep.next = simT + 5;
   for (const b of hbs) {   // nearby allied squads that are not yours to command take an empty roof on their own
     if (regs.some(q => !q.gone && q.hbUp && q.hbB === b)) continue;
-    const q = regs.find(q => q.side === 'U' && !q.gone && !q.routing && !q.aboard && !q.cmdr && !q.struct && !q.def.veh && !q.def.fly && !q.def.melee && !q.follow && !q.hold && !q.postTo && !q.boardT && !q.dig && !q.patrol && !q.hbUp && simT > (q.roofNext || 0) && Math.hypot(q.x - b.x, q.z - b.z) < 55);
+    const q = regs.find(q => q.side === 'U' && !q.gone && !q.routing && !q.aboard && !q.mount && !q.cmdr && !q.struct && !q.def.veh && !q.def.fly && !q.def.melee && !q.follow && !q.hold && !q.postTo && !q.boardT && !q.dig && !q.patrol && !q.hbUp && simT > (q.roofNext || 0) && Math.hypot(q.x - b.x, q.z - b.z) < 55);
     if (q) { q.hbUp = true; q.hbB = b; q.roofT = simT + 50; q.roofNext = simT + 110; q.order = { type: 'move', x: b.x, z: b.z }; q._ro = q.order; }
   }
 }
@@ -4029,7 +4034,7 @@ function roofTake(q, R, secs) {
   R.who = q; q.rf = R; q.rfT = simT + secs; q.rfPl = secs > 1e6; q.rfO = q.order = { type: 'move', x: R.door[0], z: R.door[1] }; q._ro = q.order; q.q = []; q.hold = false; q.follow = null; q.postTo = null;
   return true;
 }
-const roofCan = q => !q.gone && !q.routing && !q.aboard && !q.struct && !q.def.veh && !q.def.fly;
+const roofCan = q => !q.gone && !q.routing && !q.aboard && !q.mount && !q.struct && !q.def.veh && !q.def.fly;
 function roofStep() {
   if (!ROOFS.length) return;
   for (const q of regs) {
@@ -4206,6 +4211,7 @@ function gvSpawn(side, key) {
   const name = U ? ({ hog: 'Allied Warthog', scorpion: 'Allied Scorpion', anvil: 'Allied Anvil', hail: 'Allied Hailstorm' }[key]) : DEFS[key].name.replace(/s$/, '');
   const q = makeReg(key, x, z, Object.assign({}, DEFS[key], { name }));
   if (U) { q.ally = true; q.gv = true; q.gvT = 0; } else q.ai.alert = true;
+  if (rw && SEATS[key] && rw[U ? 'u' : 'c'] >= 8) { const n = Math.min(4, seatsOn(q)); rw[U ? 'u' : 'c'] -= n; const r = U ? rwSquad('U', x, z, n) : makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant riders' })); if (!U) r.ai.alert = true; if (canRide(r, q)) mountUp(r, q, true); }
   say(U ? name + ' rolling in' : 'Covenant ' + name + ' moving up'); return q;
 }
 function gvDrive(q) {   // close in until there is a clear shot, then stop and fire
@@ -4239,13 +4245,17 @@ function rwSpot(side) {   // open ground: your side lands behind your line, thei
   if (!navReady) buildNav(); if (nblocked(navI, x, z)) { const q = nearestFree(navI, x, z); if (q >= 0) { x = (q % NN) * NC + NC / 2 - HALF; z = ((q / NN) | 0) * NC + NC / 2 - HALF; } }
   return [x, z];
 }
-function rwLand(side, x, z, n) {
-  if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n);
+function rwLand(side, x, z, n, ship) {
+  if (!rw) return; rw.pend[side] -= n; const r = rwSquad(side, x, z, n); if (ship) { if (side === 'U') rampOut(r.soldiers, ship); else { r.soldiers.forEach((s, i) => { s.seat = { k: 'lift', t: -i * 0.24, at: [x + (s.x - x) * 0.45, z + (s.z - z) * 0.45] }; }); if (THREE.CylinderGeometry) { const y = H(x, z), b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 9, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xb06aff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); b.position.set(x, y + 4.5, z); battle.add(b); fxs.push({ m: b, t: 0, life: 1.4 + r.soldiers.length * 0.24, r: 0, upd: (f, u) => { f.m.material.opacity = 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** 0.5; f.m.rotation.y = f.t * 3; } }); } } }
   if (side === 'U') { r.role = VW.cmdr && VW.cmdr.cmOut ? 'assault' : 'follow'; r.roleT = 0; } else r.ai.alert = true;
   buildCards();
 }
+function shipSpot(x, z, U) {   // a real ship needs real room: the clearest patch near where they were headed
+  let best = [x, z], bs = 1e9; const L = HALF - 16; for (let i = 0; i < 70; i++) { const a = i * 2.4, q = Math.sqrt(i) * 5, X = clamp(x + Math.cos(a) * q, -L, L), Z = clamp(z + Math.sin(a) * q, -L, L); let v = q * 0.12; for (const o of OBS) { if (!o.solid || o.gone) continue; const ex = Math.abs(o.x - X + (U ? 1.5 : 0)), ez = Math.abs(o.z - Z), t = (o.h || 2) - H(o.x, o.z) > 1.1 ? 3 : 1; if (ex < 8 + o.r && ez < 6.5 + o.r) v += t; } if (MAP.boxes) for (const b of MAP.boxes) if (X > b[0] - 9 && X < b[1] + 9 && Z > b[2] - 8 && Z < b[3] + 8) v += 12; if (v < bs) { bs = v; best = [X, Z]; } if (v < 0.01) break; }
+  return best;
+}
 function rwDrop(side, n) {   // drop pods and dropships take turns
-  const [x, z] = rwSpot(side), pods = rw.way[side]++ % 2 === 0, U = side === 'U'; rw.pend[side] += n;
+  let [x, z] = rwSpot(side); const pods = rw.way[side]++ % 2 === 0, U = side === 'U'; rw.pend[side] += n; if (!pods) [x, z] = shipSpot(x, z, U);
   const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: U ? 0x4fd0ff : 0xd07cff, transparent: true, opacity: 0.9 }));
   ring.position.set(x, H(x, z) + 0.3, z); battle.add(ring); fxs.push({ m: ring, t: 0, life: 3, r: 0, upd: f => { f.m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(f.t * 6)); } });
   if (pods) {
@@ -4256,9 +4266,10 @@ function rwDrop(side, n) {   // drop pods and dropships take turns
     timers.push({ t: 2.7, fn: () => rwLand(side, x, z, n) });
   } else {
     const g = U ? buildPelican() : buildPhantom(), from = U ? -HALF - 45 : HALF + 45; g.scale.setScalar(U ? 0.8 : 0.75); shade(g, true); g.position.set(from, 40, z); battle.add(g);
-    fxs.push({ m: g, t: 0, life: 6, r: 0, shared: true, upd: f => { const t = f.t, inn = clamp(t / 2.6, 0, 1), out = clamp((t - 3.8) / 2.2, 0, 1), e = 1 - (1 - inn) * (1 - inn), px = from + (x - from) * e + (from - x) * out * out;
-      g.position.set(px, H(x, z) + 24 - 15 * e + 20 * out, z); g.rotation.y = Math.atan2((out > 0 ? from - x : x - from), 0); } });
-    timers.push({ t: 3.3, fn: () => rwLand(side, x, z, n) });
+    const lo = U ? dropLow(x, z, 2.32) : 9, stay = U ? 3.2 + n * 0.3 : 3.6; if (U) pelSeats(g, n); let sank = false;
+    fxs.push({ m: g, t: 0, life: 2.6 + stay + 2.3, r: 0, shared: true, upd: f => { const t = f.t, inn = clamp(t / 2.6, 0, 1), out = clamp((t - 2.6 - stay) / 2.3, 0, 1), e = 1 - (1 - inn) * (1 - inn), px = from + (x - from) * e + (from - x) * out * out, dn = clamp((t - 0.7) / 2.1, 0, 1), dz = dn * dn * (3 - 2 * dn);
+      g.position.set(px, H(x, z) + 24 - (24 - lo) * dz + 24 * out * out + (U && !out ? Math.sin(t * 1.7) * 0.05 : 0), z); g.rotation.y = U ? Math.PI / 2 : -Math.PI / 2; g.rotation.x = U ? -0.12 * Math.sin(Math.PI * clamp((t - 1.3) / 1.6, 0, 1)) + 0.1 * Math.sin(Math.PI * out) : 0; if (out > 0) g.rotation.y += Math.PI * Math.min(1, out * 1.6) * (U ? 1 : -1); if (U && dn > 0.7 && !out && fxs.length < 40 && rnd() < 0.3) { const a = rnd() * 6.28; puff(px + Math.sin(a) * 5, z + Math.cos(a) * 5); } } });
+    timers.push({ t: 2.75, fn: () => rwLand(side, x, z, n, g) });
   }
 }
 function rwStep(dt) {
@@ -4423,8 +4434,8 @@ function introBegin() {
 }
 function introDrop(pl) {
   if (pl.did) return; pl.did = true;
-  for (const r of pl.regs) { r.aboard = false; for (const q of r.soldiers) q.g.visible = true; }
-  explode(pl.tx, pl.tz, 3, 0xc8b890); updateVision();
+  let i = 0; for (const r of pl.regs) { r.aboard = false; for (const q of r.soldiers) q.g.visible = true; if (intro && r.soldiers[0] && !r.def.veh && !r.struct) { rampOut(r.soldiers, pl.g); r.soldiers.forEach(s => { s.seat.t -= 0.34 * i++; }); } }
+  if (!i) explode(pl.tx, pl.tz, 3, 0xc8b890); updateVision();
 }
 function introEnd() {
   for (const pl of intro.pels) { introDrop(pl); battle.remove(pl.g); }
@@ -4438,8 +4449,8 @@ function introStep(dt) {
     else if (pl.st === 'fly') {
       const dx = pl.tx - pl.x, dz = pl.tz - pl.z, d = Math.hypot(dx, dz);
       if (d < 2) { pl.st = 'land'; pl.t = 0; } else { const m = Math.min(d, 48 * dt); pl.x += dx / d * m; pl.z += dz / d * m; pl.hdg = turnToward(pl.hdg, Math.atan2(dx, dz), 2 * dt); }
-      pl.y += ((d < 30 ? 7 : 24) - pl.y) * k;
-    } else if (pl.st === 'land') { pl.t += dt; pl.y += (7 - pl.y) * k; if (pl.t > 1.4) introDrop(pl); if (pl.t > 2.8) pl.st = 'leave'; }
+      pl.y += ((d < 30 ? 7 : 24) - pl.y) * k; if (!pl.seat) { pl.seat = 1; pelSeats(pl.g, pl.regs.reduce((q, r) => q + (r.def.veh ? 0 : r.soldiers.length), 0)); }
+    } else if (pl.st === 'land') { pl.t += dt; pl.y += (dropLow(pl.x, pl.z, 2.9) - pl.y) * k * 1.4; if (pl.t > 1.6) introDrop(pl); if (pl.did) for (const r of pl.regs) for (const s of r.soldiers) if (s.seat) seatStep(s, dt); if (pl.t > 2.8 && !pl.regs.some(r => r.soldiers.some(s => s.seat)) || pl.t > 9) pl.st = 'leave'; }
     else if (pl.st === 'leave') { pl.y += (26 - pl.y) * k; pl.x -= 45 * dt; pl.hdg = turnToward(pl.hdg, -Math.PI / 2, 2 * dt); if (pl.x < -200) { pl.st = 'done'; pl.g.visible = false; } }
     pl.g.position.set(pl.x, H(pl.x, pl.z) + pl.y + Math.sin(intro.t * 2) * 0.3, pl.z); pl.g.rotation.y = pl.hdg; pl.g.rotation.x = pl.st === 'fly' ? 0.07 : 0;
   }
@@ -4684,6 +4695,7 @@ function startRout(reg) {
 }
 // ---------------------------------------------------------------- Troop Hogs: infantry climb in, ride, and are dropped off
 function boardHog(inf, hog) {
+  if (!ISLIFT(hog.key) && SEATS[hog.key]) { if (hog.cargo && !hog.cargo.gone) { say('Somebody is already riding on that'); return; } if (inf.mount) return; inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; inf.hold = false; hog.order = null; say(inf.def.name + ' heading for the ' + hog.def.name.replace(/s$/, '')); return; }
   const fal = ISLIFT(hog.key), FN = hog.key === 'petrel' ? 'Petrel' : 'Falcon'; if (hog.cargo && !hog.cargo.gone) { say(fal ? 'That ' + FN + ' is full' : 'That Troop Hog is full'); return; }
   inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; say(inf.def.name + (fal ? ' heading for the ' + FN : ' heading for the Troop Hog')); if (fal) { hog.order = null; hog.dropping = false; inf.hold = false; }
 }
@@ -4693,15 +4705,128 @@ function loadIn(r, h) {
   army.U = army.U.filter(x => x.reg !== r); sel = sel.filter(x => x !== r); select(sel); say(r.def.name + (ISLIFT(h.key) ? ' aboard. Fly there, then use Drop' : ' loaded: drive the Troop Hog, then Unload'));
 }
 function unloadHog(h, hurtF) {
-  const r = h.cargo; if (!r) return; h.cargo = null; r.aboard = false; r.inHog = null; r.order = null;
+  const r = h.cargo; if (!r) return; if (r.mount === h) { hopOff(r, !!h.def.fly && !(VW.ride && VW.ride.reg === h)); return; } h.cargo = null; r.aboard = false; r.inHog = null; r.order = null;
   let i = 0; const n = r.soldiers.filter(q => !q.dead).length || 1;
   for (const q of r.soldiers) { if (q.dead) continue; const a = (i++ / n) * Math.PI * 2; q.x = h.x + Math.cos(a) * 3.2; q.z = h.z + Math.sin(a) * 3.2; q.g.visible = true; if (hurtF) q.hp = Math.max(1, q.hp * hurtF); army.U.push(q); }
   r.x = h.x; r.z = h.z; updateVision();
 }
+// ---- seats: squads ride on the outside of our machines (and theirs), twist round and shoot from there. [side, height of the surface, forward, which way they face, pose]
+const SEATS = {
+  hog: [[0.45, 1.3, -0.16, 0.95, 'sit'], [1.18, 1.32, -1.15, 1.75, 'sit'], [-1.18, 1.32, -1.15, -1.75, 'sit'], [-1.16, 0.72, -0.2, -1.15, 'stand'], [1.16, 0.72, 0.42, 1.0, 'stand']],
+  scorpion: [[1.95, 1.16, 1.15, 1.35, 'sit'], [-1.95, 1.16, 1.15, -1.35, 'sit'], [1.95, 1.16, -1.5, 1.75, 'sit'], [-1.95, 1.16, -1.5, -1.75, 'sit'], [0.55, 1.55, -2.55, 2.8, 'sit'], [-0.55, 1.55, -2.55, -2.8, 'sit']],
+  anvil: [[1.42, 1.62, -0.9, 1.5, 'sit'], [-1.42, 1.62, -0.9, -1.5, 'sit'], [1.42, 1.62, -2.5, 1.8, 'sit'], [-1.42, 1.62, -2.5, -1.8, 'sit'], [1.42, 0.8, 1.05, 1.1, 'stand'], [-1.42, 0.8, 1.05, -1.1, 'stand']],
+  hail: [[1.0, 1.84, 1.05, 1.2, 'sit'], [-1.0, 1.84, 1.05, -1.2, 'sit'], [0.95, 2.16, -2.2, 1.7, 'sit'], [-0.95, 2.16, -2.2, -1.7, 'sit'], [0, 2.08, -2.8, 3.14, 'sit']],
+  falcon: [[1.24, -0.78, -0.75, 1.57, 'sit'], [-1.24, -0.78, -0.75, -1.57, 'sit'], [1.24, -0.78, 1.25, 1.4, 'sit'], [-1.24, -0.78, 1.25, -1.4, 'sit'], [0.35, -0.78, -1.1, 0, 'kneel'], [-0.35, -0.78, -1.1, 0, 'kneel']],
+  petrel: [[1.12, -0.76, -0.7, 1.57, 'sit'], [-1.12, -0.76, -0.7, -1.57, 'sit'], [1.12, -0.76, 1.2, 1.4, 'sit'], [-1.12, -0.76, 1.2, -1.4, 'sit'], [0.3, -0.76, -1.4, 0, 'kneel'], [-0.3, -0.76, -1.6, 0, 'kneel']],
+  wraith: [[1.85, 1.36, 0.7, 1.4, 'sit'], [-1.85, 1.36, 0.7, -1.4, 'sit'], [1.85, 1.42, -0.8, 1.7, 'sit'], [-1.85, 1.42, -0.8, -1.7, 'sit']],
+  carap: [[2.3, 1.12, 1.0, 1.3, 'sit'], [-2.3, 1.12, 1.0, -1.3, 'sit'], [2.35, 1.16, -0.4, 1.6, 'sit'], [-2.35, 1.16, -0.4, -1.6, 'sit']]
+};
+const seatsOn = h => ((SEATS[h.key] || []).length) * (h.alive ? h.alive.length : 1), canRide = (r, h) => !!r && !!h && !h.gone && !h.cargo && !r.gone && !r.mount && !r.aboard && !r.struct && !r.def.veh && !r.cmdr && !r.routing && r.alive.length > 0 && r.alive.length <= seatsOn(h);
+function mountUp(r, h, now, auto) {   // the squad runs over and climbs on; "now" puts them straight in their seats
+  const V = h.alive, S = SEATS[h.key]; r.boardT = null; r.mount = h; r.mT = simT; r.autoR = !!auto; h.cargo = r; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.hbUp = false; if (r.rf) roofLeave(r);
+  const used = V.map(() => 0); r.alive.forEach((s, i) => { let v = i % V.length; while (used[v] >= S.length) v = (v + 1) % V.length; s.seat = { v: V[v], p: S[used[v]++], ph: now ? 'sit' : 'run', t: 0, tw: 0, sc: rnd() * 0.3 }; s.via = null; s.cov = false; s.rf = null; s.lv = 0; s.hbS = false; s.stp = 0; s.air = null; s.diveIn = s.diveT = s.getUp = 0; });
+}
+function hopOff(r, hold) {
+  const h = r.mount; if (!h) return; r.mount = null; if (h.cargo === r) h.cargo = null; r.x = h.x; r.z = h.z; r.facing = h.facing; if (hold) r.hold = true; r.path = null; r.ovT = simT + 1;
+  for (const s of r.alive) if (s.seat) { if (s.seat.ph === 'run') { s.seat = null; s.elv = 0; } else { s.seat.ph = 'off'; s.seat.t = -rnd() * 0.35; } }
+}
+function thrownOff(s, k) {   // the machine blew up under him
+  const el = s.elv || 0; s.seat = null; s.elv = 0; if (s.dead) return; const a = rnd() * 6.28, y = Math.max(0.2, el); s.air = { vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: 5, y, spin: (rnd() < 0.5 ? -1 : 1) * 5, t: 0 }; s.g.rotation.order = 'YXZ'; hurt(s, s.def.hp * (k || 0.35) + (s.sh || 0) * 0.5, s.x + 1, s.z);
+}
+function mountTick(reg) {   // true while the squad is riding
+  const h = reg.mount; reg.x = h.x; reg.z = h.z; reg.facing = h.facing; reg.path = null; reg.supp = Math.max(0, (reg.supp || 0) - 0.05); if (reg.pin) reg.pin = false;
+  if (h.gone || h.side !== reg.side || reg.alive.some(s => s.seat && s.seat.v.dead)) { reg.mount = null; if (h.cargo === reg) h.cargo = null; for (const s of reg.alive.slice()) if (s.seat) { if (s.seat.v.dead || h.gone) thrownOff(s, h.def.fly ? 0.6 : 0.35); else { s.seat.ph = 'off'; s.seat.t = 0; } } return true; }
+  const auto = reg.ally || reg.side === 'C', mine = VW.ride && VW.ride.reg === h; if (auto) reg.order = null;
+  if (simT - reg.mT > 1.2) { let off = false;
+    if (auto && !mine) { const e = nearestReg(reg, 60), v = h.soldiers.find(q => !q.dead); off = !!e && Math.hypot(e.x - h.x, e.z - h.z) < 27 || !!v && v.hp < v.def.hp * 0.35; }
+    else if (!auto) off = !!(reg.order && !reg.order.bd) || reg.role !== 'follow' && !mine && reg.autoR; if (reg.routing) off = true;
+    if (off && !(h.def.fly && h.soldiers[0] && !vehLow(h.soldiers[0]))) { const o = reg.order; hopOff(reg); reg.order = o; return false; }
+    if (off && h.def.fly) { h.pl = simT + 3; } }
+  return true;
+}
+function seatLegs(r, pose, k) {   // sit with legs hanging, kneel, or brace on a running board
+  if (!r.lT) return; const m = (o, x, z) => { o.rotation.x = lerp(o.rotation.x, x, k); o.rotation.z = lerp(o.rotation.z, z || 0, k); };
+  if (pose === 'kneel') { m(r.lT, -1.5, -0.06); m(r.lS, 1.5); m(r.rT, 0.05, 0.08); m(r.rS, 1.65); r.hips.position.y = lerp(r.hips.position.y, r.baseY - 0.42, k); if (r.rF) r.rF.rotation.x = lerp(r.rF.rotation.x, 0.6, k); if (r.lF) r.lF.rotation.x *= 1 - k; }
+  else if (pose === 'stand') { m(r.lT, -0.32, -0.12); m(r.lS, 0.5); m(r.rT, -0.1, 0.12); m(r.rS, 0.4); r.hips.position.y = lerp(r.hips.position.y, r.baseY - 0.07, k); }
+  else if (pose === 'drive') { m(r.lT, -1.32, -0.1); m(r.lS, 0.85); m(r.rT, -1.28, 0.1); m(r.rS, 0.75); if (r.lF) r.lF.rotation.x = r.rF.rotation.x = 0.35 * k; }
+  else { m(r.lT, -1.4, -0.16); m(r.lS, 1.3); m(r.rT, -1.33, 0.18); m(r.rS, 1.12); if (r.lF) { r.lF.rotation.x = 0.12 * k; r.rF.rotation.x = 0.2 * k; } }
+  r.hips.rotation.y *= 1 - k; r.hips.rotation.z *= 1 - k;
+}
+const SQ0 = THREE.Quaternion ? new THREE.Quaternion() : null, SQ1 = SQ0 && new THREE.Quaternion(), SV0 = new THREE.Vector3(), SV1 = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+function seatAt(s, M) {   // where the seat is right now, and how it is tilted
+  const w = M.v, ch = w.rig.ch, r = s.rig, sc = s.def.scale || 1, low = M.p[4] === 'sit' ? (r.baseY || 0.9) * sc - 0.1 * sc : 0; w.g.updateMatrixWorld(true); SV0.set(M.p[0], M.p[1], M.p[2]); ch.localToWorld(SV0); SV0.y -= low; ch.getWorldQuaternion(SQ0); SQ1.setFromAxisAngle(UPV, M.p[3]); SQ0.multiply(SQ1); return SV0;
+}
+function seatStep(s, dt) {
+  const M = s.seat, d = s.def, r = s.rig; if (s.dead) { s.seat = null; return; } M.t += dt; if (M.k) { shipStep(s, M, dt); return; }
+  const w = M.v; if (!SQ0 || !w || w.dead || w.reg.gone && M.ph !== 'off') { thrownOff(s); return; }
+  if (s.flash > 0) { s.flash -= dt; const k = Math.max(0, s.flash) * 6; s.body.material.emissive.setRGB(s.fc[0] * k, s.fc[1] * k, s.fc[2] * k); }
+  if (s.maxSh && s.sh < s.maxSh && simT - s.lastHit > 4) s.sh = Math.min(s.maxSh, s.sh + s.maxSh * 0.4 * dt); s.cd -= dt; if (s.reloadT > 0) s.reloadT -= dt; if (s.bloom > 0) s.bloom = Math.max(0, s.bloom - 1.8 * dt); if (s.crack > 0) s.crack -= dt; s.tT -= dt;
+  const P = seatAt(s, M).clone(), sy = w.ang + M.p[3];
+  if (M.ph === 'run') {
+    w.reg.loading = simT + 0.35; const ox = P.x + Math.sin(sy) * 0.9, oz = P.z + Math.cos(sy) * 0.9, dx = ox - s.x, dz = oz - s.z, l = Math.hypot(dx, dz), gone = M.t > 6 && l > 14;
+    if (gone) { s.seat = null; s.elv = 0; return; }
+    if (l < 0.9 || M.t > 5.5) { M.ph = 'hop'; M.t = 0; M.a = [s.x, H(s.x, s.z), s.z, s.ang]; s.vx = s.vz = 0; return; }
+    let ax = dx / l, az = dz / l; const cx = w.x - s.x, cz = w.z - s.z, cl = Math.hypot(cx, cz); if (cl < 4.2 && l > 2 && ax * cx + az * cz > 0) { const sg = ax * cz - az * cx > 0 ? -1 : 1; ax = ax * 0.35 - sg * cz / cl * 0.9; az = az * 0.35 + sg * cx / cl * 0.9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q; }   // run round the vehicle, not through it
+    const v = 6.4; s.x += ax * v * dt; s.z += az * v * dt; s.vx = ax * v; s.vz = az * v; s.elv = 0; s.ang = turnToward(s.ang, Math.atan2(ax, az), 10 * dt); s.g.rotation.set(0, s.ang, 0); s.g.position.set(s.x, H(s.x, s.z), s.z); animHuman(s, dt, false); return;
+  }
+  const put = (x, y, z) => { s.x = x; s.z = z; s.elv = y - H(x, z); s.g.position.set(x, y, z); };
+  if (M.ph === 'hop') {   // plant a hand, swing up, land in the seat
+    const u = clamp(M.t / 0.6, 0, 1), e = u * u * (3 - 2 * u), A = M.a, top = Math.max(A[1], P.y) + 0.75; put(lerp(A[0], P.x, e), u < 0.5 ? lerp(A[1], top, Math.sin(u * Math.PI)) : lerp(P.y, top, Math.sin(u * Math.PI)), lerp(A[2], P.z, e)); SQ1.setFromAxisAngle(UPV, A[3]); s.g.quaternion.copy(SQ1).slerp(SQ0, e); s.ang = sy; s.vx = s.vz = 0; animHuman(s, dt, false); const q = Math.sin(u * Math.PI);
+    if (r.lT) { r.lT.rotation.x = lerp(r.lT.rotation.x, -1.5, q); r.rT.rotation.x = lerp(r.rT.rotation.x, -0.7, q); r.lS.rotation.x = lerp(r.lS.rotation.x, 1.6, q); r.rS.rotation.x = lerp(r.rS.rotation.x, 1.1, q); r.torso.rotation.x += 0.45 * q; r.lU.rotation.set(lerp(r.lU.rotation.x, -2.1, q), 0, 0.2 * q); r.lL.rotation.x = lerp(r.lL.rotation.x, -0.3, q); } seatLegs(r, M.p[4], clamp(u * 2 - 1, 0, 1)); if (u >= 1) { M.ph = 'sit'; M.t = 0; M.dip = 1; snd('step', s.x, s.z, 0.7); } return;
+  }
+  if (M.ph === 'off') {   // slide off, drop, bend the knees
+    if (!M.b) { const D = 1.9 + (Math.abs(M.p[0]) < 1.3 ? 0.9 : 0.4), bx = P.x + Math.sin(sy) * D, bz = P.z + Math.cos(sy) * D; M.b = [bx, bz]; M.a = null; } if (M.t < 0) { M.t = Math.min(M.t, 0); put(P.x, P.y, P.z); s.g.quaternion.copy(SQ0); animHuman(s, dt, false); seatLegs(r, M.p[4], 1); return; } if (!M.a) M.a = [P.x, P.y, P.z];
+    const A = M.a, gy = H(M.b[0], M.b[1]), T = 0.42 + Math.max(0, A[1] - gy) * 0.06, u = clamp(M.t / T, 0, 1); put(lerp(A[0], M.b[0], u), lerp(A[1], gy, u * u) + Math.sin(u * Math.PI) * 0.35, lerp(A[2], M.b[1], u)); s.ang = sy; s.g.rotation.set(0, sy, 0); s.vx = s.vz = 0; animHuman(s, dt, false); seatLegs(r, M.p[4], 1 - u); if (r.lT && u > 0.5) { const q = (u - 0.5) * 2; r.lT.rotation.x -= 0.7 * q; r.rT.rotation.x -= 0.6 * q; r.lS.rotation.x += 1.1 * q; r.rS.rotation.x += 1.0 * q; }
+    if (u >= 1) { s.seat = null; s.elv = 0; s.g.rotation.set(0, sy, 0); s.slotX = s.x; s.slotZ = s.z; s.wait = 0.15; puff(s.x, s.z); snd('step', s.x, s.z, 0.8); } return;
+  }
+  // seated: look for somebody on this side, twist round, fire
+  put(P.x, P.y, P.z); M.sc -= dt; const tilt = w.def.fly ? 1 : 1;
+  if (M.sc <= 0 || (s.tgt && (s.tgt.dead || s.tgt.reg.gone))) { M.sc = 0.3 + rnd() * 0.15; let best = null, bd = d.range * d.range; if (!s.reg.routing) for (const e of enemiesOf(s.reg.side, s.reg)) { if (e.dead || s.reg.side === 'U' && !(e.reg.spotU && visAt(e.x, e.z))) continue; const dx = e.x - s.x, dz = e.z - s.z, q = dx * dx + dz * dz; if (q > bd || Math.abs(angDiff(sy, Math.atan2(dx, dz))) > 1.7) continue; if (!w.def.fly && !e.def.fly && !shotClear(s.x, s.z, e.x, e.z, true, e.lv === 1)) continue; bd = q; best = e; } s.tgt = best; }
+  const tg = s.tgt, dist = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 0, rel = tg ? angDiff(sy, Math.atan2(tg.x - s.x, tg.z - s.z)) : 0, want = tg ? clamp(rel, -1.45, 1.45) : Math.sin(simT * 0.35 + s.id * 2) * 0.25; M.tw += clamp(want - M.tw, -4.5 * dt, 4.5 * dt); s.ang = sy + M.tw;
+  s.vx = s.vz = 0; const mv = Math.hypot(w.vx || 0, w.vz || 0); s.moving = false; if (tg !== s.aimTg) { s.aimTg = tg; s.aimT = Math.min(s.aimT, d.aim * 0.3); s.shots = 0; } if (tg && Math.abs(rel - M.tw) < 0.3) s.aimT += dt; else s.aimT = Math.max(0, s.aimT - dt * 2);
+  s.g.quaternion.copy(SQ0); animHuman(s, dt, !!tg); s.g.quaternion.copy(SQ0); seatLegs(r, M.p[4], 1); if (M.dip > 0) { M.dip = Math.max(0, M.dip - dt * 3); r.hips.position.y -= Math.sin(M.dip * Math.PI) * 0.08; }
+  r.torso.rotation.y += M.tw * 0.85; r.head.rotation.y = clamp(M.tw * 0.35, -0.5, 0.5); r.torso.rotation.x += clamp((w.vP || 0) * -0.012, -0.18, 0.18) + Math.sin(simT * 9 + s.id) * 0.012 * Math.min(1, mv / 6); r.torso.rotation.z = clamp((w.vY || 0) * Math.min(mv, 8) * 0.02, -0.2, 0.2);
+  if (!tg && r.lU && (M.p[4] === 'stand' || mv > 7)) { r.lU.rotation.set(M.p[4] === 'stand' ? -2.3 : -0.35, 0, M.p[4] === 'stand' ? 0.3 : -0.75); r.lL.rotation.set(M.p[4] === 'stand' ? -0.4 : -0.15, 0, 0); }   // hang on when it gets rough
+  s.vx = w.vx || 0; s.vz = w.vz || 0; s.moving = mv > 3;
+  if (tg && s.cd <= 0 && !(s.reloadT > 0) && s.aimT >= d.aim && dist <= d.range && !(d.melee && dist < 2) && Math.abs(rel - M.tw) < 0.3) shoot(s, tg, dist);
+}
+// ---- out of a dropship: along the bay and down the ramp, or floating down a beam from theirs
+function shipStep(s, M, dt) {
+  const r = s.rig; if (s.flash > 0) s.flash -= dt; s.vx = s.vz = 0; if (M.t < 0) { s.g.visible = false; s.hideR = true; s.x = M.at[0]; s.z = M.at[1]; s.elv = 0; s.tT = 0.5; if (M.k === 'ramp' && M.fig) M.fig.visible = true; return; } s.hideR = false; s.g.visible = true; if (M.fig) { M.fig.visible = false; M.fig = null; }
+  if (M.k === 'lift') { const u = clamp(M.t / 1.15, 0, 1), y0 = 8; s.x = M.at[0]; s.z = M.at[1]; s.elv = y0 * (1 - u * u * (3 - 2 * u)); s.g.position.set(s.x, H(s.x, s.z) + s.elv, s.z); s.g.rotation.set(0, s.ang, 0); animHuman(s, dt, false); if (r.lT && u < 0.9) { r.lT.rotation.x = -0.25; r.rT.rotation.x = 0.15; r.lS.rotation.x = 0.5; r.rS.rotation.x = 0.7; } if (u >= 1) { s.seat = null; s.elv = 0; puff(s.x, s.z); } return; }
+  if (M.t > 9 || !M.g.parent) { s.seat = null; s.elv = 0; s.g.position.set(s.x, H(s.x, s.z), s.z); return; }   // the ship left without waiting
+  const G = M.g, L = M.sd * 0.55, path = [[L, -1.1, -2.4 - M.sd * 0.3], [L, -1.1, -5.15], [L, -2.12, -7.45]]; if (M.leg === undefined) { M.leg = 0; M.u = 0; } G.updateMatrixWorld(true);
+  if (M.leg < 2) { const a = path[M.leg], b = path[M.leg + 1], len = Math.hypot(b[1] - a[1], b[2] - a[2]) * G.scale.x, v = 4.6; M.u += v * dt / len; const u = Math.min(1, M.u); SV0.set(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)); G.localToWorld(SV0); s.x = SV0.x; s.z = SV0.z; const gy = H(s.x, s.z), y = Math.max(gy, SV0.y); s.elv = y - gy; s.ang = G.rotation.y + Math.PI; s.vx = Math.sin(s.ang) * v; s.vz = Math.cos(s.ang) * v; s.g.position.set(s.x, y, s.z); s.g.rotation.set(0, s.ang, 0); animHuman(s, dt, false); if (M.u >= 1 || y <= gy + 0.01 && M.leg === 1 && u > 0.7) { M.leg++; M.u = 0; if (M.leg === 2) { M.p0 = [s.x, y, s.z]; M.e0 = s.elv; M.t2 = 0; } } return; }
+  M.t2 += dt; const T = 0.3 + M.e0 * 0.09, u = clamp(M.t2 / T, 0, 1), D = 1.6, fx = Math.sin(s.ang), fz = Math.cos(s.ang); s.x = M.p0[0] + fx * D * u; s.z = M.p0[2] + fz * D * u; const gy = H(s.x, s.z); s.elv = Math.max(0, M.p0[1] + (M.e0 > 0.4 ? Math.sin(u * Math.PI) * 0.25 : 0) - gy - (M.p0[1] - gy) * u * u); s.vx = fx * 4; s.vz = fz * 4; s.g.position.set(s.x, gy + s.elv, s.z); animHuman(s, dt, false); if (u >= 1) { s.seat = null; s.elv = 0; if (M.e0 > 0.6) puff(s.x, s.z); }
+}
+function rampOut(list, G) {   // the men sitting in the bay stand up one after the other and run out
+  const T = (G.userData.pel && G.userData.pel.troops) || []; list.forEach((s, i) => { s.seat = { k: 'ramp', g: G, t: -0.15 - i * 0.34, sd: i % 2 ? 1 : -1, at: [G.position.x, G.position.z], fig: T[i] || null }; s.air = null; }); T.forEach((f, i) => { if (i >= list.length) f.visible = false; });
+}
+const pelSeats = (G, n) => { const T = (G.userData.pel && G.userData.pel.troops) || []; T.forEach((f, i) => { f.visible = i < n; }); };
+const dropLow = (x, z, lo) => MAP.boxes && MAP.boxes.some(q => x > q[0] - 9 && x < q[1] + 9 && z > q[2] - 9 && z < q[3] + 9) ? 8 : lo;
+// ---- whoever is at the wheel: hands on it, turning with it
+function driverPose(r, st, dt, bump) {
+  if (!r || !r.c || !r.lU) return; const c = r.c; seatLegs(r, 'drive', 1); r.stA = (r.stA || 0) + (clamp(st, -1.1, 1.1) - (r.stA || 0)) * Math.min(1, dt * 8); r.hips.position.y = r.baseY; r.torso.rotation.set(0.06 + bump, -r.stA * 0.12, -r.stA * 0.08); r.head.rotation.set(0.02, r.stA * 0.35, 0);
+  const sx = c.chestW / 2 + 0.07, sy = c.torsoH - 0.08, a = r.stA, R = 0.2, cy = c.torsoH * 0.52, cz = 0.52; for (const L of [1, -1]) { const q = (L > 0 ? 0 : Math.PI) + a * 1.5, tx = Math.cos(q) * R, ty = cy + Math.sin(q) * R * 0.85, A = arm2(L > 0 ? r.rU : r.lU, L > 0 ? r.rL : r.lL, L * sx, sy, 0, tx, ty, cz, c.upArm, c.foreArm); (L > 0 ? r.rU : r.lU).rotation.set(A[0], 0, A[1]); (L > 0 ? r.rL : r.lL).rotation.set(A[2], 0, A[3]); } if (r.lU.position) r.lU.position.set(-sx, sy, 0);
+}
+const DSEAT = { hog: [-0.45, 1.3, -0.16], mongoose: [0, 1.1, 0.4] };
+function drivePlayer(s, w, dt) {   // you, in the driver's seat, or standing in the tank's hatch
+  const r = s.rig, k = w.def.key; let show = false; if (SQ0 && DSEAT[k]) { const q = DSEAT[k], P = seatAt(s, { v: w, p: [q[0], q[1], q[2], 0, 'sit'] }); s.g.position.copy(P); s.g.quaternion.copy(SQ0); driverPose(r, (w.vY || 0) * 0.55, dt, clamp((w.vP || 0) * -0.01, -0.15, 0.15)); show = true; if (w.rig.driver) w.rig.driver.visible = false; }
+  else if (SQ0 && k === 'scorpion' && w.rig.tur) { w.g.updateMatrixWorld(true); SV0.set(0.42, -0.02, -0.35); w.rig.tur.localToWorld(SV0); w.rig.tur.getWorldQuaternion(SQ0); s.g.position.copy(SV0); s.g.quaternion.copy(SQ0); const vx = s.vx, vz = s.vz; s.vx = s.vz = 0; animHuman(s, dt, false); s.vx = vx; s.vz = vz; if (r.lT) { r.lT.rotation.x = r.rT.rotation.x = 0; r.lS.rotation.x = r.rS.rotation.x = 0; } r.lU.rotation.set(-0.75, 0, -0.5); r.rU.rotation.set(-0.75, 0, 0.5); r.lL.rotation.set(-0.9, 0, 0); r.rL.rotation.set(-0.9, 0, 0); show = true; }
+  if (r.wp) r.wp.visible = !show; s.showR = show; s.g.visible = show;
+}
+function rideCall() {   // X at the wheel: call the nearest squad aboard, or tell them to get off
+  const w = VW.ride; if (!w) return; const h = w.reg; if (h.cargo && h.cargo.mount === h) { if (w.def.fly && !vehLow(w)) { h.pl = simT + 14; h.offL = true; say('Landing to let them off'); return; } hopOff(h.cargo); say('Squad off'); return; }
+  if (!SEATS[h.key]) { say('No room for riders on this one'); return; } const c = mySquads().filter(r => canRide(r, h) && Math.hypot(r.x - w.x, r.z - w.z) < 40).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z)); if (!c.length) { say('No squad close enough'); return; }
+  if (w.def.fly && !vehLow(w)) { h.pl = simT + 14; h.callR = c[0]; say('Landing for ' + c[0].def.name); return; } mountUp(c[0], h, false, true); say(c[0].def.name + ' climbing on');
+}
 function boardStep(dt) {
+  if (VW.ride && VW.ride.def.fly && !VW.exitQ) { const h = VW.ride.reg, c = h.cargo; if (h.pl > simT && !h.offL && !h.callR && c && c.mount === h && c.alive.every(s => s.seat && s.seat.ph === 'sit')) h.pl = 0; }
+  for (const h of regs) if (h.def.fly && h.soldiers[0] && !h.gone && (h.offL || h.callR) && vehLow(h.soldiers[0])) { if (h.offL) { h.offL = false; if (h.cargo && h.cargo.mount) hopOff(h.cargo); h.pl = simT + 1.2; } if (h.callR) { if (canRide(h.callR, h)) { mountUp(h.callR, h, false, true); h.pl = simT + 5; } h.callR = null; } }
   for (const r of regs) {
     if (r.boardT) {
-      const h = r.boardT; if (h.gone || h.cargo || r.gone || r.aboard || (r.order && !r.order.bd)) { r.boardT = null; continue; }
+      const h = r.boardT; if (SEATS[h.key] && !h.gone && !h.cargo && !r.gone && Math.hypot(h.x - r.x, h.z - r.z) < 11 && (!h.def.fly || h.soldiers[0] && vehLow(h.soldiers[0]))) { if (canRide(r, h)) { r.order = null; mountUp(r, h); say(r.def.name + ' climbing on'); } else { r.boardT = null; say('No room for that squad'); } continue; }
+      if (h.gone || h.cargo || r.gone || r.aboard || (r.order && !r.order.bd)) { r.boardT = null; continue; }
       const low = !ISLIFT(h.key) || (h.soldiers[0] && h.soldiers[0].elv < -5.5);
       if (Math.hypot(h.x - r.x, h.z - r.z) < 6.5 && low) { loadIn(r, h); continue; }
       r.bt = (r.bt || 0) - dt; if (r.bt <= 0 || !r.order) { r.bt = 0.5; r.order = { type: 'move', x: h.x, z: h.z, bd: true }; }
@@ -4795,7 +4920,8 @@ function updateReg(reg, dt) {
   if (reg.cmdr && reg.act) cmdrSkillTick(reg, dt);
   if (!reg.order && reg.q && reg.q.length && !reg.routing) { reg.order = reg.q.shift(); reg.fdir = reg.order.fd; openGoal(reg); }
   if (!reg.alive.length && reg.cmdr && reg.cmDown && !reg.cmOut) { cmdrDownTick(reg, dt); return; }
-  if (!reg.alive.length) { reg.gone = true; clearPatrol(reg); regDown(reg); return; }
+  if (!reg.alive.length) { if (reg.mount) { if (reg.mount.cargo === reg) reg.mount.cargo = null; reg.mount = null; } reg.gone = true; clearPatrol(reg); regDown(reg); return; }
+  if (reg.mount && mountTick(reg)) return;
   if (reg.order && reg.order.type === 'move' && !reg.amEng && !reg.struct && !d.fly) {   // stuck watchdog: no progress for ~6s on a move order -> re-plan, then free the squad and snap the goal to open ground
     reg.wdT = (reg.wdT || 0) + dt;
     if (reg.wdT >= 3) {
@@ -4920,20 +5046,20 @@ function boardPress() {
   if (roofPress()) return true;
   const s = cmdrSoldier(); if (!VW.man || !s || over) return false;
   if (s.onVeh === 'ride') {
-    const w = s.ride; if (w && w.def.fly && !vehLow(w)) { if (w.reg.pl > simT) { w.reg.pl = 0; say('Staying up'); } else { w.reg.pl = simT + 14; if (w.reg.cargo) w.reg.dropping = true; say('Landing. Press again to stay up'); } return true; }
+    const w = s.ride; if (w && w.def.fly && !vehLow(w)) { if (w.reg.pl > simT && VW.exitQ) { w.reg.pl = 0; VW.exitQ = false; say('Staying up'); } else { w.reg.pl = simT + 14; VW.exitQ = true; say('Landing. Press again to stay up'); } return true; }
     dismount(s, 0); return true; }
   const w = boardTarget(); if (!w) return false;
   if (w.reg.side === 'U') {
     if (!vehLow(w)) { w.reg.pl = simT + 14; say(vehNm(w) + ' coming down to you'); return true; }
-    s.onVeh = 'enter'; s.ride = w; s.boardT = 0.4; w.reg.pl = 0; return true; }
+    s.onVeh = 'enter'; s.ride = w; s.ent = null; s.boardT = 0.62; w.reg.pl = 0; return true; }
   s.onVeh = 'climb'; s.ride = w; s.boardT = 1.6; s.hijack = w.hp <= w.def.hp * 0.5; say(s.hijack ? 'Hijacking it!' : 'Planting a grenade!'); return true;
 }
 function rideOn(s, w) {
-  s.onVeh = 'ride'; VW.ride = w; s.g.visible = false; VW.st = 0; VW.hd = w.ang; VW.fpPit = -0.08; VW.mort = false; VW.rideT = 0; VW.aimT = false; w.tgt = null; w.vs = w.vs || 0; const r = w.reg; r.order = null; r.q = []; r.hold = false; r.follow = null; r.postTo = null;
+  s.onVeh = 'ride'; VW.ride = w; VW.exitQ = false; s.g.visible = false; VW.st = 0; if (w.reg.pl === undefined) w.reg.pl = 0; if (!w.reg.cargo && SEATS[w.reg.key]) { const c = mySquads().filter(r => canRide(r, w.reg) && (r.role || 'follow') === 'follow' && !r.hold && Math.hypot(r.x - w.x, r.z - w.z) < 24).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0]; if (c) { mountUp(c, w.reg, false, true); if (w.def.fly) w.reg.pl = simT + 5; } } VW.hd = w.ang; VW.fpPit = -0.08; VW.mort = false; VW.rideT = 0; VW.aimT = false; w.tgt = null; w.vs = w.vs || 0; const r = w.reg; r.order = null; r.q = []; r.hold = false; r.follow = null; r.postTo = null;
   say(w.def.fly ? 'You fly, the door gunners shoot' : w.def.dep ? 'Stop, then press Aim for the mortar view' : 'It\'s yours. You drive and you shoot');
 }
 function dismount(s, dmg) {
-  const w = s.ride; s.onVeh = null; s.ride = null; VW.ride = null; VW.mort = false; VW.aimT = false; s.g.visible = true;
+  const w = s.ride; s.onVeh = null; s.ride = null; VW.ride = null; VW.mort = false; VW.aimT = false; s.g.visible = true; s.showR = false; if (s.rig.wp) s.rig.wp.visible = true; if (w && w.rig.driver) w.rig.driver.visible = true; if (w && w.reg.cargo && w.reg.cargo.mount === w.reg && w.reg.cargo.autoR && !w.dead) hopOff(w.reg.cargo); s.g.rotation.set(0, s.ang, 0);
   if (w) {   // step out beside it, on whichever side is clear
     let best = null; for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { const x = w.x + Math.sin(w.ang + a) * 4.2, z = w.z + Math.cos(w.ang + a) * 4.2; if (Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3 || (MAP.boxes && MAP.boxes.some(q => x > q[0] - 0.7 && x < q[1] + 0.7 && z > q[2] - 0.7 && z < q[3] + 0.7)) || obsAt(x, z).some(o => o.solid && Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue; best = [x, z]; break; }
     s.x = best ? best[0] : w.x - Math.sin(w.ang) * 5; s.z = best ? best[1] : w.z - Math.cos(w.ang) * 5; s.ang = w.ang; w.vs = 0; w.reg.ovT = simT + 1; if (w.def.fly) w.reg.pl = simT + 2; }
@@ -4976,6 +5102,7 @@ function mortarView(on) {
 }
 function vehInput(dt) {   // runs right after the controller is read
   const w = VW.man && VW.ride && !VW.ride.dead ? VW.ride : null; if (!w) { VW.mort = false; vehHud(null); return; }
+  if (VW.rl) { VW.rl = false; rideCall(); }
   VW.st = 0; VW.lnT = 0; VW.rideT = (VW.rideT || 0) + dt; const press = VW.aimP || VW.aimM || VW.aimT; if (w.def.dep) { if (press && !VW.mtP) { mortarView(!VW.mort); } VW.mtP = press; VW.aimT = false; }
   if (VW.mort) {
     const f = VW.mkH, m = VW.mv, st = Math.abs(VW.lx || 0) + Math.abs(VW.ly || 0) > 0.02, sp = 52 * dt; let r = m[0] * sp, u = m[1] * sp; if (st) { r += VW.lx * sp; u -= VW.ly * sp; } else { r += -(VW.hd - f) / 0.005 * 0.13; u += (VW.fpPit - VW.mkP) / 0.004 * 0.13; } VW.hd = f; VW.fpPit = VW.mkP; VW.mv = [0, 0];
@@ -4997,7 +5124,7 @@ function vehHud(w) {
   if (!el) { if (!w) return; el = document.createElement('div'); el.id = 'vehHud'; el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:7;pointer-events:none;width:min(330px,70vw);background:#0a1220;border:1px solid #4a5a7a;border-radius:12px;padding:9px 14px;color:#eaf2ff;font:600 13px system-ui,sans-serif;text-align:center'; el.innerHTML = '<div style="display:flex;justify-content:space-between"><b id="vhN"></b><span id="vhS"></span></div><div style="height:9px;background:#1b2740;border-radius:5px;margin:6px 0;overflow:hidden"><div id="vhH" style="height:100%;background:#6bff9a"></div></div><div id="vhT"></div>'; document.body.appendChild(el); }
   el.style.display = w ? 'block' : 'none'; if (!w) return; const d = w.def, hp = clamp(w.hp / d.hp, 0, 1), tx = (id, t) => { const e = $(id); if (e._t !== t) e.textContent = e._t = t; }; tx('vhN', vehNm(w)); tx('vhS', Math.round(Math.abs(w.vs || 0) * 3.6) + ' km/h'); $('vhH').style.width = hp * 100 + '%'; $('vhH').style.background = hp < 0.3 ? '#ff5a5a' : hp < 0.6 ? '#ffb347' : '#6bff9a';
   let t = '', c = '#eaf2ff'; if (w.reg.pl > simT) { t = 'Landing'; c = '#ffd25a'; } else if (VW.mort) { const m = Math.round(Math.hypot(VW.mk.x - w.x, VW.mk.z - w.z)) + ' m \u00b7 '; [t, c] = { near: [m + 'too close', '#ff8a7a'], far: [m + 'too far', '#ff8a7a'], dep: ['Lowering the legs', '#ffd25a'], ok: w.cd > 0.95 ? [m + 'loading ' + w.cd.toFixed(1) + 's', '#ffd25a'] : [m + 'ready to fire', '#6bff9a'] }[VW.mortSt] || ['', c]; } else if (d.fly) t = 'Gunners fire by themselves' + (w.reg.cargo ? ' \u00b7 squad aboard' : ''); else if (d.dep) t = 'Aim (LT): mortar view'; else if (w.reloadT > 0) { t = 'Reloading ' + w.reloadT.toFixed(1) + 's'; c = '#ffd25a'; } else if (d.mag) t = w.mag + ' / ' + d.mag; else if (w.cd > 0.1) { t = 'Loading ' + w.cd.toFixed(1) + 's'; c = '#ffd25a'; } else { t = 'Ready to fire'; c = '#6bff9a'; }
-  if (VW.rideT < 7 && !VW.mort && !(w.reg.pl > simT)) t += '  \u00b7  A: get out'; tx('vhT', t); $('vhT').style.color = c;
+  if (VW.rideT < 7 && !VW.mort && !(w.reg.pl > simT)) t += '  \u00b7  A: get out'; if (SEATS[w.reg.key] && !VW.mort && !(w.reg.pl > simT) && VW.rideT >= 7 && VW.rideT < 16) t += w.reg.cargo ? '  \u00b7  X: squad off' : '  \u00b7  X: squad on'; tx('vhT', t); $('vhT').style.color = c;
 }
 let vehTag = null;
 function vehTip() {   // what the button will do, shown when you stand next to something
@@ -5015,8 +5142,10 @@ function vehRide(s, dt) {   // climbing onto a vehicle, or driving a captured on
   const w = s.ride;
   if (!w || w.dead || !VW.man) { dismount(s, w && w.dead && s.onVeh === 'ride' ? 40 : 0); return; }
   s.x = w.x; s.z = w.z; s.reg.x = w.x; s.reg.z = w.z;
-  if (s.onVeh === 'ride') { s.g.visible = false; const r = w.reg, bk = r.alive.length > 1 ? 13 : 0; r.x = w.x - Math.sin(w.ang) * bk; r.z = w.z - Math.cos(w.ang) * bk; r.facing = w.ang; r.order = null; if (w.def.fly && r.pl > simT && vehLow(w)) dismount(s, 0); return; }
-  if (s.onVeh === 'enter') { s.boardT -= dt; w.vs = 0; s.g.position.set(w.x, H(w.x, w.z) + (w.def.fly ? 0.6 : 1.2), w.z); if (s.boardT <= 0) rideOn(s, w); return; }
+  if (s.onVeh === 'ride') { drivePlayer(s, w, dt); const r = w.reg, bk = r.alive.length > 1 ? 13 : 0; r.x = w.x - Math.sin(w.ang) * bk; r.z = w.z - Math.cos(w.ang) * bk; r.facing = w.ang; r.order = null; if (w.def.fly && r.pl > simT && VW.exitQ && vehLow(w)) dismount(s, 0); return; }
+  if (s.onVeh === 'enter') {   // swing yourself in
+    s.boardT -= dt; w.vs = 0; const q = DSEAT[w.def.key], T = 0.62, u = clamp(1 - s.boardT / T, 0, 1), e = u * u * (3 - 2 * u); if (!s.ent || s.ent.w !== w) s.ent = { w, a: s.g.position.clone(), h: s.ang }; let P; if (SQ0) { P = seatAt(s, { v: w, p: q ? [q[0], q[1], q[2], 0, 'sit'] : [w.def.key === 'scorpion' ? 0.42 : 0, w.def.fly ? -0.7 : 2.2, w.def.fly ? 1 : 0, 0, 'stand'] }).clone(); } else P = new THREE.Vector3(w.x, H(w.x, w.z) + 1.2, w.z);
+    s.g.visible = true; s.g.position.lerpVectors(s.ent.a, P, e); s.g.position.y += Math.sin(u * Math.PI) * 0.8; s.vx = s.vz = 0; s.g.rotation.set(0, s.ent.h + angDiff(s.ent.h, w.ang) * e, 0); animHuman(s, dt, false); const k = Math.sin(u * Math.PI), r = s.rig; if (r.lT) { r.lT.rotation.x = lerp(r.lT.rotation.x, -1.5, k); r.lS.rotation.x = lerp(r.lS.rotation.x, 1.6, k); r.rT.rotation.x = lerp(r.rT.rotation.x, -0.6, k); r.rS.rotation.x = lerp(r.rS.rotation.x, 1.0, k); r.torso.rotation.x += 0.4 * k; r.lU.rotation.set(lerp(r.lU.rotation.x, -2.1, k), 0, 0.2); } if (q) seatLegs(r, 'drive', clamp(u * 2 - 1, 0, 1)); if (s.boardT <= 0) { s.ent = null; rideOn(s, w); } return; }
   s.boardT -= dt; s.ang = w.ang; s.g.position.set(w.x, H(w.x, w.z) + 2.4, w.z); s.g.rotation.y = w.ang; if (!(s.meleeT > 0)) s.meleeT = 0.4; animHuman(s, dt, false); w.cd = Math.max(w.cd, 0.6);
   if (s.boardT > 0) return;
   if (s.hijack) { capture(w); rideOn(s, w); }
@@ -5062,6 +5191,7 @@ function reactStep(s, dt) {   // true while he is in the air, diving or getting 
 }
 function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
+  if (s.seat && !s.dead) { if (!s.lod && s.rig && s.rig.head) lodSoldier(s, true); seatStep(s, dt); return; }
   if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? 34 : 30) : cam.dist < (s.lod ? 24 : 20); lodSoldier(s, near); }
   if (s.rig && s.rig.jet && !s.dead) { shrikeStep(s, dt); return; }
   if (s.dead && s.rag) { ragStep(s, dt); return; }
@@ -5102,7 +5232,7 @@ function updateSoldier(s, dt) {
   if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !!s.zerk || !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
   let tx = s.slotX, tz = s.slotZ, sp = d.spd * 1.3 * reg.boostMul * (reg.pin ? 0.35 : 1), stopD = 0.25;
   if (s.zerk) { if (!(simT < s.zt2)) { s.zt2 = simT + 0.4; s.zN = nearestSoldier(enemiesOf(reg.side, reg).filter(q => !q.def.fly && !q.rf), s, 120); } s.near = s.zN; s.swordOn = true; tg = s.tgt = s.near && !s.near.dead ? s.near : null; sp = d.spd; }
-  if (reg.jam > 0) sp = 0;
+  if (reg.jam > 0) sp = 0; if (d.veh && reg.loading > simT) { tx = s.x; tz = s.z; }
   if (s.zT > 0) { s.zT -= dt; tx = s.x; tz = s.z; s.cd = Math.max(s.cd, 0.2); }
   else if (reg.routing && !s.zerk) sp = d.spd * 1.2;
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; if (s.zerk && s.near.def.veh) stopD = 2.4; }
@@ -5254,7 +5384,8 @@ function setChev(r) {
   r.flagG.add(g); r.chev = g;
 }
 function kill(s) {
-  if (s.dead) return; if (VW.man && s.lastBy && s.lastBy === VW.ride && s.reg.side === 'C') { VW.hitT = 0.3; VW.hitK = 1; VW.kill = { n: vehNm(s), t: 1.6, c: VW.kill && VW.kill.t > 0 ? (VW.kill.c || 1) + 1 : 1 }; }
+  if (s.dead) return; if (s.seat) { s.seat = null; s.elv = 0; }
+  if (VW.man && s.lastBy && s.lastBy === VW.ride && s.reg.side === 'C') { VW.hitT = 0.3; VW.hitK = 1; VW.kill = { n: vehNm(s), t: 1.6, c: VW.kill && VW.kill.t > 0 ? (VW.kill.c || 1) + 1 : 1 }; }
   skinShow(s, false); s.shFx = 0; snd('die', s.x, s.z, 0.6);
   const reg = s.reg; s.dead = true; s.fall = 0;
   if (reg.side === 'C') for (const q of reg.alive) if (q !== s && q.maxAr && !q.dead && !q.zerk && s.maxAr && rnd() < 0.45) goBerserk(q);   // losing a pack brother sets them off
@@ -6087,7 +6218,7 @@ function tapWorld(p) {
   if (en && sel.length) { for (const r of sel) { r.order = { type: 'attack', target: en.reg }; r.hold = false; r.q = []; r.fdir = null; } return; }
   if (sel.length && sel.some(r => !r.def.veh)) { const pb = POSTS.find(q => q.bk && Math.abs(p.x - q.x) < q.b.cells * GR / 2 + 0.5 && Math.abs(p.z - q.z) < q.b.cells * GR / 2 + 0.5); if (pb) { occupySel(pb); return; } }   // tap a building: man it
   if (sel.length && base && base.wall && sel.some(r => !r.def.veh)) { const wc = wallTapPost(p); if (wc) { occupySel(wc); return; } }   // tap a wall, tower or stairs: man it
-  if (fr && (fr.reg.key === 'troop' || ISLIFT(fr.reg.key)) && !fr.reg.ally) { const inf = sel.filter(q => !q.def.veh && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
+  if (fr && (fr.reg.key === 'troop' || SEATS[fr.reg.key]) && !fr.reg.ally) { const inf = sel.filter(q => !q.def.veh && !q.mount && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
   if (fr) { if (sel.includes(fr.reg)) { select(sel.filter(r => r !== fr.reg)); say('Deselected'); } else select([fr.reg]); return; }   // tap a selected squad again: deselect it
   if (sel.length) { const pst = POSTS.find(q => q.slots.length && Math.hypot(p.x - q.x, p.z - q.z) < Math.min(q.r, 12)); if (pst && sel.some(r => !r.def.veh)) occupySel(pst); else moveSel(p.x, p.z); }
 }
@@ -8515,7 +8646,7 @@ function visuals() {
     if (s.dead) continue;
     VF_S.center.set(s.x, H(s.x, s.z) + 1.5, s.z); VF_S.radius = s.reg.struct ? 24 : s.def.veh ? 16 : 12;
     s.off = !VF.intersectsSphere(VF_S);
-    if (s.off) s.g.visible = false; else if (arr === army.U) s.g.visible = !(s.reg.aboard || s.reg.inHog || s.onVeh === 'ride');
+    if (s.off) s.g.visible = false; else if (arr === army.U) s.g.visible = !(s.reg.aboard || s.reg.inHog || s.onVeh === 'ride' && !s.showR || s.seat && s.hideR);
   }
   for (const s of army.C) if (!s.off && !s.dead) s.g.visible = !!deploy || (visAt(s.x, s.z) && s.reg.spotU);
   for (const p of projs) if (p.wait <= 0) p.mesh.visible = visAt(p.x, p.z) || visAt(p.ox, p.oz);
@@ -8548,7 +8679,7 @@ function updateBars() {
   for (const arr of [army.U, army.C]) for (const q of arr) {
     if (q.dead || !q.g.visible || nb >= HB_MAX - 1 || ns >= HB_MAX - 1 || (VW.man && q.reg.cmdr)) continue;   // your own bars are on screen instead
     if (tp) { if (q.reg.side === 'U' && q.hp >= q.def.hp) continue; k = clamp(Math.hypot(q.x - camera.position.x, q.z - camera.position.z) / 45, 0.3, 0.9); }   // over the shoulder: small bars, and only for your own when they're hurt
-    const d = q.def, w = (d.veh ? 3.4 : 1.4 * (d.scale || 1)) * k, y = H(q.x, q.z) + (d.veh ? 3.6 : 2.5 * (d.scale || 1)) + 0.15 * k, f = clamp(q.hp / d.hp, 0, 1);
+    const d = q.def, w = (d.veh ? 3.4 : 1.4 * (d.scale || 1)) * k, y = H(q.x, q.z) + (d.veh ? 0 : q.elv || 0) + (d.veh ? 3.6 : 2.5 * (d.scale || 1)) + 0.15 * k, f = clamp(q.hp / d.hp, 0, 1);
     put(hbM.bg, nb++, q.x, y, q.z, w + 0.12 * k, 0.26 * k, 0x0b0f12);
     const fw = Math.max(0.001, w * f), off = -(w - fw) / 2;
     put(hbM.hp, nh++, q.x + rx * off, y + 0.001, q.z + rz * off, fw, 0.18 * k, f < 0.35 ? 0xff5a7a : f < 0.65 ? 0xffb347 : (q.reg.allied ? 0x5ab4ff : q.reg.side === 'U' ? 0x6bff9a : 0xc070ff));
@@ -9140,7 +9271,7 @@ function squadUI(on) {
   if (document.body.classList) { document.body.classList.toggle('tpclean', show); if (!show) document.body.classList.remove('tpmore'); }
   top.style.display = show && us.length ? 'flex' : 'none'; if (top.classList) top.classList.toggle('two', us.length > 5); bot.style.display = show ? 'flex' : 'none'; if (!show) return;
   if (VW.pick && !us.includes(VW.pick)) VW.pick = null;
-  const status = r => r.hold ? 'Holding' : r.order && r.order !== r._ro && !r.repo ? 'On your order' : SQROLE[r.role || 'follow'];
+  const status = r => r.mount ? 'Riding' : r.hold ? 'Holding' : r.order && r.order !== r._ro && !r.repo ? 'On your order' : SQROLE[r.role || 'follow'];
   const cards = (us.length > 1 ? [[null, 'All squads', '', false]] : []).concat(us.map((r, i) => { const hot = r.supp > 2; return [r, r.def.name + ' \u00b7 ' + r.alive.length + '/' + r.def.n, hot ? 'Under fire!' : status(r), hot]; }));
   const key = cards.map(c => c.slice(1).join('|') + (c[0] === VW.pick)).join(';');
   if (top._k !== key || top._n !== us.length) {
