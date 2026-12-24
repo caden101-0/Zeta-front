@@ -2051,6 +2051,10 @@ function shotClear(sx, sz, tx, tz, hi, thi) {   // hi: the shooter stands on the
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t);
     if (ex * ex + ez * ez < o.r * o.r) return false;
   }
+  if (!hi && hb) for (const o of hb.obs) {   // the building's walls stop shots from the ground
+    if (o.x < minx || o.x > maxx || o.z < minz || o.z > maxz || Math.hypot(sx - o.x, sz - o.z) < o.r + 0.2 || (thi && Math.hypot(tx - o.x, tz - o.z) < o.r + 3.5)) continue;
+    const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t); if (ex * ex + ez * ez < o.r * o.r) return false;
+  }
   if (!hi && base && base.wall) for (const c of base.wall.secs) {      // a base wall stops shots from the ground, either way
     if (c.dead) continue;
     for (const o of c.obs) {
@@ -2869,7 +2873,7 @@ function initBattle() {
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
-  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0;
+  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
@@ -2940,6 +2944,88 @@ let cpts = [], cptDrain = 0, cptEarn = 0;
 const CPT = [['A', 'Armory', 'grenades and healing'], ['B', 'Comms', 'faster reinforcements'], ['C', 'High ground', 'range and damage']];
 const cptHas = (k, side) => cpts.some(p => p.k === k && p.own === side);
 const cptCount = side => cpts.reduce((n, p) => n + (p.own === side ? 1 : 0), 0);
+// ---- the High ground building: walk in through the doors, up the stairs and onto the roof
+let hb = null; const HBH = 3.4, HBS = { x0: -4.2, x1: 3.2, z: -3.9, w: 1.1 };
+const hbIn = (x, z, m) => !!hb && Math.abs(x - hb.x) < (m || 6) && Math.abs(z - hb.z) < (m || 6);
+function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the point as possible
+  let best = null, bs = 1e9;
+  for (let x = cx - 24; x <= cx + 24; x += 3) for (let z = cz - 24; z <= cz + 24; z += 3) {
+    if (Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12) continue; let sc = Math.hypot(x - cx, z - cz);
+    if (MAP.boxes) for (const q of MAP.boxes) if (q[0] < x + 7 && q[1] > x - 7 && q[2] < z + 7 && q[3] > z - 7) sc += 1e4;
+    for (const o of OBS) if (o.solid && Math.abs(o.x - x) < 7 + o.r && Math.abs(o.z - z) < 7 + o.r) sc += o.water || o.cliff ? 1e4 : 6;
+    let lo = 1e9, hi = -1e9; for (const a of [-6, 0, 6]) for (const b of [-6, 0, 6]) { const h = H(x + a, z + b); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    sc += (hi - lo) * 25;
+    if (sc < bs) { bs = sc; best = { x, z, lo, hi }; }
+  }
+  return bs < 1e4 ? best : null;
+}
+function hbBuild(spot) {
+  const x = spot.x, z = spot.z, top = spot.hi + HBH, G = new THREE.Group(); G.position.set(x, 0, z);
+  hb = { x, z, top, obs: [], roof: [] };
+  for (let i = OBS.length - 1; i >= 0; i--) { const o = OBS[i]; if (o.solid && !o.water && !o.cliff && !o.wall && Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6) { if (o.m) o.m.visible = false; OBS.splice(i, 1); } }
+  const wm = mat(0x9b9484), trim = mat(0x6a655a), h = top - spot.lo, base_ = spot.lo;
+  const wall = (lx, lz, w, d) => { part(G, w, h - 0.05, d, wm, lx, base_ + (h - 0.05) / 2, lz); const n = Math.max(1, Math.ceil(Math.max(w, d) / 1.1)); for (let i = 0; i < n; i++) { const o = { x: x + lx + (w > d ? -w / 2 + (i + 0.5) * w / n : 0), z: z + lz + (w > d ? 0 : -d / 2 + (i + 0.5) * d / n), r: 0.6, h: top - 0.2, solid: true, wall: true }; OBS.push(o); hb.obs.push(o); } };
+  wall(0, -6, 12, 0.5); wall(-6, -4.3, 0.5, 3.4); wall(-6, 4.3, 0.5, 3.4); wall(6, -4.3, 0.5, 3.4); wall(6, 4.3, 0.5, 3.4); wall(-4.3, 6, 3.4, 0.5); wall(4.3, 6, 3.4, 0.5);   // doors west, east and south
+  for (const [lx, lz, w, d] of [[-6, 0, 0.5, 5.2], [6, 0, 0.5, 5.2], [0, 6, 5.2, 0.5]]) part(G, w, 0.7, d, trim, lx, top - 0.55, lz);   // lintels
+  const slab = (x0, x1, z0, z1) => { const m = part(G, x1 - x0, 0.25, z1 - z0, new THREE.MeshLambertMaterial({ color: 0x77736a, transparent: true }), (x0 + x1) / 2, top - 0.12, (z0 + z1) / 2); hb.roof.push(m.material); };
+  slab(-6.2, 6.2, -2.8, 6.2); slab(-6.2, HBS.x0, -6.2, -2.8); slab(HBS.x1, 6.2, -6.2, -2.8); slab(HBS.x0, HBS.x1, -6.2, -5);   // the gap is the stairwell
+  for (let lx = -5.4; lx <= 5.5; lx += 2.7) { part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, 6); part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, -6); part(G, 0.35, 0.8, 1.5, trim, 6, top + 0.4, lx); part(G, 0.35, 0.8, 1.5, trim, -6, top + 0.4, lx); }   // parapet
+  const n = 10, len = HBS.x1 - HBS.x0;
+  for (let i = 0; i < n; i++) { const sh = (i + 1) / n * (top - H(x + HBS.x0, z + HBS.z)); part(G, len / n, sh, HBS.w * 2, mat(i % 2 ? 0xb0aa98 : 0x99927f), HBS.x0 + (i + 0.5) * len / n, H(x + HBS.x0, z + HBS.z) + sh / 2, HBS.z); }
+  battle.add(G); navReady = false;
+}
+const hbUpFor = (s, reg) => !!reg.hbUp && !reg.routing && (reg.side === 'U' && !reg.ally || reg.soldiers.indexOf(s) % 2 === 0);   // your squads all go up; others leave half downstairs
+function hbRoute(s, tx, tz) {
+  const reg = s.reg, up = hbUpFor(s, reg), lv = s.lv || 0, lx = s.x - hb.x, lz = s.z - hb.z, P = (a, b) => [hb.x + a, hb.z + b];
+  if (s.hbS) return up ? P(HBS.x1 + 1.6, HBS.z) : P(HBS.x0 - 0.9, HBS.z);
+  if (!lv) { if (!up) return null; return Math.hypot(lx - (HBS.x0 - 0.5), lz - HBS.z) < 1 ? P(HBS.x1 + 0.9, HBS.z) : P(HBS.x0 - 0.6, HBS.z); }
+  if (!up) return Math.hypot(lx - (HBS.x1 + 0.7), lz - HBS.z) < 1.1 ? P(HBS.x0 - 0.9, HBS.z) : P(HBS.x1 + 0.6, HBS.z);
+  const k = (regs.indexOf(reg) * 7 + reg.soldiers.indexOf(s) * 3) % 16, side = k % 3, t = -4.2 + (k / 3 | 0) * 1.7;   // spread along the three open parapets
+  return side === 0 ? P(t, 4.9) : side === 1 ? P(4.9, t * 0.6 + 1.6) : P(-4.9, t * 0.6 + 1.6);
+}
+function hbMove(s) {   // stairs, roof edge and height
+  let lx = s.x - hb.x, lz = s.z - hb.z; const lv = s.lv || 0;
+  if (!s.hbS && !lv && (Math.abs(lx) > 7 || Math.abs(lz) > 7)) { s.elv = 0; return; }
+  const on = lx > HBS.x0 && lx < HBS.x1 && Math.abs(lz - HBS.z) <= HBS.w, t = clamp((lx - HBS.x0) / (HBS.x1 - HBS.x0), 0, 1);
+  if (s.hbS) {
+    if (lx <= HBS.x0) { s.hbS = false; s.lv = 0; s.elv = 0; return; }
+    if (lx >= HBS.x1) { s.hbS = false; s.lv = 1; s.elv = hb.top - H(s.x, s.z); return; }
+    s.z = hb.z + clamp(lz, HBS.z - HBS.w, HBS.z + HBS.w);
+  } else if (on) {
+    if ((!lv && t < 0.3) || (lv && t > 0.7 && ((VW.man && s.reg.cmdr) || !hbUpFor(s, s.reg)))) s.hbS = true;
+    else { s.z = hb.z + HBS.z + HBS.w + 0.05; lz = s.z - hb.z; }   // no climbing on from the side
+  }
+  if (s.hbS) { s.lv = t > 0.5 ? 1 : 0; s.elv = (hb.top - H(s.x, s.z)) * t; return; }
+  if (lv) { s.x = hb.x + clamp(lx, -5.5, 5.5); s.z = hb.z + clamp(lz, -5.5, 5.5); s.elv = hb.top - H(s.x, s.z); } else s.elv = 0;
+}
+function hbStep() {
+  if (!hb) return; let under = false;
+  for (const q of regs) {
+    if (q.gone || q.def.veh || q.def.fly || q.struct) continue;
+    const o = q.order; if (o && o.type === 'move') q.hbUp = hbIn(o.x, o.z); else if (o && o.type === 'attack' && o.target && Math.hypot(o.target.x - hb.x, o.target.z - hb.z) > q.def.range) q.hbUp = false;
+    for (const s of q.alive) if (!s.lv && hbIn(s.x, s.z)) under = true;
+  }
+  const op = under && !VW.man ? 0.22 : 1; for (const m of hb.roof) m.opacity = op;   // see inside from above
+}
+// ---- what stands on the other two points
+function cptDress(k, x, z) {
+  const G = new THREE.Group(); G.position.set(x, H(x, z), z); battle.add(G);
+  const solid = (lx, lz, r, h) => { OBS.push({ x: x + lx, z: z + lz, r, h: H(x + lx, z + lz) + h, solid: true, dug: true }); navReady = false; };
+  const bx = (w, h, d, c, lx, ly, lz, ry) => { const m = part(G, w, h, d, mat(c), lx, H(x + lx, z + lz) - G.position.y + ly, lz); m.rotation.y = ry || 0; return m; };
+  if (k === 'A') {
+    for (const a0 of [0.5, 2.1, 3.7, 5.3]) { for (let i = -2; i <= 2; i++) { const a = a0 + i * 0.13; bx(1.05, 0.45, 0.55, 0xa8956a, Math.sin(a) * 7.4, 0.22, Math.cos(a) * 7.4, a); if (Math.abs(i) < 2) bx(1.0, 0.42, 0.5, 0x9b8960, Math.sin(a + 0.06) * 7.4, 0.65, Math.cos(a + 0.06) * 7.4, a); } solid(Math.sin(a0) * 7.4, Math.cos(a0) * 7.4, 1.4, 1.2); }
+    for (const [lx, lz] of [[-3.5, -3], [-3.5, -1.7], [-2.2, -3]]) { bx(1.2, 0.8, 1.0, 0x4d5a3a, lx, 0.4, lz); bx(1.22, 0.12, 1.02, 0xd8b640, lx, 0.62, lz); }
+    bx(1.2, 0.8, 1.0, 0x4d5a3a, -3.2, 1.2, -2.6, 0.3); solid(-3, -2.5, 1.5, 1.6);
+    bx(3.2, 0.12, 0.2, 0x333a3e, 3, 1.25, -3.2); for (const sx of [-1.5, 1.5]) bx(0.15, 1.3, 0.3, 0x333a3e, 3 + sx, 0.65, -3.2); for (let i = 0; i < 5; i++) { bx(0.12, 1.25, 0.14, 0x1d2022, 1.9 + i * 0.55, 0.85, -3.05); bx(0.12, 0.35, 0.34, 0x2a2e31, 1.9 + i * 0.55, 0.65, -3.0); } solid(3, -3.2, 1.3, 1.4);
+  } else {
+    bx(2.4, 0.4, 2.4, 0x55595c, -3, 0.2, 3); for (let i = 0; i < 8; i++) bx(1.1 - i * 0.1, 1.1, 1.1 - i * 0.1, i % 2 ? 0xc8ccd0 : 0xb23a2e, -3, 0.9 + i * 1.1, 3, i * 0.02);
+    const dish = new THREE.Group(); dish.position.set(-3, 8.2, 3); G.add(dish); const d1 = part(dish, 2.6, 1.8, 0.18, mat(0xd9dde0), 0, 0, 0.7); d1.rotation.x = -0.25; part(dish, 0.14, 0.14, 1.4, mat(0x2b2f33), 0, 0, 1.3); hb_dish = dish;
+    solid(-3, 3, 1.4, 6);
+    for (const [lx, lz, ry] of [[3, 2.6, 0.3], [2.6, -3.4, -0.8]]) { bx(2.2, 1.2, 1.3, 0x57654a, lx, 0.6, lz, ry); bx(0.5, 0.5, 0.5, 0x2b2f33, lx, 1.45, lz, ry); bx(1.6, 0.15, 1.34, 0xd8b640, lx, 0.9, lz, ry); solid(lx, lz, 1.2, 1.3); }
+    for (let i = 0; i < 6; i++) bx(0.14, 0.08, 1.0, 0x16181a, -2.2 + i * 0.8, 0.05, 2.9 - i * 0.1, 1.45);
+  }
+}
+let hb_dish = null;
 function cptSetup() {
   if (!navReady) buildNav();
   const tz = [-48, 0, 48];
@@ -2949,9 +3035,10 @@ function cptSetup() {
     if (g) { x = 0; z = g.z; }   // a pass through the ridge is the natural choke
     else { let bd = 26; for (const q of POSTS) { if (q.bld) continue; const d = Math.hypot(q.x - (i === 1 ? 4 : 14), q.z - tz[i]); if (d < bd) { bd = d; x = q.x; z = q.z; } } }
     if (nblocked(navI, x, z)) { const c = nearestFree(navI, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
-    const y = H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-    const rm = mat(), ring = new THREE.Mesh(new THREE.RingGeometry(9.8, 11.2, 40).rotateX(-Math.PI / 2), rm); ring.position.y = 0.6;
-    const dm = mat(); dm.opacity = 0.16; dm.depthWrite = false; const disc = new THREE.Mesh(new THREE.RingGeometry(0.1, 9.8, 40).rotateX(-Math.PI / 2), dm); disc.position.y = 0.55; G.add(disc);
+    if (k === 'C') { const sp = hbSpot(x, z); if (sp) { x = sp.x; z = sp.z; hbBuild(sp); } } else cptDress(k, x, z);
+    const y = k === 'C' && hb ? hb.top : H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const rm = mat(), ring = new THREE.Mesh(new THREE.RingGeometry(9.8, 11.2, 40).rotateX(-Math.PI / 2), rm); ring.position.y = 0.6 - (y - H(x, z));
+    const dm = mat(); dm.opacity = 0.16; dm.depthWrite = false; const disc = new THREE.Mesh(new THREE.RingGeometry(0.1, 9.8, 40).rotateX(-Math.PI / 2), dm); disc.position.y = 0.55 - (y - H(x, z)); G.add(disc);
     const pole = new THREE.Mesh(geo(0.28, 9, 0.28), mat()); pole.position.y = 4.5;
     const flag = new THREE.Mesh(geo(2.6, 2.6, 0.2), mat()); flag.position.y = 10;
     G.add(ring, pole, flag);
@@ -2976,6 +3063,7 @@ function cptHigh(q, on) {   // squads holding the high ground shoot further and 
 let cptT = 0;
 function cptStep(dt) {
   if (!cpts.length || over) return;
+  hbStep(); if (hb_dish) hb_dish.rotation.y += dt * 0.8;
   const mine = regs.filter(q => !q.gone && !q.struct && !q.def.fly);
   for (const p of cpts) {
     let u = 0, c = 0; for (const q of mine) { if (q.routing || q.rebel) continue; for (const o of q.alive) if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 121) { if (q.side === 'U') u++; else c++; } }
@@ -3729,6 +3817,7 @@ function updateSoldier(s, dt) {
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
   else if (d.rush && s.rushT && !s.rushT.dead) { const ex = s.rushT.x - s.x, ez = s.rushT.z - s.z, el = Math.hypot(ex, ez); if (el > d.range * 0.7) { tx = s.rushT.x - ex / el * d.range * 0.6; tz = s.rushT.z - ez / el * d.range * 0.6; sp = d.spd * 1.15 * reg.boostMul; stopD = 0.6; } }
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
+  if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || s.lv || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (!d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
@@ -3779,6 +3868,7 @@ function updateSoldier(s, dt) {
     for (const q of MAP.boxes) { const a = s.x - (q[0] - pad), b = q[1] + pad - s.x, c = s.z - (q[2] - pad), e = q[3] + pad - s.z; if (a <= 0 || b <= 0 || c <= 0 || e <= 0) continue; const m = Math.min(a, b, c, e);
       if (m === a) s.x = q[0] - pad; else if (m === b) s.x = q[1] + pad; else if (m === c) s.z = q[2] - pad; else s.z = q[3] + pad; hitSolid = true; } }
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
+  if (hb && !d.veh && !d.fly) hbMove(s);
   if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
   s.moving = Math.hypot(s.vx, s.vz) > 0.8;
@@ -4247,7 +4337,7 @@ function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can
 }
 function cmdrOut(reg) {   // nobody got to you in time: you're out, and your troops finish the fight on their own
   reg.cmOut = true; reg.gone = true; regDown(reg);
-  for (const r of regs) if (r.side === 'U' && r !== reg && !r.gone && !r.struct && !(mis && mis.allies.includes(r))) { r.role = 'assault'; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.folA = null; r.ovT = 0; r.roleT = 0; }
+  for (const r of regs) if (r.side === 'U' && r !== reg && !r.gone && !r.struct && !(mis && mis.allies.includes(r))) { r.role = 'assault'; r.hbUp = false; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.folA = null; r.ovT = 0; r.roleT = 0; }
   say('You are out of the battle. Your troops fight on.'); const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; }
 }
 function shoot(s, tg, dd) {
@@ -7466,7 +7556,7 @@ const SQROLE = { follow: 'Follow me', defend: 'Defend here', assault: 'Assault' 
 const picked = () => VW.pick && mySquads().includes(VW.pick) ? [VW.pick] : mySquads();
 function setRole(k) {
   const us = picked(), cs = cmdrSoldier(); if (!us.length) { say('No squads to command'); return; }
-  us.forEach((r, i) => { r.role = k; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.repo = null; r.ovT = 0; r.roleT = 0; r.folA = null;
+  us.forEach((r, i) => { r.hbUp = false; r.role = k; r.order = null; r.q = []; r.hold = false; r.postTo = null; r.follow = null; r.repo = null; r.ovT = 0; r.roleT = 0; r.folA = null;
     if (k === 'defend') { const f = cs ? cs.ang : r.facing, lat = (i - (us.length - 1) / 2) * 10; r.anchor = cs ? { x: clamp(cs.x + Math.cos(f) * lat, -HALF + 4, HALF - 4), z: clamp(cs.z - Math.sin(f) * lat, -HALF + 4, HALF - 4) } : { x: r.x, z: r.z }; } });
   say((us.length === 1 ? us[0].def.name : 'All squads') + ': ' + SQROLE[k].toLowerCase()); refreshButtons();
 }
@@ -7489,7 +7579,7 @@ function roleTick(reg, dt) {
   reg.roleT = (reg.roleT || 0) - dt; if (reg.roleT > 0) return; reg.roleT = 0.4 + rnd() * 0.2;
   reg.led = !!cs && Math.hypot(reg.x - cs.x, reg.z - cs.z) < 24;
   if (reg.routing || reg.gone || reg.aboard || (mis.allies && mis.allies.includes(reg))) return;
-  if (reg.hold || reg.postTo || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
+  if (reg.hold || reg.postTo || reg.hbUp || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
