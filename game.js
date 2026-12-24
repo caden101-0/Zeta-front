@@ -2910,8 +2910,27 @@ function markRegs(list) {
 let rw = null; const RWCAP = 30;
 const rwAlive = side => regs.reduce((n, r) => n + (r.side === side && !r.gone && !r.routing && !r.struct && !r.rebel && !r.def.veh ? r.alive.length : 0), 0);
 const rwLeft = side => (side === 'U' ? rw.u : rw.c) + rw.pend[side];   // still to come
+// ---- friendly troops that aren't yours: you can't order them, they follow their own directive
+const DIRTXT = { push: 'pushing the enemy', flank: 'swinging round the flank', hold: 'holding their ground', hunt: 'going after the biggest threat' };
+let dirK = 0;
+function freeUnit(q, dir) { q.ally = true; q.dir = dir || ['push', 'flank', 'hold'][dirK++ % 3]; q.home = { x: q.x, z: q.z }; q.dirT = 0; q.side0 = dirK % 2 ? 1 : -1; return q; }
+function dirTick() {
+  const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && e.alive.length);
+  for (const q of regs) {
+    if (!q.dir || q.gone || q.routing || q.aboard || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
+    if (!foes.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
+    let e = foes.reduce((b, c) => d(c) < d(b) ? c : b);
+    if (q.dir === 'hunt') e = foes.reduce((b, c) => (c.boss ? 1e4 : 0) + c.alive.length * 5 - d(c) > (b.boss ? 1e4 : 0) + b.alive.length * 5 - d(b) ? c : b);
+    if (q.dir === 'hold' && Math.hypot(e.x - q.home.x, e.z - q.home.z) < 70) {
+      if (Math.hypot(q.x - q.home.x, q.z - q.home.z) > 16) q.order = { type: 'move', x: q.home.x, z: q.home.z };
+      else if (d(e) < q.def.range * 1.1) q.order = { type: 'attack', target: e };
+      continue; }
+    if (q.dir === 'flank' && d(e) > 34) q.order = { type: 'move', x: e.x, z: clamp(e.z + q.side0 * 26, -HALF + 6, HALF - 6) };
+    else q.order = { type: 'attack', target: e };
+  }
+}
 function rwSquad(side, x, z, n) {
-  if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return r; }
+  if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return freeUnit(r); }
   const e = n >= 5 ? 1 + (rnd() < 0.35 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
   return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant Lance' }), [].concat(Array(Math.min(e, n)).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt')));
 }
@@ -2925,11 +2944,11 @@ function rwNamed(spots) {   // a named Covenant commander in this area takes the
   const road = camp.site.rf, at = road ? { x: 0, z: 0 } : RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
   const here = b => road ? b.id === road.u || b.id === road.c : Math.hypot(b.x - at.x, b.z - at.z) <= 15;
   for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || !here(b)) continue;
-    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); if (b.ex) { (camp.site.ex || (camp.site.ex = [])).push(b.id); for (const q of r.soldiers) { q.hp *= 4; q.def = Object.assign({}, q.def, { hp: q.hp, scale: 1.3 }); q.g.scale.setScalar(1.3); q.sh = q.maxSh = 260; q.shE = 260; } } }
+    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; freeUnit(r, 'hunt'); say(b.n + ' is on the field'); if (b.ex) { (camp.site.ex || (camp.site.ex = [])).push(b.id); for (const q of r.soldiers) { q.hp *= 4; q.def = Object.assign({}, q.def, { hp: q.hp, scale: 1.3 }); q.g.scale.setScalar(1.3); q.sh = q.maxSh = 260; q.shE = 260; } } }
   let j = 0;
   for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || !here(b)) continue;
     if (HERO[key].spar) { const S2 = DEFS.spartan, team = b.id === 'lantern', n = team ? 6 : 1, hp2 = Math.round((team ? 150 : 320) * mCombat(key)), sh = team ? 160 : 320;
-      const r2 = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, heroes: team ? ['r_lantern', 'x_brask', 'x_ysolde', 'x_tamsin', 'x_orin', 'x_nyx'] : null, n, name: b.n, mLoss: 130 / n, hp: hp2, sh, shield: sh, scale: S2.scale, hr: S2.hr, hh: S2.hh, aimY: S2.aimY, dmg: DEFS.marine.dmg * (team ? 1.5 : 2.4) * mCombat(key) })); r2.boss = true; say(b.n + ' is with you'); continue; }
+      const r2 = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, heroes: team ? ['r_lantern', 'x_brask', 'x_ysolde', 'x_tamsin', 'x_orin', 'x_nyx'] : null, n, name: b.n, mLoss: 130 / n, hp: hp2, sh, shield: sh, scale: S2.scale, hr: S2.hr, hh: S2.hh, aimY: S2.aimY, dmg: DEFS.marine.dmg * (team ? 1.5 : 2.4) * mCombat(key) })); r2.boss = true; freeUnit(r2, 'hunt'); say(b.n + ' is with you'); continue; }
     const n = b.id === 'echo' ? 4 : 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
 }
 function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
@@ -2993,9 +3012,9 @@ function misSetup() {
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
-    if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Your patrol', -38, z);
+    if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
     if (waves) rwStart(camp.site.u, camp.site.c, spots);
-    if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Allied militia', -38, z);
+    if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'Allied militia', -38, z), 'hold');
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
     else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
@@ -4147,7 +4166,7 @@ function manualShot(s) {   // true aim: the shot goes where the crosshair points
 function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can revive him, medics faster
   const s = reg.soldiers[0]; if (!s) return;
   reg.cmT -= dt; reg.cmP = reg.cmP || 0;
-  const helpers = regs.filter(r => r.side === 'U' && !r.ally && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
+  const helpers = regs.filter(r => r.side === 'U' && (!r.ally || r.dir) && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
   if (!helpers.length) { cmdrOut(reg); return; }
   let rate = 0; for (const r of helpers) for (const q of r.alive) if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < 36) { rate = Math.max(rate, q.def.heal ? 0.38 : 0.13); }
   reg.cmP += rate * dt * (1 + 0.25 * skv('getup'));
@@ -4926,7 +4945,7 @@ function raidEnd() {
 function checkEnd() {
   if (over) return;
   if (raid) { const e = raidEnd(); if (e) { over = true; raidHud(''); admEnd(e > 0); } return; }
-  const u = regs.some(r => r.side === 'U' && !r.ally && !r.gone && !r.routing && !(r.cmdr && r.cmDown)), c = regs.some(r => r.side === 'C' && !r.rebel && !r.gone && !r.routing);
+  const u = regs.some(r => r.side === 'U' && (!r.ally || r.dir) && !r.gone && !r.routing && !(r.cmdr && r.cmDown)), c = regs.some(r => r.side === 'C' && !r.rebel && !r.gone && !r.routing);
   if (tut) { if (!tut.marks.every(deadReg) && (u || tut.left > 0)) return; }
   let mw = false;
   const uw = u || (!!rw && rwLeft('U') > 0), cw = c || (!!rw && rwLeft('C') > 0);
@@ -6671,6 +6690,7 @@ function step(dt) {
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
   for (const r of regs) updateReg(r, dt);
   for (const r of regs) for (const s of r.soldiers) updateSoldier(s, dt);
+  if (!over) dirTick();
   autoT -= dt; if (autoSp && autoT <= 0 && !raidQuiet()) { autoT = 0.5; autoSpecials(); }
   visT -= dt; if (visT <= 0) { visT = 0.2; updateDetection(); updateVision(); updateContacts(); }
   foeRefresh(); updatePosts(); nodeStep(dt); aipStep(dt); boardStep(dt); baseStep(dt); digStep(dt); airStep(dt); limbStep(dt); updateProjs(dt); updateFx(dt); clashDir(dt); rwStep(dt); raidStep(dt); aiTick(dt); cmdStep(dt); if (tut) tutStep(dt); if (mis) misStep(dt); objStep(dt); checkEnd();
