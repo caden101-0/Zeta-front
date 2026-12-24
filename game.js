@@ -1153,7 +1153,7 @@ const BUILD = {
     return { g, body, rig };
   },
   falcon() {   // UNSC Falcon: open-sided light air transport, two big tilt rotors, a Gatling gunner in each door, no front gun
-    const g = new THREE.Group(), bm = bmat(0x5a6648), D = mat(0x202426), P2 = mat(0x414b36), T = mat(0x6d7a58), M = mat(0x8b9296), glass = mat(0x183a4e), rig = { wheels: [], fans: [], pods: [], gat: [] };
+    const g = new THREE.Group(), bm = bmat(0x5a6648), D = mat(0x202426), P2 = mat(0x414b36), T = mat(0x6d7a58), M = mat(0x8b9296), glass = mat(0x183a4e), rig = { wheels: [], fans: [], pods: [], doors: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
     const wedge = (p, w, h, d, m, x, y, z, fw, fh, fy) => {   // a block that narrows toward +z
       const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position;
@@ -1202,7 +1202,7 @@ const BUILD = {
           part(man, 0.17, 0.17, 0.42, fat, k * 0.37, 0.86, 0.13).rotation.x = 0.35; part(man, 0.14, 0.14, 0.3, vest, k * 0.24, 0.78, 0.42).rotation.y = -k * 0.5; part(man, 0.2, 0.2, 0.22, helm, k * 0.4, 1.02, -0.06); } }
       part(ch, 0.14, 0.75, 0.14, D, sx * 1.34, -0.45, 0.35);
       const mnt = grp(ch, sx * 1.42, 0.0, 0.35); mnt.rotation.y = sx * Math.PI / 2; part(mnt, 0.34, 0.3, 0.55, D, 0, 0, 0); part(mnt, 0.3, 0.36, 0.3, mat(0x57654a), -sx * 0.3, -0.05, -0.05); part(mnt, 0.06, 0.3, 0.06, D, 0.14, -0.1, -0.34); part(mnt, 0.06, 0.3, 0.06, D, -0.14, -0.1, -0.34); part(mnt, 0.56, 0.2, 0.06, P2, 0, -0.24, 0.3);
-      const spin = grp(mnt, 0, 0, 0.3); rig.gat.push(spin); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, br = cyl(spin, 0.033, 0.033, 1.15, M, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.58, 6); br.rotation.x = Math.PI / 2; }
+      mnt.rotation.order = 'YXZ'; const spin = grp(mnt, 0, 0, 0.3); const flash = part(mnt, 0.22, 0.22, 0.3, glow(0xffe08a), 0, 0, 1.6); flash.visible = false; rig.doors.push({ side: sx, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null }); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, br = cyl(spin, 0.033, 0.033, 1.15, M, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.58, 6); br.rotation.x = Math.PI / 2; }
       for (const z of [0.35, 1.05]) { const rg = cyl(spin, 0.14, 0.14, 0.07, D, 0, 0, z, 10); rg.rotation.x = Math.PI / 2; }
       part(ch, 0.14, 0.14, 0.14, glow(sx < 0 ? 0xff3030 : 0x30ff60), sx * 4.1, 2.15, -0.2);
     }
@@ -3821,7 +3821,7 @@ function updateSoldier(s, dt) {
       vehicleFx(s, dt);
       if (s.rig.tur && s.turV !== undefined) { s.turV -= 22 * dt; s.rig.tur.position.y = Math.max(s.turY0 - 1.2, s.rig.tur.position.y + s.turV * dt); s.rig.tur.rotation.z += s.turSpin * dt * (s.rig.tur.position.y > s.turY0 - 1.2 ? 1 : 0); }
     }
-    if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.7); s.g.position.y = H(s.x, s.z) + 9 * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
+    if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.55); s.spinV = (s.spinV || 0) + dt * 6; s.g.rotation.y += s.spinV * dt; s.x += (s.vx || 0) * dt * 0.5; s.z += (s.vz || 0) * dt * 0.5; s.g.position.x = s.x; s.g.position.z = s.z; if (s.rig.fans) for (const f of s.rig.fans) f.rotation.y += dt * 30 * (1 - s.fall); s.g.position.y = H(s.x, s.z) + (9 + (s.elv || 0)) * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
     if (s.fall >= 1 && !d.veh && !reg.cmdr) return;
     if (reg.cmdr && reg.cmDown && !d.veh) { downPose(s, dt); return; }
     if (s.fall < 1) { s.fall = Math.min(1, s.fall + dt * (s.dStyle === 3 ? 1.5 : 2.2)); if (!d.veh) { const f = s.fall, st = s.dStyle || 0, u = st === 3 ? clamp((f - 0.45) / 0.55, 0, 1) : f, q = u < 0.78 ? (u / 0.78) ** 2 : 1 - Math.sin((u - 0.78) / 0.22 * Math.PI) * 0.07;
@@ -3923,6 +3923,7 @@ function updateSoldier(s, dt) {
     s.pitch = (s.pitch || 0) + (tp - (s.pitch || 0)) * Math.min(1, dt * 6); s.roll = (s.roll || 0) + (tr2 - (s.roll || 0)) * Math.min(1, dt * 6);
     s.g.rotation.order = 'YXZ'; s.g.rotation.x = d.fly ? Math.min(0.2, (s.vs || 0) * 0.03) : s.pitch + 1.45 * (s.stp || 0); s.g.rotation.z = d.fly ? (s.roll = (s.roll || 0) + (clamp(angDiff(s.ang, want), -1, 1) * -0.35 * Math.min(1, (s.vs || 0) / 3) - (s.roll || 0)) * Math.min(1, dt * 3)) : s.roll;
   }
+  if (s.rig && s.rig.doors) falconStep(s, dt);
   const ddT = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 1e9;
   if (d.veh) animVeh(s, dt, tg); else if (!s.off) animHuman(s, dt, (man && (VW.aim || VW.fire || VW.tfire || simT - reg.fireT < 1.5)) || (tg && !reg.routing && ddT <= d.range * 1.1) || (reg.posted && !reg.routing && (simT - reg.fireT < 3 || simT - (reg.alertT || -99) < 1.5)));   // a posted squad keeps the gun up only while it is shooting, then relaxes behind cover and scans
   if (s.lost) woundPose(s);
@@ -3941,7 +3942,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
     if (tg && ddT <= d.range) s.aimT += dt * (s.moving ? 0.35 : 1); else s.aimT = Math.max(0, s.aimT - dt * 2);
   }
   if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire || (s.wpn === 'br' && s.shots > 0)) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
-  else if (tg && !reg.routing && s.cd <= 0 && s.reloadT <= 0 && (d.veh || s.aimT >= d.aim)) {
+  else if (tg && !reg.routing && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
     if (d.melee && dd < d.melee.r) { s.cd = d.melee.cd; s.swing = 1; s.swAlt = -(s.swAlt || 1); s.swHit = tg; s.swTg = tg; s.lunge = 0.28; }
     else if (!(d.melee && s.swordOn) && dd <= d.range && dd >= (d.minR || 0) && (!d.veh || (s.turErr < 0.22 && (s.vAim || 0) >= (d.settle || 0)))) shoot(s, tg, dd);
@@ -4021,6 +4022,36 @@ function vsmoke(x, y, z, fire) {
   m.position.set(x + (rnd() - 0.5) * 0.5, y, z + (rnd() - 0.5) * 0.5); battle.add(m);
   const life = fire ? 0.5 : 1.8 + rnd() * 0.8, rise = fire ? 2.2 : 2.6, sz = fire ? 0.55 : 0.5, gr = fire ? -0.3 : 1.6, drift = (rnd() - 0.5) * 0.8, y0 = y;
   fxs.push({ m, t: 0, life, r: 0, upd: (f, u) => { f.m.position.y = y0 + rise * u * life * 0.5; f.m.position.x += drift * 0.01; f.m.scale.setScalar(sz * (1 + gr * u)); f.m.material.opacity = (fire ? 0.9 : 0.55) * (1 - u); } });
+}
+// ---- the Falcon: it leans into speed, banks in turns and sways in a hover, and each door gun covers its own side
+function falconStep(s, dt) {
+  if (dt <= 0) return; const d = s.def, sa = Math.sin(s.ang), ca = Math.cos(s.ang), vx = s.vx || 0, vz = s.vz || 0;
+  const fwd = vx * sa + vz * ca, lat = vx * ca - vz * sa, acc = clamp((fwd - (s.ff || 0)) / dt, -6, 6), yr = clamp(angDiff(s.ang0 === undefined ? s.ang : s.ang0, s.ang) / dt, -2, 2); s.ff = fwd; s.ang0 = s.ang;
+  s.fp = (s.fp || 0) + (clamp(fwd * 0.032 + acc * 0.02, -0.25, 0.32) - (s.fp || 0)) * Math.min(1, dt * 2.5);
+  s.fr = (s.fr || 0) + (clamp(-yr * 0.25 - lat * 0.035, -0.35, 0.35) - (s.fr || 0)) * Math.min(1, dt * 2.5);
+  let want = H(s.x, s.z) + 9; if (MAP.boxes) for (const q of MAP.boxes) { const ax = s.x + vx * 0.9, az = s.z + vz * 0.9; if ((s.x > q[0] - 5 && s.x < q[1] + 5 && s.z > q[2] - 5 && s.z < q[3] + 5) || (ax > q[0] - 5 && ax < q[1] + 5 && az > q[2] - 5 && az < q[3] + 5)) want = Math.max(want, q[4] + 3.5); }   // climb over buildings
+  s.alt = s.alt === undefined ? want : s.alt + (want - s.alt) * Math.min(1, dt * (want > s.alt ? 2.4 : 0.9)); s.elv = s.alt - H(s.x, s.z) - 9;
+  s.g.position.y = s.alt + Math.sin(simT * 0.9 + s.id * 2) * 0.18;
+  s.g.rotation.x = s.fp + Math.sin(simT * 1.3 + s.id) * 0.018; s.g.rotation.z = s.fr + Math.sin(simT * 1.7 + s.id * 3) * 0.025;
+  if (Math.hypot(vx, vz) < 3 && (s.washT = (s.washT || 0) - dt) <= 0 && fxs.length < 35) { s.washT = 0.16; const a = rnd() * 6.28, rr = 1.5 + rnd() * 3; puff(s.x + Math.sin(a) * rr, s.z + Math.cos(a) * rr); }   // rotor wash kicking up dust
+  const foes = s.reg.side === 'U' ? army.C : army.U; let near = null, nd = d.range;
+  for (const g of s.rig.doors) {
+    const lx = g.side * 1.42, mx = s.x + ca * lx + sa * 0.35, mz = s.z - sa * lx + ca * 0.35, rel = e => angDiff(s.ang, Math.atan2(e.x - mx, e.z - mz));
+    const ok = e => e && !e.dead && e.reg && !e.reg.gone && Math.hypot(e.x - mx, e.z - mz) <= d.range && Math.abs(angDiff(g.side * Math.PI / 2, rel(e))) < 1.35 && (s.reg.side !== 'U' || e.reg.spotU);
+    g.scan -= dt; if (g.scan <= 0 || (g.tg && !ok(g.tg))) { g.scan = 0.25; let best = null, bd = 1e9; for (const e of foes) { if (!ok(e)) continue; const q = Math.hypot(e.x - mx, e.z - mz); if (q < bd) { bd = q; best = e; } } g.tg = best; }
+    const e = g.tg, yaw = e ? rel(e) : g.side * Math.PI / 2, ey = e ? H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1.1) : 0, dist = e ? Math.hypot(e.x - mx, e.z - mz) : 1;
+    g.mnt.rotation.y = turnToward(g.mnt.rotation.y, yaw, 6 * dt); g.man.rotation.y = g.mnt.rotation.y; g.mnt.rotation.x = e ? clamp(Math.atan2(s.g.position.y - ey, dist), -0.2, 1.1) : 0.15;
+    g.w += ((e ? 34 : 0) - g.w) * Math.min(1, dt * 3); g.spin.rotation.z += g.w * dt;
+    g.cd -= dt; if (g.cd < 0.07) g.flash.visible = false;
+    if (e && g.w > 22 && g.cd <= 0 && Math.abs(angDiff(g.mnt.rotation.y, yaw)) < 0.2 && !s.reg.routing) {
+      g.cd = 0.12; g.flash.visible = true; s.reg.fireT = simT; const b = Math.atan2(e.x - mx, e.z - mz), sp = 0.035 * dist;
+      launch({ kind: 'bullet', col: 0xffd890, from: s, sx: mx + Math.sin(b) * 1.4, sz: mz + Math.cos(b) * 1.4, sy: s.g.position.y, tx: e.x + gauss() * sp, tz: e.z + gauss() * sp, ty: ey, tgt: e, dmg: 3.6 * (d.dmg / 6.5), splash: 0, side: s.reg.side });
+    }
+  }
+  if (s !== VW.ride && !s.moving && !s.rig.doors.some(g => g.tg)) {   // nothing in either door: swing broadside to the nearest enemy
+    for (const e of foes) { if (e.dead) continue; const q = Math.hypot(e.x - s.x, e.z - s.z); if (q < nd && (s.reg.side !== 'U' || (e.reg && e.reg.spotU))) { nd = q; near = e; } }
+    if (near) { const b = Math.atan2(near.x - s.x, near.z - s.z), a1 = b - Math.PI / 2, a2 = b + Math.PI / 2; s.reg.facing = Math.abs(angDiff(s.ang, a1)) < Math.abs(angDiff(s.ang, a2)) ? a1 : a2; }
+  }
 }
 function vehicleFx(s, dt) {
   const d = s.def; if (!d.veh) return;
