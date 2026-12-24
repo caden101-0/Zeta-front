@@ -76,15 +76,16 @@ function order(x,y){sel.forEach((o,i)=>{o.tx=Math.max(40,Math.min(W-40,x+(i-(sel
 const alive=s=>s.hull>0,foes=s=>ships.filter(o=>o.side!==s.side&&alive(o)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const near=s=>foes(s).sort((a,b)=>dist(s,a)-dist(s,b))[0];
 function say(m){note=m;noteT=2}
-function hurt(s,d,type,part){if(!alive(s))return;s.hit=3;
+const Z=(k,x,y,v)=>{const c=ships[0];if(window.parent!==window)window.parent.postMessage({zsnd:[k,(x-c.x)/900,v*Math.max(.12,1-Math.hypot(x-c.x,y-c.y)/1700)]},'*')};if(window.parent!==window)window.parent.postMessage({zsnd:['space',0,0]},'*');
+function hurt(s,d,type,part){if(!alive(s))return;s.hit=3;if(type==='missile'||type==='orb')Z('boom',s.x,s.y,.45);else if(s.sh>0)Z('hitsh',s.x,s.y,.35);else if(s===ships[0])Z('warn',s.x,s.y,.5);
  if(s.sh>0){const m=type==='shell'?1.5:1;const use=Math.min(s.sh,d*m);s.sh-=use;d-=use/m;fx.push({x:s.x,y:s.y,r:s.r*1.3,t:.2,m:.2,c:'#5fd3ff',ring:1})}
  if(s.side&&d>0&&(part==='engines'||part==='guns')){const k=part==='engines'?'eng':'gunhp';if(s[k]>0){s[k]-=d;d*=.5;if(s[k]<=0){say(s.name+': '+part+' knocked out');if(k==='eng'){s.vmax*=.35;s.acc*=.35;s.turn*=.35}}}}
- s.hull-=d;if(s.hull<=0){s.hull=0;for(let i=0;i<14;i++)fx.push({x:s.x+(Math.random()-.5)*s.r*2,y:s.y+(Math.random()-.5)*s.r*2,r:10+Math.random()*30,t:.4+Math.random()*.8,m:1.2,c:i%2?'#ffb347':'#fff1c1'});sel=sel.filter(alive);say(s.name+' destroyed')}}
+ s.hull-=d;if(s.hull<=0){s.hull=0;Z('bigboom',s.x,s.y,1);for(let i=0;i<14;i++)fx.push({x:s.x+(Math.random()-.5)*s.r*2,y:s.y+(Math.random()-.5)*s.r*2,r:10+Math.random()*30,t:.4+Math.random()*.8,m:1.2,c:i%2?'#ffb347':'#fff1c1'});sel=sel.filter(alive);say(s.name+' destroyed')}}
 function fire(s,t,type,dmg,speed,spread,off=0,side=0){
  const c=Math.cos(s.a),n=Math.sin(s.a),x=s.x+c*off*s.r-n*side*s.r*.45,y=s.y+n*off*s.r+c*side*s.r*.45;
  const T=Math.hypot(t.x-x,t.y-y)/speed,a=Math.atan2(t.y+t.vy*T*.8-y,t.x+t.vx*T*.8-x)+(Math.random()-.5)*spread,v=speed*(.93+Math.random()*.14);
  if(type!=='missile')fx.push({x,y,r:6,t:.1,m:.1,c:type==='shell'?'#ffd166':'#7dffb0'});
- if(!s.side)dmg*=1+.15*save.gn;
+ if(!s.side)dmg*=1+.15*save.gn;Z(type==='shell'?'shell':type==='missile'?'rocket':'plasma',x,y,s===ships[0]?.5:.32);
  shots.push({part:s.side?null:aimPart,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,a,side:s.side,type,dmg,t,life:type==='missile'?9:4})}
 const GUN={cmd:['shell',19,8,3.2,430,900],frig:['shell',14,6,3,450,850],flag:['plasma',13,9,3.6,330,950],esc:['plasma',11,4,3.4,340,850],dest:['shell',11,3,3.5,450,850],carr:['shell',9,3,3.5,450,800],raid:['plasma',8,3,2.2,380,600],heavy:['plasma',16,10,4.2,320,950]};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),lim=(v,m)=>Math.max(-m,Math.min(m,v));
@@ -158,12 +159,12 @@ function arms(dt){
  mines=mines.filter(m=>m.life>0);
  for(const o of ships){if(!alive(o))continue;o.stun=Math.max(0,(o.stun||0)-dt);
   if(o.kind==='cmd'||o.kind==='dest'){if((o.flak=(o.flak||0)-dt)<=0){const t=craft.find(q=>q.side&&q.hp>0&&dist(q,o)<430)||shots.find(q=>q.type==='orb'&&q.life>0&&dist(q,o)<430);
-    if(t){o.flak=1.3;const x=t.x+(Math.random()-.5)*30,y=t.y+(Math.random()-.5)*30;for(const q of craft)if(q.side&&Math.hypot(q.x-x,q.y-y)<65)q.hp-=30;for(const q of shots)if(q.type==='orb'&&Math.hypot(q.x-x,q.y-y)<65)q.life=0;
+    if(t){o.flak=1.3;Z('boom',t.x,t.y,.25);const x=t.x+(Math.random()-.5)*30,y=t.y+(Math.random()-.5)*30;for(const q of craft)if(q.side&&Math.hypot(q.x-x,q.y-y)<65)q.hp-=30;for(const q of shots)if(q.type==='orb'&&Math.hypot(q.x-x,q.y-y)<65)q.life=0;
      fx.push({x,y,r:34,t:.35,m:.35,c:'#ff9a3c'});for(let i=0;i<3;i++)fx.push({x:x+(Math.random()-.5)*70,y:y+(Math.random()-.5)*70,r:14,t:.25+i*.08,m:.5,c:'#ffd9a0'})}}}
   if((o.kind==='flag'||o.kind==='heavy')&&!(o.gunhp<=0)){const t=near(o);if(!t)continue;
    if((o.orbT=(o.orbT??6)-dt)<=0&&dist(o,t)<1100){o.orbT=12;for(const k of[-1,1]){const a=Math.atan2(t.y-o.y,t.x-o.x)+k*1.1;shots.push({x:o.x+Math.cos(a)*o.r,y:o.y+Math.sin(a)*o.r,vx:Math.cos(a)*170,vy:Math.sin(a)*170,a,side:1,type:'orb',dmg:70,t,life:7})}}
    if(mission>0&&(o.swT=(o.swT??12)-dt)<=0&&dist(o,t)<900){o.swT=17;const a=Math.atan2(t.y-o.y,t.x-o.x),k=Math.random()<.5?1:-1;sweeps.push({o,a:a-k*.45,k,time:0});say(REBEL?'Rebel sweep beam charging':'Alien sweep beam charging')}}}
- for(const w of sweeps){w.time+=dt;const o=w.o,go=w.time-1.2,a=w.a+w.k*.36*Math.max(0,go),co=Math.cos(a),n=Math.sin(a),len=reach(o.x,o.y,co,n,950);
+ for(const w of sweeps){const g0=w.time-1.2;w.time+=dt;const o=w.o,go=w.time-1.2,a=w.a+w.k*.36*Math.max(0,go),co=Math.cos(a),n=Math.sin(a),len=reach(o.x,o.y,co,n,950);if(g0<0&&go>=0)Z('lance',o.x,o.y,.7);
   fx.push({beam:[o.x+co*o.r,o.y+n*o.r,o.x+co*len,o.y+n*len],t:.07,m:go<0?.5:.07,c:'#c04dff',wide:go<0?0:2});
   if(go>0)for(const p of ships){if(p.side||!alive(p))continue;const rx=p.x-o.x,ry=p.y-o.y,f=rx*co+ry*n;if(f>0&&f<len&&Math.abs(rx*n-ry*co)<p.r*.8)hurt(p,110*dt,'beam')}}
  sweeps=sweeps.filter(w=>w.time<3.7&&alive(w.o))}
@@ -186,12 +187,12 @@ function update(dt){
   if(d<m){const p=(m-d)*dt*1.5,x=(b.x-a.x)/d*p,y=(b.y-a.y)/d*p;a.x-=x;a.y-=y;b.x+=x;b.y+=y}}
  if(rail){const c=ships[0];if(!alive(rail.t))rail.t=near(c);if(!alive(c)||!rail.t){rail=null}else{
    rail.time-=dt;
-   if(rail.time<=0&&Math.abs(wrap(Math.atan2(rail.t.y-c.y,rail.t.x-c.x)-c.a))<.07){const co=Math.cos(c.a),n=Math.sin(c.a),len=reach(c.x,c.y,co,n,3000);
+   if(rail.time<=0&&Math.abs(wrap(Math.atan2(rail.t.y-c.y,rail.t.x-c.x)-c.a))<.07){const co=Math.cos(c.a),n=Math.sin(c.a),len=reach(c.x,c.y,co,n,3000);Z('rail',c.x,c.y,1);Z('bigboom',c.x,c.y,.5);
     for(const e of foes(c)){const rx=e.x-c.x,ry=e.y-c.y;if(rx*co+ry*n>0&&rx*co+ry*n<len&&Math.abs(rx*n-ry*co)<e.r*.8){sparks.push({x:e.x,y:e.y,sh:false,dx:co*500,dy:n*500,big:true});hurt(e,1100*(1+.15*save.gn),'shell',aimPart)}}
     fx.push({beam:[c.x+co*c.r,c.y+n*c.r,c.x+co*len,c.y+n*len],t:.9,m:.9,c:'#4fb8ff',wide:2.6},{beam:[c.x+co*c.r,c.y+n*c.r,c.x+co*len,c.y+n*len],t:.6,m:.6,c:'#ffffff'});for(let i=0;i<6;i++)fx.push({x:c.x+co*(c.r*1.8+i*i*30),y:c.y+n*(c.r*1.8+i*i*30),r:40+i*14,t:.5+i*.08,m:.5+i*.08,c:'#9fe4ff',shock:Math.atan2(n,co)});c.vx-=co*45;c.vy-=n*45;rail=null;cool=28}}}
  if(alive(flag)){
   if(lance.charge>0){lance.charge-=dt;if(lance.charge<=0){
-    const a=Math.atan2(lance.y-flag.y,lance.x-flag.x),c=Math.cos(a),n=Math.sin(a),len=reach(flag.x,flag.y,c,n,3000);
+    const a=Math.atan2(lance.y-flag.y,lance.x-flag.x),c=Math.cos(a),n=Math.sin(a),len=reach(flag.x,flag.y,c,n,3000);Z('lance',flag.x,flag.y,1);
     for(const p of ships.filter(o=>!o.side&&alive(o))){const rx=p.x-flag.x,ry=p.y-flag.y;if(rx*c+ry*n>0&&rx*c+ry*n<len&&Math.abs(rx*n-ry*c)<p.r*.7+10)hurt(p,380,'lance')}
     fx.push({beam:[flag.x,flag.y,flag.x+c*len,flag.y+n*len],t:.45,m:.45,c:'#ff5f9e'});lance.wait=flag.gunhp<=0?30:15}}
   else if((lance.wait-=dt)<=0){const p=ships.filter(o=>!o.side&&alive(o));const v=p[Math.random()*p.length|0];if(v){lance.charge=4;lance.x=v.x+v.vx*4;lance.y=v.y+v.vy*4;say('Alien lance charging: move!')}}}

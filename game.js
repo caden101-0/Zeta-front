@@ -1866,7 +1866,7 @@ function animHuman(s, dt, aimOn) {
   if (mine) {   // a magazine you can see: pulled out in the off hand, a fresh one brought back up
     if (!r.magM) { r.magM = part(r.wp, 0.07, 0.18, 0.09, mat(0x252b2c), 0, 0, 0); r.magM.visible = false; const lit = part(r.magM, 0.074, 0.02, 0.094, glow(0x48e0d0), 0, 0.05, 0); lit.castShadow = false; }
     r.magM.visible = rp >= 0.2 && rp <= 0.74 && !(s.wpn === 'rl' || s.wpn === 'plasma' || s.wpn === 'gl'); if (r.magM.visible) r.magM.position.set(off[0], off[1] + 0.07, off[2]);
-    if (rp >= 0) { const was = s.rpWas === undefined ? 0 : s.rpWas; if (was < 0.22 && rp >= 0.22) snd('click', s.x, s.z); if (was < 0.68 && rp >= 0.68) snd('clack', s.x, s.z); if (was < 0.88 && rp >= 0.88) snd('click', s.x, s.z); } s.rpWas = rp < 0 ? 0 : rp;
+    if (rp >= 0) { const was = s.rpWas === undefined ? 0 : s.rpWas, my = VW.man && s.reg.cmdr; if (my && was === 0 && rp > 0) s.rlSnd = sndReload(s); if (my && s.rlSnd); else if (was < 0.22 && rp >= 0.22) snd('click', s.x, s.z); if (!(my && s.rlSnd)) { if (was < 0.68 && rp >= 0.68) snd('clack', s.x, s.z); if (was < 0.88 && rp >= 0.88) snd('click', s.x, s.z); } } s.rpWas = rp < 0 ? 0 : rp;
   }
   const hl = hand(off);
   const ar = arm2(r.rU, r.rL, sx, sy2, 0, hr[0], hr[1], hr[2], c.upArm, c.foreArm), lx = -(sx - 0.1), al = arm2(r.lU, r.lL, lx, sy2, 0.14, hl[0], hl[1], hl[2], c.upArm, c.foreArm);
@@ -5412,6 +5412,7 @@ function updateSoldier(s, dt) {
   if (reg.bld && !reg.bld.done) return;   // still being built
   if (d.veh) vehicleFx(s, dt);
   if (s.flash > 0) { s.flash -= dt; const k = Math.max(0, s.flash) * 6; s.body.material.emissive.setRGB(s.fc[0] * k, s.fc[1] * k, s.fc[2] * k); }
+  if (s.maxSh && s.sh < s.maxSh && simT - s.lastHit > (reg.shDelay || 4)) { if (VW.man && reg.cmdr && !s.shUp) { s.shUp = 1; snd('shup'); } } else if (s.shUp) s.shUp = 0;
   if (s.maxSh && s.sh < s.maxSh && simT - s.lastHit > (reg.shDelay || 4)) s.sh = Math.min(s.maxSh, s.sh + s.maxSh * 0.4 * (reg.shRate || 1) * dt);
   if (s.burnT > 0) { s.burnT -= dt; s.burnTick = (s.burnTick || 0) - dt; if (s.burnTick <= 0) { s.burnTick = 0.5; s.hp -= 1.4; s.flash = 0.15; s.fc = [1, 0.5, 0.1]; if (s.hp <= 0) { kill(s); return; } } }
   if (d.heal && !reg.routing) { s.healT = (s.healT || 0) - dt; if (s.healT <= 0) { s.healT = 0.5; let w = null, wr = 0.97; for (const a of army[reg.side]) { if (a.dead || (a.x - s.x) ** 2 + (a.z - s.z) ** 2 > d.healR * d.healR) continue; const r2 = a.hp / a.def.hp; if (r2 < wr) { wr = r2; w = a; } } if (w) { w.hp = Math.min(w.def.hp, w.hp + d.heal * 0.5); w.flash = 0.3; w.fc = [0.2, 1, 0.4]; } } }
@@ -5520,14 +5521,14 @@ function updateSoldier(s, dt) {
     }
   }
   if (d.shield) { s.shT += dt; if (s.shE <= 0 && s.shT > 5) s.shE = d.shield * 0.6; else if (s.shE > 0 && s.shE < d.shield && s.shT > 3) s.shE = Math.min(d.shield, s.shE + 12 * dt); }
-  if (s.crack > 0) { s.crack -= dt; if (s.cd < 0.25 && !s.maxAr) s.cd = 0.25; }
+  if (s.crack > 0) { s.crack -= dt; if (s.cd < 0.25 && !s.maxAr && !man) s.cd = 0.25; }
   s.cd -= dt * (base && base.pf < 1 && s.reg.struct && s.reg.bld && POWER_USE[s.reg.bld.type] ? base.pf : 1); s.bloom = Math.max(0, s.bloom - 1.8 * dt); if (s.reloadT > 0) s.reloadT -= dt;
 if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0) + dt; else { s.vAim = 0; s.vAimTg = tg; } }
   if (!d.veh) {   // aiming: a fresh target needs settling time; walking slows it, long aim tightens the shot
     if (tg !== s.aimTg) { s.aimTg = tg; s.aimT = Math.min(s.aimT, d.aim * 0.4); s.shots = 0; }
     if (tg && ddT <= d.range) s.aimT += dt * (s.moving ? 0.35 : 1); else s.aimT = Math.max(0, s.aimT - dt * 2);
   }
-  if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire || (s.wpn === 'br' && s.shots > 0)) && s.cd <= 0 && s.reloadT <= 0) manualShot(s); }
+  if (man) { if (VW.rl) { VW.rl = false; if (d.mag && !(s.reloadT > 0) && s.mag < d.mag) { s.reloadT = s.rlDur = d.reload; s.mag = d.mag; } } if ((VW.fire || VW.tfire || VW.fireB > simT || (s.wpn === 'br' && s.shots > 0)) && s.cd <= 0 && s.reloadT <= 0) { VW.fireB = 0; manualShot(s); } }   // a quick tap is remembered for a moment, so it always gets its shot
   else if (drv) vehFire(s);
   else if (tg && (!reg.routing || s.zerk) && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
@@ -5552,12 +5553,12 @@ function hurt(s, amt, fx, fz, by) {
   if (s.def.front) { const a = Math.cos(angDiff(s.ang, Math.atan2(fx - s.x, fz - s.z))); if (a > 0.35) { amt *= s.def.front; if (by && by.reg && by.reg.cmdr && VW.man) snd('clang', s.x, s.z, 0.7); } else if (a < -0.5) amt *= 1.3; }   // a Carapace: shell in front, hot vents behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
-  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh && !s.maxAr) s.cd = Math.max(s.cd, 0.3);
+  s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh && !s.maxAr && !(VW.man && reg.cmdr)) s.cd = Math.max(s.cd, 0.3);   // being hit makes other people miss a beat, but never blocks your own trigger
   if (VW.man && by && by.reg && by.reg.cmdr && amt > 0 && s.reg.side !== by.reg.side) {
     s.flinchA = Math.min(1.8, s.flinchA * 1.35); const h = (s.def.hh || 1.8) * 0.65, l = Math.hypot(by.x - s.x, by.z - s.z) || 1;
     fpSparks(s.x + (by.x - s.x) / l * 0.4, H(s.x, s.z) + (s.elv || 0) + h, s.z + (by.z - s.z) / l * 0.4, s.sh > 0 ? 0x7fd8ff : s.def.veh ? 0xffc070 : 0xb070ff, s.sh > 0 ? 6 : 8);
   }
-  if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); hurtFrom(s, by, by && by.x !== undefined ? by.x : fx, by && by.z !== undefined ? by.z : fz, amt); snd('hurt', s.x, s.z); }
+  if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); hurtFrom(s, by, by && by.x !== undefined ? by.x : fx, by && by.z !== undefined ? by.z : fz, amt); snd(s.sh > 0 ? 'hurtsh' : 'hurt', s.x, s.z); if (s.sh > 0 && s.sh - amt <= 0) snd('pop', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
   if (s.ar > 0 && amt > 0) amt = bruteArmour(s, amt, fx, fz);
@@ -5605,7 +5606,7 @@ function kill(s) {
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
   }
   else { corpses.push(s); if (corpses.length > 70) battle.remove(corpses.shift().g); }   // each body costs drawing time on the iPad
-  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = true; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
+  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = 'all'; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
 }
 
 // ---------------------------------------------------------------- projectiles + fx
@@ -5704,7 +5705,7 @@ try { SND.muted = localStorage.getItem('zeta.mute') === '1'; } catch (e) {}
 function sndInit() {
   if (typeof window === 'undefined') return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with the iPad on silent
-  if (SND.ctx) { if (SND.ctx.state !== 'running') SND.ctx.resume(); return; }
+  if (SND.ctx) { if (SND.ctx.state !== 'running') SND.ctx.resume(); smpLoad(); return; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SND.ctx = new AC();
     SND.master = c.createGain(); SND.master.gain.value = SND.muted ? 0 : 0.55; const comp = c.createDynamicsCompressor(); SND.master.connect(comp); comp.connect(c.destination);
@@ -5714,7 +5715,7 @@ function sndInit() {
     const w = c.createBufferSource(); w.buffer = nb; w.loop = true; const wf = c.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 420; const wg = c.createGain(); wg.gain.value = 0.05;
     const lfo = c.createOscillator(); lfo.frequency.value = 0.08; const lg = c.createGain(); lg.gain.value = 0.03; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
     w.connect(wf); wf.connect(wg); wg.connect(SND.master); w.start();
-    SND.musicT = c.currentTime + 1; musicTick();
+    SND.musicT = c.currentTime + 1; musicTick(); smpLoad();
   } catch (e) { SND.ctx = null; }
 }
 function musicTick() {   // a slow, low pad that changes chord every few seconds; louder-feeling tension is left to the battle itself
@@ -5726,12 +5727,13 @@ function musicTick() {   // a slow, low pad that changes chord every few seconds
   }
   setTimeout(musicTick, 2000);
 }
-function snd(kind, x, z, vol) {
+function snd(kind, x, z, vol, own) {
   const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return;
   const now = c.currentTime, gap = { rifle: 0.05, sniper: 0.1, flame: 0.12, plasma: 0.06, shell: 0.15, rocket: 0.15, boom: 0.08, die: 0.12, step: 0.12, hit: 0.05, hurt: 0.12, pistol: 0.05, magnum: 0.08, gl: 0.1, br: 0.05, smg: 0.05, kick: 0.05, ric: 0.06, head: 0.08, down: 0.08, pop: 0.1, shotgun: 0.2, rail: 0.2, click: 0.05, clack: 0.05, build: 0.2, done: 0.3, ui: 0.05 }[kind] || 0.05;
-  if (SND.last[kind] && now - SND.last[kind] < gap) return; if (SND.live > 22) return;
+  const lk = own ? 'me_' + kind : kind; if (SND.last[lk] && now - SND.last[lk] < (own ? 0.03 : gap)) return; if (SND.live > 22 && !own) return;   // your own gun is always heard, however busy the fight
   const me = VW.man && cmdrSoldier(), dist = x === undefined ? 0 : Math.hypot(x - (me ? me.x : cam.x), z - (me ? me.z : cam.z)), att = clamp(1 - dist / 140, 0, 1) ** 1.4 * (vol || 1); if (att < 0.02) return;
-  SND.last[kind] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
+  SND.last[lk] = now; SND.live++; setTimeout(() => { SND.live--; }, 400);
+  if (SMP[kind]) { let pan = 0; if (x !== undefined && dist > 2) { const f = me ? VW.hd : Math.atan2(-Math.sin(cam.yaw), -Math.cos(cam.yaw)); pan = clamp((-(x - (me ? me.x : cam.x)) * Math.cos(f) + (z - (me ? me.z : cam.z)) * Math.sin(f)) / dist * 0.75, -0.75, 0.75); } if (smpPlay(kind, att, own ? 0 : dist, own ? 0 : pan, own)) return; }
   const out = c.createGain(); out.gain.value = att; out.connect(SND.master);
   const nz = (dur, ftype, f0, f1, g0, q) => { const s = c.createBufferSource(); s.buffer = SND.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; const f = c.createBiquadFilter(); f.type = ftype; f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur); if (q) f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); f.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + dur + 0.05); };
   const tone = (type, f0, f1, dur, g0, delay) => { const t = now + (delay || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); };
@@ -5772,6 +5774,52 @@ function snd(kind, x, z, vol) {
     case 'ui': tone('sine', 700, 700, 0.05, 0.1); break;
   }
 }
+// ---- recorded sounds: guns, reloads, blasts and shields. Anything without a recording keeps its made-up sound
+const SMP = {
+  rifle: { n: ['ar1', 'ar2', 'ar3'], f: ['arf'], v: 0.75 }, br: { n: ['br1', 'br2'], f: ['arf'], v: 1 }, smg: { n: ['pi1'], v: 0.7, r: 1.12 }, pistol: { n: ['pi2', 'pi3', 'pi1'], v: 0.8 }, magnum: { n: ['rv1', 'rv2'], f: ['srf'], v: 1 },
+  sniper: { n: ['sr1', 'sr2'], f: ['srf'], v: 1.05 }, shotgun: { n: ['sg1', 'sg2'], v: 1.1 }, rail: { n: ['lsn', 'lr1'], p: ['sr1'], v: 1, one: 1 }, gl: { n: ['gl1'], v: 1, r: 0.85 }, rocket: { n: ['rk1'], v: 1, r: 0.62 }, shell: { n: ['ex3'], p: ['srf'], v: 1, r: 0.85 },
+  boom: { n: ['ex1', 'ex2', 'ex3'], f: ['exf'], p: ['sub'], v: 1.1 }, plasma: { n: ['lp1', 'lp2', 'lp3', 'pls'], v: 0.6 }, hitsh: { n: ['sh1'], v: 0.5 }, pop: { n: ['emp'], p: ['sh2'], v: 0.8 }, hurt: { n: ['im1'], v: 0.9 }, hurtsh: { n: ['sh2', 'sh1'], v: 0.8 }, ric: { n: ['ric'], v: 0.5 }, clang: { n: ['met'], v: 0.9 }, hitar: { n: ['met'], v: 0.55 },
+  shup: { n: ['shu'], v: 0.5 }, done: { n: ['pwr'], v: 0.5 }, lance: { n: ['lb1'], v: 0.7 }, bigboom: { n: ['fla', 'ex1'], p: ['sub'], v: 1.3, one: 1 }, warn: { n: ['war'], v: 0.7 }, slam: { n: ['slm'], v: 0.9 }, puff: { n: ['pex', 'ex2'], v: 0.8, one: 1 }
+};
+const RLSND = { ar: 'rar', br: 'rar2', smg: 'rar2', dmr: 'rsr', pistol: 'rpi', magnum: 'rpi', shotgun: 'rsg', gl: 'rsg', mg: 'rmg', rail: 'rsr', rl: 'rmg', plasma: 'ven' };
+SND.buf = {}; SND.rr = {};
+function smpLoad() {   // unpack the recordings a few at a time once sound is allowed
+  const D = window.SFXD, c = SND.ctx; if (!D || !c || SND.ld) return; SND.ld = true; const L = Object.keys(D); let i = 0;
+  const one = () => { if (i >= L.length) { window.SFXD = null; return; } const k = L[i++], b = atob(D[k]), u = new Uint8Array(b.length); for (let j = 0; j < b.length; j++) u[j] = b.charCodeAt(j);
+    const ok = q => { const d = q.getChannelData(0); let s = 0; while (s < d.length && Math.abs(d[s]) < 0.05) s++; const w = Math.round(q.sampleRate * 0.12); let m = 0; for (let a = s; a < d.length - w && a < s + w * 6; a += w) { let t = 0; for (let j = a; j < a + w; j++) t += d[j] * d[j]; m = Math.max(m, t / w); } SND.buf[k] = { q, off: Math.max(0, s / q.sampleRate - 0.001), g: clamp(0.26 / Math.sqrt(m || 1), 0.5, 2.2) }; one(); };
+    try { const p = c.decodeAudioData(u.buffer, ok, one); if (p && p.catch) p.catch(() => {}); } catch (e) { one(); } };
+  one(); one();
+}
+function smpNode(k, vol, rate, pan, dist, when) { const B = SND.buf[k], c = SND.ctx; if (!B) return null; const s = c.createBufferSource(), g = c.createGain(); s.buffer = B.q; s.playbackRate.value = rate; g.gain.value = vol * B.g; let o = s; if (dist > 18) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clamp(15000 * Math.exp(-dist / 48), 700, 15000); o.connect(f); o = f; } o.connect(g); o = g; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; o.connect(p); o = p; } o.connect(SND.master); s.start(when || 0, B.off); return s; }
+function smpPlay(kind, att, dist, pan, own) {   // true if there was a recording to play. Far-off shots arrive late and muffled
+  const S = SMP[kind]; if (!S) return false; const far = S.f && dist > 48 && SND.buf[S.f[0]] ? S.f : S.n, L = S.one ? [far.find(k => SND.buf[k])] : far.filter(k => SND.buf[k]); if (!L.length || !L[0]) return false;
+  const i = SND.rr[kind] = ((SND.rr[kind] || 0) + 1 + (Math.random() < 0.3 ? 1 : 0)) % L.length, r = (S.r || 1) * (0.96 + Math.random() * 0.08), w = dist > 25 ? SND.ctx.currentTime + dist * 0.0025 : 0;
+  smpNode(L[i], att * S.v * (own ? 1.15 : 0.8), r, pan, dist, w); if (S.p && (kind !== 'boom' || att > 0.55)) for (const k of S.p) smpNode(k, att * S.v * 0.6, r, pan, dist, w); return true;
+}
+function sndReload(s) {   // one recording per reload, stretched to fit how long yours takes
+  const k = RLSND[s.wpn], B = SND.buf[k]; if (SND.rlS) { try { SND.rlS.stop(); } catch (e) {} SND.rlS = null; } if (!B || SND.muted || SND.ctx.state !== 'running') return false; SND.rlS = smpNode(k, 0.55, clamp((B.q.duration - B.off) / Math.max(0.4, s.reloadT), 0.75, 1.5), 0, 0); return !!SND.rlS;
+}
+// ---- engines: a few looping voices follow the nearest vehicles, your own ship on the maps, and the hum of a cruiser
+const ENG = {}, ENGK = { hog: 'car', mongoose: 'car', anvil: 'truck', hail: 'truck', scorpion: 'truck', falcon: 'heli', petrel: 'jet', shrike: 'cov', wraith: 'hover', carap: 'hover' }; let engT = 0;
+function engMake(type) {
+  const c = SND.ctx, g = c.createGain(), N = []; g.gain.value = 0; g.connect(SND.master); const nz = (type2, f, v, q) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = SND.noise; s.loop = true; l.type = type2; l.frequency.value = f; if (q) l.Q.value = q; a.gain.value = v; s.connect(l); l.connect(a); a.connect(g); s.start(); N.push({ s, p: l.frequency, f }); return a; }, os = (w, f, v, lp) => { const o = c.createOscillator(), a = c.createGain(); o.type = w; o.frequency.value = f; a.gain.value = v; let e = o; if (lp) { const l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lp; o.connect(l); e = l; } e.connect(a); a.connect(g); o.start(); N.push({ s: o, p: o.frequency, f }); return a; }, lfo = (a, f, d) => { const o = c.createOscillator(), m = c.createGain(); o.frequency.value = f; m.gain.value = d; o.connect(m); m.connect(a.gain); o.start(); N.push({ s: o, p: o.frequency, f }); };
+  if (type === 'car') { os('sawtooth', 52, 0.3, 320); os('square', 26, 0.2, 200); nz('lowpass', 500, 0.12); } else if (type === 'truck') { os('sawtooth', 34, 0.4, 240); os('square', 17, 0.3, 160); nz('lowpass', 380, 0.25); } else if (type === 'heli') { lfo(nz('lowpass', 700, 0.5), 13, 0.4); os('sawtooth', 96, 0.08, 500); }
+  else if (type === 'jet') { nz('lowpass', 850, 0.5); nz('bandpass', 2300, 0.12, 5); os('sine', 70, 0.3); } else if (type === 'cov') { lfo(os('sine', 168, 0.25), 6, 0.12); os('triangle', 252, 0.12); nz('bandpass', 1300, 0.16, 2); } else if (type === 'hover') { lfo(os('sine', 84, 0.4), 4, 0.16); os('triangle', 127, 0.14); nz('lowpass', 300, 0.25); } else { nz('lowpass', 130, 0.9); os('sine', 36, 0.5); os('sine', 54.5, 0.25); }
+  return { g, N, type, k: 1 };
+}
+function engTick(dt) {
+  if ((engT -= dt) > 0) return; engT = 0.12; const c = SND.ctx; if (!c || c.state !== 'running') return; const want = {};
+  if (!SND.muted) {
+    if (started && !paused && !over && !(document.body.classList && document.body.classList.contains('hub'))) { const me = VW.man ? cmdrSoldier() : null, X = me ? me.x : cam.x, Z = me ? me.z : cam.z, L = []; for (const r of regs) if (r.def.veh && !r.gone && !r.struct && ENGK[r.def.key]) for (const s of r.alive) { const d = s === VW.ride ? 0 : Math.hypot(s.x - X, s.z - Z) + (me ? 0 : cam.dist * 0.4); if (d < 85) L.push([d, s, r]); }
+      L.sort((a, b) => a[0] - b[0]); for (const [d, s, r] of L.slice(0, 4)) { const v = Math.hypot(s.vx || 0, s.vz || 0) || Math.abs(s.vs || 0); want['v' + s.id] = [ENGK[r.def.key], 0.3 * Math.pow(1 - d / 85, 2) * (s === VW.ride ? 0.8 : 1), 0.8 + Math.min(1, v / Math.max(4, r.def.spd || 8)) * 0.7]; } }
+    else if (R3.on && !HUB.on && !rBusy() && camp.reach) { const v = Math.hypot(R3.vx || 0, R3.vz || 0), p = camp.reach.pel !== false; want.me = [p ? 'jet' : 'car', p ? 0.07 + Math.min(0.1, v * 0.003) : 0.05 + Math.min(0.12, v * 0.005), 0.8 + Math.min(0.7, v / 45)]; }
+    else if (gal.on && !gal.pause) want.me = smallFleet() ? ['jet', camp.mv ? 0.1 : 0.04, camp.mv ? 1.1 : 0.75] : ['ship', camp.mv ? 0.2 : 0.11, camp.mv ? 1.2 : 0.9];
+    if (SND.space && document.querySelector('iframe')) want.sp = ['ship', 0.16, 1];
+  }
+  const t = c.currentTime; for (const k in want) { const [ty, v, r] = want[k]; let e = ENG[k]; if (e && e.type !== ty) { engStop(k); e = null; } if (!e) e = ENG[k] = engMake(ty); e.g.gain.setTargetAtTime(v, t, 0.12); for (const n of e.N) n.p.setTargetAtTime(n.f * r, t, 0.2); }
+  for (const k in ENG) if (!want[k]) engStop(k);
+}
+function engStop(k) { const e = ENG[k], t = SND.ctx.currentTime; delete ENG[k]; e.g.gain.setTargetAtTime(0, t, 0.12); for (const n of e.N) n.s.stop(t + 0.8); }
 const SNDK = { bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell', mortar: 'shell', grenade: 'boom', rocket: 'rocket' };
 function sndToggle() { SND.muted = !SND.muted; try { localStorage.setItem('zeta.mute', SND.muted ? '1' : '0'); } catch (e) {} if (SND.master) SND.master.gain.value = SND.muted ? 0 : 0.55; const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sndInit(); }
 if (typeof document !== 'undefined' && document.addEventListener) { for (const ev of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(ev, () => sndInit(), true); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
@@ -5827,7 +5875,7 @@ function projMesh(kind, col) {
 function releaseMesh(m) { m.visible = false; pool[m.userData.key].push(m); }
 function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,side,wait
   const p = Object.assign({ wait: 0, ty: 0.9, sy: 1.3 }, o);
-  if (o.from && o.from.def.snd) snd(o.from.def.snd, o.sx, o.sz); else if (o.kind !== 'bullet' || !o.from || o.from.def.key !== 'sniper') snd(SNDK[o.kind] || 'rifle', o.sx, o.sz); else snd('sniper', o.sx, o.sz);
+  { const own = !!(VW.man && o.from && o.from.reg && o.from.reg.cmdr); snd(o.from && o.from.def.snd ? o.from.def.snd : o.kind === 'bullet' && o.from && o.from.def.key === 'sniper' ? 'sniper' : SNDK[o.kind] || 'rifle', o.sx, o.sz, undefined, own); }
   if (VW.man && o.from && o.from.reg && o.from.reg.cmdr) snd('kick', undefined, undefined, feelOf(o.from).thump);
   p.col = o.col || ({ bullet: 0xffe9a0, shell: 0xffa040, mortar: 0xc070ff, grenade: 0xb8ff9a, rocket: 0xffa060 }[o.kind] || 0xffffff);
   p.mesh = projMesh(o.kind, p.col);
@@ -7249,7 +7297,7 @@ function uiFocus(root, b, quiet) {
 }
 function uiSync(root) { const L = uiList(root), b = L.find(q => uiKey(q) === UIN.key); if (b) { if (!b.classList.contains('pf')) uiFocus(root, b, true); return b; } const f = L.find(q => q.classList.contains('eq') || q.classList.contains('on')) || L.find(q => !q.dataset.x) || L[0]; uiFocus(root, f, true); return f; }
 function uiPad(gp, dt) {   // true when a menu has the controller
-  const root = uiRoot(), W = UIN.was, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); if (!root) { UIN.root = null; return false; }
+  const root = uiRoot(), W = UIN.was, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); if (!root || (started && !over && !paused && root.id !== 'pmenu' && !(document.body.classList && document.body.classList.contains('hub')))) { UIN.root = null; return false; }   // a leftover panel can never steal the controller in a fight
   const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, now = { u: dn(12) || ay < -0.6, d: dn(13) || ay > 0.6, l: dn(14) || ax < -0.6, r: dn(15) || ax > 0.6, a: dn(0), b: dn(1), y: dn(3), lb: dn(4), rb: dn(5), st: dn(9) };
   if (UIN.root !== root) { UIN.root = root; UIN.key = null; for (const k in now) W[k] = true; if (!document.getElementById('uipf') && document.head) { const s = document.createElement('style'); s.id = 'uipf'; s.textContent = '.pf{outline:3px solid #7fd4ff!important;outline-offset:2px!important}'; document.head.appendChild(s); } uiSync(root); }
   const hit = k => { const h = UIN.hold; if (!now[k]) { h[k] = 0; W[k] = false; return false; } if (!W[k]) { W[k] = true; h[k] = 0.38; return true; } if ('udlr'.includes(k) && h[k] > 0 && (h[k] -= dt) <= 0) { h[k] = 0.12; return true; } return false; };
@@ -9028,7 +9076,7 @@ for (const n in SHIP) $('s_' + n).onclick = () => armShip(n);
 let rotDir = 1;
 if ($('bView')) $('bView').onclick = cycleView;
 if ($('fpRun')) { const rb = $('fpRun'); rb.addEventListener('pointerdown', e => { VW.spr = true; e.stopPropagation(); e.preventDefault(); }); const ru = () => { VW.spr = false; }; rb.addEventListener('pointerup', ru); rb.addEventListener('pointerleave', ru); rb.addEventListener('pointercancel', ru); }
-if ($('fpFire')) { const fb = $('fpFire'); fb.addEventListener('pointerdown', e => { VW.tfire = true; e.stopPropagation(); e.preventDefault(); }); const up = () => { VW.tfire = false; }; fb.addEventListener('pointerup', up); fb.addEventListener('pointerleave', up); fb.addEventListener('pointercancel', up); }
+if ($('fpFire')) { const fb = $('fpFire'); fb.addEventListener('pointerdown', e => { VW.tfire = true; VW.fireB = simT + 0.22; e.stopPropagation(); e.preventDefault(); }); const up = () => { VW.tfire = false; }; fb.addEventListener('pointerup', up); fb.addEventListener('pointerleave', up); fb.addEventListener('pointercancel', up); }
 $('bRot').onclick = e => { const r = $('bRot').getBoundingClientRect(); rotDir = (e.clientY - r.top) > r.height / 2 ? 1 : -1; cam.yaw += rotDir * 0.5; };
 
 const SYS = {
@@ -13408,13 +13456,16 @@ function pollPad(dt) {
   if (keys['r']) cam.pitch = clamp(cam.pitch + 0.9 * dt, 0.25, 1.5); if (keys['f']) cam.pitch = clamp(cam.pitch - 0.9 * dt, 0.25, 1.5); if (keys['q']) cam.yaw += 1.4 * dt; if (keys['e']) cam.yaw -= 1.4 * dt;
   if (keys['t']) cam.pitch = clamp(cam.pitch - 0.8 * dt, 0.2, 1.4); if (keys['g']) cam.pitch = clamp(cam.pitch + 0.8 * dt, 0.2, 1.4);
   if (keys['='] || keys['+']) cam.dist = clamp(cam.dist - 50 * dt, 22, 130); if (keys['-']) cam.dist = clamp(cam.dist + 50 * dt, 22, 130);
-  if (gp && VW.padHold) { if (gp.buttons.some(q => q && q.value > 0.3) || gp.axes.some(v => Math.abs(v) > 0.3)) gp = null; else VW.padHold = false; }   // let go first, so held sticks and triggers do not carry over
+  if (gp && VW.padHold) {   // after a menu closes, only the buttons still held down from it are ignored, one by one, until each is let go. Sticks work straight away
+    if (VW.padHold === true || VW.padHold === 'all') VW.padHold = { all: VW.padHold === 'all' ? 0.5 : 0, b: gp.buttons.map(q => !!(q && q.value > 0.2)) };
+    const M = VW.padHold; M.all -= dt; M.b = M.b.map((v, i) => v && !!(gp.buttons[i] && gp.buttons[i].value > 0.2)); if (!M.b.some(Boolean) && M.all <= 0) VW.padHold = false; else gp = { axes: M.all > 0 ? [0, 0, 0, 0] : gp.axes, buttons: gp.buttons.map((q, i) => M.b[i] ? { pressed: false, value: 0 } : q) };
+  }
   const wheel = padWheel(gp);
   if (gp) {
     const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2, lsx = stickZ(gp.axes[L], PCFG.dzL), lsy = stickZ(gp.axes[L + 1], PCFG.dzL), rsx = stickZ(gp.axes[R], PCFG.dzR), rsy = stickZ(gp.axes[R + 1], PCFG.dzR);
     if (VW.man) { VW.mv = [lsx, -lsy];
       const sk = Math.min(1, dt * 26); VW.tb = Math.abs(rsx) > 0.93 && VW.ads < 0.2 ? Math.min(1, (VW.tb || 0) + dt * 3.2) : Math.max(0, (VW.tb || 0) - dt * 9); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
-      const sl = VW.slow || 1, p0 = VW.fpPit, am = lookMag() * lerp(1, PCFG.adsSens, VW.ads); { const hx = VW.lx * 2.8 * (1 + 0.45 * VW.tb) * PCFG.lookX * dt * am * sl; VW.hd -= hx; if (VW.kickYaw * hx < 0) VW.kickYaw *= 0.6; } VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
+      const sl = VW.slow || 1, p0 = VW.fpPit, am = lookMag() * lerp(1, PCFG.adsSens, VW.ads); { const hx = VW.lx * 2.8 * (1 + 0.45 * VW.tb) * PCFG.lookX * dt * am * sl; VW.hd -= hx; if (VW.kickYaw * hx < 0) VW.kickYaw *= 0.6; } VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); { const f = !!(gp.buttons[7] && gp.buttons[7].value > 0.2); if (f && !VW.fire) VW.fireB = simT + 0.22; VW.fire = f; } }
     else { mx += stickZ(gp.axes[0], PCFG.dzL); mz += stickZ(gp.axes[1], PCFG.dzL);
     if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; if (VW.tilt && !VW.man) cam.pitch = clamp(cam.pitch + stickZ(gp.axes[3], PCFG.dzR) * 1.1 * dt, 0.3, 1.5); else cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
@@ -13498,7 +13549,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
+  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); engTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
@@ -13525,4 +13576,5 @@ loadMap('valley');
 initBattle();
 if (window.addEventListener) menuShow();
 requestAnimationFrame(frame);
+window.__snd = (k, pan, vol) => { const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return; const n = c.currentTime, g = { lance: 1.2, bigboom: 0.25, warn: 0.9, boom: 0.09, shell: 0.12 }[k] || 0.07; if (SND.last['sp' + k] && n - SND.last['sp' + k] < g) return; SND.last['sp' + k] = n; if (!smpPlay(k, vol || 0.5, 0, clamp(pan || 0, -0.8, 0.8), false)) snd(k, undefined, undefined, vol); }; if (window.addEventListener) window.addEventListener('message', e => { const z = e.data && e.data.zsnd; if (!Array.isArray(z) || ![...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return; if (z[0] === 'space') SND.space = true; else if (SMP[z[0]]) window.__snd(z[0], +z[1] || 0, clamp(+z[2] || 0, 0, 1)); });   // the space battle page plays its sounds through here
 window.__game = { meleeStrike, boardPress, boardTarget, vw: VW, setView, cmdrSoldier, killC: () => { const s = cmdrSoldier(); if (s) { s.hp = 0; kill(s); } }, gal: { show: galShow, tick: galTick, draw: galDraw, st: () => gal, nodes: () => WN, tap: galClick }, ord: { move: (p, fv, am) => issueMove(p, fv, am), hold: ordHold, ret: ordRetreat, stop: ordStop, box: boxSelect, grp: cgrpTap, save: cgrpSave, q: v => { oq = v; }, fm: v => { ofm = v; }, mode: v => { omode = v; boxMode = v === 'box'; } }, sel: () => sel, camp: () => camp, setP: v => { campP = v; }, fleet: v => { fleetSkip = v === 'skip'; fleetRes = v === 'skip' ? null : v; }, SND: () => SND, barrier: (a, b, c, d) => makeBarrier(a, b, c, d), proj: (x, z) => { const v = new THREE.Vector3(x, H(x, z), z).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, lineFree, findPath, get navI() { return navI; }, get navV() { return navV; }, buildNav, ghostAt: (x, z) => setGhost(x, z, true), placeP: () => placePreset(), saveLay: () => saveLayout(), wallCheck, nodes: () => NODES, aip: () => AIP, conMk: () => conMk, con: () => CON, ren: renderer, scn: scene, boardHog, unloadHog: h => unloadHog(h), credit: (r, v) => creditKill(r, v), projs: () => projs, hurt: (s, a) => hurt(s, a, 0, 0), abil: (r, pt) => useAbility(r, pt), projN: () => projs.length, tree: (sq, id) => buyTree(save.squads.find(q => q.id === sq), id), saveO: () => save, roster: () => renderRoster(), patrolBtn: () => patrolBtn(), patrolAdd: p => patrolAdd(p), pat: () => patrolMode, train: k => startTrain(k), panel: m => openPanel(m), pm: () => pmode, bupg: t => buyBupg(t), bpanel: b => openBldPanel(b), pbld: () => pbld, armb: t => { setArm(t); }, ghost: () => base.gp, hitw: (i, d) => hitWall(base.wall.secs[i], d), H: (x, z) => H(x, z), water: () => MAP.water, wall: () => base && base.wall, wmove: wallMove, LO: LO, board: (a, b) => startBoard(a, b), kill: s => kill(s), obs: () => OBS, cam, select: select, ship: () => ship, call: (n, p) => shipCall(n, p), step: dt => step(dt), regs: () => regs, army: () => army, start: () => { started = true; paused = false; }, over: () => over, sel: () => sel, tap: tapWorld, tut: () => tut, mis: () => mis, map: id => loadMap(id), cur: () => curMap, shroud: () => shroudMesh, bars: () => hbM, intro: () => intro, skip: () => { if (intro) introEnd(); }, nav: (a, b, c, d, v) => findPath(a, b, c, d, v), los: (a, b, c, d) => shotClear(a, b, c, d), pelican: () => buildPelican(), dig: (a, b) => startDig(a, b), posts: () => POSTS, tg: () => base && base.tg, wave: n => launchWave(n), phantom: () => buildPhantom(), air: () => covAir, base: () => base, mix: (x, z, g, e, n) => mixCov(x, z, g, e, n), mk: (k, x, z) => makeReg(k, x, z), simT: () => simT, build: (t, x, z, inst) => inst ? spawnBld(t, x, z, true) : placeBld(t, x, z), cantBuild: (t, x, z) => canBuild(t, x, z), mission: m => { LO.mission = m; }, launch: () => startMission() };

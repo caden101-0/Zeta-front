@@ -1,8 +1,22 @@
-# Plan ("go" = build the next step)
-1. Named character brains: traits, personal goals, memory of battles and of the player, stats, self-chosen upgrades, viewable thoughts. Built-in game logic (no live AI).
-2. Veterans: unnamed soldiers who survive and rank up get a name and become named characters.
-3. Own models for named characters: armour, colours, helmet/face, signature weapon (Johnson, Keyes, Hood, Chief, ODSTs, Noble-style squad, the five enemy leaders). Names slightly altered, original designs. Picture first.
-4. Conversations: face-to-face dialogue screen at hubs and outposts; lines depend on their traits, goals, memory and the war; player picks replies.
-5. Joining and outposts: ask to join a named squad or army (renown), orders from them, relationships that rise and fall, side quests tied to their goals.
-6. They act in the world: named characters travel, fight, argue, take major orders; news reaches the player. (DONE: major orders, War tab, arguments, bonds)
-7. Planet-side polish pass. (DONE so far: Reach twice as big, 6 new places, glassing, convoy, wreck and evacuation events)
+# Zeta Front road map
+"go" = build the next step. Order can change any time.
+
+## Now: battles feel alive
+1. **Living backgrounds.** Frigates and corvettes hanging in orbit, a Covenant cruiser over the horizon, ships trading fire, flybys, dropships, distant tracers and explosions, burning wrecks. More going on around each map.
+2. **Smarter, smoother troops.** Pathfinding update. Troops use what is around them: vault low walls, lean at corners, brace on cover, duck through doors. A proper dive for cover. Better blending between moves.
+3. **Gear and armor variety.** Marines and ODSTs look different from each other and from squad to squad: helmets, vests, packs, pads, visors, roles you can spot. New armor slots for you (visor, forearms, knees).
+
+## Next: your soldier
+4. **Skills screen.** 18 skills that grow as you use them, attribute and focus points, pick-one-of-two perks. Skills decide which guns you can carry. Marines small arms only, ODSTs more, Spartans nearly everything.
+5. **Gun customization.** Suppressors, sights with their own view, grips, stocks, magazines, barrels. Changes how the gun looks, sounds and shoots. Bought in hubs.
+6. **Headshots and injuries.** Damage by body part, limping, bad aim, bleeding, instead of limbs just flying off.
+
+## Then: the world
+7. **Ground to space.** Swap between Warthog and Pelican, climb through the atmosphere into orbit with no hard cut.
+8. **Arcadia.** Jungle planet under attack, working the way Reach does.
+9. **Freeport.** Rebel-run desert planet.
+10. **All planets at once.** The war goes on everywhere, with news and calls for help. A planet can fall while you are away.
+11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones.
+
+## Done lately (Dec 24)
+Riding on vehicles, 24 captains on Reach, 20 captains on the star map, 11 battle maps, shop freeze fix, real-size guns, ship scale, last-enemy markers, new HUD, new pause menu, controller menus, recorded sounds, trigger fix.
