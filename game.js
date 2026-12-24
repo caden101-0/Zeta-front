@@ -804,6 +804,12 @@ DEFS.sniper = Object.assign({}, DEFS.marine, ROLE0, { name: 'Sniper', hp: 34, sp
 DEFS.medic = Object.assign({}, DEFS.marine, ROLE0, { name: 'Medic', hp: 40, spd: 3.8, range: 22, dmg: 2.5, cd: 0.6, acc: 0.6, aim: 0.5, burst: 2, mag: 20, heal: 5, healR: 10 });
 DEFS.mongoose = { name: 'Mongooses', tag: 'UNSC', side: 'U', n: 2, hp: 85, sh: 0, settle: 0.3, mag: 24, reload: 1.1, spd: 9.0, turn: 2.6, acc2: 4.5, range: 26, dmg: 4.6, cd: 0.14, acc: 0.6, sp: 6, veh: true, proj: 'bullet', spread: 0.06, movePen: 1, tspd: 3.2 };
 DEFS.troop = Object.assign({}, DEFS.hog, { name: 'Troop Hogs', n: 1, hp: 210, spd: 6.8, mag: 0, dmg: 0, cd: 99, range: 0.01, ab: null, abName: null, abCd: 0, targeted: false, abRange: 0, spread: 0 });
+// ---- support vehicles: a mortar truck that shells from far behind the line, a flak truck, a flying ambulance, and a Covenant shell-backed hover tank
+DEFS.anvil = { name: 'Anvil mortar truck', tag: 'UNSC', side: 'U', n: 1, hp: 230, sh: 0, spd: 4.2, turn: 1.1, acc2: 1.8, settle: 0.7, tspd: 0.8, range: 78, minR: 24, dep: 1.8, dmg: 48, cd: 2.3, burst: 3, acc: 0.7, sp: 8, veh: true, proj: 'mortar', pcol: 0xffa040, splash: 5.6, spread: 0.022, movePen: 3 };
+DEFS.hail = { name: 'Hailstorm flak truck', tag: 'UNSC', side: 'U', n: 1, hp: 240, sh: 0, spd: 5.2, turn: 1.5, acc2: 2.8, settle: 0.15, tspd: 3.2, range: 66, gr: 32, flak: 3.4, mag: 40, reload: 2.2, dmg: 5.5, cd: 0.13, acc: 0.6, sp: 7, veh: true, proj: 'bullet', pcol: 0xffc060, spread: 0.034, movePen: 1 };
+DEFS.petrel = Object.assign({}, DEFS.falcon, { name: 'Petrel medevac', hp: 230, spd: 8.6, turn: 1.6, dmg: 4.4, range: 34, heal: 5, healR: 13 });
+DEFS.carap = { name: 'Carapace', tag: 'COV', side: 'C', n: 1, hp: 420, sh: 0, spd: 3.7, turn: 1.15, acc2: 2.2, settle: 0.6, tspd: 1.3, range: 42, dmg: 62, cd: 3.3, front: 0.45, acc: 0.8, sp: 9, veh: true, proj: 'shell', pcol: 0x5ae0ff, splash: 3.6, spread: 0.022, movePen: 1.5, snd: 'plasma' };
+const ISLIFT = k => k === 'falcon' || k === 'petrel', ISHOV = k => k === 'wraith' || k === 'carap', AAHIT = e => e && e.def && e.def.fly;
 DEFS.spartanM = Object.assign({}, DEFS.spartan, { name: 'Spartan Marksman', range: 66, dmg: 22, cd: 1.7, acc: 0.97, aim: 0.8, burst: 0, kick: 0.1, mag: 8, reload: 2.4, spread: 0.004, movePen: 2.5 });   // Spartans: the same armour, trained for other jobs
 DEFS.spartanH = Object.assign({}, DEFS.spartan, { name: 'Spartan Heavy', hp: 110, spd: 4.0, range: 30, dmg: 10, cd: 0.3, mag: 60, reload: 3.0 });
 for (const k in DEFS) { const d = DEFS[k]; d.key = k; d.mLoss = d.veh ? 38 : 130 / d.n;
@@ -1356,6 +1362,93 @@ const BUILD = {
     rod(ch, M, 0.05, 0.05, 1.9, 0, 0.86, 2.98, 'x', 8);
     return { g, body, rig };
   },
+  anvil() {   // six-wheeled mortar truck: armoured cab, twin auto-loading tubes on a turntable, legs that drop before it fires
+    const g = new THREE.Group(), bm = bmat(0x56653a), P = mat(0x47562f), P2 = mat(0x3a4727), D = mat(0x1e2022), M = mat(0x767c72), T = mat(0x8a7a52), gl = mat(0x1b3b50), Y = mat(0xd8a62c), rig = { wheels: [], legs: [] }, ch = grp(g, 0, 0, 0); rig.ch = ch;
+    const body = hull(ch, bm, [[-3.7, 0.95, 1.05], [3.3, 0.85, 1.05], [3.75, 1.05, 1.0], [3.6, 1.35, 1.05], [-3.6, 1.4, 1.15], [-3.85, 1.15, 1.1]]); hull(ch, D, [[-3.4, 0.62, 0.6], [3.2, 0.6, 0.6], [3.3, 0.95, 0.65], [-3.5, 0.95, 0.65]]);
+    hull(ch, bm, [[1.05, 1.35, 1.18], [3.7, 1.3, 1.06], [3.45, 1.85, 1.0], [2.6, 2.6, 0.86], [1.25, 2.68, 0.92], [1.0, 2.0, 1.16]]); hull(ch, P, [[1.2, 2.62, 0.8], [2.5, 2.56, 0.74], [2.4, 2.74, 0.68], [1.3, 2.8, 0.74]]);   // cab and roof plate
+    { const w = part(ch, 1.56, 0.62, 0.06, gl, 0, 2.23, 3.06); w.rotation.x = -0.83; part(ch, 0.09, 0.74, 0.08, D, 0, 2.23, 3.09).rotation.x = -0.83; part(ch, 1.9, 0.12, 0.2, P2, 0, 1.92, 3.44); part(ch, 1.7, 0.34, 0.1, D, 0, 1.52, 3.66); for (let i = 0; i < 5; i++) part(ch, 0.08, 0.3, 0.06, M, -0.6 + i * 0.3, 1.52, 3.72); }
+    for (const sd of [-1, 1]) {
+      const wn = part(ch, 0.05, 0.42, 0.7, gl, sd * 1.05, 2.2, 1.95); wn.rotation.z = sd * 0.26; part(ch, 0.07, 0.9, 0.05, D, sd * 1.15, 1.75, 1.35); part(ch, 0.09, 0.07, 0.26, M, sd * 1.19, 1.8, 1.55);
+      part(ch, 0.36, 0.2, 0.1, glow(0xfff2c0), sd * 0.86, 1.2, 3.74); part(ch, 0.46, 0.3, 0.12, D, sd * 0.86, 1.2, 3.68); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.9, 1.2, -3.84); part(ch, 0.16, 0.2, 0.3, Y, sd * 0.85, 0.82, 3.62);
+      hull(ch, P, [[1.35, 1.28, 0.3], [1.65, 1.62, 0.3], [2.75, 1.62, 0.3], [3.1, 1.2, 0.3], [2.95, 1.2, 0.3], [2.65, 1.5, 0.3], [1.75, 1.5, 0.3], [1.5, 1.28, 0.3]], sd * 1.3, 0, 0); hull(ch, P, [[-3.45, 1.28, 0.3], [-3.2, 1.6, 0.3], [-0.35, 1.6, 0.3], [-0.05, 1.28, 0.3], [-0.22, 1.28, 0.3], [-0.45, 1.48, 0.3], [-3.1, 1.48, 0.3], [-3.3, 1.28, 0.3]], sd * 1.3, 0, 0);   // mudguards
+      for (const [z, f] of [[2.2, 1], [-1.0, 0], [-2.6, 0]]) { const st = grp(g, sd * 1.32, 0.68, z), sp = f ? grp(st, 0, 0, 0) : st, w = new THREE.Mesh(wheelGeo, mat(0x1c1d1f)); w.scale.setScalar(1.24); sp.add(w); rod(sp, P2, 0.36, 0.36, 0.52, 0, 0, 0, 'x', 14); rod(sp, M, 0.15, 0.15, 0.6, 0, 0, 0, 'x', 10); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; part(sp, 0.52, 0.2, 0.12, mat(0x101113), 0, Math.sin(a) * 0.64, Math.cos(a) * 0.64).rotation.x = -a; } rig.wheels.push({ spin: sp, r: 0.68, steer: f ? st : null, front: !!f }); }
+      for (const z of [0.55, -3.75]) { const l = grp(ch, sd * 1.35, 0.95, z); part(ch, 0.5, 0.22, 0.3, Y, sd * 1.15, 1.0, z); rod(l, D, 0.12, 0.12, 0.7, 0, 0.15, 0, '', 10); const ft = grp(l, 0, 0, 0); rod(ft, M, 0.08, 0.08, 0.75, 0, -0.1, 0, '', 10); rod(ft, D, 0.32, 0.26, 0.1, 0, -0.5, 0, '', 14); rig.legs.push(ft); }   // stabiliser legs
+      for (let i = 0; i < 4; i++) { rod(ch, T, 0.13, 0.13, 0.85, sd * 0.95, 1.62 + (i % 2) * 0.27, 0.35 - (i >> 1) * 0.28, 'x', 10); rod(ch, D, 0.135, 0.135, 0.08, sd * 0.7, 1.62 + (i % 2) * 0.27, 0.35 - (i >> 1) * 0.28, 'x', 10); }   // stacked bombs
+      part(ch, 0.5, 0.42, 0.9, P2, sd * 0.82, 1.6, -3.25); part(ch, 0.42, 0.06, 0.3, D, sd * 0.82, 1.83, -3.25);
+    }
+    const tur = grp(ch, 0, 1.45, -1.7); rig.tur = tur; rod(tur, D, 1.0, 1.0, 0.14, 0, 0.02, 0, '', 22); rod(tur, P2, 0.88, 0.8, 0.2, 0, 0.16, 0, '', 20);
+    for (const sd of [-1, 1]) { hull(tur, P, [[-0.95, 0.2, 0.09], [0.75, 0.2, 0.09], [0.55, 0.9, 0.09], [0.1, 1.3, 0.09], [-0.5, 1.2, 0.09]], sd * 0.86, 0, 0); rod(tur, M, 0.16, 0.16, 0.24, sd * 0.86, 1.0, 0.02, 'x', 12); }
+    hull(tur, bm, [[0.55, 0.2, 0.8], [1.02, 0.25, 0.74], [0.8, 1.05, 0.62], [0.58, 1.0, 0.66]]);   // blast shield
+    const brl = grp(tur, 0, 1.0, 0); brl.rotation.x = -0.92; rig.brl = brl; hull(brl, P2, [[-0.95, -0.34, 0.66], [0.55, -0.3, 0.66], [0.6, 0.28, 0.6], [-0.85, 0.34, 0.6]]);
+    for (const sd of [-1, 1]) { rod(brl, D, 0.24, 0.22, 2.9, sd * 0.33, 0.04, 1.35, 'z', 16); rod(brl, M, 0.28, 0.28, 0.14, sd * 0.33, 0.04, 1.0, 'z', 16); rod(brl, M, 0.28, 0.28, 0.14, sd * 0.33, 0.04, 1.75, 'z', 16); rod(brl, D, 0.31, 0.33, 0.36, sd * 0.33, 0.04, 2.7, 'z', 16); rod(brl, mat(0x050505), 0.19, 0.19, 0.04, sd * 0.33, 0.04, 2.88, 'z', 14); rod(brl, Y, 0.06, 0.06, 1.3, sd * 0.33, -0.3, 0.9, 'z', 8); }
+    part(brl, 0.5, 0.26, 0.5, D, 0, 0.42, -0.2); rig.muzzle = part(brl, 0.9, 0.5, 0.5, glow(0xffb040), 0, 0.04, 3.1); rig.muzzle.visible = false;
+    part(ch, 0.05, 1.7, 0.05, D, -0.7, 3.5, 1.3); part(ch, 0.5, 0.3, 0.6, P2, 0.45, 2.92, 1.8); part(ch, 0.4, 0.16, 0.04, glow(0x7fd0ff), 0.45, 2.94, 2.12); return { g, body, rig };
+  },
+  hail() {   // flak truck: low six-wheeled hull, open mount with four long cannons, a turning radar
+    const g = new THREE.Group(), bm = bmat(0x5a6a42), P = mat(0x4a5836), P2 = mat(0x3b482b), D = mat(0x1e2022), M = mat(0x858b88), gl = mat(0x1b3b50), Y = mat(0xd8a62c), rig = { wheels: [], elev: 1 }, ch = grp(g, 0, 0, 0); rig.ch = ch;
+    const body = hull(ch, bm, [[-2.9, 0.75, 0.85], [2.5, 0.65, 0.85], [3.3, 1.1, 0.7], [2.2, 1.62, 0.9], [1.0, 1.85, 1.0], [-2.7, 1.8, 1.05], [-3.05, 1.3, 1.0]]); hull(ch, P, [[1.0, 1.82, 0.8], [2.15, 1.6, 0.72], [1.95, 1.8, 0.62], [1.05, 2.02, 0.7]]);
+    part(ch, 1.15, 0.13, 0.08, glow(0x35d0e8), 0, 1.74, 2.12).rotation.x = -0.25; hull(ch, D, [[2.55, 0.8, 0.5], [3.2, 1.12, 0.46], [2.9, 1.25, 0.46], [2.5, 1.15, 0.5]]);
+    for (const sd of [-1, 1]) {
+      hull(ch, P, [[-2.8, 1.05, 0.12], [2.4, 0.98, 0.12], [2.1, 1.5, 0.1], [-2.6, 1.66, 0.1]], sd * 1.04, 0, 0); part(ch, 0.32, 0.16, 0.1, glow(0xfff2c0), sd * 0.62, 1.12, 3.16); part(ch, 0.26, 0.1, 0.06, glow(0xff4030), sd * 0.75, 1.35, -3.04);
+      for (const z of [2.0, 0, -1.95]) { const f = z === 2, st = grp(g, sd * 1.22, 0.6, z), sp = f ? grp(st, 0, 0, 0) : st, w = new THREE.Mesh(wheelGeo, mat(0x1c1d1f)); w.scale.setScalar(1.09); sp.add(w); rod(sp, P2, 0.32, 0.32, 0.47, 0, 0, 0, 'x', 14); rod(sp, M, 0.13, 0.13, 0.54, 0, 0, 0, 'x', 10); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; part(sp, 0.46, 0.17, 0.1, mat(0x101113), 0, Math.sin(a) * 0.56, Math.cos(a) * 0.56).rotation.x = -a; } rig.wheels.push({ spin: sp, r: 0.6, steer: f ? st : null, front: f }); }
+      part(ch, 0.4, 0.34, 1.0, P2, sd * 0.78, 1.98, -2.25); for (let i = 0; i < 3; i++) part(ch, 0.42, 0.05, 0.08, D, sd * 0.78, 2.16, -1.9 - i * 0.3); for (let i = 0; i < 3; i++) { const t = rod(ch, D, 0.06, 0.06, 0.22, sd * 0.8, 1.92, 1.0 + i * 0.16, '', 8); t.rotation.z = -sd * 0.6; }
+    }
+    const tur = grp(ch, 0, 1.85, -0.55); rig.tur = tur; rod(tur, D, 0.95, 0.95, 0.12, 0, 0.02, 0, '', 22); rod(tur, P2, 0.82, 0.7, 0.22, 0, 0.18, 0, '', 20);
+    hull(tur, P, [[-0.9, 0.25, 0.4], [0.35, 0.25, 0.42], [0.55, 0.7, 0.36], [0.2, 1.15, 0.32], [-0.7, 1.2, 0.36], [-1.05, 0.7, 0.4]]); seatMan(tur, 0, 0.62, -0.32, 0.92);
+    const brl = grp(tur, 0, 0.85, 0.05); rig.brl = brl; rod(brl, D, 0.12, 0.12, 2.1, 0, 0, 0, 'x', 10); part(brl, 0.5, 0.3, 0.3, D, 0, 0.42, 0.2); part(brl, 0.36, 0.2, 0.04, glow(0x6bffb0), 0, 0.44, 0.36);
+    for (const sd of [-1, 1]) { hull(brl, bm, [[-0.75, -0.34, 0.2], [0.75, -0.3, 0.2], [0.85, 0.3, 0.18], [-0.6, 0.42, 0.18]], sd * 0.82, 0, 0); rod(brl, Y, 0.3, 0.3, 0.42, sd * 0.82, -0.48, -0.25, 'x', 16); rod(brl, D, 0.31, 0.31, 0.1, sd * 1.0, -0.48, -0.25, 'x', 16);   // ammunition drums
+      for (const y of [-0.15, 0.17]) { rod(brl, D, 0.085, 0.06, 2.2, sd * 0.82, y, 1.85, 'z', 10); rod(brl, M, 0.1, 0.1, 0.8, sd * 0.82, y, 1.1, 'z', 10); rod(brl, D, 0.1, 0.13, 0.26, sd * 0.82, y, 2.98, 'z', 10); } }
+    rig.muzzle = grp(brl, 0, 0, 3.25); for (const sd of [-1, 1]) for (const y of [-0.15, 0.17]) part(rig.muzzle, 0.26, 0.26, 0.4, glow(0xffd070), sd * 0.82, y, 0); rig.muzzle.visible = false;
+    const mast = grp(ch, 0, 2.0, -2.35); rod(mast, D, 0.09, 0.07, 1.6, 0, 0.75, 0, '', 10); const rad = grp(mast, 0, 1.6, 0); rig.radar = rad; hull(rad, M, [[-0.08, -0.32, 0.85], [0.1, -0.34, 0.8], [0.2, 0.3, 0.7], [0.04, 0.4, 0.8]]); part(rad, 1.3, 0.05, 0.05, glow(0x4fd0ff), 0, 0, 0.2); part(rad, 0.1, 0.1, 0.5, D, 0, -0.1, 0.4); part(rad, 0.36, 0.3, 0.3, P2, 0, -0.05, -0.2);
+    return { g, body, rig };
+  },
+  petrel() {   // flying ambulance: long cabin, a ducted fan at each corner that tilts, tail ramp, white cross
+    const g = new THREE.Group(), bm = bmat(0x69756a), P = mat(0x4d5a50), P2 = mat(0x3c463f), D = mat(0x1e2226), M = mat(0x8b9296), W = mat(0xeef2f0), R = mat(0xc8382e), gl = mat(0x173a50), rig = { wheels: [], fans: [], pods: [], doors: [] }, ch = grp(g, 0, 0, 0); rig.ch = ch;
+    const body = hull(ch, bm, [[-3.4, -0.75, 1.0], [-2.4, -1.2, 1.15], [2.2, -1.2, 1.15], [3.0, -0.95, 0.95], [3.0, -0.75, 0.95], [-3.4, -0.6, 1.05]]); hull(ch, bm, [[-3.5, 0.9, 1.0], [2.0, 0.95, 1.2], [2.0, 1.25, 1.1], [0.4, 1.62, 0.85], [-2.8, 1.6, 0.8], [-3.7, 1.3, 0.75]]); hull(ch, P, [[-2.6, 1.6, 0.42], [0.3, 1.6, 0.46], [0, 1.86, 0.34], [-2.3, 1.9, 0.32]]);
+    hull(ch, bm, [[1.9, -1.0, 1.12], [3.3, -0.95, 0.92], [4.55, -0.55, 0.42], [4.6, -0.3, 0.42], [3.4, 0.12, 0.9], [1.9, 0.15, 1.14]]); hull(ch, gl, [[1.95, 0.12, 1.08], [3.5, 0.1, 0.82], [4.0, -0.08, 0.6], [3.0, 0.8, 0.66], [1.95, 1.14, 0.96]]); for (const sd of [-1, 1]) { const s = part(ch, 0.07, 0.07, 1.5, D, sd * 0.42, 0.66, 3.2); s.rotation.x = 0.68; part(ch, 0.08, 1.05, 0.1, D, sd * 1.05, 0.6, 1.95); }
+    hull(ch, P, [[-3.45, -0.7, 0.95], [-3.3, -0.7, 0.95], [-3.55, 0.92, 0.9], [-3.75, 0.92, 0.9]]); hull(ch, P2, [[-5.2, 1.2, 0.18], [-3.2, 0.95, 0.5], [-3.0, 1.5, 0.5], [-5.2, 1.5, 0.2]]);   // ramp and tail boom
+    for (const sd of [-1, 1]) {
+      part(ch, 0.12, 1.7, 0.7, bm, sd * 1.13, 0.05, -2.75); part(ch, 0.12, 1.7, 0.45, bm, sd * 1.13, 0.05, 1.7); part(ch, 0.12, 1.7, 0.16, D, sd * 1.14, 0.05, 1.42); part(ch, 0.12, 1.7, 0.16, D, sd * 1.14, 0.05, -2.35); part(ch, 0.16, 0.12, 4.0, D, sd * 1.2, 0.93, -0.5); part(ch, 0.24, 0.1, 3.8, P2, sd * 1.24, -0.82, -0.5);
+      const dr = grp(ch, sd * 1.24, 0.05, -1.75); part(dr, 0.08, 1.6, 1.2, bm, 0, 0, 0); part(dr, 0.1, 0.95, 0.95, W, 0, 0.1, 0); part(dr, 0.12, 0.7, 0.22, R, 0, 0.1, 0); part(dr, 0.12, 0.22, 0.7, R, 0, 0.1, 0);   // cross on the door
+      { const f = hull(ch, bm, [[-5.5, 0, 0.06], [-4.3, 0, 0.06], [-5.0, 1.25, 0.04], [-5.6, 1.35, 0.04]], sd * 0.9, 1.4, 0); f.rotation.z = -sd * 0.3; hull(ch, P, [[-5.3, 1.3, 0.5], [-4.4, 1.3, 0.5], [-4.5, 1.42, 0.5], [-5.3, 1.42, 0.5]], sd * 0.45, 0, 0); }
+      const sk = rod(ch, D, 0.09, 0.09, 3.8, sd * 1.15, -1.95, 0, 'z', 8); for (const z of [-1.2, 1.3]) { const l = part(ch, 0.12, 0.85, 0.16, D, sd * 1.05, -1.55, z); l.rotation.z = sd * 0.2; }
+      for (const [z, rr, x0] of [[1.75, 1.0, 2.75], [-2.7, 1.15, 2.85]]) {   // ducted fans
+        part(ch, 1.5, 0.24, 0.6, bm, sd * 1.75, 1.0, z).rotation.z = sd * 0.06; const pod = grp(ch, sd * x0, 1.05, z); rig.pods.push(pod);
+        const duct = new THREE.Mesh(shaped('duct' + rr, () => new THREE.LatheGeometry([[rr, -0.36], [rr + 0.2, -0.3], [rr + 0.26, 0.1], [rr + 0.14, 0.38], [rr, 0.3], [rr, -0.36]].map(q => new THREE.Vector2(q[0], q[1])), 28)), P); pod.add(duct); const lip = new THREE.Mesh(shaped('dlip' + rr, () => new THREE.TorusGeometry(rr + 0.13, 0.05, 6, 28).rotateX(Math.PI / 2)), W); lip.position.y = 0.37; pod.add(lip);
+        for (let k = 0; k < 3; k++) part(pod, rr * 2, 0.07, 0.1, D, 0, -0.22, 0).rotation.y = k * Math.PI / 3; rod(pod, P2, 0.2, 0.26, 0.5, 0, -0.1, 0, '', 12);
+        const fan = grp(pod, 0, 0.12, 0); rig.fans.push(fan); rod(fan, M, 0.17, 0.05, 0.26, 0, 0.14, 0, '', 12); for (let k = 0; k < 6; k++) { const a = grp(fan, 0, 0, 0); a.rotation.y = k * Math.PI / 3; part(a, rr - 0.16, 0.04, 0.24, D, rr * 0.55, 0, 0).rotation.x = 0.5; }
+        const disc = new THREE.Mesh(shaped('ddsc' + rr, () => new THREE.CylinderGeometry(rr, rr, 0.01, 24)), new THREE.MeshBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.16, depthWrite: false })); disc.position.y = 0.05; fan.add(disc); part(pod, 0.12, 0.12, 0.12, glow(sd < 0 ? 0xff3030 : 0x30ff60), sd * (rr + 0.28), 0.05, 0);
+      }
+      const man = grp(ch, sd * 0.72, -0.79, 0.35); man.rotation.y = sd * Math.PI / 2; seatMan(man, 0, 0.35, 0, 1.0); part(ch, 0.12, 0.72, 0.12, D, sd * 1.24, -0.42, 0.35);
+      const mnt = grp(ch, sd * 1.32, 0, 0.35); mnt.rotation.y = sd * Math.PI / 2; mnt.rotation.order = 'YXZ'; part(mnt, 0.2, 0.26, 0.6, D, 0, 0, 0); part(mnt, 0.26, 0.28, 0.24, P, -0.22, -0.02, 0); const spin = grp(mnt, 0, 0, 0.3); rod(spin, M, 0.055, 0.045, 1.0, 0, 0, 0.5, 'z', 8); rod(spin, D, 0.08, 0.08, 0.5, 0, 0, 0.3, 'z', 8);
+      const flash = part(mnt, 0.2, 0.2, 0.3, glow(0xffe08a), 0, 0, 1.45); flash.visible = false; rig.doors.push({ side: sd, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null });
+      part(ch, 0.5, 0.12, 1.7, W, sd * 0.7, -0.3, -1.4); part(ch, 0.46, 0.1, 0.36, R, sd * 0.7, -0.22, -0.75); part(ch, 0.4, 0.4, 0.4, W, sd * 0.7, -0.9 + 0.2, 1.1); part(ch, 0.42, 0.1, 0.25, R, sd * 0.7, -0.62, 1.1);   // stretchers, kit
+    }
+    part(ch, 0.8, 0.02, 0.8, W, 0, 1.9, -1.1); part(ch, 0.6, 0.03, 0.18, R, 0, 1.905, -1.1); part(ch, 0.18, 0.03, 0.6, R, 0, 1.905, -1.1); part(ch, 0.5, 0.16, 0.4, D, 0, -1.25, 3.0); rod(ch, gl, 0.16, 0.16, 0.18, 0, -1.4, 3.05, '', 10);
+    const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0.35); rig.brl = brl; rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 2.6, 0, 0); rig.muzzle.visible = false; return { g, body, rig };
+  },
+  carap() {   // Covenant shell-backed hover tank: one wide domed plate over a dark body, side lances, whip tail. Thick in front, bare vents behind
+    const g = new THREE.Group(), bm = bmat(0x4b3a86), L = mat(0x6f5ab8), L2 = mat(0x9a86de), D = mat(0x211638), K = mat(0x15101f), E = glow(0x5ae0ff), W = glow(0xc8f6ff), O = glow(0xff7a50), rig = { wheels: [] }, ch = grp(g, 0, 0, 0); rig.ch = ch;
+    const dome = (rx, ry, rz, m, y, z, cut, n) => { const G = shaped(['dome', rx, ry, rz, cut, n].join(','), () => { const q = new THREE.SphereGeometry(1, n || 26, 10, 0, Math.PI * 2, 0, Math.PI / 2), v = q.attributes && q.attributes.position; if (v && v.getX) for (let i = 0; i < v.count; i++) { const a = v.getZ(i), b = v.getX(i); v.setXYZ(i, b * rx * (1 + 0.1 * a - 0.12 * b * b * Math.max(0, a)), v.getY(i) * ry * (1 - 0.16 * a), a * rz + (a < 0 ? cut * (1 - b * b) * -a : 0)); } q.computeVertexNormals && q.computeVertexNormals(); return q; }), o = new THREE.Mesh(G, m); o.position.set(0, y, z); ch.add(o); return o; };
+    const body = dome(2.5, 1.35, 2.7, bm, 0.95, 0.35, 0.75); dome(1.75, 1.42, 1.95, L, 1.02, 0.3, 0.5); dome(0.62, 1.52, 1.7, L2, 1.05, 0.2, 0.3, 14);   // shell in three layers
+    const rib = (key, r, m, f) => { let q = null; try { q = shaped('crib' + key, () => { const P = []; for (let i = 0; i <= 16; i++) { const [z, x] = f(i / 16 * 2 - 1), y = Math.sqrt(Math.max(0, 1 - z * z - x * x)); P.push(new THREE.Vector3(x * 2.5 * (1 + 0.1 * z - 0.12 * x * x * Math.max(0, z)), 0.95 + y * 1.35 * (1 - 0.16 * z), 0.35 + z * 2.7 + (z < 0 ? 0.75 * (1 - x * x) * -z : 0))); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 22, r, 6, false); }); } catch (e) { return; } ch.add(new THREE.Mesh(q, m)); };
+    [0.62, 0.28, -0.08, -0.42, -0.72].forEach((z, i) => { const w = Math.sqrt(1 - z * z); rib('a' + i, i % 2 ? 0.075 : 0.055, i % 2 ? L2 : L, u => [z - 0.1 * (1 - u * u) , u * w * 0.99]); });   // plate edges across the shell
+    for (const x of [-0.72, -0.4, 0.4, 0.72]) { const w = Math.sqrt(1 - x * x); rib('b' + x, 0.05, L, u => [u * w * 0.98, x * (1 - 0.25 * Math.max(0, u))]); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const q = part(ch, 0.62 - i * 0.1, 0.06, 0.5, D, sd * (0.75 + i * 0.52), 1.72 - i * 0.2, 1.72 - i * 0.18); q.rotation.set(0.62, sd * 0.2, -sd * (0.3 + i * 0.16)); }
+    { const r = new THREE.Mesh(shaped('crim', () => { const q = new THREE.TorusGeometry(1, 0.045, 8, 40).rotateX(Math.PI / 2); q.scale(2.5, 2.6, 2.7); return q; }), L2); r.position.set(0, 0.95, 0.35); ch.add(r); }
+    hull(ch, D, [[-2.0, 0.5, 1.2], [2.0, 0.45, 1.4], [2.6, 0.85, 1.2], [2.0, 1.1, 1.6], [-1.8, 1.15, 1.5], [-2.3, 0.8, 1.2]]); part(ch, 2.6, 0.08, 3.2, glow(0x7a5cff), 0, 0.42, 0.1);
+    for (const sd of [-1, 1]) {
+      { const e = part(ch, 0.5, 0.09, 0.22, E, sd * 0.95, 1.5, 2.46); e.rotation.set(0.6, sd * 0.4, sd * -0.25); part(ch, 0.24, 0.07, 0.16, W, sd * 0.5, 1.42, 2.72).rotation.set(0.6, sd * 0.15, 0); }
+      hull(ch, bm, [[-0.9, 0.45, 0.28], [1.2, 0.4, 0.3], [2.9, 0.62, 0.05], [1.2, 0.95, 0.2], [-1.0, 1.0, 0.2]], sd * 2.15, 0, 0.1).rotation.y = -sd * 0.12;   // cheek skirts
+      for (let i = 0; i < 3; i++) { const v = grp(ch, sd * (0.62 + i * 0.5), 1.05, -2.0 + i * 0.12); part(v, 0.32, 0.5, 0.3, K, 0, 0, 0); part(v, 0.22, 0.36, 0.05, O, 0, 0, -0.16); }   // hot vents at the back: the weak spot
+      for (let i = 0; i < 4; i++) { const h = rod(ch, L2, 0.09, 0.01, 0.42, sd * (0.45 + i * 0.5), 2.28 - i * i * 0.13, 0.1 - i * 0.18, '', 6); h.rotation.set(-0.5, 0, -sd * i * 0.24); }
+      rod(ch, E, 0.05, 0.05, 1.7, sd * 1.32, 2.0, 0.35, 'z', 6).rotation.x = 0.05;
+    }
+    { let tz = -2.35, ty = 1.05; for (let i = 0; i < 6; i++) { const r = 0.26 - i * 0.036, len = 0.62; const s = rod(ch, i % 2 ? D : L, r, r * 0.8, len, 0, ty, tz, 'z', 10); s.rotation.x = 0.14 + i * 0.05; tz -= len * 0.9; ty += 0.1 + i * 0.035; } part(ch, 0.09, 0.09, 0.5, E, 0, ty, tz + 0.1); }   // tail
+    const tur = grp(ch, 0, 2.28, 0.15); rig.tur = tur; rod(tur, D, 0.72, 0.6, 0.26, 0, 0.1, 0, '', 18); rod(tur, E, 0.62, 0.62, 0.05, 0, 0.24, 0, '', 18); { const h = new THREE.Mesh(shaped('chood', () => new THREE.SphereGeometry(0.56, 16, 8, 0, 6.29, 0, 1.6)), L); h.scale.set(1, 0.8, 1.2); h.position.set(0, 0.24, -0.1); tur.add(h); }
+    const brl = grp(tur, 0, 0.42, 0); rig.brl = brl; rod(brl, D, 0.3, 0.2, 1.0, 0, 0, 0.7, 'z', 12); for (const sd of [-1, 1]) hull(brl, L2, [[0.2, -0.16, 0.07], [2.6, -0.05, 0.03], [2.4, 0.1, 0.03], [0.4, 0.26, 0.07]], sd * 0.24, 0, 0); rod(brl, E, 0.07, 0.07, 1.7, 0, 0, 1.6, 'z', 8); rod(brl, D, 0.18, 0.12, 0.3, 0, 0, 2.55, 'z', 10);
+    rig.muzzle = part(brl, 0.5, 0.5, 0.5, W, 0, 0, 2.8); rig.muzzle.visible = false; return { g, body, rig };
+  },
   wraith() {
     const g = new THREE.Group(), bm = bmat(0x5b3f8a), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
@@ -1673,14 +1766,17 @@ function animVeh(s, dt, tg) {
   s.vY = (s.vY || 0) + (yaw - (s.vY || 0)) * k5; s.vP = (s.vP || 0) + (acc - (s.vP || 0)) * k5;
   for (const w of r.wheels) { w.spin.rotation.x += (w.steer ? fwd : fwd + (w.spin.position.x > 0 ? -1 : 1) * s.vY * 1.8) / w.r * dt; if (w.steer) w.steer.rotation.y = w.front ? clamp(s.vY * 0.5, -0.55, 0.55) : 0; }   // front wheels steer; tank tracks turn against each other
   if (!s.def.fly) {   // rock back when pulling away, dip when braking, lean in turns, and sit on the slope of the ground
-    const hv = key === 'wraith' ? 0.6 : key === 'scorpion' ? 0.5 : 1; r.ch.rotation.x = -s.vP * 0.012 * hv - (key === 'scorpion' ? s.rec * 0.035 : 0); r.ch.rotation.z = clamp(s.vY * Math.min(v, 7) * 0.012, -0.09, 0.09) * (key === 'wraith' ? -1.4 : 1);
+    const hv = ISHOV(key) ? 0.6 : key === 'scorpion' || key === 'anvil' ? 0.5 : 1; r.ch.rotation.x = -s.vP * 0.012 * hv - (key === 'scorpion' ? s.rec * 0.035 : 0); r.ch.rotation.z = clamp(s.vY * Math.min(v, 7) * 0.012, -0.09, 0.09) * (ISHOV(key) ? -1.4 : 1);
     const a = Math.sin(s.ang), b = Math.cos(s.ang), gx = Math.atan2(H(s.x - a * 1.8, s.z - b * 1.8) - H(s.x + a * 1.8, s.z + b * 1.8), 3.6), gz = Math.atan2(H(s.x + b * 1.3, s.z - a * 1.3) - H(s.x - b * 1.3, s.z + a * 1.3), 2.6);
     s.gX = (s.gX || 0) + (clamp(gx, -0.35, 0.35) - (s.gX || 0)) * k5; s.gZ = (s.gZ || 0) + (clamp(gz, -0.3, 0.3) - (s.gZ || 0)) * k5; s.g.rotation.order = 'YXZ'; s.g.rotation.x = s.gX; s.g.rotation.z = s.gZ;
   }
   if (r.brl) r.brl.position.z = (key === 'scorpion' ? 1.2 : key === 'hog' ? 0 : 0) - s.rec * (key === 'scorpion' ? 0.6 : 0.15);
   if (r.fans) { for (const f of r.fans) f.rotation.y += dt * 38; for (const p of r.pods) p.rotation.x = lerp(p.rotation.x, -clamp(v * 0.05, 0, 0.35), Math.min(1, dt * 4)); }
-  if (key === 'falcon') r.ch.position.y = Math.sin(simT * 1.9 + s.id) * 0.25;
-  else if (key === 'wraith') r.ch.position.y = 0.2 + Math.sin(simT * 2.2 + s.id) * 0.1;
+  if (r.radar) r.radar.rotation.y += dt * 2.4;
+  if (r.elev) { const dd = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) + 0.1 : 1, up = tg ? clamp(Math.atan2(H(tg.x, tg.z) + (tg.elv || 0) + (tg.def.aimY || 1) - H(s.x, s.z) - 2.7, dd), -0.12, 1.25) : 0.35; r.brl.rotation.x += (-up - r.brl.rotation.x) * Math.min(1, dt * 7); }
+  if (r.legs) { s.depl = clamp((s.depl || 0) + (v < 0.25 && (tg || s.depl > 0.5) ? dt : -dt * 2.2) / (s.def.dep || 1), 0, 1); const e = s.depl * s.depl * (3 - 2 * s.depl); for (const l of r.legs) l.position.y = 0.12 - e * 0.52; r.brl.rotation.x = -0.35 - 0.6 * e; }   // legs down, tubes up; then it can fire
+  if (ISLIFT(key)) r.ch.position.y = Math.sin(simT * 1.9 + s.id) * 0.25;
+  else if (ISHOV(key)) r.ch.position.y = 0.2 + Math.sin(simT * 2.2 + s.id) * 0.1;
   else r.ch.position.y = Math.sin(simT * 14 + s.id) * 0.03 * clamp(v / 4, 0, 1);
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 4);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
@@ -3603,7 +3699,7 @@ function renderArmory() {
   $('armList').innerHTML = h;
   $('armList').querySelectorAll('button[data-buy]').forEach(b => { b.onclick = () => { const [k, id] = b.dataset.buy.split(':'); buyItem(k, id); }; });
 }
-const adm = { on: false, god: false, frz: false, map: 'plains', tier: 0, cov: 4, wr: 1, reb: true, solo: false, us: ['marines', 'marines', 'medics', 'snipers', 'spartan'], snap: null };   // admin test mode
+const adm = { on: false, god: false, frz: false, map: 'plains', tier: 0, cov: 4, wr: 1, cr: 0, sk: 0, reb: true, solo: false, us: ['marines', 'marines', 'medics', 'snipers', 'spartan'], snap: null };   // admin test mode
 let LO = { squads: ['a', 'b', 'h'], sup: ['strike', 'pod'], mission: 'clash' };
 function initBattle() {
   deployClear(); raid = null; raidHud(''); intro = null; { const sk = $('skipIntro'); if (sk) sk.style.display = 'none'; }
@@ -3975,21 +4071,25 @@ function gvPlan(u, c) {
   if (u >= 20 && u + c >= 60) rw.gv.push({ t: 20, side: 'U', key: 'hog' });
   if (u >= 40 && u + c >= 100) rw.gv.push({ t: 50, side: 'U', key: 'scorpion' });
   if (c >= 70) rw.gv.push({ t: 45, side: 'C', key: 'wraith' });
+  if (u >= 35 && u + c >= 80) rw.gv.push({ t: 32, side: 'U', key: 'anvil' });
+  if (u >= 30 && c >= 60) rw.gv.push({ t: 14, side: 'U', key: 'hail' });
+  if (c >= 45) rw.gv.push({ t: 28, side: 'C', key: 'carap' });
 }
 function gvSpawn(side, key) {
   if (!navReady) buildNav(); const U = side === 'U'; let x = U ? -HALF + 8 : HALF - 8, z = (rnd() - 0.5) * 50;
   if (nblocked(navV, x, z)) { const c = nearestFree(navV, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
-  const name = U ? (key === 'hog' ? 'Allied Warthog' : 'Allied Scorpion') : 'Wraith';
+  const name = U ? ({ hog: 'Allied Warthog', scorpion: 'Allied Scorpion', anvil: 'Allied Anvil', hail: 'Allied Hailstorm' }[key]) : DEFS[key].name.replace(/s$/, '');
   const q = makeReg(key, x, z, Object.assign({}, DEFS[key], { name }));
   if (U) { q.ally = true; q.gv = true; q.gvT = 0; } else q.ai.alert = true;
-  say(U ? name + ' rolling in' : 'Covenant Wraith moving up'); return q;
+  say(U ? name + ' rolling in' : 'Covenant ' + name + ' moving up'); return q;
 }
 function gvDrive(q) {   // close in until there is a clear shot, then stop and fire
   const tank = q.key === 'scorpion'; let e = null, bs = 1e9;
   for (const c of regs) { if (c.side !== 'C' || c.gone || c.routing || c.struct || c.def.fly || !c.alive.length) continue; const v = Math.hypot(c.x - q.x, c.z - q.z) - (tank && c.def.veh ? 60 : 0); if (v < bs) { bs = v; e = c; } }
   if (!e) { q.order = null; return; }
   const d = Math.hypot(e.x - q.x, e.z - q.z);
-  if (d < q.def.range * 0.8 && d > 8 && shotClear(q.x, q.z, e.x, e.z)) q.order = null;
+  if (q.def.dep) { if (d < 34) { const l = d || 1; q.order = { type: 'move', x: clamp(q.x + (q.x - e.x) / l * 18, -HALF + 6, HALF - 6), z: clamp(q.z + (q.z - e.z) / l * 18, -HALF + 6, HALF - 6) }; openGoal(q); return; } if (d < q.def.range * 0.85) { q.order = null; return; } }   // artillery keeps its distance
+  if (d < (q.def.gr || q.def.range) * 0.8 && d > 8 && (q.def.dep || shotClear(q.x, q.z, e.x, e.z))) q.order = null;
   else if (d > 10) { q.order = { type: 'move', x: e.x, z: e.z }; openGoal(q); }
   else q.order = null;
 }
@@ -4077,6 +4177,7 @@ function misSetup() {
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
     else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
+    if (adm.on) { for (let i = 0; i < (adm.cr || 0); i++) makeReg('carap', 112 + i * 6, 12 - i * 20); for (let i = 0; i < (adm.sk || 0); i++) admShrike(i); } else if (!foeR && !waves && !(camp.site && camp.site.pat) && p >= 1) makeReg('carap', 112, 12);
     for (const [x, z] of (foeR || (adm.on && !adm.reb) || (!adm.on && camp.site && camp.site.kind === 'reach') ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
   } else deploySquads();
   if (mis.type === 'clash') { /* nothing else */ } else if (mis.type === 'rescue') {
@@ -4458,13 +4559,13 @@ function startRout(reg) {
 }
 // ---------------------------------------------------------------- Troop Hogs: infantry climb in, ride, and are dropped off
 function boardHog(inf, hog) {
-  const fal = hog.key === 'falcon'; if (hog.cargo && !hog.cargo.gone) { say(fal ? 'That Falcon is full' : 'That Troop Hog is full'); return; }
-  inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; say(inf.def.name + (fal ? ' heading for the Falcon' : ' heading for the Troop Hog')); if (fal) { hog.order = null; hog.dropping = false; inf.hold = false; }
+  const fal = ISLIFT(hog.key), FN = hog.key === 'petrel' ? 'Petrel' : 'Falcon'; if (hog.cargo && !hog.cargo.gone) { say(fal ? 'That ' + FN + ' is full' : 'That Troop Hog is full'); return; }
+  inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; say(inf.def.name + (fal ? ' heading for the ' + FN : ' heading for the Troop Hog')); if (fal) { hog.order = null; hog.dropping = false; inf.hold = false; }
 }
 function loadIn(r, h) {
   r.boardT = null; r.aboard = true; r.inHog = h; h.cargo = r; r.order = null;
   for (const q of r.soldiers) q.g.visible = false;
-  army.U = army.U.filter(x => x.reg !== r); sel = sel.filter(x => x !== r); select(sel); say(r.def.name + (h.key === 'falcon' ? ' aboard. Fly there, then use Drop' : ' loaded: drive the Troop Hog, then Unload'));
+  army.U = army.U.filter(x => x.reg !== r); sel = sel.filter(x => x !== r); select(sel); say(r.def.name + (ISLIFT(h.key) ? ' aboard. Fly there, then use Drop' : ' loaded: drive the Troop Hog, then Unload'));
 }
 function unloadHog(h, hurtF) {
   const r = h.cargo; if (!r) return; h.cargo = null; r.aboard = false; r.inHog = null; r.order = null;
@@ -4476,14 +4577,14 @@ function boardStep(dt) {
   for (const r of regs) {
     if (r.boardT) {
       const h = r.boardT; if (h.gone || h.cargo || r.gone || r.aboard || (r.order && !r.order.bd)) { r.boardT = null; continue; }
-      const low = h.key !== 'falcon' || (h.soldiers[0] && h.soldiers[0].elv < -5.5);
+      const low = !ISLIFT(h.key) || (h.soldiers[0] && h.soldiers[0].elv < -5.5);
       if (Math.hypot(h.x - r.x, h.z - r.z) < 6.5 && low) { loadIn(r, h); continue; }
       r.bt = (r.bt || 0) - dt; if (r.bt <= 0 || !r.order) { r.bt = 0.5; r.order = { type: 'move', x: h.x, z: h.z, bd: true }; }
     }
     if (r.cargo && r.gone) unloadHog(r, 0.6);   // the hog was destroyed: the squad tumbles out hurt
   }
 }
-function unloadBtn() { for (const q of sel) if (q.cargo) { if (q.key === 'falcon') { q.dropping = true; q.order = null; say('Falcon coming in to drop the squad'); } else { unloadHog(q); say('Squad unloaded'); } } refreshButtons(); }
+function unloadBtn() { for (const q of sel) if (q.cargo) { if (ISLIFT(q.key)) { q.dropping = true; q.order = null; say((q.key === 'petrel' ? 'Petrel' : 'Falcon') + ' coming in to drop the squad'); } else { unloadHog(q); say('Squad unloaded'); } } refreshButtons(); }
 function falconLift(h) {   // is it coming down? (a squad waiting to climb in, or one to set down) Never onto a roof
   const pickup = !h.cargo && regs.some(r => r.boardT === h && Math.hypot(r.x - h.x, r.z - h.z) < 22), want = !h.gone && !h.routing && (h.dropping || pickup);
   if (!want) return false;
@@ -4646,7 +4747,8 @@ function pick(s) {   // best enemy in range that this soldier can actually hit; 
   for (const e of en) {
     const dx = e.x - s.x, dz = e.z - s.z, q = dx * dx + dz * dz;
     if (q < nd) { nd = q; near = e; }
-    if (q < R2) c.push([q * (ot && e.reg === ot ? 0.25 : 1), e]);
+    if (d.gr && !e.def.fly && q > d.gr * d.gr || d.minR && q < d.minR * d.minR || d.dep && e.def.fly) continue;
+    if (q < R2) c.push([q * (ot && e.reg === ot ? 0.25 : 1) * (d.flak && e.def.fly ? 0.02 : 1) * (d.dep ? (e.def.veh ? 0.6 : 1) * (e.moving ? 1.5 : 1) : 1), e]);
   }
   s.near = near; s.blk = null; if (!c.length) return null;
   c.sort((a, b) => a[0] - b[0]);
@@ -4765,7 +4867,7 @@ function updateSoldier(s, dt) {
   if (s.dead) {
     if (d.veh && s.burn > 0) {   // burning wreck: turret blown off, smoke and flames for a while
       vehicleFx(s, dt);
-      if (d.key === 'wraith') { const c = s.rig.ch; c.position.y += (-0.38 - c.position.y) * Math.min(1, dt * 3); c.rotation.z += (0.09 - c.rotation.z) * Math.min(1, dt * 3); }   // no power, no hover: it drops and lists
+      if (ISHOV(d.key)) { const c = s.rig.ch; c.position.y += (-0.38 - c.position.y) * Math.min(1, dt * 3); c.rotation.z += (0.09 - c.rotation.z) * Math.min(1, dt * 3); }   // no power, no hover: it drops and lists
       if (s.rig.tur && s.turV !== undefined) { s.turV -= 22 * dt; s.rig.tur.position.y = Math.max(s.turY0 - 1.2, s.rig.tur.position.y + s.turV * dt); s.rig.tur.rotation.z += s.turSpin * dt * (s.rig.tur.position.y > s.turY0 - 1.2 ? 1 : 0); }
     }
     if (d.fly && s.fall < 1) { s.fall = Math.min(1, s.fall + dt * 0.55); s.spinV = (s.spinV || 0) + dt * 6; s.g.rotation.y += s.spinV * dt; s.x += (s.vx || 0) * dt * 0.5; s.z += (s.vz || 0) * dt * 0.5; s.g.position.x = s.x; s.g.position.z = s.z; if (s.rig.fans) for (const f of s.rig.fans) f.rotation.y += dt * 30 * (1 - s.fall); s.g.position.y = H(s.x, s.z) + (9 + (s.elv || 0)) * (1 - s.fall * s.fall); s.g.rotation.z += dt * 2.2; s.g.rotation.x += dt * 0.8; if (s.fall >= 1) explode(s.x, s.z, 6, 0xff8030); return; }
@@ -4899,7 +5001,7 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
   else if (tg && (!reg.routing || s.zerk) && s.cd <= 0 && s.reloadT <= 0 && !(s.rig && s.rig.doors) && (d.veh || s.aimT >= d.aim)) {
     const dd = ddT;
     if (d.melee && dd < d.melee.r) { s.cd = d.melee.cd; s.swing = 1; s.swAlt = -(s.swAlt || 1); s.swHit = tg; s.swTg = tg; s.lunge = 0.28; }
-    else if (!(d.melee && s.swordOn) && dd <= d.range && dd >= (d.minR || 0) && (!d.veh || (s.turErr < 0.22 && (s.vAim || 0) >= (d.settle || 0)))) shoot(s, tg, dd);
+    else if (!(d.melee && s.swordOn) && dd <= d.range && dd >= (d.minR || 0) && !(d.dep && !(s.depl >= 1)) && (!d.veh || (s.turErr < 0.22 && (s.vAim || 0) >= (d.settle || 0)))) shoot(s, tg, dd);
   }
 }
 function hurt(s, amt, fx, fz, by) {
@@ -4915,6 +5017,7 @@ function hurt(s, amt, fx, fz, by) {
   reg.supp = Math.min(14, (reg.supp || 0) + 0.35);            // under fire
   const dot = dx / l * Math.sin(reg.facing) + dz / l * Math.cos(reg.facing);
   if (dot < -0.4 && !reg.struct) { amt *= 1.35; reg.morale -= 0.04; }       // flanked / hit from behind
+  if (s.def.front) { const a = Math.cos(angDiff(s.ang, Math.atan2(fx - s.x, fz - s.z))); if (a > 0.35) { amt *= s.def.front; if (by && by.reg && by.reg.cmdr && VW.man) snd('clang', s.x, s.z, 0.7); } else if (a < -0.5) amt *= 1.3; }   // a Carapace: shell in front, hot vents behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
   if (base && base.fu && base.fu.armor && reg.side === 'U' && !reg.struct && !s.def.veh) amt *= 1 - 0.12 * base.fu.armor;   // forge plating
   s.lastHit = simT; s.flash = 0.14; s.flinch = 1; s.hitA = Math.atan2(fx - s.x, fz - s.z); s.flinchBk = Math.cos(s.hitA - s.ang) < 0; s.flinchDir = rnd() < 0.5 ? 1 : -1; s.flinchA = clamp(0.6 + amt / 60, 0.6, 1.4); s.flinchV = (rnd() * 3) | 0; s.lastAmt = amt; if (!s.def.veh && !s.maxAr) s.cd = Math.max(s.cd, 0.3);
@@ -4962,7 +5065,7 @@ function kill(s) {
   } else { deathPose(s); s.dp = null; }
   if (!reg.def.veh && !reg.cmdr) { const front = Math.cos((s.hitA || 0) - s.ang) > 0, r = rnd(); s.dStyle = r < 0.2 ? 3 : r < 0.4 ? 2 : front ? 0 : 1; s.dSide = rnd() < 0.5 ? 1 : -1; s.g.rotation.order = 'YXZ'; }
   if (reg.def.veh) {
-    explode(s.x, s.z, reg.key === 'scorpion' ? 6 : 4.5, 0xff8030); s.body.material.color.setHex(0x1b1a18);
+    explode(s.x, s.z, reg.key === 'scorpion' || reg.key === 'anvil' ? 6 : 4.5, 0xff8030); s.body.material.color.setHex(0x1b1a18);
     s.burn = 16; s.turV = 9 + rnd() * 3; s.turSpin = (rnd() - 0.5) * 3; s.turY0 = s.rig.tur ? s.rig.tur.position.y : 0;
     s.g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.3); } });   // charred
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
@@ -5055,7 +5158,7 @@ function vehicleFx(s, dt) {
   if (s.smkT > 0) return;
   const lvl = s.dead ? 3 : frac < 0.25 ? 2 : 1;
   s.smkT = lvl === 1 ? 0.22 : lvl === 2 ? 0.13 : 0.1;
-  const sa = Math.sin(s.ang), ca = Math.cos(s.ang), off = d.key === 'scorpion' ? 1.6 : d.key === 'wraith' ? -1.5 : 1.3, gy = H(s.x, s.z) + (d.key === 'scorpion' ? 2.0 : 1.7);
+  const sa = Math.sin(s.ang), ca = Math.cos(s.ang), off = d.key === 'scorpion' ? 1.6 : ISHOV(d.key) ? -1.5 : 1.3, gy = H(s.x, s.z) + (d.key === 'scorpion' ? 2.0 : 1.7);
   const px = s.x + sa * off, pz = s.z + ca * off;
   vsmoke(px, gy, pz, false);
   if (lvl >= 2) vsmoke(px, gy - 0.2, pz, true);
@@ -5274,7 +5377,7 @@ function updateProjs(dt) {
       for (const e of enemiesOf(p.side, p.from && p.from.reg)) {
         if (e === p.dg) continue;
         const t = L2 > 1e-6 ? clamp(((e.x - ox) * ex + (e.z - oz) * ez) / L2, 0, 1) : 0;
-        const dx = e.x - (ox + ex * t), dz = e.z - (oz + ez * t), r = e.def.hr;
+        const dx = e.x - (ox + ex * t), dz = e.z - (oz + ez * t), r = e.def.hr + (p.flak && e.def.fly ? p.flak : 0);
         if (p.kind === 'bullet' && !e.def.veh && !(e.crack > 0.1) && dx * dx + dz * dz < 6 && dx * dx + dz * dz >= r * r) { e.crack = e.def.key === 'grunt' ? 0.9 : 0.5; if (e.def.key === 'grunt' && rnd() < 0.3) { e.dodgeT = 0.25; e.dodgeSide = rnd() < 0.5 ? 1 : -1; e.ddx = (rnd() - 0.5) * 5; e.ddz = (rnd() - 0.5) * 5; } e.aimT = Math.max(0, (e.aimT || 0) - 0.15); }   // a round cracks past: duck and lose the aim
         const mine = !!(VW.man && p.from && p.from.reg && p.from.reg.cmdr), hz = hitZone(e, ox, oy, oz, ex, p.y - oy, ez, r + (mine && !e.def.veh && !e.def.struct ? 0.14 : 0));
         if (hz && hz.t < bt) { bt = hz.t; best = e; zone = hz; }
@@ -5294,6 +5397,7 @@ function updateProjs(dt) {
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
+    if (done && p.flak) flakPop(p);
     if (done) { releaseMesh(p.mesh); projs.splice(i, 1); continue; }
     p.mesh.position.set(p.x, p.y, p.z);
     if (p.kind === 'bullet' || p.kind === 'plasma' || p.kind === 'rocket' || p.kind === 'mortar' || p.kind === 'shell') p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
@@ -5302,11 +5406,15 @@ function updateProjs(dt) {
     if (p.kind === 'rocket') { const fl = p.mesh.children[p.mesh.children.length - 1]; if (fl && fl.userData.flame) fl.scale.set(0.2 + rnd() * 0.08, 0.2 + rnd() * 0.08, 0.7 + rnd() * 0.5); }
   }
 }
+function flakPop(p) {   // a flak shell bursting in the sky
+  if (fxs.length > 90 || p.y < H(p.x, p.z) + 3) return; const m = softPuff(0x3a3a3e, 0.85); m.position.set(p.x + (rnd() - 0.5) * 2.4, p.y + (rnd() - 0.5) * 2.4, p.z + (rnd() - 0.5) * 2.4); m.scale.setScalar(0.4); battle.add(m); fxs.push({ m, t: 0, life: 1.1, r: 0, upd: (f, u) => { f.m.scale.setScalar(0.5 + 1.1 * Math.sqrt(u)); f.m.material.opacity = 0.8 * (1 - u); } });
+  if (rnd() < 0.5) { const q = softPuff(0xffc060, 1, true); q.position.copy(m.position); q.scale.setScalar(0.6); battle.add(q); fxs.push({ m: q, t: 0, life: 0.14, r: 0, upd: (f, u) => { f.m.scale.setScalar(0.6 + u); f.m.material.opacity = 1 - u; } }); }
+}
 function nearMiss(p, x, z) {   // bullets cracking past keep heads down
   for (const e of enemiesOf(p.side, p.from && p.from.reg)) { const dx = e.x - x, dz = e.z - z; if (dx * dx + dz * dz < 16) e.reg.supp = Math.min(14, (e.reg.supp || 0) + 0.3); }
 }
 function detonate(p, x, z) {
-  explode(x, z, p.splash, p.kind === 'mortar' ? 0xc070ff : 0xffa040);
+  explode(x, z, p.splash, p.kind === 'mortar' && p.side === 'C' ? 0xc070ff : p.kind === 'shell' && p.side === 'C' ? 0x5ae0ff : 0xffa040);
   if (base && base.wall && p.side === 'C') for (const c of base.wall.secs) { if (c.dead) continue; const wx = clamp(x, base.wall.cx + c.x0, base.wall.cx + c.x1) - x, wz = clamp(z, base.wall.cz + c.z0, base.wall.cz + c.z1) - z; if (Math.hypot(wx, wz) < p.splash) hitWall(c, p.dmg * 0.9); }
   for (const e of enemiesOf(p.side, p.from && p.from.reg).slice()) {
     const dd = Math.hypot(e.x - x, e.z - z); if (dd >= p.splash) continue;
@@ -5430,7 +5538,8 @@ function shoot(s, tg, dd) {
     const ux = (ax - s.x) / h, uz = (az - s.z) / h;
     ax += -uz * g1 * h * sig; az += ux * g1 * h * sig; ay = tg.def.aimY + H(tg.x, tg.z) + (tg.elv || 0) + g2 * h * sig * 0.8;
   }
-  launch({ kind: d.proj, col: d.pcol, from: s, sx: s.x, sz: s.z, sy, tx: ax, tz: az, ty: ay, dmg: d.dmg * (d.pellets ? d.pellets * 0.5 : 1) * (base && base.fu && base.fu.dmg && s.reg.side === 'U' ? 1 + 0.1 * base.fu.dmg : 1) * (base && base.turUp && d.key === 'auto' ? 1 + 0.25 * base.turUp : 1), splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0 });
+  launch({ kind: d.proj, col: d.pcol, from: s, sx: s.x, sz: s.z, sy, tx: ax, tz: az, ty: ay, dmg: d.dmg * (d.pellets ? d.pellets * 0.5 : 1) * (base && base.fu && base.fu.dmg && s.reg.side === 'U' ? 1 + 0.1 * base.fu.dmg : 1) * (base && base.turUp && d.key === 'auto' ? 1 + 0.25 * base.turUp : 1), splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, flak: d.flak && tg.def.fly ? d.flak : 0, lim: d.flak && tg.def.fly ? dd / 260 + 0.12 : 0 });
+  if (d.dep) for (let i = 0; i < 4; i++) trailPuff(s.x + (rnd() - 0.5), sy + 1.4, s.z + (rnd() - 0.5), i < 2);
   if (d.lob) { for (let i = 0; i < 4; i++) trailPuff(s.x + (rnd() - 0.5) * 0.8, sy, s.z + (rnd() - 0.5) * 0.8, i < 2); }   // a thump of smoke from the tube
 }
 
@@ -5768,7 +5877,7 @@ function tapWorld(p) {
   if (en && sel.length) { for (const r of sel) { r.order = { type: 'attack', target: en.reg }; r.hold = false; r.q = []; r.fdir = null; } return; }
   if (sel.length && sel.some(r => !r.def.veh)) { const pb = POSTS.find(q => q.bk && Math.abs(p.x - q.x) < q.b.cells * GR / 2 + 0.5 && Math.abs(p.z - q.z) < q.b.cells * GR / 2 + 0.5); if (pb) { occupySel(pb); return; } }   // tap a building: man it
   if (sel.length && base && base.wall && sel.some(r => !r.def.veh)) { const wc = wallTapPost(p); if (wc) { occupySel(wc); return; } }   // tap a wall, tower or stairs: man it
-  if (fr && (fr.reg.key === 'troop' || fr.reg.key === 'falcon') && !fr.reg.ally) { const inf = sel.filter(q => !q.def.veh && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
+  if (fr && (fr.reg.key === 'troop' || ISLIFT(fr.reg.key)) && !fr.reg.ally) { const inf = sel.filter(q => !q.def.veh && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
   if (fr) { if (sel.includes(fr.reg)) { select(sel.filter(r => r !== fr.reg)); say('Deselected'); } else select([fr.reg]); return; }   // tap a selected squad again: deselect it
   if (sel.length) { const pst = POSTS.find(q => q.slots.length && Math.hypot(p.x - q.x, p.z - q.z) < Math.min(q.r, 12)); if (pst && sel.some(r => !r.def.veh)) occupySel(pst); else moveSel(p.x, p.z); }
 }
@@ -5903,7 +6012,7 @@ function armShip(n) {
 // ---------------------------------------------------------------- enemy AI
 
 // ---------------------------------------------------------------- detection: concealment, firing gives you away, the Covenant only know what they have spotted
-const CSIGHT = { grunt: 40, elite: 46, wraith: 56 };
+const CSIGHT = { grunt: 40, elite: 46, wraith: 56, carap: 50 };
 const CKNOW = new Map();   // UNSC regiment -> { x, z, t } last place a Covenant squad saw it
 let TREES = null;
 function updateDetection() {
@@ -5978,7 +6087,7 @@ function autoSpecials() {
 function idleTick(reg, a) {   // Covenant who haven't found you: some stand guard and scan, the rest walk a loop and stop to look around
   if (!a.home) {
     a.home = { x: reg.x, z: reg.z, f: reg.facing }; a.ph = rnd() * 6; a.i = 0; a.wait = 0; a.tp = null;
-    a.role = reg.key === 'wraith' || regs.indexOf(reg) % 3 === 0 ? 'guard' : 'patrol';
+    a.role = ISHOV(reg.key) || regs.indexOf(reg) % 3 === 0 ? 'guard' : 'patrol';
     const S = reg.key === 'elite' ? 46 : 30, hx = a.home.x, hz = a.home.z, cx = v => clamp(v, 22, HALF - 8), cz = v => clamp(v, -HALF + 10, HALF - 10);
     a.route = [[hx, hz], [cx(hx - S * 0.9), cz(hz + S * 0.7)], [cx(hx - S * 1.3), cz(hz - S * 0.4)], [cx(hx - S * 0.4), cz(hz - S * 0.9)]].map(p => ({ x: p[0], z: p[1] }));
   }
@@ -6071,7 +6180,7 @@ function aiTick(dt) {
     if (reg.fort && realDist < d.range * 1.1 && (!viaGap || RIDGE.gaps.some(q => Math.hypot(reg.x, reg.z - q.z) < 30))) { reg.order = null; a.until = simT + 1.5; continue; }   // dug in: hold and fire
     const stopD = viaGap ? 0 : d.range * 0.95;
     if (dist > stopD + 3) {                       // advance in a short bound, then stop and shoot
-      const bound = reg.key === 'wraith' ? 16 : 12, step = Math.min(bound, dist - stopD), l = dist || 1;
+      const bound = ISHOV(reg.key) ? 16 : 12, step = Math.min(bound, dist - stopD), l = dist || 1;
       let mx = reg.x + dx / l * step, mz = reg.z + dz / l * step;
       let bp = null, bd = 20;                      // prefer a defensive position near the next bound
       for (const q of POSTS) {
@@ -6227,7 +6336,7 @@ let base = null;
 const WALLS_ON = false, CASTLE_WALLS = true;   // walls are hidden for now (sandbags and turrets only); set both to true to bring them back
 const WALLT = { wallx: { w: 6, d: 1.2, h: 2.2 }, wallz: { w: 1.2, d: 6, h: 2.2 }, wtow: { w: 2.6, d: 2.6, h: 3.6 }, gate: { w: 6, d: 1.6, h: 3.4 } };   // wall pieces: footprint and height in metres
 const GR = 3, BR = 45, MAXDEP = 4;                                   // grid cell, build radius round the command post, depot limit
-const SUPK = { grunt: 3, jackal: 5, elite: 10, brute: 12, wraith: 60 };         // supplies earned per Covenant kill
+const SUPK = { grunt: 3, jackal: 5, elite: 10, brute: 12, wraith: 60, carap: 60 };         // supplies earned per Covenant kill
 const BLD = {
   bunker: { name: 'Bunker', cost: 150, cells: 2, T: 8, info: 'Holds 12' },
   gat: { name: 'Gatling nest', cost: 120, cells: 2, T: 5, info: 'Own gunner' },
@@ -8059,7 +8168,7 @@ function updatePosts() {
 // ---------------------------------------------------------------- fog of war: unexplored ground is shadowy, explored ground is dimmed, units only show in sight
 let VN = 75, VC = HALF * 2 / VN;
 let visNow = new Uint8Array(VN * VN), visExp = new Uint8Array(VN * VN), visTex = null, visData = null, visT = 0, visTall = false; const visMemo = new Map(); let visVer = -1;
-const SIGHT = { shrike: 60, troop: 55, marine: 45, spartan: 50, hog: 55, scorpion: 55, falcon: 62 };
+const SIGHT = { shrike: 60, troop: 55, marine: 45, spartan: 50, hog: 55, scorpion: 55, falcon: 62, anvil: 40, hail: 66, petrel: 62 };
 const vcell = (x, z) => { const ix = Math.floor((x + HALF) / VC), iz = Math.floor((z + HALF) / VC); return ix < 0 || iz < 0 || ix >= VN || iz >= VN ? -1 : iz * VN + ix; };
 function visAt(x, z) { const c = vcell(x, z); return c >= 0 && visNow[c] === 1; }
 let shroudMesh = null;
@@ -8251,7 +8360,7 @@ function buildCards() {
   for (const r of regs) {
     if (r.side !== 'U' || r.ally) continue;
     const el = document.createElement('div'); el.className = 'card';
-    const ik = { marine: '#35c77a', spartan: '#e0a030', hog: '#8aa0ff', scorpion: '#8aa0ff', falcon: '#8aa0ff', odst: '#6cd0ff' }[r.key] || '#35c77a';
+    const ik = { marine: '#35c77a', spartan: '#e0a030', hog: '#8aa0ff', scorpion: '#8aa0ff', falcon: '#8aa0ff', anvil: '#8aa0ff', hail: '#8aa0ff', petrel: '#8aa0ff', odst: '#6cd0ff' }[r.key] || '#35c77a';
     el.innerHTML = '<b><span class="ic" style="background:' + ik + '">' + r.def.name[0] + '</span>' + r.def.name + '<span class="n"></span></b><div class="bar hp"><i></i></div><div class="bar mo"><i></i></div><em></em>';
     el.onclick = () => { const nw = performance.now(); if (nw - (r._ct || 0) < 350 && !r.struct) { r._ct = 0; select(regs.filter(q => q.side === 'U' && !q.ally && q.key === r.key)); say('All ' + r.def.name + ' selected'); return; } r._ct = nw; if (r.aboard && r.inHog) { select([r.inHog]); return; } if (sel.length === 1 && sel[0] === r) { select([]); say('Deselected'); } else select([r]); };
     c.appendChild(el); r.card = el;
@@ -8466,7 +8575,10 @@ const SQ = {
   flame: { n: 'Flame scouts', c: 150, b: 'marine', r: ['flamer', 'flamer'] },
   hog: { n: 'Warthog', c: 250, b: 'hog', r: ['hog'] },
   scorpion: { n: 'Scorpion tank', c: 450, b: 'scorpion', r: ['scorpion'] },
-  falcon: { n: 'Falcon gunship', c: 550, b: 'falcon', r: ['falcon'] }
+  falcon: { n: 'Falcon gunship', c: 550, b: 'falcon', r: ['falcon'] },
+  anvil: { n: 'Anvil mortar truck', c: 420, b: 'anvil', r: ['anvil'] },
+  hail: { n: 'Hailstorm flak truck', c: 380, b: 'hail', r: ['hail'] },
+  petrel: { n: 'Petrel medevac', c: 600, b: 'petrel', r: ['petrel'] }
 };
 // ---------------------------------------------------------------- ranks: campaign XP unlocks squads and ships (easy to retune: edit these three lists)
 const CRANK = [
@@ -8474,10 +8586,10 @@ const CRANK = [
   ['Marine First Class', 300, 'Medics, Recon helmet', ''],
   ['Corporal', 800, 'Snipers, marksman rifle', ''],
   ['Sergeant', 1500, 'Tougher body, flame scouts, ammo rig, new shoulder armor', ''],
-  ['Gunnery Sergeant', 2400, 'Warthog, rocket launcher', ''],
-  ['ODST', 3600, 'ODST body, Scorpion tank, Breacher helmet, heavy plate', ''],
+  ['Gunnery Sergeant', 2400, 'Warthog, Anvil mortar truck, rocket launcher', ''],
+  ['ODST', 3600, 'ODST body, Scorpion tank, Hailstorm flak truck, Breacher helmet, heavy plate', ''],
   ['ODST Veteran', 5200, 'Falcon gunship, third frigate', ''],
-  ['ODST Specialist', 7200, 'Choose an ODST specialty, fighter wings, machine gun', ''],
+  ['ODST Specialist', 7200, 'Choose an ODST specialty, fighter wings, machine gun, Petrel medevac', ''],
   ['Spartan', 9800, 'Spartan body and armor, destroyer, Spartan squads', ''],
   ['Spartan Specialist', 13000, 'Choose a Spartan specialty, carrier, gold armor trim', 'flagship']
 ];
@@ -8503,7 +8615,7 @@ function stageBody(d) {   // shape your commander to his rank
   if (c === 'heavy') { d.hp = Math.round(d.hp * 1.15); d.sh = Math.round(d.sh * 1.15); d.spd = +(d.spd * 0.92).toFixed(2); }
   return d;
 }
-const SQ_RANK = { marines: 0, medics: 1, snipers: 2, flame: 3, hog: 4, scorpion: 5, falcon: 6, spartan: 8 };
+const SQ_RANK = { marines: 0, medics: 1, snipers: 2, flame: 3, hog: 4, scorpion: 5, falcon: 6, spartan: 8, anvil: 4, hail: 5, petrel: 7 };
 const FUP_RANK = { sh: 0, gn: 0, f3: 6, ft: 7, ds: 8, cv: 9 };
 const rankIx = () => CRANK.reduce((a, r, i) => camp.xp >= r[1] ? i : a, 0), rankName = () => CRANK[rankIx()][0];
 const sqOpen = k => rankIx() >= SQ_RANK[k] || (camp.kept || []).includes(k), fupOpen = k => rankIx() >= FUP_RANK[k] || camp.f[k] > 0;
@@ -8558,7 +8670,7 @@ function recStock(key) {   // each world keeps its own troop reserve and prices;
   const ep = Math.floor((campDay() - 1) / 4); camp.res = camp.res || {}; let st = camp.res[key];
   let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 2147483647; const r = () => (h = (h * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) r();
   const order = Object.keys(SQ).filter(k => k !== 'marines').map(k => [r(), k, r(), r()]).sort((a, b) => a[0] - b[0]);
-  const open = order.filter(o => sqOpen(o[1])).slice(0, 3), info = { marines: { max: 4 + Math.floor(r() * 5), mul: +(0.85 + r() * 0.3).toFixed(2) } };
+  const open = order.filter(o => sqOpen(o[1])).slice(0, 5), info = { marines: { max: 4 + Math.floor(r() * 5), mul: +(0.85 + r() * 0.3).toFixed(2) } };
   for (const [, k, a, b] of open) info[k] = { max: SQ[k].c >= 400 ? 1 + Math.floor(a * 2) : 2 + Math.floor(a * 3), mul: +(0.85 + b * 0.3).toFixed(2) };
   if (!st) st = camp.res[key] = { ep, left: {} };
   const gain = Math.max(0, ep - st.ep); st.ep = ep; st.mul = {}; st.max = {};
@@ -8631,11 +8743,12 @@ function shopWire(el, pr, again) {
 }
 let DEF0 = null;
 function clashTune(p) {   // open-field ranges for everyone, and a Covenant that gets tougher with every planet
-  if (!DEF0) { DEF0 = {}; for (const k of ['marine', 'spartan', 'rebel', 'grunt', 'jackal', 'elite', 'brute', 'wraith', 'hog', 'falcon', 'scorpion', 'medic', 'sniper', 'flamer']) { const d = DEFS[k]; if (d) DEF0[k] = { range: d.range, hp: d.hp, sh: d.sh, dmg: d.dmg }; } DEF0.sight = Object.assign({}, SIGHT); }
+  if (!DEF0) { DEF0 = {}; for (const k of ['marine', 'spartan', 'rebel', 'grunt', 'jackal', 'elite', 'brute', 'wraith', 'hog', 'falcon', 'scorpion', 'anvil', 'hail', 'petrel', 'carap', 'medic', 'sniper', 'flamer']) { const d = DEFS[k]; if (d) DEF0[k] = { range: d.range, hp: d.hp, sh: d.sh, dmg: d.dmg }; } DEF0.sight = Object.assign({}, SIGHT); }
   for (const k in DEF0) {
     if (k === 'sight') continue; const d = DEFS[k], b = DEF0[k], cov = d.side === 'C' && k !== 'rebel', f = cov ? 1.1 + 0.12 * p : 1;
     d.range = Math.round(b.range * 1.4); d.hp = Math.round(b.hp * f); if (b.sh !== undefined) d.sh = Math.round(b.sh * f); d.dmg = +(b.dmg * (cov ? 1 + 0.08 * p : 1)).toFixed(2);
   }
+  { const h = DEFS.hail; h.gr0 = h.gr0 || h.gr; h.gr = Math.round(h.gr0 * 1.4); }
   for (const k in DEF0.sight) SIGHT[k] = Math.round(DEF0.sight[k] * 1.4);
 }
 const CSS = 'position:fixed;inset:0;z-index:9000;background:#0a0f18;color:#e6f4ff;overflow:auto;font:15px system-ui,sans-serif;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;';
@@ -8775,13 +8888,22 @@ function roleTick(reg, dt) {
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
-  const contact = !!e && e.spotU && ed < d.range && !raidQuiet();
+  const contact = !!e && e.spotU && ed < (d.gr || d.range) && !raidQuiet();
   if (contact && reg.alive.length <= d.n * 0.4 && !d.veh && !d.melee && simT > (reg.pullT || 0)) {   // badly hurt: pull back out of it
     reg.pullT = simT + 20; reg.ovT = simT + 6; reg.repo = null; const l = ed || 1; roleGo(reg, reg.x + (reg.x - e.x) / l * 22, reg.z + (reg.z - e.z) / l * 22, false); return;
   }
+  if (d.dep && role !== 'defend') {   // artillery: set up where it can reach them, slip away when they get close
+    if (e && ed < 34) { const l = ed || 1; roleGo(reg, reg.x + (reg.x - e.x) / l * 26, reg.z + (reg.z - e.z) / l * 26, false); reg.roleT = 1.5; return; }
+    const tgt = regs.some(q => q.side === 'C' && !q.gone && !q.routing && !q.struct && !q.def.fly && q.alive.length && q.spotU && visAt(q.x, q.z) && Math.hypot(q.x - reg.x, q.z - reg.z) < d.range * 0.95 && Math.hypot(q.x - reg.x, q.z - reg.z) > d.minR + 2);
+    if (tgt && !raidQuiet() && (role === 'assault' || !cs || Math.hypot(cs.x - reg.x, cs.z - reg.z) < d.range)) { roleStop(reg); return; }
+  }
+  if (d.heal && d.veh && role !== 'defend') {   // flying ambulance: goes to whoever is hurt worst
+    let w = null, wr = 0.8; for (const q of regs) { if (q.side !== 'U' || q === reg || q.gone || q.aboard || q.struct || q.def.fly || !q.alive.length || Math.hypot(q.x - reg.x, q.z - reg.z) > 90) continue; let h = 0; for (const s of q.alive) h += s.hp / s.def.hp; h /= q.alive.length; if (h < wr) { wr = h; w = q; } }
+    if (w) { if (Math.hypot(w.x - reg.x, w.z - reg.z) > 5) roleGo(reg, w.x, w.z, false); else roleStop(reg); return; }
+  }
   if (role === 'assault') {
     if (!e || raidQuiet()) { roleStop(reg); return; }
-    const want = d.melee ? 2 : rw && rw.stall ? 6 : d.range * 0.75;
+    const want = d.melee ? 2 : rw && rw.stall ? 6 : (d.gr || d.range) * 0.75;
     if (ed > want + 4) roleGo(reg, e.x - (e.x - reg.x) / ed * want, e.z - (e.z - reg.z) / ed * want, true); else roleStop(reg);
   } else if (role === 'defend') {
     const a = reg.anchor || (reg.anchor = { x: reg.x, z: reg.z });
@@ -10465,7 +10587,7 @@ function hubUse(k) {
   if (ROOMN[k] && !HUB.room) { roomEnter(k); return; }
   if (k === 'motor') {
     const st = recStock(n), price = id => Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * 0.85);
-    hubPanel('Motor pool', '<div style="font-size:13px;opacity:.8;margin-bottom:6px">' + camp.cr + ' credits &middot; squads ' + camp.roster.length + '/' + campSlots() + '</div>' + ['hog', 'scorpion', 'falcon'].map(id => hubRow(SQ[id].n, !sqOpen(id) ? 'Unlocks at ' + CRANK[SQ_RANK[id]][0] : !st.left[id] ? 'None here right now' : st.left[id] + ' in stock', !sqOpen(id) ? '<span>&#128274;</span>' : '<button class="rb" data-veh="' + id + '"' + (!st.left[id] || camp.cr < price(id) || camp.roster.length >= campSlots() ? ' disabled' : '') + '>Buy ' + price(id) + '</button>')).join('') + '<button class="rb" id="hships">Pelicans and pilots</button>');
+    hubPanel('Motor pool', '<div style="font-size:13px;opacity:.8;margin-bottom:6px">' + camp.cr + ' credits &middot; squads ' + camp.roster.length + '/' + campSlots() + '</div>' + VEHROW.map(id => hubRow(SQ[id].n, !sqOpen(id) ? 'Unlocks at ' + CRANK[SQ_RANK[id]][0] : !st.left[id] ? 'None here right now' : st.left[id] + ' in stock', !sqOpen(id) ? '<span>&#128274;</span>' : '<button class="rb" data-veh="' + id + '"' + (!st.left[id] || camp.cr < price(id) || camp.roster.length >= campSlots() ? ' disabled' : '') + '>Buy ' + price(id) + '</button>')).join('') + '<button class="rb" id="hships">Pelicans and pilots</button>');
     $('hpan').querySelectorAll('[data-veh]').forEach(b => b.onclick = () => { const id = b.dataset.veh, c = price(id); if (!(st.left[id] > 0) || camp.cr < c || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= c; (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); hubUse('motor'); });
     $('hships').onclick = () => hubShop('ship'); return;
   }
@@ -10573,17 +10695,17 @@ function hubLabels(c, W, H, panel) {
 }
 // ================================================================ shops you walk into: an armory with a firing range, a vehicle bay, a barracks and a canteen. Everything on show is the real thing you can buy
 const ROOMN = { armory: 'Armory', motor: 'Motor pool', barracks: 'Barracks', locals: 'Canteen' }, SHOPK = Object.keys(ROOMN);
-const ROOMSZ = { armory: [12, 8, 4.6], motor: [15, 10, 7.4], barracks: [11, 8, 4.2], locals: [11, 8, 4.2] };   // half width, half depth, height
-const GUNROW = ['pistol', 'magnum', 'smg', 'ar', 'br', 'dmr', 'shotgun', 'plasma', 'rail', 'mg', 'gl', 'rl'], VEHROW = ['hog', 'scorpion', 'falcon'], MANROW = ['marines', 'medics', 'snipers', 'flame', 'spartan'];
+const ROOMSZ = { armory: [12, 8, 4.6], motor: [29.4, 10, 7.4], barracks: [11, 8, 4.2], locals: [11, 8, 4.2] };   // half width, half depth, height
+const GUNROW = ['pistol', 'magnum', 'smg', 'ar', 'br', 'dmr', 'shotgun', 'plasma', 'rail', 'mg', 'gl', 'rl'], VEHROW = ['hog', 'anvil', 'scorpion', 'hail', 'falcon', 'petrel'], MANROW = ['marines', 'medics', 'snipers', 'flame', 'spartan'];
 const roomMid = { armory: [0, -1.6], motor: [0, 3.4], barracks: [0, 1], locals: [0, 1.4] };
-const gunX = i => -9.9 + i * 1.8, vehX = i => -9.6 + i * 9.6, manX = i => -6 + i * 3;
+const gunX = i => -9.9 + i * 1.8, vehX = i => -24 + i * 9.6, manX = i => -6 + i * 3;
 const SPOTS = {   // key: [x, z, which way you face, label]
   armory: Object.assign({ door: [0, 6.9, 0, 'Way out'], counter: [-8.2, 2.6, -Math.PI / 2, 'Quartermaster'], bench: [7.6, 4.6, Math.PI / 2, 'Weapon upgrades'], suit: [-8.4, 6.0, -Math.PI / 2, 'Armour'], range: [10.4, 0.4, Math.PI / 2, 'Firing range'] }, Object.fromEntries(GUNROW.map((k, i) => ['g_' + k, [gunX(i), -5.4, Math.PI, WPN[k].n]]))),
-  motor: Object.assign({ door: [0, 8.9, 0, 'Way out'], counter: [-11.4, 5.4, -Math.PI / 2, 'Pelicans and pilots'], bench: [11.4, 5.6, Math.PI / 2, 'Workbench'] }, Object.fromEntries(VEHROW.map((k, i) => ['v_' + k, [vehX(i), 1.6, Math.PI, SQ[k].n]]))),
+  motor: Object.assign({ door: [0, 8.9, 0, 'Way out'], counter: [-25.8, 5.4, -Math.PI / 2, 'Pelicans and pilots'], bench: [25.8, 5.6, Math.PI / 2, 'Workbench'] }, Object.fromEntries(VEHROW.map((k, i) => ['v_' + k, [vehX(i), 1.6, Math.PI, SQ[k].n]]))),
   barracks: Object.assign({ door: [0, 6.9, 0, 'Way out'], counter: [-7.6, 4.2, -Math.PI / 2, 'Your army'], board: [8.2, 3.0, Math.PI / 2, 'Notice board'] }, Object.fromEntries(MANROW.map((k, i) => ['m_' + k, [manX(i), -2.6, Math.PI, SQ[k].n]]))),
   locals: { door: [0, 6.9, 0, 'Way out'], bar: [0.8, -3.6, Math.PI, 'Bar: hear the news'], tableA: [-5.4, 0.2, -Math.PI / 2, 'Table'], tableB: [5.2, 1.0, Math.PI / 2, 'Table'], juke: [8.6, -4.6, Math.PI / 2, 'Radio'] }
 };
-const BROWSE = { armory: GUNROW.map(k => 'g_' + k).concat(['counter', 'bench', 'suit', 'range']), motor: ['v_hog', 'v_scorpion', 'v_falcon', 'bench'], barracks: ['m_marines', 'm_snipers', 'm_spartan', 'm_medics', 'board'], locals: ['bar', 'tableA', 'tableB', 'juke'] };
+const BROWSE = { armory: GUNROW.map(k => 'g_' + k).concat(['counter', 'bench', 'suit', 'range']), motor: ['v_hog', 'v_anvil', 'v_scorpion', 'v_hail', 'v_falcon', 'v_petrel', 'bench'], barracks: ['m_marines', 'm_snipers', 'm_spartan', 'm_medics', 'board'], locals: ['bar', 'tableA', 'tableB', 'juke'] };
 const RLINE = { armory: ['Heavier than it looks.', 'Sights are clean.', 'What is the kick like?', 'I had one of these at Aszod.', 'Two boxes of rounds, please.'], motor: ['Is that the new suspension?', 'She will do eighty on a flat road.', 'Mind the paint.', 'Can it take a Wraith hit?'], barracks: ['You sign here, then here.', 'My bunk is by the door.', 'He can shoot. I have seen it.', 'Two weeks and they ship us out.'], locals: ['Same again.', 'Heard they glassed another town.', 'My sister is on the last transport.', 'Turn that up, would you?', 'To the ones who stayed.'] };
 const rTag = (g0, w, h, x, y, z, ry, lines, o) => {   // a printed sign
   o = o || {}; const t = typeof canvasTex === 'function' ? canvasTex(o.px || 256, Math.round((o.px || 256) * h / w), c => { const W = o.px || 256, H = Math.round(W * h / w); c.fillStyle = o.bg || '#10151c'; c.fillRect(0, 0, W, H); if (o.edge) { c.strokeStyle = o.edge; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6); } c.textAlign = 'center'; c.textBaseline = 'middle'; const n = lines.length; lines.forEach((l, i) => { const [s, col, k] = Array.isArray(l) ? l : [l, '#eef4ff', 1]; let f = Math.min(H / n * 0.72, H * 0.6) * (k || 1); c.fillStyle = col || '#eef4ff'; do { c.font = '700 ' + f + 'px system-ui,sans-serif'; f *= 0.93; } while (c.measureText && c.measureText(s).width > W * 0.9 && f > 6); c.fillText(s, W / 2, H * (i + 0.5) / n); }); }) : null;
@@ -10640,17 +10762,17 @@ function roomBuild(k) {
     pl(0, -4, 0xfff0d8, 0.55, 16); pl(-9, 4, 0xffd9a0, 0.4, 10); pl(8, 4, 0xdfeaff, 0.35, 10);
   } else if (k === 'motor') {
     VEHROW.forEach((v, i) => { const x = vehX(i), z = -4.4; const d = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 4.1, 0.22, 28), mat(0x33383f)); d.position.set(x, 0.11, z); T.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.05, 6, 40).rotateX(Math.PI / 2), glow(0x3ee0c0)); r.position.set(x, 0.23, z); S.add(r); solid(x - 3.6, x + 3.6, z - 3.6, z + 3.8);
-      try { const b = joinVeh(BUILD[v]()), h = grp(S, x, 0.22, z); h.add(b.g); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(b.g), sx = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z), f = Math.min(1.25, 6.6 / sx); b.g.scale.multiplyScalar(f); b.g.position.y = -bx.min.y * f; } h.rotation.y = 0.6 - i * 0.6; items['v_' + v] = { o: h, home: [x, 1.4, z], spin: h.rotation.y, rig: b.rig }; } catch (e) { }
+      try { const b = joinVeh(BUILD[v]()), h = grp(S, x, 0.22, z); h.add(b.g); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(b.g), sx = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z), f = Math.min(1.25, 6.6 / sx); b.g.scale.multiplyScalar(f); b.g.position.y = -bx.min.y * f; } h.rotation.y = 0.5 - i * 0.2; items['v_' + v] = { o: h, home: [x, 1.4, z], spin: h.rotation.y, rig: b.rig }; } catch (e) { }
       const st = recStock(RAB[HUB.id].n), op = sqOpen(v); rTag(S, 2.6, 0.62, x, 0.72, 0.05, 0, [[SQ[v].n, '#eef4ff', 0.9], [!op ? 'LOCKED \u00b7 ' + CRANK[SQ_RANK[v]][0] : !st.left[v] ? 'SOLD OUT' : st.left[v] + ' IN STOCK \u00b7 ' + Math.round(Math.round(SQ[v].c * (st.mul[v] || 1)) * 0.85) + ' CR', !op ? '#8a93a0' : !st.left[v] ? '#ff9a7a' : '#ffd98a']], { px: 384, bg: '#161c25', edge: '#3a4a62' }).rotation.x = -0.35; });
     // overhead crane, roller door, tool walls, tyres, a mechanic welding
-    box(hw * 2, 0.4, 0.3, 0xd8a62c, 0, 6.4, -4.4); const cr = grp(S, 0, 6.1, -4.4); part(cr, 1, 0.5, 0.8, mat(0x4a4238), 0, 0, 0); part(cr, 0.05, 1.7, 0.05, mat(0x22262c), 0, -1, 0); part(cr, 0.3, 0.25, 0.1, mat(0xd8a62c), 0, -1.9, 0); anim.push(t => { cr.position.x = Math.sin(t * 0.12) * 9; });
+    box(hw * 2, 0.4, 0.3, 0xd8a62c, 0, 6.4, -4.4); const cr = grp(S, 0, 6.1, -4.4); part(cr, 1, 0.5, 0.8, mat(0x4a4238), 0, 0, 0); part(cr, 0.05, 1.7, 0.05, mat(0x22262c), 0, -1, 0); part(cr, 0.3, 0.25, 0.1, mat(0xd8a62c), 0, -1.9, 0); anim.push(t => { cr.position.x = Math.sin(t * 0.07) * 24; });
     for (let i = 0; i < 12; i++) box(9, 0.36, 0.08, i % 2 ? 0x6a727a : 0x5c646c, 0, 0.4 + i * 0.42, -hd + 0.1); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) box(0.3, 0.6, 0.12, i % 2 ? 0x1c1f22 : 0xd8a62c, s * 4.8, 0.3 + i * 0.62, -hd + 0.1);
-    desk(-12.9, 5.4, 1.2, 4, 0x3c4650); staff(-14.1, 5.4, Math.PI / 2, 'listen', ['Warthogs go fast. Order early.', 'Need wings? I handle the Pelicans.']); screen(-12.9, 1.4, 6.8, 1.3, 0xffb347);
-    desk(13, 5.6, 1.2, 4.6, 0x54483a, 0x6b5a44); box(0.06, 1.6, 4.2, 0x3a3026, hw - 0.08, 2.3, 5.6); for (let i = 0; i < 11; i++) box(0.05, 0.5 - (i % 3) * 0.12, 0.07, [0xa0a8b0, 0xc0502a, 0x4a7aa0][i % 3], hw - 0.14, 2.3 + (i % 2) * 0.35, 3.7 + i * 0.37); { const e = grp(S, 12.9, 1.05, 5.4); part(e, 0.8, 0.5, 1.1, mat(0x6a727a), 0, 0.25, 0); for (let i = 0; i < 4; i++) part(e, 0.16, 0.22, 0.16, mat(0x8a939c), 0.2, 0.6, -0.4 + i * 0.27); part(e, 0.2, 0.2, 1.2, mat(0x9a4a2a), -0.45, 0.2, 0); }
-    for (const [x, z, n] of [[-13.6, 0.4, 4], [-13.8, -1.2, 3], [13.6, 0.6, 5]]) { for (let i = 0; i < n; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.19, 8, 18).rotateX(Math.PI / 2), mat(0x1b1d20)); t.position.set(x, 0.2 + i * 0.36, z); T.add(t); } solid(x - 0.75, x + 0.75, z - 0.75, z + 0.75); }
-    { const w = staff(-5.4, -1.9, -2.2, 'weld', ['Stand back, she is hot.']); w.kneel = 1; const sp = []; for (let i = 0; i < 9; i++) { const q = new THREE.Mesh(geo(0.03, 0.03, 0.03), glow(i % 2 ? 0xffd25a : 0xffffff)); S.add(q); sp.push({ q, t: i * 0.09 }); } const wl2 = new THREE.PointLight(0x9fd0ff, 0, 7); wl2.position.set(-6.1, 0.8, -2.4); S.add(wl2); anim.push((t, dt) => { const on = Math.sin(t * 1.1) > -0.3; wl2.intensity = on ? 0.6 + Math.random() * 1.2 : 0; for (const s of sp) { s.t += dt; if (s.t > 0.6) { s.t = 0; s.vx = (Math.random() - 0.5) * 3; s.vy = 1 + Math.random() * 2.4; s.vz = Math.random() * 2; } s.q.visible = on; s.q.position.set(-6.1 + (s.vx || 0) * s.t, 0.75 + (s.vy || 1) * s.t - 4.9 * s.t * s.t, -2.4 + (s.vz || 0) * s.t); } }); }
-    crate(4.6, 8.6, 1.2); crate(6.0, 8.7, 1, 0x6a5a3a); crate(-4.8, 8.6, 1.1, 0x4a5a66); for (const x of [-7.6, -8.4]) { cyl(0.36, 0.36, 1.05, 0xb03a2a, x, 0.53, 8.8); solid(x - 0.5, x + 0.5, 8.3, 9.3); } for (let i = 0; i < 3; i++) for (let j = 0; j < 9; j++) box(0.5, 0.015, 0.14, 0xd8a62c, vehX(i) - 2 + j * 0.5, 0.012, 0.5);
-    rTag(S, 5, 0.8, 0, 6.2, -hd + 0.16, 0, [['MOTOR POOL', '#ffd98a']], { px: 512, bg: '#1b2430' }); pl(-9, 1, 0xfff0d8, 0.6, 16); pl(9, 1, 0xfff0d8, 0.6, 16);
+    desk(-27.3, 5.4, 1.2, 4, 0x3c4650); staff(-28.5, 5.4, Math.PI / 2, 'listen', ['Warthogs go fast. Order early.', 'Need wings? I handle the Pelicans.']); screen(-27.3, 1.4, 6.8, 1.3, 0xffb347);
+    desk(27.4, 5.6, 1.2, 4.6, 0x54483a, 0x6b5a44); box(0.06, 1.6, 4.2, 0x3a3026, hw - 0.08, 2.3, 5.6); for (let i = 0; i < 11; i++) box(0.05, 0.5 - (i % 3) * 0.12, 0.07, [0xa0a8b0, 0xc0502a, 0x4a7aa0][i % 3], hw - 0.14, 2.3 + (i % 2) * 0.35, 3.7 + i * 0.37); { const e = grp(S, 27.3, 1.05, 5.4); part(e, 0.8, 0.5, 1.1, mat(0x6a727a), 0, 0.25, 0); for (let i = 0; i < 4; i++) part(e, 0.16, 0.22, 0.16, mat(0x8a939c), 0.2, 0.6, -0.4 + i * 0.27); part(e, 0.2, 0.2, 1.2, mat(0x9a4a2a), -0.45, 0.2, 0); }
+    for (const [x, z, n] of [[-28.2, 0.9, 4], [-28.4, -0.8, 3], [28.2, 0.9, 5], [15.6, 8.9, 4], [-13.4, 8.9, 3]]) { for (let i = 0; i < n; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.19, 8, 18).rotateX(Math.PI / 2), mat(0x1b1d20)); t.position.set(x, 0.2 + i * 0.36, z); T.add(t); } solid(x - 0.75, x + 0.75, z - 0.75, z + 0.75); }
+    { const w = staff(-9.3, -0.4, -2.2, 'weld', ['Stand back, she is hot.']); w.kneel = 1; const sp = []; for (let i = 0; i < 9; i++) { const q = new THREE.Mesh(geo(0.03, 0.03, 0.03), glow(i % 2 ? 0xffd25a : 0xffffff)); S.add(q); sp.push({ q, t: i * 0.09 }); } const wl2 = new THREE.PointLight(0x9fd0ff, 0, 7); wl2.position.set(-10.0, 0.8, -0.9); S.add(wl2); anim.push((t, dt) => { const on = Math.sin(t * 1.1) > -0.3; wl2.intensity = on ? 0.6 + Math.random() * 1.2 : 0; for (const s of sp) { s.t += dt; if (s.t > 0.6) { s.t = 0; s.vx = (Math.random() - 0.5) * 3; s.vy = 1 + Math.random() * 2.4; s.vz = Math.random() * 2; } s.q.visible = on; s.q.position.set(-10.0 + (s.vx || 0) * s.t, 0.75 + (s.vy || 1) * s.t - 4.9 * s.t * s.t, -0.9 + (s.vz || 0) * s.t); } }); }
+    crate(4.6, 8.6, 1.2); crate(6.0, 8.7, 1, 0x6a5a3a); crate(-4.8, 8.6, 1.1, 0x4a5a66); crate(20, 8.7, 1.3); crate(21.6, 8.8, 1, 0x6a5a3a); crate(-20.4, 8.7, 1.2, 0x4a5a66); crate(-22, 8.8, 0.9); for (const x of [-7.6, -8.4]) { cyl(0.36, 0.36, 1.05, 0xb03a2a, x, 0.53, 8.8); solid(x - 0.5, x + 0.5, 8.3, 9.3); } for (let i = 0; i < VEHROW.length; i++) for (let j = 0; j < 9; j++) box(0.5, 0.015, 0.14, 0xd8a62c, vehX(i) - 2 + j * 0.5, 0.012, 0.5);
+    rTag(S, 5, 0.8, 0, 6.2, -hd + 0.16, 0, [['MOTOR POOL', '#ffd98a']], { px: 512, bg: '#1b2430' }); for (const x of [-20, -7, 7, 20]) pl(x, 1, 0xfff0d8, 0.6, 17);
   } else if (k === 'barracks') {
     // recruits on a line, bunks down both sides, lockers, boots, a flag
     const st = recStock(RAB[HUB.id].n); box(15.4, 0.12, 2, 0x3a4048, 0, 0.06, -5); lit(15.4, 0.03, 0.06, 0xffb347, 0, 0.13, -3.98);
@@ -10717,7 +10839,7 @@ function insDraw() {
     body = keys.map((q, i) => bar(q, a._[i], a[q], b ? b._[i] : undefined, b ? b[q] : undefined)).join('') + (b ? '<div style="font-size:12px;opacity:.7;margin-top:8px">White line: your ' + WPN[cur].n + '</div>' : '');
     acts = wpnHas(id) ? (cur === id ? '<span style="color:#6bff9a;font-weight:700">Equipped</span>' : '<button class="rb" data-i="equip" style="border-color:#6bff9a">Equip</button>') : rk < w.rank ? lockd('Unlocks at ' + CRANK[w.rank][0]) : '<button class="rb" data-i="buy" style="border-color:#ffd98a"' + (camp.cr < cost ? ' disabled' : '') + '>Buy ' + cost + ' cr</button>'; acts += '<button class="rb" data-i="test">Test fire</button>';
   } else {
-    const st = recStock(RAB[HUB.id].n), q = SQ[id], D = DEFS[q.r[0]], cost = Math.round(Math.round(q.c * (st.mul[id] || 1)) * 0.85), full = camp.roster.length >= campSlots(), mine = camp.roster.filter(r => r === id).length; name = q.n; sub = kind === 'v' ? { hog: 'Fast scout car with a heavy gun', scorpion: 'Main battle tank. Slow, thick, and one big gun', falcon: 'Gunship with door gunners that can carry a squad' }[id] : { marines: 'Five riflemen with mixed guns', medics: 'Two medics and two riflemen', snipers: 'Two long-range shooters', flame: 'Two flamethrowers for close work', spartan: 'One armoured super soldier' }[id];
+    const st = recStock(RAB[HUB.id].n), q = SQ[id], D = DEFS[q.r[0]], cost = Math.round(Math.round(q.c * (st.mul[id] || 1)) * 0.85), full = camp.roster.length >= campSlots(), mine = camp.roster.filter(r => r === id).length; name = q.n; sub = kind === 'v' ? { hog: 'Fast scout car with a heavy gun', scorpion: 'Main battle tank. Slow, thick, and one big gun', falcon: 'Gunship with door gunners that can carry a squad', anvil: 'Shells targets from over 100 m away. Must stop and lower its legs first, and cannot hit anything closer than 24 m', hail: 'Four flak cannons. Reaches over 90 m against flyers, 45 m against ground troops', petrel: 'Flying ambulance: heals everyone below it, carries a squad, light door guns' }[id] : { marines: 'Five riflemen with mixed guns', medics: 'Two medics and two riflemen', snipers: 'Two long-range shooters', flame: 'Two flamethrowers for close work', spartan: 'One armoured super soldier' }[id];
     const H = q.r.reduce((t, r) => t + DEFS[r].hp + (DEFS[r].sh || 0), 0), dps = q.r.reduce((t, r) => t + DEFS[r].dmg / DEFS[r].cd, 0); body = bar('Toughness', Math.min(1, H / 560), Math.round(H)) + bar('Damage a second', Math.min(1, dps / 70), Math.round(dps)) + bar('Range', Math.min(1, D.range / 64), D.range + ' m') + bar('Speed', Math.min(1, D.spd / 8), D.spd.toFixed(1)) + '<div style="font-size:13px;opacity:.8;margin-top:9px">You have ' + mine + ' &middot; squads ' + camp.roster.length + '/' + campSlots() + ' &middot; ' + (st.left[id] || 0) + ' here</div>';
     acts = !sqOpen(id) ? lockd('Unlocks at ' + CRANK[SQ_RANK[id]][0]) : '<button class="rb" data-i="hire" style="border-color:#ffd98a"' + (!st.left[id] || camp.cr < cost || full ? ' disabled' : '') + '>' + (!st.left[id] ? 'None left' : full ? 'No room' : (kind === 'v' ? 'Buy ' : 'Recruit ') + cost + ' cr') + '</button>';
   }
@@ -11771,13 +11893,13 @@ function admDraw() {
     '<div class="row">' + [['ground', 'Ground battle'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
     (adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
-    '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
+    '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + stp('cr', 'Carapaces', adm.cr || 0) + stp('sk', 'Shrike flyers', adm.sk || 0) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just you)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
     (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
     '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">Start battle</button><button id="admX">Close</button></div>';
-  const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], adm[k] + d)); };
+  const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4], cr: [0, 4], sk: [0, 3] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], (adm[k] || 0) + d)); };
   el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
   el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { adm.mode = b.dataset.mode; admDraw(); });
@@ -11833,9 +11955,12 @@ function admBack() {
   if (adm.snap) { camp = Object.assign(campNew(), JSON.parse(adm.snap)); adm.snap = null; }
   admUI(); admShow();
 }
+function admShrike(i) { const k = makeReg('shrike', HALF - 8, i % 2 ? 30 : -30), s = k.soldiers[0]; k.ai.cmd = true; k.ai.alert = true; Object.assign(s, { sa: -Math.PI / 2, sv: 14, wait: 0.5 + i * 4, outT: 0, scan: 0, cd: 0 }); return k; }
 function admSpawn(kind) {
   const p = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2) || { x: cam.x, z: cam.z }, x = p.x, z = p.z;
   if (kind === 'brutes') { const r = brutePack(x, z, 3, 'Spawned Brutes'); r.ai.alert = true; }
+  if (kind === 'carap') { const r = makeReg('carap', x, z); r.ai.alert = true; }
+  if (kind === 'shrike') admShrike(0);
   if (kind === 'cov') { const r = mixCov(x, z, 5, 2, 'Spawned Covenant'); r.ai.alert = true; }
   else if (kind === 'wraith') { const r = makeReg('wraith', x, z, Object.assign({}, DEFS.wraith, { name: 'Wraith' })); r.ai.alert = true; }
   else if (kind === 'reb') { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
@@ -11854,7 +11979,7 @@ function admUI() {
   if (!b) {
     b = document.createElement('div'); b.id = 'admBar'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:12;display:none;flex-direction:column;gap:5px;align-items:flex-start;font:13px system-ui,sans-serif';
     b.innerHTML = '<div id="admMenu" style="display:none;flex-direction:column;gap:5px;background:#0b1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:8px">' +
-      [['cov', 'Spawn Covenant squad'], ['brutes', 'Spawn Brutes'], ['wraith', 'Spawn Wraith'], ['reb', 'Spawn Rebels'], ['marine', 'Spawn Marines'], ['heal', 'Heal my side'], ['killc', 'Kill all enemies (win)'], ['killu', 'Kill my side (lose)'], ['quit', 'Quit to admin']].map(a => '<button data-a="' + a[0] + '">' + a[1] + '</button>').join('') +
+      [['cov', 'Spawn Covenant squad'], ['brutes', 'Spawn Brutes'], ['wraith', 'Spawn Wraith'], ['carap', 'Spawn Carapace'], ['shrike', 'Spawn Shrike flyer'], ['reb', 'Spawn Rebels'], ['marine', 'Spawn Marines'], ['heal', 'Heal my side'], ['killc', 'Kill all enemies (win)'], ['killu', 'Kill my side (lose)'], ['quit', 'Quit to admin']].map(a => '<button data-a="' + a[0] + '">' + a[1] + '</button>').join('') +
       '<button data-g="god"></button><button data-g="frz"></button></div><button id="admTog">ADM</button>';
     const st = document.createElement('style'); st.textContent = '#admBar button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:7px 10px;min-height:36px}#admBar button.on{border-color:#6bff9a;background:#1d4a44}';
     document.head.appendChild(st); document.body.appendChild(b);
