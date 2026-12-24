@@ -2974,10 +2974,11 @@ function rwStep(dt) {
   if (mine.length) for (const r of regs) if (r.side === 'C' && !r.rebel && !r.gone && !r.struct) r.ai.alert = true;
 }
 function rwSettle(win) {   // what's left of both armies goes back onto the Reach map
-  const id = camp.site.area, road = camp.site.rf; if (!id && !road) { rw = null; return; } const left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
+  const id = camp.site.area, road = camp.site.rf, pat = camp.site.pat; if (!id && !road && !pat) { rw = null; return; } const left = (side, f) => rwLeft(side) + regs.reduce((n, r) => n + (f(r) && !r.gone ? r.alive.length : 0), 0);
   const c = win ? 0 : left('C', r => r.side === 'C' && !r.rebel && !r.boss && !r.struct && !r.def.veh), u = left('U', r => r.rwAlly);
   const lostC = Math.max(0, rw.c0 - c), lostU = Math.max(0, rw.u0 - u); rw = null;
   if (road) { rfSettle(camp.site, win, u, c); return; }
+  if (pat) { pfSettle(camp.site, win, u, c); return; }
   rHurt(id, 'C', win ? 1e6 : lostC); rHurt(id, 'U', lostU);
 }
 function misSetup() {
@@ -2991,12 +2992,13 @@ function misSetup() {
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
-    const waves = !adm.on && camp.site && camp.site.kind === 'reach';
+    const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
+    if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Your patrol', -38, z);
     if (waves) rwStart(camp.site.u, camp.site.c, spots);
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) team('marine', Array(4).fill('marine'), 'Allied militia', -38, z);
     if (foeR) for (let i = 0; i < 4 + p; i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
     else if (!waves) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
-    for (let i = 0; i < (foeR ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
+    for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
     for (const [x, z] of (foeR || (adm.on && !adm.reb) || (!adm.on && camp.site && camp.site.kind === 'reach') ? [] : [[8, -40], [-6, 44]])) { const r = makeReg('rebel', x, z); r.rebel = true; r.ai.cmd = true; r.ai.alert = true; r.name = 'Rebels'; }
   } else deploySquads();
   if (mis.type === 'clash') { /* nothing else */ } else if (mis.type === 'rescue') {
@@ -9119,6 +9121,84 @@ function rfSettle(st, win, u, c) {   // what walked off your battlefield goes ba
   if (win) { camp.cr += 350; addRenown(15); mindDid('r_' + U.id, 'together', { at: U.at }); mindDid('r_' + C.id, 'youBeat', { at: C.at }); rfBeat(C, U); rSay('You won the road battle: +350 credits, +15 renown.'); }
   else { mindDid('r_' + U.id, 'letDown', { at: U.at }); mindDid('r_' + C.id, 'beatYou', { at: C.at }); if (U.troops < 1) rfBeat(U, C); }
 }
+// ---- patrols, convoys and rebel raiders: small groups working the roads
+const PFN = { U: { patrol: 'UNSC patrol', convoy: 'UNSC convoy' }, C: { patrol: 'Covenant patrol', convoy: 'Covenant convoy' }, R: { patrol: 'Rebel raiders' } };
+const pfList = () => { const s = reachState(); return s.pats || (s.pats = []); };
+const pfGet = n => pfList().find(g => g.n === n);
+const pfName = g => PFN[g.f][g.k];
+const pfTown = (x, z) => RA.slice().sort((a, b) => Math.hypot(a[2] - x, a[3] - z) - Math.hypot(b[2] - x, b[3] - z))[0];
+function pfPlace(g) { const p = rRoadPt(g.p, g.q, g.t), q = rRoadPt(g.p, g.q, Math.min(1, g.t + 0.02)), o = rRoadPt(g.p, g.q, Math.max(0, g.t - 0.02)); g.x = p[0]; g.z = p[1]; g.hd = Math.atan2(q[0] - o[0], q[1] - o[1]); }
+function pfSpawn() {
+  const s = reachState(), L = pfList(), roll = Math.random(), f = roll < 0.2 ? 'R' : roll < 0.6 ? 'U' : 'C', k = f !== 'R' && Math.random() < 0.35 ? 'convoy' : 'patrol';
+  let p, q; const prey = L.filter(g => g.f !== f && !g.foe && g.t < 0.6);
+  if (prey.length && Math.random() < 0.55) { const v = prey[Math.floor(Math.random() * prey.length)]; p = v.q; q = v.p; }   // coming the other way up the same road
+  else { const ways = []; for (const [a, b] of RROADS) for (const [m, n] of [[a, b], [b, a]]) if (rArea(n).own !== 'X' && (f === 'R' || rArea(m).own === f)) ways.push([m, n]); if (!ways.length) return null; [p, q] = ways[Math.floor(Math.random() * ways.length)]; }
+  const g = { n: s.pn = (s.pn || 0) + 1, f, k, p, q, t: 0.08, troops: k === 'convoy' ? 10 + Math.floor(Math.random() * 9) : 12 + Math.floor(Math.random() * 17), foe: 0 }; pfPlace(g);
+  if (Math.hypot(s.x - g.x, s.z - g.z) < 45) return null;
+  L.push(g); return g;
+}
+const pfDrop = g => { const L = pfList(), i = L.indexOf(g); if (i >= 0) L.splice(i, 1); for (const o of L) if (o.foe === g.n) o.foe = 0; };
+function pfArrive(g) {
+  const a = rArea(g.q);
+  if (a.own === g.f) a.g += g.k === 'convoy' ? 12 : 4;
+  else if (a.own === 'U' || a.own === 'C') a.g = Math.max(Math.min(a.g, 1), a.g - (g.k === 'convoy' ? 0 : 6));
+  pfDrop(g);
+}
+function pfStep(dt) {
+  if (typeof adm !== 'undefined' && adm.on) return; const s = reachState(), L = pfList();
+  if ((s.pw = (s.pw == null ? 1 : s.pw) - dt) <= 0) { s.pw = 6 + Math.random() * 6; if (L.length < 8) pfSpawn(); }
+  for (const g of L.slice()) {
+    if (g.foe) continue; const a = RAB[g.p], b = RAB[g.q];
+    g.t += (g.k === 'convoy' ? 4.5 : 6) * dt / Math.max(20, Math.hypot(b.x - a.x, b.z - a.z)); if (g.t >= 0.94) pfArrive(g); else pfPlace(g);
+  }
+  for (const g of L) { if (g.foe) continue;
+    for (const o of L) { if (o === g || o.foe || o.f === g.f || Math.hypot(g.x - o.x, g.z - o.z) > 11) continue; const m = pfTown(g.x, g.z); if (Math.hypot(g.x - m[2], g.z - m[3]) < 22) continue;
+      g.foe = o.n; o.foe = g.n; break; } }
+  for (const g of L.slice()) { const o = g.foe && pfGet(g.foe); if (!g.foe) continue; if (!o) { g.foe = 0; continue; }
+    g.troops -= (0.2 + o.troops * 0.006) * dt;
+    if (g.troops < 1 && L.includes(g)) { pfDrop(g); liveNews(pfName(o) + ' wiped out a ' + pfName(g) + ' near ' + RAB[pfTown(g.x, g.z)[0]].n + '.'); } }
+}
+function pfNear() {   // an enemy group within reach: fighting one of yours, or on its own
+  const s = reachState(), d = g => Math.hypot(s.x - g.x, s.z - g.z);
+  for (const g of pfList().slice().sort((a, b) => (a.f === 'C' ? 0 : 1) - (b.f === 'C' ? 0 : 1))) { if (g.f === 'U') continue; const o = g.foe ? pfGet(g.foe) : null, ally = o && o.f === 'U' ? o : null; if (d(g) < 17 || (ally && d(ally) < 17)) return { e: g, ally }; }
+  return null;
+}
+function pfCard(h) {
+  const e = h.e, col = e.f === 'R' ? '#ff9a5a' : '#d9a0ff';
+  return '<div style="background:#0a1220ee;border:1px solid ' + col + ';border-radius:10px;padding:10px 12px"><b style="color:' + col + '">' + (h.ally ? 'Skirmish' : pfName(e)) + '</b><div style="font-size:12px;opacity:.9">' + (h.ally ? '<span style="color:#8fd0ff">' + pfName(h.ally) + ' ' + Math.ceil(h.ally.troops) + '</span> vs ' : '') + '<span style="color:' + col + '">' + pfName(e) + ' ' + Math.ceil(e.troops) + '</span></div><div style="margin-top:8px"><button class="rb go" id="rjoin">' + (h.ally ? 'Help them' : e.k === 'convoy' ? 'Ambush convoy' : 'Attack') + '</button></div></div>';
+}
+function pfBattle(n) {
+  const e = pfGet(n); if (!e) return;
+  if (fleeing()) { rSay('No weapons on this transport. Get to a UNSC base.'); return; }
+  const o = e.foe ? pfGet(e.foe) : null, ally = o && o.f === 'U' ? o : null, u = ally ? Math.ceil(ally.troops) : 0, c = Math.ceil(e.troops), near = pfTown(e.x, e.z)[0], name = 'Road near ' + RAB[near].n;
+  camp.site = { kind: 'reach', pat: { e: e.n, a: ally ? ally.n : 0 }, u, c, area: null, id: 'reach_' + near, n: name, title: e.k === 'convoy' ? 'CONVOY TAKEN' : 'ROAD CLEARED', tier: 0, foe: e.f === 'R' ? 'R' : 'C', cn: clamp(Math.round(c / 8), 2, 4), an: 0 };
+  camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
+}
+function pfSettle(st, win, u, c) {
+  const e = pfGet(st.pat.e), a = st.pat.a ? pfGet(st.pat.a) : null;
+  if (a) { a.troops = Math.min(a.troops, u); a.foe = 0; if (a.troops < 1) pfDrop(a); }
+  if (!e) return;
+  if (!win) { e.troops = Math.max(1, Math.min(e.troops, c)); e.foe = 0; if (a) a.foe = 0; return; }
+  const pay = e.k === 'convoy' ? [300, 6] : e.f === 'R' ? [200, 5] : [150, 4]; camp.cr += pay[0]; addRenown(pay[1]); rSay(pfName(e) + ' beaten: +' + pay[0] + ' credits, +' + pay[1] + ' renown.'); pfDrop(e);
+}
+// ---- their models on the map
+function pfModel(g, K) {
+  const o = new THREE.Group(), body = g.f === 'U' ? K.u : g.f === 'C' ? K.c : K.r, add = (m, sx, sy, sz, x, y, z) => { const q = new THREE.Mesh(K.box, m); q.scale.set(sx, sy, sz); q.position.set(x, y, z); o.add(q); return q; };
+  if (g.k === 'convoy') for (const z of [3, -3.4]) { add(body, 2.6, 1.4, 4.6, 0, 1.5, z); add(body, 2.4, 1.3, 1.5, 0, 2.8, z + 1.3); add(K.dark, 2, 1.2, 2.6, 0, 2.8, z - 0.8); for (const x of [-1.4, 1.4]) for (const w of [1.5, -1.5]) add(K.dark, 0.6, 1.1, 1.1, x, 0.6, z + w); }
+  else for (const [x, z] of [[0, 3], [-2, 0.6], [2, 0.6], [-1, -2.2], [1.4, -3.4]]) { add(body, 1, 1.7, 0.8, x, 1.2, z); add(K.dark, 0.7, 0.7, 0.7, x, 2.5, z); add(K.dark, 0.25, 0.25, 1.5, x + 0.55, 1.5, z + 0.6); }
+  o.userData.shots = [0, 1, 2].map(() => add(g.f === 'C' ? K.cs : K.us, 0.2, 0.2, 2, 0, 1.8, 0));
+  o.scale.setScalar(1.15); return o;
+}
+function pfDraw(t, labs) {
+  const S = R3.S, D = S.userData.pf || (S.userData.pf = { m: {}, K: { box: new THREE.BoxGeometry(1, 1, 1), u: new THREE.MeshLambertMaterial({ color: 0x55783f }), c: new THREE.MeshLambertMaterial({ color: 0x8a52c0 }), r: new THREE.MeshLambertMaterial({ color: 0xc0622e }), dark: new THREE.MeshLambertMaterial({ color: 0x25282a }), us: new THREE.MeshBasicMaterial({ color: 0xffe27a }), cs: new THREE.MeshBasicMaterial({ color: 0x7affd8 }) } }), seen = new Set(), s = reachState();
+  for (const g of pfList()) { let o = D.m[g.n]; if (!o || o.userData.f !== g.f) { if (o) S.remove(o); o = D.m[g.n] = pfModel(g, D.K); o.userData.f = g.f; S.add(o); }
+    seen.add(String(g.n)); const foe = g.foe ? pfGet(g.foe) : null; let x = g.x, z = g.z, face = g.hd || 0, gap = 0;
+    if (foe) { face = g.n < foe.n ? 1.57 : -1.57; const mx = (g.x + foe.x) / 2; x = mx - Math.sin(face) * 9; z = (g.z + foe.z) / 2; gap = 18; }
+    o.position.set(x, Math.max(0, rHt(x, z)), z); o.rotation.y = face;
+    o.userData.shots.forEach((q, i) => { q.visible = !!foe; if (foe) { const k = (t * 1.6 + i * 0.33 + g.n * 0.17) % 1; q.position.set((i - 1) * 1.3, 1.8, k * gap / 1.15); } });
+    if (R3.zoom <= 1.45 && (foe || Math.hypot(x - s.x, z - s.z) < 90) && !(foe && g.n > foe.n)) labs.push(['p_' + g.n, foe ? (g.x + foe.x) / 2 : x, o.position.y + 7, z, foe ? '<span class="tag F">\u2694 ' + Math.ceil(g.troops) + ' vs ' + Math.ceil(foe.troops) + '</span>' : '<span class="tag ' + (g.f === 'R' ? '' : g.f) + '"' + (g.f === 'R' ? ' style="color:#ff9a5a"' : '') + '>' + pfName(g) + ' ' + Math.ceil(g.troops) + '</span>', () => rFlyTo(x, z)]); }
+  for (const n in D.m) if (!seen.has(n)) { S.remove(D.m[n]); delete D.m[n]; }
+}
 function rStep(dt) {
   const s = reachState(); mindTick();
   for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
@@ -9138,7 +9218,7 @@ function rStep(dt) {
     if (b.ex && b.id !== exWrit()) { const own = s.areas.filter(a => a.own === 'C' && !exUp().some(q => q !== b && (q.to || q.at) === a.id)); go = help || (own.length && Math.random() < 0.3 ? own[Math.floor(Math.random() * own.length)].id : null); }   // without the Writ they sit apart and sulk
     if (go && go !== b.at) b.to = go; else b.rest = 10;
   }
-  rfStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
+  rfStep(dt); pfStep(dt); evStep(dt); serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 1000) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
 function reachLeave(won) {
   const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
@@ -9156,6 +9236,7 @@ function reachBattle(id) {
 function reachEnd(st, win) {
   if (st.ev) { evEnd(st, win); return; }
   if (st.rf) { if (rw) rwSettle(win); return; }
+  if (st.pat) { if (rw) rwSettle(win); else pfSettle(st, win, st.u, st.c); return; }
   const id = st.area;
   if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; addRenown(8); rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id); if (win) for (const k of st.ex || []) exFall(k);
 }
@@ -9522,6 +9603,7 @@ function rNear() { const s = reachState(); let best = null, bd = 24; for (const 
 function rCard() {
   const ev = fleeing() ? null : evNear(); if (ev) { const el0 = $('rcard'), h0 = evCard(ev); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => evBattle(ev.n); return; }
   const rf = fleeing() ? null : rfNear(); if (rf) { const el0 = $('rcard'), h0 = rfCard(rf); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => rfBattle(rf.u.id); return; }
+  const pf = fleeing() || rNear() ? null : pfNear(); if (pf) { const el0 = $('rcard'), h0 = pfCard(pf); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => pfBattle(pf.e.n); return; }
   const id = rNear(); let h = '';
   if (id && !fleeing() && rArea(id).own === 'X') h = '<div style="background:#0a1220ee;border:1px solid #4a5a7a;border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b><br>Glassed. Nothing is left here.</div>';
   else if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
@@ -9599,7 +9681,7 @@ function rDraw(t) {
   labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
   const roads = rfList();
   for (const f of roads) labs.push(['rf_' + f.u.id, f.x, Math.max(0, rHt(f.x, f.z)) + 13, f.z, '<span class="tag F">\u2694 ' + (R3.zoom > 1.45 ? '' : f.u.n + ' vs ' + f.c.n + '<br>') + '<span class="u">' + Math.ceil(f.u.troops) + '</span> vs <span class="c">' + Math.ceil(f.c.troops) + '</span></span>', () => rFlyTo(f.x, f.z)]);
-  rWar(t, fights, s, roads); evDraw(t, labs);
+  rWar(t, fights, s, roads); evDraw(t, labs); pfDraw(t, labs);
   R3.R.render(R3.S, cam);
   const box = $('rlabs'), v = new THREE.Vector3(), used = new Set(), top = $('rtop').offsetHeight;
   for (const [k, x, y, z, html, fn] of labs) { v.set(x, y, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || (1 - v.y) / 2 * H < top + 24) continue; let e = R3.lab[k]; if (!e) { e = R3.lab[k] = document.createElement('div'); e.className = 'lab'; box.appendChild(e); } if (e._h !== html) { e._h = html; e.innerHTML = html; } e.onclick = fn; e.style.pointerEvents = fn ? 'auto' : 'none'; e.style.left = (v.x + 1) / 2 * W + 'px'; e.style.top = (1 - v.y) / 2 * H + 'px'; e.style.display = 'block'; used.add(k); }
@@ -9636,6 +9718,7 @@ function rMini(t, fights, top, W) {   // the whole planet at a glance: who holds
   for (const a of RA) { const x = X(a[2]), y = Z(a[3]); g.fillStyle = col(rArea(a[0]).own); g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke(); g.fill();
     if (fights.includes(a[0])) { g.strokeStyle = '#ff5a6a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15 + Math.sin(t * 5) * 3, 0, 7); g.stroke(); } }
   for (const f of rfList()) { const x = X(f.x), y = Z(f.z); g.strokeStyle = '#ff5a6a'; g.lineWidth = 5; const q = 9 + Math.sin(t * 5) * 2; g.beginPath(); g.moveTo(x - q, y - q); g.lineTo(x + q, y + q); g.moveTo(x + q, y - q); g.lineTo(x - q, y + q); g.stroke(); }
+  for (const q of pfList()) { g.fillStyle = q.foe ? '#ff5a6a' : q.f === 'U' ? '#4fd0ff' : q.f === 'C' ? '#c77cff' : '#ff9a5a'; g.fillRect(X(q.x) - 3, Z(q.z) - 3, 6, 6); }
   for (const e of evList()) { const x = X(e.x), y = Z(e.z), r = e.k === 'glass' ? 13 + Math.sin(t * 8) * 3 : 10; g.fillStyle = EVK[e.k].c; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); g.fill(); }
   g.save(); g.translate(X(s.x), Z(s.z)); g.rotate(Math.atan2(Math.cos(s.hd), Math.sin(s.hd))); g.fillStyle = '#6bff9a'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 0); g.lineTo(-10, 9); g.lineTo(-10, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
   if (R3.free) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X(R3.fx) - 30, Z(R3.fz) - 22, 60, 44); }
