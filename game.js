@@ -2709,7 +2709,7 @@ function misSetup() {
   if (mis.type === 'clash') {   // the simple mode: a few squads each side, no base, no buildings
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
-    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } });
+    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } }); vetDeploy();
     { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
@@ -3458,7 +3458,8 @@ function hurt(s, amt, fx, fz, by) {
   if (raid && s.reg === raid.core) return;
   if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
   if (by && by.reg && by.reg.led && by.reg.side === 'U') amt *= 1.15;   // fighting near you, your squads shoot better
-  if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; }   // veterans hit harder
+  if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; if (by.named) amt *= 1.15 * mCombat(by.named) * (mHas(by.named, 'eye') ? 1.2 : 1); }
+  if (s.named) amt *= 0.85 / mCombat(s.named) * (mHas(s.named, 'grit') ? 0.8 : 1);   // veterans hit harder
   if (s.reg.rank && !s.reg.struct) amt *= 1 - 0.05 * s.reg.rank;   // ...and take less
   const reg = s.reg, dx = fx - reg.x, dz = fz - reg.z, l = Math.hypot(dx, dz) || 1;
   if (s.def.key === 'cvpad') { const gn = s.reg.gen || (base && base.tg && base.tg.gen); if (gn && !deadReg(gn)) { if (base && base.tg) base.tg.flash = 0.25; return; } }   // the shield holds until the generator is down
@@ -3496,6 +3497,7 @@ function kill(s) {
   if (base && reg.side === 'C') addSup(SUPK[s.def.key] || 3);
   army[reg.side] = army[reg.side].filter(x => x !== s);
   if (reg.side === 'C' && !reg.rebel) lastKill = { x: s.x, z: s.z };
+  if (s.lastBy && s.lastBy.reg && s.lastBy.reg.side !== reg.side) s.lastBy.kills = (s.lastBy.kills || 0) + 1; if (s.tag) s.tag.visible = false;
   reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++;
   s.body.material.emissive.setRGB(0, 0, 0);
   if (!reg.def.veh && !reg.cmdr && (s.rag = ragNew(s))) { s.dp = null; }
@@ -4970,8 +4972,8 @@ function pmBody() {
     const guns = Object.keys(WPN).filter(canUse).map(k => WPN[k].n), cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
     body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Ships &middot; room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
   } else if (tab === 'people') {
-    if (!MIND[pm.who]) pm.who = 'vance';
-    body = '<div class="two"><div class="col">' + mindKeys().map(k => '<button data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '>' + mindName(k) + '<small>' + (mindBand(k) ? 'Reach' : 'Fleet') + ' \u00b7 level ' + mindOf(k).lv + '</small></button>').join('') + '</div>' + box(mindHtml(pm.who)) + '</div>';
+    if (!pm.who || !mindOf(pm.who)) pm.who = 'vance';
+    body = '<div class="two"><div class="col">' + mindKeys().sort((a, b) => b.startsWith('v_') - a.startsWith('v_')).map(k => '<button data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '>' + mindName(k) + '<small>' + (k.startsWith('v_') ? (vetRec(k).fallen ? 'Fallen' : 'Your squad') : mindBand(k) ? 'Reach' : 'Fleet') + ' \u00b7 level ' + mindOf(k).lv + '</small></button>').join('') + '</div>' + box(mindHtml(pm.who)) + '</div>';
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
     body = (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
@@ -6982,6 +6984,7 @@ function campEnd(win) {
   }
   for (const r of regs) if (r.ri !== undefined && r.side === 'U') { (camp.vet = camp.vet || [])[r.ri] = r.gone ? 0 : (r.vet || 0); }
   const taken = win ? '' : capture(), loot = win ? takeLoot() : [];
+  const vnews = vetEnd(win); vnews.forEach(t => warNews(t));
   campSave();
   $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? ((camp.site && camp.site.title) || (camp.site ? camp.site.n : PLANETS[p].n) + ' LIBERATED').toUpperCase() + (soloRun ? ' - ALONE' : '') : 'DEFEAT') + '</h1>' +
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP &nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span></p>' +
@@ -6989,6 +6992,7 @@ function campEnd(win) {
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
     (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' skill points. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
     (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
+    vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') +
     (win && camp.done >= PLANETS.length ? '<p style="color:#ffd24a;font-size:18px">The campaign is won!</p>' : '') +
     '<button class="b" id="toMap">Back to the map</button>';
   $('ov').style.display = 'flex'; $('toMap').onclick = showHub;
@@ -7496,36 +7500,98 @@ const MIND = {
   r_tel: { tr: [4, 8, 7, 3, 2], st: [8, 4, 9, 5], foe: 'r_kane', bio: 'A schemer who lets others bleed first.' }
 };
 const MPERK = {
-  drive: ['Forced March', 'Travels 20% faster', m => m.tr[0] + 1],
-  siege: ['Siege Master', 'Takes besieged worlds faster', m => m.tr[0] + m.tr[2] / 2, m => !m.k.startsWith('r_')],
-  tough: ['Hard to Kill', 'Recovers from defeat much sooner', m => (10 - m.tr[1]) / 2 + (m.beaten || 0) * 5],
-  tact: ['Tactician', 'Wins more of the fights they take on', m => m.tr[1] + 1, m => !m.k.startsWith('r_')],
+  drive: ['Forced March', 'Travels 20% faster', m => m.tr[0] + 1, m => !m.k.startsWith('v_')],
+  siege: ['Siege Master', 'Takes besieged worlds faster', m => m.tr[0] + m.tr[2] / 2, m => !m.k.startsWith('r_') && !m.k.startsWith('v_')],
+  tough: ['Hard to Kill', 'Recovers from defeat much sooner', m => (10 - m.tr[1]) / 2 + (m.beaten || 0) * 5, m => !m.k.startsWith('v_')],
+  tact: ['Tactician', 'Wins more of the fights they take on', m => m.tr[1] + 1, m => !m.k.startsWith('r_') && !m.k.startsWith('v_')],
   rally: ['Rallying Voice', 'Loses fewer soldiers', m => m.tr[4] + (m.beaten || 0) * 2, m => m.k.startsWith('r_')],
   duel: ['Veteran Fighter', 'Much tougher when met on the battlefield', m => m.tr[2] + (m.vsYou || 0) * 3, m => m.k.startsWith('r_') && m.k !== 'r_echo'],
+  eye: ['Dead Eye', 'Hits harder', m => m.tr[0], m => m.k.startsWith('v_')],
+  grit: ['Grit', 'Shrugs off more damage', m => m.tr[1], m => m.k.startsWith('v_')],
+  luck: ['Cheats Death', 'Survives even when a battle is lost', m => m.tr[3] - 2, m => m.k.startsWith('v_')],
   recruit: ['Recruiter', 'Comes back with a bigger force', m => m.tr[4] / 2 + m.tr[3] / 2, m => m.k.startsWith('r_')]
 };
 const MSTAT = ['Command', 'Combat', 'Tactics', 'Resolve'], MTRAIT = [['Aggressive', 'Measured'], ['Cautious', 'Reckless'], ['Proud', 'Humble'], ['Loyal', 'Self-serving'], ['Warm', 'Cold']];
-const mindKeys = () => Object.keys(MIND);
+// ---- veterans: your own soldiers who keep surviving earn a name and a mind of their own
+const VFIRST = ['Ana', 'Cole', 'Dax', 'Elena', 'Finn', 'Grace', 'Hector', 'Ines', 'Jonah', 'Kira', 'Liam', 'Mara', 'Nico', 'Omar', 'Priya', 'Reese', 'Sam', 'Tomas', 'Uma', 'Wade', 'Yara', 'Zeke'];
+const VLAST = ['Alvarez', 'Brandt', 'Cho', 'Dunn', 'Eriksen', 'Flores', 'Grant', 'Hale', 'Ibarra', 'Jansen', 'Kowal', 'Lindqvist', 'Mbeki', 'Novak', 'Ortiz', 'Pryce', 'Quinn', 'Rourke', 'Sato', 'Tran', 'Volkov', 'Werner'];
+const VNICK = { kills: ['Reaper', 'Hammer', 'Butcher', 'Trigger', 'Wolf'], lived: ['Lucky', 'Stone', 'Ghost', 'Old Man', 'Nine Lives'] };
+const VMAX = 10;
+const vets = () => camp.named || (camp.named = []);
+const vetRec = key => vets().find(r => r.key === key);
+function vetMake(sqId, rec) {
+  const n = (camp.vn = (camp.vn || 0) + 1), key = 'v_' + n, h = gHash(key + ':' + clockDay() + ':' + rec.k + ':' + rec.b), r = gRnd(h + 7), killer = rec.k >= rec.b * 2;
+  const used = vets().map(v => v.last); let last = VLAST[h % VLAST.length]; for (let i = 0; used.includes(last) && i < VLAST.length; i++) last = VLAST[(h + i + 1) % VLAST.length];
+  const first = VFIRST[(r() * VFIRST.length) | 0], nicks = VNICK[killer ? 'kills' : 'lived'], nick = nicks[(r() * nicks.length) | 0], v = () => 2 + ((r() * 6) | 0);
+  const tr = [killer ? 7 + ((r() * 3) | 0) : v(), killer ? v() : 6 + ((r() * 3) | 0), v(), 5 + ((r() * 5) | 0), v()], st = [3, killer ? 6 : 4, 3 + ((r() * 3) | 0), killer ? 4 : 6];
+  const out = { key, sqId, first, last, nick, name: (/specialist|spartan/i.test(SQ[sqId].n) ? 'Spc. ' : SQ[sqId].b === 'spartan' ? '' : 'Cpl. ') + first + ' \u201c' + nick + '\u201d ' + last, battles: rec.b, kills: rec.k, fallen: 0,
+    def: { tr, st, foe: 'none', bio: 'Enlisted as one of your ' + SQ[sqId].n + '. Named after ' + rec.b + ' battles and ' + rec.k + ' kills.' } };
+  vets().push(out); MIND[key] = out.def; const m = mindOf(key); mindMem(m, 'They started calling me \u201c' + nick + '\u201d. I think it is going to stick.'); m.mood = 2; mindThink(m); return out;
+}
+let vetOut = [];   // the soldiers fielded this battle, and the record each one carries
+function vetTag(s, text) {
+  if (!THREE.Sprite || !THREE.CanvasTexture || !s.g || !s.g.add || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const c = cv.getContext && cv.getContext('2d'); if (!c) return;
+  c.font = '600 28px system-ui'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, 128, 33); c.fillStyle = '#ffd86b'; c.fillText(text, 128, 33);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); sp.scale.set(1.7, 0.32, 1); sp.position.set(0, 2.35, 0); s.g.add(sp); s.tag = sp;
+}
+function vetDeploy() {
+  vetOut = []; if (adm.on || soloRun) return; const men = camp.men || (camp.men = {}), used = {};
+  for (const reg of regs) {
+    if (reg.ri === undefined || reg.side !== 'U' || !reg.sqId || reg.def.veh) continue;
+    const id = reg.sqId, u = used[id] || (used[id] = { named: vets().filter(v => !v.fallen && v.sqId === id), pool: (men[id] || []).slice().sort((a, b) => b.b * 3 + b.k - a.b * 3 - a.k) });
+    for (const s of reg.soldiers) {
+      if (s.def.veh) continue; const v = u.named.shift();
+      if (v) { s.named = v.key; s.kills = 0; vetTag(s, v.nick + ' ' + v.last); vetOut.push({ s, id, v }); }
+      else vetOut.push({ s, id, rec: u.pool.shift() || { b: 0, k: 0 } });
+    }
+  }
+}
+function vetEnd(win) {
+  const out = vetOut, news = []; vetOut = []; if (!out.length) return news;
+  const men = camp.men || (camp.men = {}), fresh = [];
+  for (const o of out) {
+    const dead = o.s.dead, k = o.s.kills || 0, m = o.v && mindOf(o.v.key);
+    if (o.v) {
+      const v = o.v; v.battles++; v.kills += k;
+      if (dead && !win && !m.perks.includes('luck')) { v.fallen = clockDay(); mindMem(m, 'Fell in battle.'); news.push(v.name + ' was killed in action.'); continue; }
+      if (dead) { mindMem(m, 'Went down out there. Woke up on a stretcher. Not done yet.'); m.mood = Math.max(-3, m.mood - 2); news.push(v.name + ' was wounded but pulled through.'); }
+      else if (win) { mindMem(m, k ? 'Dropped ' + k + ' of them and walked away.' : 'Another one survived. That counts.'); m.mood = Math.min(3, m.mood + 1); }
+      else mindMem(m, 'We lost. I made it out. Not everyone did.');
+      m.op = Math.max(-100, Math.min(100, m.op + (win ? 5 : -2))); mindProgress(m, 'kills', null, k); if (win) { mindProgress(m, 'wins'); mindProgress(m, 'with'); } mindXp(m, 30 + k * 10 + (win ? 20 : 0)); mindThink(m);
+    } else {
+      const list = men[o.id] || (men[o.id] = []), at = list.indexOf(o.rec); if (at >= 0) list.splice(at, 1);
+      if (dead) continue; o.rec.b++; o.rec.k += k; list.push(o.rec);
+      if ((o.rec.b >= 3 && o.rec.k >= 4) || o.rec.k >= 10 || o.rec.b >= 6) fresh.push(o);
+    }
+  }
+  fresh.sort((a, b) => b.rec.k + b.rec.b - a.rec.k - a.rec.b);
+  for (const o of fresh.slice(0, 2)) { if (vets().filter(v => !v.fallen).length >= VMAX) break; const list = men[o.id]; list.splice(list.indexOf(o.rec), 1); const v = vetMake(o.id, o.rec); news.push('A soldier has earned a name: ' + v.name + '.'); }
+  return news;
+}
+const mindKeys = () => Object.keys(MIND).filter(k => !k.startsWith('v_')).concat((camp.named || []).map(r => r.key));
 const mindBand = key => key.startsWith('r_') ? key.slice(2) : null;
-const mindName = key => { if (key === 'player') return 'the Spartan'; const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[1] : NPCB[key].n; };
-const mindSide = key => { const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[2] : NPCB[key].f; };
+const mindName = key => { if (key === 'player') return 'the Spartan'; if (key.startsWith('v_')) { const v = vetRec(key); return v ? v.name : 'a soldier'; } const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[1] : NPCB[key].n; };
+const mindSide = key => { if (key.startsWith('v_')) return 'U'; const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[2] : NPCB[key].f; };
 function mindOf(key) {
+  if (key.startsWith('v_')) { const v = vetRec(key); if (!v) return null; MIND[key] = v.def; }
   if (!MIND[key]) return null; const all = camp.minds || (camp.minds = {});
   let m = all[key];
-  if (!m) { const d = MIND[key]; m = all[key] = { k: key, tr: d.tr.slice(), st: d.st.slice(), lv: 1, xp: 0, perks: [], mem: [], mood: 0, op: mindSide(key) === 'C' ? -40 : mindSide(key) === 'R' ? -10 : 10, goal: null, done: 0, won: 0, beaten: 0, vsYou: 0, th: [], day: clockDay() }; mindGoal(m); mindThink(m); }
+  if (!m) { const d = MIND[key]; m = all[key] = { k: key, tr: d.tr.slice(), st: d.st.slice(), lv: 1, xp: 0, perks: [], mem: [], mood: 0, op: key.startsWith('v_') ? 35 : mindSide(key) === 'C' ? -40 : mindSide(key) === 'R' ? -10 : 10, goal: null, done: 0, won: 0, beaten: 0, vsYou: 0, th: [], day: clockDay() }; mindGoal(m); mindThink(m); }
   return m;
 }
 const mPick = (m, list, salt) => list[gHash(m.k + ':' + clockDay() + ':' + (salt || '') + ':' + m.mem.length) % list.length];
 function mindPlace(id) { return RAB[id] ? RAB[id].n : WNB[id] ? WNB[id].n : id; }
 function mindGoal(m) {   // choose what they want next; the traits decide which wishes weigh most
   const d = MIND[m.k], side = mindSide(m.k), band = mindBand(m.k), [aggr, caut, pride, loyal, warm] = m.tr, opts = [];
-  if (band) { const at = camp.reach ? camp.reach.areas.filter(a => a.own !== side) : []; const list = at.length ? at.map(a => a.id) : RA.filter(a => a[4] !== side).map(a => a[0]);
+  if (m.k.startsWith('v_')) opts.push({ k: 'kills', need: 6 + m.done * 3, w: aggr + 2 }, { k: 'with', need: 3 + m.done, w: loyal + 1 });
+  else if (band) { const at = camp.reach ? camp.reach.areas.filter(a => a.own !== side) : []; const list = at.length ? at.map(a => a.id) : RA.filter(a => a[4] !== side).map(a => a[0]);
     if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length], need: 1, w: aggr + 2 }); }
   else if (!(m.k === 'vance' || m.k === 'kane')) { const list = WN.filter(n => gOwn(n) !== side && n.id !== CAPS.U && n.id !== CAPS.C && n.id !== CAPS.R && !(side === 'U' && gOwn(n) === 'R')).sort((a, b) => ndist(a, WNB[NPCB[m.k].at]) - ndist(b, WNB[NPCB[m.k].at])).slice(0, 3); if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length].id, need: 1, w: aggr + 2 }); }
-  if (d.foe !== 'player') opts.push({ k: 'rival', id: d.foe, need: 1, w: pride });
+  if (d.foe !== 'player' && d.foe !== 'none') opts.push({ k: 'rival', id: d.foe, need: 1, w: pride });
   opts.push({ k: 'wins', need: 2 + (m.done % 3), w: pride / 2 + aggr / 2 });
   opts.push({ k: 'hold', need: 8, w: caut + loyal / 2 });
-  if (m.op >= 25) opts.push({ k: 'with', need: 2, w: warm + 2 });
+  if (m.op >= 25 && !m.k.startsWith('v_')) opts.push({ k: 'with', need: 2, w: warm + 2 });
   if (side === 'C' || m.op <= -30) opts.push({ k: 'hunt', need: 1, w: pride + (m.vsYou || 0) * 4 + (d.foe === 'player' ? 8 : 0) - (side === 'C' ? 0 : 3) });
   const last = m.goal && m.goal.k, pool = opts.filter(o => o.k !== last).sort((a, b) => b.w - a.w).slice(0, 3);
   const g = pool[gHash(m.k + ':' + m.done) % pool.length] || opts[0];
@@ -7533,7 +7599,7 @@ function mindGoal(m) {   // choose what they want next; the traits decide which 
 }
 function mindGoalText(m) {
   const g = m.goal; if (!g) return 'Nothing in particular.';
-  return g.k === 'take' ? 'Take ' + mindPlace(g.id) : g.k === 'rival' ? 'Get the better of ' + mindName(g.id) : g.k === 'wins' ? 'Win ' + g.need + ' fights' : g.k === 'hold' ? (mindSide(m.k) === 'C' ? 'Keep their force intact for ' : 'Keep their people safe for ') + g.need + ' days' : g.k === 'with' ? 'Fight beside you ' + g.need + ' times' : 'Defeat you in battle';
+  return g.k === 'kills' ? 'Take down ' + g.need + ' of the enemy' : g.k === 'take' ? 'Take ' + mindPlace(g.id) : g.k === 'rival' ? 'Get the better of ' + mindName(g.id) : g.k === 'wins' ? 'Win ' + g.need + ' fights' : g.k === 'hold' ? (mindSide(m.k) === 'C' ? 'Keep their force intact for ' : 'Keep their people safe for ') + g.need + ' days' : g.k === 'with' ? 'Fight beside you ' + g.need + ' times' : 'Defeat you in battle';
 }
 function mindProgress(m, k, id, n) {
   const g = m.goal; if (!g || g.k !== k || (g.id && id && g.id !== id)) return; g.n += n || 1; if (g.n < g.need) return;
@@ -7573,7 +7639,7 @@ function mindThink(m) {   // what is on their mind right now, built from their m
   const feel = m.mood >= 2 ? mPick(m, ['Things are going our way. Do not get used to it.', 'For once I slept well.', 'The crews are singing. I will let them.'], 'f')
     : m.mood <= -2 ? mPick(m, pride > 6 ? ['Someone will answer for this.', 'I will not be humiliated twice.'] : caut > 6 ? ['We were careless. Never again.', 'I need to count what we have left before anything else.'] : ['It hurts. Get up anyway.', 'Too many empty bunks tonight.'], 'f')
     : mPick(m, aggr > 6 ? ['Sitting still is how you die.', 'I want a fight, and soon.'] : caut > 6 ? ['Patience. Let them make the first mistake.', 'Check the supply count again before we move.'] : warm > 6 ? ['I should check on the new ones.', 'Everyone eats before I do.'] : side === 'C' ? ['The others plot while I serve.', 'The prophets talk. We bleed.'] : ['Another day. Stay ready.'], 'f');
-  const g = m.goal, want = !g ? '' : g.k === 'take' ? mPick(m, ['I keep looking at ' + mindPlace(g.id) + ' on the map.', mindPlace(g.id) + ' should be ours.'], 'g')
+  const g = m.goal, want = !g ? '' : g.k === 'kills' ? 'I am keeping count. ' + (g.need - g.n) + ' to go.' : g.k === 'take' ? mPick(m, ['I keep looking at ' + mindPlace(g.id) + ' on the map.', mindPlace(g.id) + ' should be ours.'], 'g')
     : g.k === 'rival' ? mPick(m, [mindName(g.id) + ' is still out there, and that bothers me.', 'One day ' + mindName(g.id) + ' and I will settle this.'], 'g')
       : g.k === 'wins' ? 'My people need wins. ' + (g.need - g.n) + ' more and they will believe again.' : g.k === 'hold' ? 'All I want this week is to bring everyone through it.' : g.k === 'with' ? 'I would take the Spartan at my side again.' : 'I will be the one who brings the Spartan down.';
   const you = m.op >= 40 ? 'The Spartan? I would follow that one anywhere.' : m.op >= 20 ? 'The Spartan is one of the good ones.' : m.op > -10 ? (side === 'U' ? 'I have not made up my mind about the Spartan.' : 'The Spartan may yet be useful.') : m.op > -35 ? 'I do not trust the Spartan.' : side === 'C' ? 'The demon must die.' : 'If I see the Spartan again, I shoot first.';
@@ -7582,7 +7648,7 @@ function mindThink(m) {   // what is on their mind right now, built from their m
 }
 function mindTick() {   // once a day: time passes for everyone, seen or not
   if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); if (camp.mday === day) return; camp.mday = day;
-  for (const key of mindKeys()) { const m = mindOf(key); if (m.day === day) continue; m.day = day;
+  for (const key of mindKeys()) { const m = mindOf(key); if (m.day === day || (key.startsWith('v_') && vetRec(key).fallen)) continue; m.day = day;
     if (m.mood && gHash(key + day) % 2) m.mood -= Math.sign(m.mood); mindXp(m, 6 + gHash(day + key) % 14); if (m.goal && m.goal.k === 'hold') mindProgress(m, 'hold');
     if (m.goal && m.goal.k === 'take' && !mindBand(key) && gOwn(WNB[m.goal.id]) === mindSide(key)) mindGoal(m);
     mindThink(m); }
@@ -7598,11 +7664,12 @@ const mGuard = key => Math.max(0.6, 1 - (mHas(key, 'rally') ? 0.15 : 0) - mStat(
 function mindHtml(key) {
   const m = mindOf(key), d = MIND[key], col = GCOL[mindSide(key)], g = m.goal, side = mindSide(key);
   const sec = (t, h) => '<div style="margin-top:10px"><div style="font-size:11px;letter-spacing:2px;opacity:.6">' + t + '</div>' + h + '</div>';
-  const traits = m.tr.map((v, i) => v >= 7 ? MTRAIT[i][0] : v <= 3 ? MTRAIT[i][1] : '').filter(Boolean).join(' \u00b7 ') || 'Hard to read';
+  const vr = key.startsWith('v_') ? vetRec(key) : null, traits = m.tr.map((v, i) => v >= 7 ? MTRAIT[i][0] : v <= 3 ? MTRAIT[i][1] : '').filter(Boolean).join(' \u00b7 ') || 'Hard to read';
   const moods = ['Grim', 'Bitter', 'Uneasy', 'Steady', 'Hopeful', 'Confident', 'Elated'];
   const view = m.op >= 40 ? 'Devoted' : m.op >= 20 ? 'Friendly' : m.op > -10 ? 'Undecided' : m.op > -35 ? 'Distrustful' : 'Hostile';
   return '<b style="color:' + col + ';font-size:17px">' + mindName(key) + '</b> <span style="font-size:12px;opacity:.7">Level ' + m.lv + ' \u00b7 ' + traits + '</span><div style="font-size:12px;opacity:.75;margin-top:4px">' + d.bio + '</div>' +
-    sec(side === 'C' ? 'INTERCEPTED THOUGHTS' : 'ON THEIR MIND', '<div style="font-size:13px;font-style:italic">&ldquo;' + m.th[0].t + '&rdquo;</div>') +
+    (vr ? '<div style="font-size:12px;margin-top:4px;color:' + (vr.fallen ? '#ff8a8a' : '#ffd86b') + '">' + SQ[vr.sqId].n + ' \u00b7 ' + vr.battles + ' battles \u00b7 ' + vr.kills + ' kills' + (vr.fallen ? ' \u00b7 Fell on day ' + vr.fallen : '') + '</div>' : '') +
+    sec(vr && vr.fallen ? 'LAST THOUGHTS' : side === 'C' ? 'INTERCEPTED THOUGHTS' : 'ON THEIR MIND', '<div style="font-size:13px;font-style:italic">&ldquo;' + m.th[0].t + '&rdquo;</div>') +
     sec('GOAL', '<div style="font-size:13px">' + mindGoalText(m) + (g.need > 1 ? ' (' + g.n + '/' + g.need + ')' : '') + ' \u00b7 ' + m.done + ' achieved</div>') +
     sec('FEELING', '<div style="font-size:13px">' + moods[m.mood + 3] + ' \u00b7 toward you: ' + view + '</div>') +
     sec('STATS', MSTAT.map((n, i) => '<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:64px">' + n + '</span><span style="flex:1;max-width:160px;height:6px;background:#1b2740;border-radius:3px"><span style="display:block;height:6px;border-radius:3px;width:' + m.st[i] * 10 + '%;background:' + col + '"></span></span>' + m.st[i] + '</div>').join('')) +
