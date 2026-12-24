@@ -5081,7 +5081,7 @@ function pmBody() {
     body = '<div class="two"><div class="col">' + mindKeys().sort((a, b) => b.startsWith('v_') - a.startsWith('v_')).map(k => '<button data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '>' + mindName(k) + '<small>' + (k.startsWith('v_') ? (vetRec(k).fallen ? 'Fallen' : 'Your squad') : mindBand(k) ? 'Reach' : 'Fleet') + ' \u00b7 level ' + mindOf(k).lv + '</small></button>').join('') + '</div>' + box(mindHtml(pm.who)) + '</div>';
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
-    body = (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
+    body = box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + '<div style="height:8px"></div>' + (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
   } else {
     const i = rankIx(), next = CRANK[i + 1];
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
@@ -7080,6 +7080,7 @@ function campEnd(win) {
   const pay = (fleetRes === 'inv' ? 0.8 : 1) * (soloRun ? 3 : 1), cr = Math.round(((win ? 150 + 90 * p : 40) + kills * 3 + bonus + fl) * pay), xp = Math.round(((win ? 120 + 60 * p : 30) + kills * 2 + bonus / 2) * pay), lv0 = campLvl();
   camp.cr += cr; camp.xp += xp; let unlock = '', freeF = '';
   warInit(); if (camp.site) warSiteEnd(win);
+  serveBattle(win);
   const nodeP = WNB['c' + p];
   if (!camp.site && win && !camp.lib[p]) { setOwner(nodeP, 'U'); delete camp.war.siege[nodeP.id]; if (p === 7) warBreak('C'); }
   if (!camp.site && win) jobWin(nodeP.id);
@@ -7804,7 +7805,7 @@ function jobOffer(p) {
   return opts[(Math.floor(campDay() / 3) + gHash(p.id)) % opts.length];
 }
 const jobMark = () => { const j = camp.job; if (!j) return null; if (j.type === 'hunt') { const s = warInit().npc[j.id]; return warSeen(NPCB[j.id]) ? [s.x, s.y] : null; } const n = WNB[j.id]; return [n.x, n.y]; };
-function jobPay() { const j = camp.job; camp.job = null; camp.cr += j.cr; camp.xp += j.xp; relAdd(j.from, 1); mindDid(j.from, 'jobDone'); warNews('Job done for ' + NPCB[j.from].n + ': +' + j.cr + ' credits, +' + j.xp + ' XP.', true); }
+function jobPay() { const j = camp.job; camp.job = null; camp.cr += j.cr; camp.xp += j.xp; relAdd(j.from, 1); mindDid(j.from, 'jobDone'); addRenown(10); if (j.order && serving() && serving().key === j.from) serveDone(0); warNews('Job done for ' + NPCB[j.from].n + ': +' + j.cr + ' credits, +' + j.xp + ' XP.', true); }
 function jobWin(id) { const j = camp.job; if (j && j.type !== 'hunt' && j.id === id) jobPay(); }
 function jobWinNpc(id) { const j = camp.job; if (j && j.type === 'hunt' && j.id === id) jobPay(); }
 function jobTick() {
@@ -7813,7 +7814,7 @@ function jobTick() {
   else if (j.type === 'defend') { const n = WNB[j.id], S = w.siege[j.id]; if (!(S && S.f === 'C')) why = gOwn(n) === NPCB[j.from].f ? 'the siege of ' + n.n + ' ended without you' : n.n + ' was lost'; }
   else if (j.type === 'free') { if (gOwn(WNB[j.id]) !== 'C') why = 'someone else took ' + WNB[j.id].n; }
   else if (w.broken.C) why = 'the Covenant are already broken';
-  if (why) { if (why === 'you ran out of time') mindDid(j.from, 'jobFail'); camp.job = null; warNews('Job cancelled: ' + why + '.'); }
+  if (why) { if (why === 'you ran out of time') mindDid(j.from, 'jobFail'); camp.job = null; if (j.order && serving()) { if (why === 'you ran out of time') serveFail(); else serveOrder(); } warNews('Job cancelled: ' + why + '.'); }
 }
 const jobLine = () => { const j = camp.job; return j ? '<span style="color:#ffd24a">&#9733; ' + (j.type === 'hunt' ? 'Hunt ' + NPCB[j.id].ship : (j.type === 'defend' ? 'Defend ' : 'Free ') + WNB[j.id].n) + ' (' + Math.max(0, j.until - campDay()) + ' days left)</span>' : ''; };
 const npcDist = p => { const s = warInit().npc[p.id]; return Math.hypot(s.x - camp.gx, s.y - camp.gy); };
@@ -7848,7 +7849,7 @@ function talkShow(p, extra, offer) {
     else if (a === 'face') talkOpen(p.id, p.ship);
     else if (a === 'job') { const o = jobOffer(p); if (o) talkShow(p, '', o); else talkShow(p, 'Nothing for you right now. Get some experience and come back.'); }
     else if (a === 'accept') { camp.job = Object.assign({ until: campDay() + 12 }, offer); campSave(); talkShow(p, 'Job accepted. It is marked with a gold star.'); }
-    else if (a === 'drop') { camp.job = null; relAdd(p.id, 0); campSave(); talkShow(p, 'Job dropped.'); }
+    else if (a === 'drop') { const ord = camp.job && camp.job.order; camp.job = null; if (ord) serveFail(); campSave(); talkShow(p, 'Job dropped.'); }
     else if (a === 'assault') startFight({ kind: 'assault', npc: p.id, id: s.goal, n: WNB[s.goal].n, tier: WNB[s.goal].tier === undefined ? 2 : WNB[s.goal].tier, foe: 'C' });
     else if (a === 'attack') {
       if (p.f !== 'C') mindDid(p.id, 'attacked');
@@ -7948,7 +7949,7 @@ function warBreak(f) {
   warNews(f === 'C' ? 'The Warlord\u2019s Throne has fallen. The Covenant are broken!' : 'Freeport has fallen. The rebel fleet has scattered.', true);
 }
 function warStep(dt) {
-  const w = warInit(); if (w.lost) return; mindTick();
+  const w = warInit(); if (w.lost) return; mindTick(); serveTick();
   for (const p of NPCS) {
     const s = w.npc[p.id]; if (w.broken[p.f]) continue;
     if (s.down > 0) { s.down -= dt; continue; }
@@ -8533,6 +8534,12 @@ function tOptions() {
     add('Tell me about yourself.', say(vet ? 'Not much to tell. ' + MIND[k].bio : (m.op >= 0 ? MIND[k].bio.replace(/^/, 'What they say about me? ') : 'Read my file.')));
     if (!vet && !mindBand(k) && mindSide(k) !== 'C') add('Got any work for me?', () => { if (relOf(k) <= -2) { T.line = 'Not for you.'; return; } if (camp.job) { T.line = 'Finish what you have first.'; return; } const of = jobOffer(NPCB[k]); if (of) { T.offer = of; T.line = of.text; T.node = 'job'; } else T.line = 'Nothing right now. Come back with more experience.'; T.note = ''; });
     if (mindBand(k) && HUB.on) add('Got any work for me?', () => { talkClose(); hubWork(mindBand(k)); });
+    if (!vet && JOIN_NEED[k] !== undefined) {
+      const S = serving();
+      if (S && S.key === k) { add('What are my orders?', () => { if (!S.order) serveOrder(); T.line = S.order ? S.order.text : 'Nothing yet. Rest while you can.'; T.note = S.order ? Math.max(0, S.order.until - campDay()) + ' days left. You are their ' + SRANK[srank()] + '.' : ''; campSave(); });
+        add('I am leaving your command.', () => { serveLeave(false); T.line = tSay(m, { warm: ['I am sorry to hear it. Stay alive.'], proud: ['Then go. Do not come crawling back.'], plain: ['Your choice.'] }, 'leave'); T.note = 'You no longer serve them.'; }); }
+      else add('I want to serve with you.', () => { const why = joinBlock(k); if (why) { T.line = why; T.note = ''; return; } if (serving()) { T.line = 'You already answer to ' + mindName(serving().key) + '. Settle that first.'; T.note = ''; return; } serveJoin(k); const o = serving().order; T.line = 'All right. You are with me now. ' + (o ? o.text : 'Orders will come.'); T.note = 'You now serve ' + mindName(k) + '.'; });
+    }
     if (vet) add('You did good out there.', () => tReact('praise', true, pride >= 7 ? 'I know. Still nice to hear.' : warm >= 6 ? 'We all did. But thank you.' : 'Thanks, boss.', ''));
     add('I should go.', () => talkClose());
   }
@@ -8559,6 +8566,69 @@ function talkPad() {   // controller: d-pad or left stick to choose, A to say it
     requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
+// ---------------------------------------------------------------- serving under a commander: earn renown, join them, follow orders, rise or fall in their eyes
+const JOIN_NEED = { r_jackson: 10, r_echo: 40, r_kane: 70, singh: 50, okoro: 90, vance: 160, kane: 40, doyle: 70 };
+const SRANK = ['Recruit', 'Trusted', 'Veteran', 'Right hand'];
+const renown = () => camp.renown || 0;
+const addRenown = v => { camp.renown = renown() + v; };
+const serving = () => camp.service || null;
+const srank = () => Math.min(3, Math.floor(Math.max(0, (serving() || {}).merit || 0) / 2));
+const opShift = (key, v) => { const m = mindOf(key); if (m) m.op = Math.max(-100, Math.min(100, m.op + v)); };
+function joinBlock(key) {   // why they will not take you yet, or nothing
+  const m = mindOf(key); if (JOIN_NEED[key] === undefined) return 'no';
+  if (m.op <= -30 || (!mindBand(key) && relOf(key) <= -2)) return 'You? After what you have done? No.';
+  if (renown() < JOIN_NEED[key]) return tSay(m, { bold: ['Win something worth hearing about first.'], careful: ['I do not know enough about you yet. Come back with a record.'], proud: ['My command is not for unknowns.'], warm: ['I would hate to get you killed. Get some battles behind you first.'], plain: ['Make a name first.'] }, 'join') + ' (Renown ' + renown() + ' of ' + JOIN_NEED[key] + ')';
+  return '';
+}
+function serveJoin(key) {
+  camp.service = { key, since: campDay(), merit: 0, order: null };
+  const side = mindSide(key); opShift(key, 8);
+  for (const p of NPCS) if (p.f !== side && p.f !== 'C') opShift(p.id, -8);   // taking a side is noticed
+  const m = mindOf(key); mindMem(m, 'The Spartan asked to serve with me. I said yes.'); mindThink(m); serveOrder(); campSave();
+}
+function serveLeave(sacked) {
+  const S = serving(); if (!S) return; const m = mindOf(S.key); camp.service = null; if (camp.job && camp.job.order) camp.job = null;
+  if (m) { opShift(S.key, sacked ? -20 : -8); mindMem(m, sacked ? 'I dismissed the Spartan. Orders are not suggestions.' : 'The Spartan left my command.'); mindThink(m); }
+  campSave();
+}
+function serveOrder() {   // their next order comes from what they are trying to do
+  const S = serving(); if (!S) return null; const m = mindOf(S.key), band = mindBand(S.key); S.order = null;
+  if (band) {
+    if (!camp.reach) return null; const b = camp.reach.bands.find(q => q.id === band), want = m.goal && m.goal.k === 'take' && camp.reach.areas.find(a => a.id === m.goal.id && a.own === 'C');
+    const at = b && RAB[b.at], hot = rFights()[0], near = camp.reach.areas.filter(a => a.own === 'C').sort((p, q) => at ? Math.hypot(RAB[p.id].x - at.x, RAB[p.id].z - at.z) - Math.hypot(RAB[q.id].x - at.x, RAB[q.id].z - at.z) : 0)[0];
+    const id = hot || (want && want.id) || (near && near.id); if (!id) return null;
+    S.order = { where: id, until: campDay() + 8, text: (hot === id ? 'Get to ' + RAB[id].n + '. Our people are in a firefight there.' : 'We are taking ' + RAB[id].n + '. Win the fight there.') };
+  } else if (!camp.job) {
+    const of = jobOffer(NPCB[S.key]); if (!of) return null; camp.job = Object.assign({ until: campDay() + 12, order: 1 }, of); S.order = { job: 1, until: camp.job.until, text: of.text };
+  }
+  return S.order;
+}
+function serveDone(pay) {
+  const S = serving(); if (!S) return; const m = mindOf(S.key), before = srank(); S.merit++; S.order = null; addRenown(15); opShift(S.key, 8); camp.cr += pay; camp.xp += 80;
+  mindMem(m, 'I gave the Spartan an order and it got done.'); m.mood = Math.min(3, m.mood + 1); mindXp(m, 40); mindThink(m);
+  const up = srank() > before ? ' You are now their ' + SRANK[srank()] + '.' : ''; warNews(mindName(S.key) + ': order complete' + (pay ? ', +' + pay + ' credits' : '') + '.' + up, true); serveOrder();
+}
+function serveFail() {
+  const S = serving(); if (!S) return; S.merit--; S.order = null; opShift(S.key, -10); const m = mindOf(S.key); mindMem(m, 'I gave the Spartan an order and it did not get done.'); m.mood = Math.max(-3, m.mood - 1); mindThink(m);
+  if (S.merit <= -2) { warNews(mindName(S.key) + ' has dismissed you from their command.', true); serveLeave(true); return; }
+  warNews(mindName(S.key) + ' is not happy: you missed an order.', true); serveOrder();
+}
+function serveBattle(win) {
+  if (!win) return; addRenown(soloRun ? 15 : 10);
+  const S = serving(), st = camp.site; if (S && S.order && !S.order.job && st && st.kind === 'reach' && st.area === S.order.where) serveDone(250 + 120 * srank());
+}
+function serveTick() {
+  const S = serving(); if (!S) return; const o = S.order;
+  if (o && o.job) { if (!camp.job || !camp.job.order) S.order = null; return; }
+  if (mindBand(S.key)) {
+    if (!camp.reach) { S.order = null; return; }
+    if (!o) { serveOrder(); return; }
+    if (campDay() > o.until) serveFail();
+    else if (rArea(o.where).own === 'U' && !rForce(o.where, 'C')) { warNews(mindName(S.key) + ': ' + RAB[o.where].n + ' is secured. New orders.'); serveOrder(); }
+  } else if (!o) serveOrder();
+}
+const serveArea = b => { const S = serving(); return S && S.key === 'r_' + b.id && S.order && S.order.where && S.order.where !== b.at ? S.order.where : null; };
+const serveLine = () => { const S = serving(); if (!S) return ''; const o = S.order; return 'You serve ' + mindName(S.key) + ' as ' + SRANK[srank()] + '. ' + (o ? o.text + ' (' + Math.max(0, o.until - campDay()) + ' days left)' : 'No orders right now.'); };
 // who is at this hub or base to talk to: the commanders posted there, then your own named soldiers
 const talkHere = () => (camp.reach ? rHere(HUB.id, 'U').map(b => 'r_' + b.id) : []).concat(vets().filter(v => !v.fallen && (camp.roster || []).includes(v.sqId)).map(v => v.key));
 function talkList() {
@@ -8689,13 +8759,13 @@ function rStep(dt) {
   for (const b of s.bands) {
     if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
     if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * mSpeed('r_' + b.id) * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
-    if (fights.includes(b.at)) continue; b.rest -= dt; if (b.rest > 0) continue;
+    if (fights.includes(b.at)) continue; if (serveArea(b)) b.rest = 0; b.rest -= dt; if (b.rest > 0) continue;
     const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f).sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
     const want = (mindOf('r_' + b.id) || {}).goal, mine = want && want.k === 'take' && foes.some(a => a.id === want.id) && Math.random() < 0.7 ? want.id : null;
-    const to = help || mine || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
+    const to = serveArea(b) || help || mine || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
     if (to && to !== b.at) b.to = to; else b.rest = 10;
   }
-  const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 800) own[d % own.length].g += f === 'C' ? 22 : 18; } }
+  serveTick(); const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 800) own[d % own.length].g += f === 'C' ? 22 : 18; } }
 }
 function reachLeave(won) {
   const n = WNB.reach, had = !!(camp.reach && camp.reach.pel); camp.planet = null; camp.reach = null; camp.escape = null; warInit(); setOwner(n, won ? 'U' : 'C'); camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.trail = [[camp.gx, camp.gy]]; (camp.disc = camp.disc || {}).reach = 1;
@@ -8712,7 +8782,7 @@ function reachBattle(id) {
 }
 function reachEnd(st, win) {
   const id = st.area;
-  if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
+  if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; addRenown(8); rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
 }
 function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
   const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
