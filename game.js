@@ -2298,10 +2298,10 @@ function bloodSquirt(s, amt, fx, fz) {   // a pumping jet out of the hole, back 
 }
 // ---- where a round lands matters: heads take far more, arms and legs less, and hurt parts stay hurt
 const HEADX = { sniper: 3.5, rail: 3.5, dmr: 2.6, br: 2.3, magnum: 2.6, pistol: 2, smg: 1.6, ar: 1.8, mg: 1.6, shotgun: 1.4 };
-function zoneMul(e, z, p) { if (e.def.veh || e.def.struct) return 1; if (z === 'head') { if (e.reg.cmdr) return 1; const w = p.from && p.from.reg && p.from.reg.cmdr ? p.from.wpn : null; const m = (w && HEADX[w]) || 1.8; return e.sh > 0 ? Math.min(m, 1.3) : m; } return e.sh > 0 ? 1 : z === 'arm' ? 0.8 : z === 'leg' ? 0.75 : 1; }
+function zoneMul(e, z, p) { if (e.def.veh || e.def.struct) return 1; if (z === 'head') { if (e.reg.cmdr) return 1; const w = p.from && p.from.reg && p.from.reg.cmdr ? p.from.wpn : null; const m = ((w && HEADX[w]) || 1.8) + (w ? pk('head') : 0); return e.sh > 0 ? Math.min(m, 1.3) : m; } return e.sh > 0 ? 1 : z === 'arm' ? 0.8 : z === 'leg' ? 0.75 : 1; }
 const hurtLeg = s => s.inj && s.inj.leg > 0.2, hurtArm = s => s.inj && s.inj.arm > 0.2;
 function injure(s, z, amt, side) {   // adds up per part, as a share of his health
-  const me = s.reg.cmdr, I = s.inj || (s.inj = { arm: 0, leg: 0, torso: 0, head: 0, as: 0, ls: 0, t: 0 }), k = (z === 'arm' || z === 'leg' || z === 'head') ? z : 'torso', f = amt / (s.def.hp || 40) * (me ? 0.8 : 1), was = I[k]; I[k] = Math.min(1, was + f); I.t = simT; if (k === 'arm') I.as = side; if (k === 'leg') I.ls = side;
+  const me = s.reg.cmdr, I = s.inj || (s.inj = { arm: 0, leg: 0, torso: 0, head: 0, as: 0, ls: 0, t: 0 }), k = (z === 'arm' || z === 'leg' || z === 'head') ? z : 'torso', f = amt / (s.def.hp || 40) * (me ? 0.8 * (1 - pk('inj')) : 1), was = I[k]; I[k] = Math.min(1, was + f); I.t = simT; if (k === 'arm') I.as = side; if (k === 'leg') I.ls = side;
   if (me || s.crawl) return;
   if (k === 'leg' && was <= 0.2 && I.leg > 0.2) { s.stagT = Math.max(s.stagT || 0, 0.7); s.flinch = 1; s.flinchV = 2; s.flinchDir = side; s.vt = null; }   // the leg buckles
   if (k === 'arm' && was <= 0.2 && I.arm > 0.2) { s.aimT = 0; s.cd = Math.max(s.cd, 0.8); }
@@ -4657,9 +4657,9 @@ function cptStep(dt) {
   const mine = regs.filter(q => !q.gone && !q.struct && !q.def.fly);
   for (const p of cpts) {
     let u = 0, c = 0; for (const q of mine) { if (q.routing || q.rebel) continue; for (const o of q.alive) if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 121) { if (q.side === 'U') u++; else c++; } }
-    if ((u > 0) !== (c > 0)) p.v = clamp(p.v + (u ? 1 : -1) * dt / 8, -1, 1);
+    if ((u > 0) !== (c > 0)) { p.v = clamp(p.v + (u ? 1 + pk('cap') : -1) * dt / 8, -1, 1); }
     const own = p.v >= 1 ? 'U' : p.v <= -1 ? 'C' : (p.own === 'U' && p.v > 0) || (p.own === 'C' && p.v < 0) ? p.own : null;
-    if (own !== p.own) { say(own ? (own === 'U' ? 'We hold ' : 'The Covenant hold ') + p.k + ' \u00b7 ' + p.name : p.k + ' \u00b7 ' + p.name + ' is up for grabs'); p.own = own; }
+    if (own !== p.own) { say(own ? (own === 'U' ? 'We hold ' : 'The Covenant hold ') + p.k + ' \u00b7 ' + p.name : p.k + ' \u00b7 ' + p.name + ' is up for grabs'); if (own === 'U') sxAdd('tact', 45); p.own = own; }
     const col = p.own === 'U' ? 0x6bff9a : p.own === 'C' ? 0xc070ff : (u && c) ? 0xffb347 : 0xffffff; for (const m of p.mats) if (m.color && m.color.setHex) m.color.setHex(col);
     p.flag.rotation.y += dt * 1.2;
     if (p.own === 'U') cptEarn += dt;
@@ -4788,7 +4788,7 @@ function misSetup() {
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
     const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } }); vetDeploy();
-    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); cd0.range = Math.round(cd0.range * (1 + 0.08 * skv('long'))); cd0.mag = Math.round(cd0.mag * (1 + 0.15 * skv('mags'))); cd0.sh = Math.round(cd0.sh * (1 + 0.08 * skv('shld'))); cd0.spd = +(cd0.spd * (1 + 0.05 * skv('quick'))).toFixed(2); skSquads(); cd0.spec = suitSpec(); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
+    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); cd0.range = Math.round(cd0.range * (1 + 0.08 * skv('long'))); cd0.mag = Math.round(cd0.mag * (1 + 0.15 * skv('mags'))); cd0.sh = Math.round(cd0.sh * (1 + 0.08 * skv('shld'))); cd0.spd = +(cd0.spd * (1 + 0.05 * skv('quick'))).toFixed(2); { cd0.hp = Math.round(cd0.hp * (1 + pk('hp'))); cd0.sh = Math.round(cd0.sh * (1 + pk('sh'))); cd0.spd = +(cd0.spd * (1 + pk('spd'))).toFixed(2); } skSquads(); sxSquads(); SXG = {}; cd0.spec = suitSpec(); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
@@ -5432,7 +5432,7 @@ function updateReg(reg, dt) {
   if (reg.boost > 0) { reg.boost -= dt; if (reg.boost <= 0) { reg.boostMul = 1; reg.crush = false; } }
   if (!reg.routing) {
     if (reg.led) reg.morale = Math.min(100, reg.morale + 2 * dt);
-    if (simT - reg.lastCas > 6) reg.morale = Math.min(100, reg.morale + 2 * dt * (reg.side === 'U' && !reg.ally ? 1 + 0.25 * skv('insp') : 1));
+    if (simT - reg.lastCas > 6) reg.morale = Math.min(100, reg.morale + 2 * dt * (reg.side === 'U' && !reg.ally ? 1 + 0.25 * skv('insp') + pk('mor') : 1));
     if (reg.morale <= 0) startRout(reg);
   }
   let moving = false, desired = reg.facing;
@@ -5542,13 +5542,13 @@ function downPose(s, dt) {   // your Spartan is down: kneels, slumps, breathes, 
 // ---------------------------------------------------------------- your Spartan: melee and boarding enemy vehicles
 function meleeStrike() {
   const s = cmdrSoldier(); if (!VW.man || !s || s.onVeh || s.meleeCd > 0 || over) return;
-  s.meleeCd = 0.8; s.meleeT = 0.4; s.ang = VW.hd; const fx = Math.sin(VW.hd), fz = Math.cos(VW.hd); let best = null, bd = 1e9;
-  for (const e of army.C) { if (e.dead || e.def.struct) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), reach = e.def.veh ? 6 : 4.2; if (d < reach && d < bd && (d < 1.5 || (dx * fx + dz * fz) / d > 0.25)) { bd = d; best = e; } }
+  s.meleeCd = 0.8 * (1 - pk('melcd')); s.meleeT = 0.4; s.ang = VW.hd; const fx = Math.sin(VW.hd), fz = Math.cos(VW.hd); let best = null, bd = 1e9;
+  for (const e of army.C) { if (e.dead || e.def.struct) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), reach = (e.def.veh ? 6 : 4.2) + pk('reach'); if (d < reach && d < bd && (d < 1.5 || (dx * fx + dz * fz) / d > 0.25)) { bd = d; best = e; } }
   snd('die', s.x, s.z, 0.25); if (!best) return;
   const dx = best.x - s.x, dz = best.z - s.z, l = Math.hypot(dx, dz) || 1;
   if (!best.def.veh) { if (l > 1.6) { s.x += dx / l * (l - 1.6); s.z += dz / l * (l - 1.6); } best.ddx = dx / l * 14; best.ddz = dz / l * 14; best.dodgeT = 0.18; best.cd = Math.max(best.cd, 1.4); }
   if (raidQuiet() && !best.def.veh) { const gd = raid.guards.find(q => q.r === best.reg); if (gd) { gd.taken = true; puff(best.x, best.z); best.sh = 0; best.hp = 0; kill(best); say('Silent takedown'); return; } }
-  puff(best.x, best.z); hurt(best, (best.def.veh ? 14 : 70) * (1 + 0.2 * skv('melee')), s.x, s.z, s);
+  puff(best.x, best.z); SXW = 'melee'; hurt(best, (best.def.veh ? 14 : 70) * (1 + 0.2 * skv('melee') + pk('mel')), s.x, s.z, s); SXW = '';
 }
 function jumpPress() {   // a short hop: a Marine barely clears a step, shielded troops get a little more
   const s = cmdrSoldier(); if (!VW.man || !s || s.onVeh || s.crawl || over || s.jy > 0) return;
@@ -5590,29 +5590,30 @@ function dismount(s, dmg) {
 // ---- driving: push where you want to go, pull back to reverse. Wheels need to roll to turn; tanks and hover tanks can turn on the spot
 const DRV = { hog: [15, 9, 2.0], troop: [15, 9, 2.0], mongoose: [17, 11, 2.4], scorpion: [7, 5, 1.35], anvil: [9.5, 5, 1.5], hail: [12, 7, 1.8], falcon: [15, 8, 1.7], petrel: [18, 9, 1.8], wraith: [7.5, 5, 1.4], carap: [8.5, 6, 1.6] }, CHASE = { hog: 9.4, troop: 9.4, scorpion: 10.5, anvil: 11, hail: 10, falcon: 14, petrel: 15.5, wraith: 11, carap: 11 };
 function driveVeh(s, dt) {
-  const D = DRV[s.def.key] || [s.def.spd * 1.8, 6, 1.6], land = s.reg.pl > simT, m = land || VW.mort ? [0, 0] : VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, wheels = s.rig.wheels && s.rig.wheels.some(w => w.steer); s.stuck = 0; s.ghost = 0; let goal = 0, want = s.ang;
+  const D0 = DRV[s.def.key] || [s.def.spd * 1.8, 6, 1.6], D = [D0[0] * (1 + pk('vspd')), D0[1], D0[2]], land = s.reg.pl > simT, m = land || VW.mort ? [0, 0] : VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, wheels = s.rig.wheels && s.rig.wheels.some(w => w.steer); s.stuck = 0; s.ghost = 0; let goal = 0, want = s.ang;
   if (mg > 0.12) {
     if (m[1] < -0.35 && s.vs < 3 && !s.def.fly) { goal = -D[0] * 0.42 * mg; want = f + m[0] * 0.9 * -1; if (Math.abs(angDiff(s.ang, want)) > 1.9) want = s.ang; }   // backing up
     else { want = Math.atan2(Math.sin(f) * m[1] - Math.cos(f) * m[0], Math.cos(f) * m[1] + Math.sin(f) * m[0]); const er = Math.abs(angDiff(s.ang, want)); goal = D[0] * mg * (wheels ? clamp(1.15 - er * 0.42, 0.42, 1) : er > 1.3 ? 0 : Math.cos(er * 0.9)); }
   }
+  if (Math.abs(s.vs) > 2) sxAdd(s.def.fly ? 'fly' : 'drive', dt * Math.min(6, Math.abs(s.vs) * 0.25));
   const acc = Math.sign(goal - s.vs) === Math.sign(s.vs) || Math.abs(s.vs) < 0.3 ? D[1] : D[1] * 2.4; s.vs += clamp(goal - s.vs, -acc * dt, acc * dt);
   const grip = wheels ? clamp(Math.abs(s.vs) / 4, 0, 1) : 1; s.ang = turnToward(s.ang, want, D[2] * grip * dt); s.reg.facing = s.ang;
   s.x += Math.sin(s.ang) * s.vs * dt; s.z += Math.cos(s.ang) * s.vs * dt; const L = HALF - 4; s.x = clamp(s.x, -L, L); s.z = clamp(s.z, -L, L);
   if (Math.abs(s.vs) > 5 && !s.def.fly) for (const e of army.C) {   // run them down
     if (e.dead || e.def.veh || e.def.struct || e.rf || (e.x - s.x) ** 2 + (e.z - s.z) ** 2 > 9 || simT < (e.ranT || 0)) continue; const dx = e.x - s.x, dz = e.z - s.z, lz = (dx * Math.sin(s.ang) + dz * Math.cos(s.ang)) * Math.sign(s.vs), lx = Math.abs(dx * Math.cos(s.ang) - dz * Math.sin(s.ang)); if (lz < 0 || lx > 1.7) continue;
-    e.ranT = simT + 0.9; hurt(e, Math.abs(s.vs) * 7, s.x, s.z, s); if (!e.dead) blastThrow(e, s.x, s.z, 6); jolt(0.25); snd('hurt', e.x, e.z); s.vs *= 0.93; }
+    e.ranT = simT + 0.9; SXW = 'ram'; hurt(e, Math.abs(s.vs) * 7 * (1 + pk('ram')), s.x, s.z, s); SXW = ''; if (!e.dead) blastThrow(e, s.x, s.z, 6); jolt(0.25); snd('hurt', e.x, e.z); s.vs *= 0.93; }
 }
 function vehFire(s) {
   const d = s.def; if (!(VW.fire || VW.tfire) || s.rig.doors || s.cd > 0 || s.reloadT > 0) return;
   if (d.dep && !VW.mort) { if (!(VW.mtReq > simT)) { VW.mtReq = simT + 1; mortarView(true); } s.cd = 0.4; return; }
   const A = VW.at; if (!A || s.turErr > 0.2) return; if (d.dep && VW.mortSt !== 'ok') return;
   s.reg.fireT = simT; if (d.mag && --s.mag <= 0) { s.mag = d.mag; s.reloadT = s.rlDur = d.reload; s.shots = 0; }
-  s.shots = (s.shots || 0) + 1; if (d.burst) { if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4); } else s.cd = d.cd * 0.4; } else s.cd = d.cd; s.cdD = s.cd;
+  s.shots = (s.shots || 0) + 1; if (d.burst) { if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4); } else s.cd = d.cd * 0.4; } else s.cd = d.cd; { const k = 1 - pk('vrel'); s.cd *= k; if (s.reloadT > 0) { s.reloadT *= k; s.rlDur *= k; } } s.cdD = s.cd;
   s.rec = 1; s.mz = 0.11; flashAt(s); s.rig.muzzle.rotation.z = rnd() * 3; s.g.updateMatrixWorld(true); const o = new THREE.Vector3(d.key === 'hail' ? (s.shots % 2 ? 0.82 : -0.82) : 0, 0, 0); s.rig.muzzle.localToWorld(o); s.rig.muzzle.rotation.z = 0;
-  const dist = Math.hypot(A.x - o.x, A.z - o.z), sg = d.dep ? 0 : dist * Math.min(d.spread * 0.4, 0.014), j = d.dep ? 0.9 + dist * 0.008 : 0;
+  const dist = Math.hypot(A.x - o.x, A.z - o.z), sg = d.dep ? 0 : dist * Math.min(d.spread * 0.4, 0.014) * (1 - pk('vspr')), j = d.dep ? 0.9 + dist * 0.008 : 0;
   let tx = A.x + gauss() * (sg + j), tz = A.z + gauss() * (sg + j), ty = d.dep ? H(tx, tz) + 0.3 : A.y + gauss() * sg * 0.7; if (!d.dep) { const k = Math.max(1, 90 / Math.max(1, dist)); if (!A.en) { } tx = o.x + (tx - o.x) * k; ty = o.y + (ty - o.y) * k; tz = o.z + (tz - o.z) * k; }
   const lob = !!d.dep || d.proj === 'mortar'; if (lob && !d.dep) { tx = A.x; tz = A.z; ty = H(tx, tz) + 0.3; }
-  launch({ kind: d.proj, col: d.pcol, from: s, own: true, sx: o.x, sz: o.z, sy: o.y, tx, tz, ty, dmg: d.dmg, splash: d.splash || 0, side: 'U', flat: !lob, flak: d.flak && A.en && A.en.def.fly ? d.flak : 0, lim: lob ? 0 : Math.max(d.range * 1.5, 80) / PK[d.proj].spd });
+  launch({ kind: d.proj, col: d.pcol, from: s, own: true, sx: o.x, sz: o.z, sy: o.y, tx, tz, ty, dmg: d.dmg * (1 + pk('vdmg')), splash: d.splash || 0, side: 'U', flat: !lob, flak: d.flak && A.en && A.en.def.fly ? d.flak : 0, lim: lob ? 0 : Math.max(d.range * 1.5, 80) / PK[d.proj].spd });
   jolt(d.proj === 'shell' ? 0.5 : lob ? 0.42 : 0.08); if (d.dep) for (let i = 0; i < 4; i++) trailPuff(o.x + (rnd() - 0.5), o.y, o.z + (rnd() - 0.5), i < 2); if (d.proj === 'shell') for (let i = 0; i < 3; i++) trailPuff(o.x, o.y, o.z, true);
 }
 // ---- the mortar view: look straight down on the battle, slide the target circle, drop the bombs
@@ -5790,7 +5791,7 @@ function updateSoldier(s, dt) {
   if (s.maxSh && s.sh < s.maxSh && simT - s.lastHit > (reg.shDelay || 4)) { if (VW.man && reg.cmdr && !s.shUp) { s.shUp = 1; snd('shup'); } } else if (s.shUp) s.shUp = 0;
   if (s.maxSh && s.sh < s.maxSh && simT - s.lastHit > (reg.shDelay || 4)) s.sh = Math.min(s.maxSh, s.sh + s.maxSh * 0.4 * (reg.shRate || 1) * dt);
   if (s.burnT > 0) { s.burnT -= dt; s.burnTick = (s.burnTick || 0) - dt; if (s.burnTick <= 0) { s.burnTick = 0.5; s.hp -= 1.4; s.flash = 0.15; s.fc = [1, 0.5, 0.1]; if (s.hp <= 0) { kill(s); return; } } }
-  if (d.heal && !reg.routing) { s.healT = (s.healT || 0) - dt; if (s.healT <= 0) { s.healT = 0.5; let w = null, wr = 0.97; for (const a of army[reg.side]) { if (a.dead || (a.x - s.x) ** 2 + (a.z - s.z) ** 2 > d.healR * d.healR) continue; const r2 = a.hp / a.def.hp; if (r2 < wr) { wr = r2; w = a; } } if (w) { w.hp = Math.min(w.def.hp, w.hp + d.heal * 0.5); w.flash = 0.3; w.fc = [0.2, 1, 0.4]; } } }
+  if (d.heal && !reg.routing) { s.healT = (s.healT || 0) - dt; if (s.healT <= 0) { s.healT = 0.5; let w = null, wr = 0.97; for (const a of army[reg.side]) { if (a.dead || (a.x - s.x) ** 2 + (a.z - s.z) ** 2 > d.healR * d.healR) continue; const r2 = a.hp / a.def.hp; if (r2 < wr) { wr = r2; w = a; } } if (w) { { const g = Math.min(w.def.hp - w.hp, d.heal * 0.5 * (reg.side === 'U' && !reg.ally ? 1 + pk('medh') : 1)); w.hp += g; if (reg.side === 'U' && !reg.ally) sxAdd('medic', g * 0.6); } w.flash = 0.3; w.fc = [0.2, 1, 0.4]; } } }
   s.tT -= dt;
   if (s.tT <= 0) { s.tT = 0.3 + rnd() * 0.25; s.tgt = reg.routing ? null : pick(s); if (s.cov) peekTry(s); else s.cvp = null;
     if (d.rush) { s.rushT = null; if (!reg.routing && !reg.posted) { const e = nearestSoldier(enemiesOf(reg.side, reg).filter(q => reg.side === 'C' || (visAt(q.x, q.z) && q.reg.spotU)), s, 42); if (e) s.rushT = e; } } }
@@ -5917,6 +5918,9 @@ if (d.veh) { if (tg && s.turErr < 0.12 && tg === s.vAimTg) s.vAim = (s.vAim || 0
 }
 function hurt(s, amt, fx, fz, by) {
   if (s.dead || s.onVeh === 'ride') return;
+  if (s.reg.side === 'U' && !s.reg.ally) { if (s.reg.cmdr) { if (SXW === 'expl') amt *= 1 - pk('expR'); if (s.hp < s.def.hp / 3) amt *= 1 - pk('low'); } else if (s === VW.ride) amt *= 1 - Math.min(0.5, pk('varm')); else if (s.reg.sqId) amt *= 1 - pk('sqarm'); }
+  if (by && by === VW.ride && VW.man && s.def.veh) amt *= 1 + pk('vveh');
+  sxHit(s, amt, by);
   if (raid && s.reg === raid.core) return;
   if (by && by === VW.ride && VW.man && s.reg.side === 'C') { VW.hitT = 0.18; VW.hitS = s.sh > 0 ? 1 : 0; VW.hitK = 0; VW.hitD = 0.8; }
   if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
@@ -5946,7 +5950,7 @@ function hurt(s, amt, fx, fz, by) {
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
 function creditKill(r, v) {   // squads earn ranks from kills: +6% damage and 5% less damage taken per rank
-  r.vet = (r.vet || 0) + v * (r.side === 'U' && !r.ally ? 1 + 0.2 * skv('learn') : 1); let rk = 0; for (const t of VET) if (r.vet >= t) rk++;
+  r.vet = (r.vet || 0) + v * (r.side === 'U' && !r.ally ? 1 + 0.2 * skv('learn') + pk('vet') : 1); let rk = 0; for (const t of VET) if (r.vet >= t) rk++;
   if ((r.rank || 0) >= rk) return; r.rank = rk; setChev(r);
   if (r.side === 'U') { say(r.def.name + ' promoted: ' + VETN[rk]); ringFx(r.x, r.z, 5, 1.2, 0xffd25a); }
 }
@@ -6354,7 +6358,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * zoneMul(best, best.hitZone, p), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitH = head ? 1 : 0; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; if (head && yours) SXW = 'head'; hurt(best, p.dmg * zoneMul(best, best.hitZone, p), p.ox, p.oz, p.from); SXW = ''; if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitH = head ? 1 : 0; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && (p.y <= H(p.x, p.z) + 0.25 && p.vy < 0 || MAP.hg && p.y < H(p.x, p.z) - 0.2)) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -6379,7 +6383,7 @@ function detonate(p, x, z) {
   if (base && base.wall && p.side === 'C') for (const c of base.wall.secs) { if (c.dead) continue; const wx = clamp(x, base.wall.cx + c.x0, base.wall.cx + c.x1) - x, wz = clamp(z, base.wall.cz + c.z0, base.wall.cz + c.z1) - z; if (Math.hypot(wx, wz) < p.splash) hitWall(c, p.dmg * 0.9); }
   for (const e of enemiesOf(p.side, p.from && p.from.reg).slice()) {
     const dd = Math.hypot(e.x - x, e.z - z); if (dd >= p.splash) continue;
-    hurt(e, p.dmg * (1 - dd / p.splash * 0.6) * (e.reg.wide ? 0.65 : 1), p.ox, p.oz, p.from); blastThrow(e, x, z, p.splash);
+    SXW = 'expl'; hurt(e, p.dmg * (1 - dd / p.splash * 0.6) * (e.reg.wide ? 0.65 : 1), p.ox, p.oz, p.from); SXW = ''; blastThrow(e, x, z, p.splash);
   }
 }
 const SPK = {};
@@ -6459,10 +6463,10 @@ function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can
   const helpers = regs.filter(r => r.side === 'U' && (!r.ally || r.dir) && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
   if (!helpers.length) { cmdrOut(reg); return; }
   let rate = 0; for (const r of helpers) for (const q of r.alive) if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < 36) { rate = Math.max(rate, q.def.heal ? 0.38 : 0.13); }
-  reg.cmP += rate * dt * (1 + 0.25 * skv('getup'));
+  reg.cmP += rate * dt * (1 + 0.25 * skv('getup') + pk('rev'));
   reg.cmCall = (reg.cmCall || 0) - dt; if (reg.cmCall <= 0) { reg.cmCall = 1; let nb = null, nd = 1e9; for (const r of helpers) { const dd = Math.hypot(r.x - s.x, r.z - s.z); if (dd < nd) { nd = dd; nb = r; } } if (nb && nd > 4 && (!nb.order || nb.order.type !== 'attack')) { nb.order = { type: 'move', x: s.x, z: s.z }; nb.postTo = null; } }
   if (reg.cmP >= 1) {   // back on your feet
-    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.inj = null; s.hp = s.def.hp * Math.min(1, 0.5 + 0.1 * skv('getup') + skv('unbreak')); s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
+    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.inj = null; s.hp = s.def.hp * Math.min(1, 0.5 + 0.1 * skv('getup') + skv('unbreak') + pk('revh')); sxAdd('recov', 60); s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
     s.dn = 0; s.rise = 1; army.U.push(s); const ci = corpses.indexOf(s); if (ci >= 0) corpses.splice(ci, 1); if (!reg.ally) stats.U = Math.max(0, stats.U - 1); s.g.rotation.x = 0; reg.alive = [s]; reg.morale = Math.max(reg.morale, 60);
     say('Back on your feet'); { const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; } } return;
   }
@@ -6990,7 +6994,7 @@ function updateDetection() {
     if (c.gone) { c.spotU = false; continue; }
     if (!c.conceal || simT - c.fireT < 4) { c.spotU = true; continue; }
     let close = false;
-    for (const s of army.U) { const lim = (SIGHT[s.reg.key] || 45) * 0.45; if ((s.x - c.x) ** 2 + (s.z - c.z) ** 2 < lim * lim) { close = true; break; } }
+    for (const s of army.U) { const lim = (SIGHT[s.reg.key] || 45) * (1 + pk('sight')) * 0.45; if ((s.x - c.x) ** 2 + (s.z - c.z) ** 2 < lim * lim) { close = true; break; } }
     c.spotU = close;
   }
   // what do the Covenant see?
@@ -7475,16 +7479,16 @@ function suitArmor(sol, a) {
 // ---------------------------------------------------------------- your weapons: a primary and a heavy slot (stat changes are relative to the battle rifle)
 const WPN = {
   br: { n: 'BR-7 battle rifle', rank: 0, d: 'Three-round burst, scope, medium to long range', bar: [3, 4, 4], range: 1.2, spread: 0.6, tight: 0.22, zoom: 5, recoil: 0.008, snd: 'br' },
-  dmr: { n: 'Marksman rifle', rank: 2, d: 'Scope, hard single shots', bar: [4, 5, 2], dmg: 3.2, range: 1.35, cd: 0.6, burst: 0, mag: 12, reload: 1.7, kick: 0.6, spread: 0.4, recoil: 0.018, snd: 'sniper' },
+  dmr: { n: 'Marksman rifle', rank: 5, d: 'Scope, hard single shots', bar: [4, 5, 2], dmg: 3.2, range: 1.35, cd: 0.6, burst: 0, mag: 12, reload: 1.7, kick: 0.6, spread: 0.4, recoil: 0.018, snd: 'sniper' },
   pistol: { n: 'Sidearm', rank: 0, d: 'Quick to draw, quick to reload, short range', bar: [2, 2, 5], dmg: 0.9, range: 0.65, cd: 0.28, burst: 0, mag: 12, reload: 1.1, kick: 0.25, spread: 1.1, recoil: 0.012, snd: 'pistol' },
   smg: { n: 'Viper SMG', rank: 1, d: 'Very fast fire, big magazine, close range', bar: [2, 1, 5], dmg: 0.3, range: 0.6, cd: 0.07, burst: 0, mag: 48, reload: 1.5, kick: 0.1, spread: 2.2, recoil: 0.004, snd: 'smg', col: 0x9dff7a },
   shotgun: { n: 'Breacher shotgun', rank: 3, d: 'Eight plasma-cored pellets, deadly up close', bar: [5, 1, 2], dmg: 0.6, range: 0.45, cd: 0.85, burst: 0, mag: 6, reload: 2.4, kick: 1.1, spread: 2, recoil: 0.05, pellets: 8, snd: 'shotgun', col: 0xffb050 },
-  rail: { n: 'Lancer railgun', rank: 6, d: 'Charged slug with a light trail, very long range', bar: [5, 5, 1], dmg: 8.5, range: 1.7, cd: 1.5, burst: 0, mag: 4, reload: 2.8, kick: 1.3, spread: 0.1, recoil: 0.06, zoom: 14, beam: true, snd: 'rail', col: 0x6ae8ff },
+  rail: { n: 'Lancer railgun', rank: 8, d: 'Charged slug with a light trail, very long range', bar: [5, 5, 1], dmg: 8.5, range: 1.7, cd: 1.5, burst: 0, mag: 4, reload: 2.8, kick: 1.3, spread: 0.1, recoil: 0.06, zoom: 14, beam: true, snd: 'rail', col: 0x6ae8ff },
   ar: { n: 'MA-9 assault rifle', rank: 0, d: 'Full auto, the all-rounder', bar: [3, 3, 4], dmg: 0.55, range: 0.95, cd: 0.1, burst: 0, mag: 32, reload: 1.8, kick: 0.18, spread: 1.3, recoil: 0.006, snd: 'br' },
   magnum: { n: 'Kodiak magnum', rank: 2, d: 'Six-chamber hand cannon, hits very hard', bar: [4, 3, 2], dmg: 2.6, range: 0.85, cd: 0.45, burst: 0, mag: 6, reload: 2.0, kick: 1.0, spread: 0.6, recoil: 0.04, snd: 'magnum' },
-  plasma: { n: 'Arc plasma rifle', rank: 3, d: 'Fires blue bolts, vents heat instead of loading', bar: [3, 3, 4], dmg: 0.75, range: 0.85, cd: 0.13, burst: 0, mag: 40, reload: 2.2, kick: 0.12, spread: 1.2, recoil: 0.004, snd: 'plasma', col: 0x5ab8ff, proj: 'plasma' },
-  gl: { n: 'Thumper grenade launcher', rank: 4, d: 'Lobs grenades where you aim, clears cover', bar: [5, 3, 2], dmg: 6, range: 0.9, cd: 0.9, burst: 0, mag: 6, reload: 3.2, kick: 1.0, spread: 1, recoil: 0.05, snd: 'gl', proj: 'grenade', splash: 4.5 },
-  rl: { n: 'Rocket launcher', rank: 4, d: 'Blows up vehicles and groups', bar: [5, 4, 1], dmg: 11, range: 1.1, cd: 1.6, burst: 0, mag: 2, reload: 3.4, kick: 1.6, spread: 1, recoil: 0.07, proj: 'rocket', splash: 5 },
+  plasma: { n: 'Arc plasma rifle', rank: 5, d: 'Fires blue bolts, vents heat instead of loading', bar: [3, 3, 4], dmg: 0.75, range: 0.85, cd: 0.13, burst: 0, mag: 40, reload: 2.2, kick: 0.12, spread: 1.2, recoil: 0.004, snd: 'plasma', col: 0x5ab8ff, proj: 'plasma' },
+  gl: { n: 'Thumper grenade launcher', rank: 5, d: 'Lobs grenades where you aim, clears cover', bar: [5, 3, 2], dmg: 6, range: 0.9, cd: 0.9, burst: 0, mag: 6, reload: 3.2, kick: 1.0, spread: 1, recoil: 0.05, snd: 'gl', proj: 'grenade', splash: 4.5 },
+  rl: { n: 'Rocket launcher', rank: 7, d: 'Blows up vehicles and groups', bar: [5, 4, 1], dmg: 11, range: 1.1, cd: 1.6, burst: 0, mag: 2, reload: 3.4, kick: 1.6, spread: 1, recoil: 0.07, proj: 'rocket', splash: 5 },
   mg: { n: 'Machine gun', rank: 7, d: 'Holds back a rush', bar: [3, 2, 5], dmg: 0.85, range: 0.9, cd: 0.11, burst: 0, mag: 90, reload: 3.6, kick: 0.12, spread: 2, recoil: 0.004 }
 };
 const WSLOT = { p: ['Primary', ['br', 'ar', 'smg', 'shotgun', 'dmr', 'plasma', 'rail']], s: ['Secondary', ['pistol', 'magnum']], h: ['Heavy', ['none', 'gl', 'rl', 'mg']] };
@@ -7648,6 +7652,7 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   if (d.boom && d.splash) { d.splash = +(d.splash * 1.3).toFixed(2); d.dmg = +(d.dmg * 1.15).toFixed(2); }
   if (k === 'br') { d.range = Math.round(B.range * w.range); d.spread = B.spread * w.spread; }
   d.recoil = (w.recoil || 0) * (1 - 0.1 * skv('grip')); if (d.splash) { d.splash = +(d.splash * (1 + 0.1 * skv('blast'))).toFixed(2); d.dmg = +(d.dmg * (1 + 0.15 * skv('shred'))).toFixed(2); } d.snd = w.snd || ''; d.pellets = w.pellets || 0; d.beam = !!w.beam; d.tight = w.tight || 0.4; d.pcol = w.col || B.pcol; VW.zm = w.zoom || 0;
+  { const c = GCL[k]; d.dmg = +(d.dmg * (1 + pk(GCD[c]))).toFixed(2); d.reload = +(d.reload * (1 - pk('rel'))).toFixed(2); d.spread *= 1 - pk('spr'); d.recoil *= 1 - pk('rec'); d.mag = Math.round(d.mag * (1 + pk('mag'))); d.range = Math.round(d.range * (1 + pk('rng'))); if (d.splash) d.splash = +(d.splash * (1 + pk('blast'))).toFixed(2); }
   const a = s.wAmmo[k] || [d.mag, 0, 0]; s.mag = a[0]; s.reloadT = a[1]; s.rlDur = a[2]; s.shots = 0;
   const b = $('fpSwap'); if (b) b.textContent = w.n.split(' ')[0].toUpperCase();
 }
@@ -7782,7 +7787,7 @@ function pmBody() {
     if (!pm.pick) right = box('<b>No squads yet</b><small>Recruit some at a hub barracks.</small>');
     else if (!gearable(pm.pick)) right = box('<b>' + SQ[pm.pick].n + '</b><small>Vehicles use their built-in weapons.</small>');
     else {
-      const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue']].concat(SQW.filter(k => adm.on || canUse(k)).map(k => [k, WPN[k].n, WPN[k].d]));
+      const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue']].concat(SQW.filter(k => adm.on || ownGun(k)).map(k => [k, WPN[k].n, WPN[k].d]));
       right = '<div class="hd">' + SQ[pm.pick].n + ' weapon</div><div class="gr">' + opts.map(o => '<button class="gn' + (cur === o[0] ? ' eq' : '') + '" data-main="1" data-w="' + o[0] + '">' + (o[0] ? '<img alt="" src="' + gunPic(o[0]) + '">' : '') + '<b>' + o[1] + '</b><small>' + (cur === o[0] ? 'Equipped' : o[2]) + '</small></button>').join('') + '</div>';
     }
     body = '<div class="two"><div class="col">' + list + '</div><div>' + right + '</div></div>';
@@ -7799,7 +7804,7 @@ function pmBody() {
     body = '<div class="col" style="gap:10px">' + box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') : '') + (camp.quests || []).map(q => box('<b>Clear ' + RAB[q.area].n + '</b><small>For ' + q.from + '. Pays ' + q.pay + ' credits.</small>')).join('') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No distress signals</b><small>Calls for help show up here.</small>') + '</div>';
   } else {
     const i = rankIx(), next = CRANK[i + 1];
-    body = '<div class="col" style="gap:10px">' + box('<b style="font-size:24px">' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ', ' + camp.xp + ' XP' + (next ? '. ' + next[0] + ' at ' + next[1] : '') + '</small>') + '<button data-go="skills"><b>Skill tree</b><small>' + skFree() + ' points to spend. Changes apply from your next battle.</small></button>' + (clsSlot() ? '<div class="hd" style="margin-top:8px">' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</div>' + CLS.map(c => '<button data-cls="' + c[0] + '" class="' + (clsNow() === c[0] ? 'eq' : '') + '"><b>' + c[1] + '</b><small>' + (clsNow() === c[0] ? 'Active. ' : '') + c[2] + '</small></button>').join('') : '') + '</div>';
+    body = '<div class="col" style="gap:10px">' + box('<b style="font-size:24px">' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ', ' + camp.xp + ' XP' + (next ? '. ' + next[0] + ' at ' + next[1] : '') + '</small>') + '<button data-go="skills"><b>Skills and talents</b><small>' + (sxTodo() + Math.max(0, skFree()) || 'No') + ' points and perks waiting. Changes apply from your next battle.</small></button>' + (clsSlot() ? '<div class="hd" style="margin-top:8px">' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</div>' + CLS.map(c => '<button data-cls="' + c[0] + '" class="' + (clsNow() === c[0] ? 'eq' : '') + '"><b>' + c[1] + '</b><small>' + (clsNow() === c[0] ? 'Active. ' : '') + c[2] + '</small></button>').join('') : '') + '</div>';
   }
   const pad = !!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)), hint = (l, c, t) => '<span><u style="color:' + c + ';border-color:' + c + '">' + l + '</u>' + t + '</span>', two = tab === 'loadout' || tab === 'armory';
   el.innerHTML = '<div class="tabs">' + (pad ? '<span class="bk">LB</span>' : '') + TABS.map(t => '<button class="nopad' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + (pad ? '<span class="bk">RB</span>' : '') + '</div><div class="bd">' + body + '</div><div class="ft">' +
@@ -7810,7 +7815,7 @@ function pmBody() {
   on('[data-lkv]', b => { const v = +b.dataset.lkv; lkPick(LK.sl, armorPick()[LK.sl] === v ? 0 : v); });
   on('[data-cls]', b => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); }); on('[data-who]', b => { pm.who = b.dataset.who; pmDraw(); }); on('[data-sq]', b => { pm.pick = b.dataset.sq; pmDraw(); });
   on('[data-w]', b => {
-    const k = b.dataset.w; if (k && !(adm.on || canUse(k))) return;
+    const k = b.dataset.w; if (k && !(adm.on || ownGun(k))) return;
     if (k && squadGear()[pm.pick] !== k) squadGear()[pm.pick] = k; else delete squadGear()[pm.pick]; if (!adm.on) campSave();
     if (started && !over) for (const r of regs) if (r.sqId === pm.pick && !r.gone) applyGear(r);
     pmDraw();
@@ -7823,7 +7828,7 @@ const LKSLOT = [['h', 'Helmet'], ['c', 'Chest'], ['s', 'Shoulders'], ['col', 'Co
 const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : null;
 function lkOpts(id) {   // [value, name, note, open, picked] for one slot
   const ws = lkWs(id), rk = rankIx();
-  if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : rk >= w.rank ? 'Buy at a port' : 'Unlocks at ' + CRANK[w.rank][0] + (SKGUN[k] ? ' or in the skill tree' : ''), open, loadPick()[ws] === k]; });
+  if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : gunWhy(k), open, loadPick()[ws] === k]; });
   return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id === 'gold' || STAGE[stageIx()].model === 'odst' && (id === 'c' || id === 's') ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
 }
 function lkPick(id, v) {
@@ -7852,7 +7857,7 @@ function loadShow() {
   const l = loadPick(), rk = rankIx();
   el.innerHTML = '<div style="max-width:560px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Loadout</b><button id="ldX" style="background:#16233c;color:#e6f4ff;border:1px solid #2b3a5a;border-radius:8px;padding:10px 18px;font:14px system-ui">Close</button></div>' +
     Object.keys(WSLOT).map(sl => '<div style="opacity:.7;margin:12px 0 6px">' + WSLOT[sl][0] + ' weapon</div>' + WSLOT[sl][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k), on = l[sl] === k;
-      return '<button data-ws="' + sl + '" data-wk="' + k + '"' + (open ? '' : ' disabled') + ' style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;border-radius:8px;font:14px system-ui;color:#e6f4ff;background:#111a2b;opacity:' + (open ? 1 : 0.5) + ';border:' + (on ? '2px solid #4aa8ff' : '1px solid #24324f') + '"><b>' + w.n + '</b>' + (open ? '' : rk >= w.rank ? ' &#128274; Buy at a port' : ' &#128274; ' + CRANK[w.rank][0]) + '<br><span style="opacity:.7">' + w.d + '</span>' +
+      return '<button data-ws="' + sl + '" data-wk="' + k + '"' + (open ? '' : ' disabled') + ' style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;border-radius:8px;font:14px system-ui;color:#e6f4ff;background:#111a2b;opacity:' + (open ? 1 : 0.5) + ';border:' + (on ? '2px solid #4aa8ff' : '1px solid #24324f') + '"><b>' + w.n + '</b>' + (open ? '' : ' &#128274; ' + gunWhy(k)) + '<br><span style="opacity:.7">' + w.d + '</span>' +
         (on && w.bar ? ['Power', 'Range', 'Speed'].map((n, i) => '<div style="display:flex;align-items:center;gap:8px"><span style="width:48px;opacity:.7;font-size:12px">' + n + '</span><div style="flex:1;height:5px;background:#24324f;border-radius:3px"><div style="height:5px;width:' + w.bar[i] * 20 + '%;background:#4aa8ff;border-radius:3px"></div></div></div>').join('') : '') + '</button>'; }).join('')).join('') +
     '<div style="opacity:.7;font-size:12px;margin-top:8px">In third person, swap with SWAP, Y on a controller, or the T key. Reload with X, R, or by tapping the ammo counter.</div></div>';
   el.style.display = 'block'; $('ldX').onclick = () => { el.style.display = 'none'; };
@@ -9217,7 +9222,7 @@ function updateVision() {
   visNow.fill(0);
   if (visVer !== obsVer || visMemo.size > 900 || (base && base.blds.length)) { visMemo.clear(); visVer = obsVer; }   // what each spot can see is remembered until the obstacles change
   const src = new Map();
-  for (const s of army.U) { const c = vcell(s.x, s.z); if (c < 0) continue; const r = (SIGHT[s.reg.key] || 45) + clamp((H(s.x, s.z) - 1.5) * 2, 0, 8); if (!src.has(c) || src.get(c).r < r) src.set(c, { x: s.x, z: s.z, r, tall: s.reg.key === 'tower' }); }
+  for (const s of army.U) { const c = vcell(s.x, s.z); if (c < 0) continue; const r = (SIGHT[s.reg.key] || 45) * (1 + pk('sight')) + clamp((H(s.x, s.z) - 1.5) * 2, 0, 8); if (!src.has(c) || src.get(c).r < r) src.set(c, { x: s.x, z: s.z, r, tall: s.reg.key === 'tower' }); }
   for (const q of src.values()) {
     visTall = !!q.tall;
     const mk = vcell(q.x, q.z) * 1024 + Math.round(q.r * 4) * 2 + (visTall ? 1 : 0), seen = visMemo.get(mk); if (seen) { for (let i = 0; i < seen.length; i++) visNow[seen[i]] = 1; continue; }
@@ -9661,7 +9666,7 @@ let camp = campNew(), campP = 0;
 try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
 const campSave = () => { try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
-const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit');
+const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit') + pk('slot');
 // ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
 const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
 const BIG = [['f3', 'Frigate', 5000, 6], ['ds', 'Destroyer', 12000, 10], ['cv', 'Carrier', 30000, 16]], PILOT_C = 100;
@@ -9710,7 +9715,7 @@ function gearOwn() {   // anything already equipped before the shop existed stay
 const wpnHas = k => k === 'br' || k === 'pistol' || k === 'none' || !!gearOwn()['w_' + k], armHas = (k, i) => !ARM_C[k][i] || !!gearOwn()['a_' + k + i];
 // ---- trade: every port has its own prices; buy low, fly, sell high
 const GOODS = [['food', 'Food', 30], ['fuel', 'Fuel', 50], ['med', 'Medical supplies', 70], ['ore', 'Titanium', 90], ['tech', 'Salvaged alien tech', 130]];
-const HOLD_C = [300, 450, 600], holdMax = () => 10 + 5 * modLv('hold'), holdUsed = () => GOODS.reduce((s, [k]) => s + ((camp.cargo && camp.cargo[k]) || 0), 0);
+const HOLD_C = [300, 450, 600], holdMax = () => 10 + 5 * modLv('hold') + pk('hold'), holdUsed = () => GOODS.reduce((s, [k]) => s + ((camp.cargo && camp.cargo[k]) || 0), 0);
 function portHere() {   // the port the ship is actually parked at, or null
   const n = camp.here && WNB[camp.here]; return n && Math.hypot(n.x - camp.gx, n.y - camp.gy) < n.r * M3.gsc + 90 ? n : null;
 }
@@ -9753,7 +9758,7 @@ function shopWire(el, pr, again) {
   el.querySelectorAll('[data-gear]').forEach(b => b.onclick = () => {
     const [t, id] = b.dataset.gear.split(':'); let cost;
     if (t === 'w') cost = pr(GEAR_W.find(x => x[0] === id)[1]); else if (t === 'm') { const m = MODS.find(x => x[0] === id); if (modLv(id) >= m[4]) return; cost = pr(m[3] * (1 + modLv(id))); } else cost = pr(ARM_C[id.replace(/\d+$/, '')][+id.match(/\d+$/)[0]]);
-    if (camp.cr < cost) return; camp.cr -= cost;
+    if (camp.cr < cost) return; camp.cr -= cost; sxAdd('trade', cost * 0.4); if (t === 'm') sxAdd('engi', cost * 0.5);
     if (t === 'w') { gearOwn()['w_' + id] = 1; equip2(id); } else if (t === 'm') { camp.mods = camp.mods || {}; camp.mods[id] = modLv(id) + 1; } else { gearOwn()['a_' + id] = 1; wear(id); }
     campSave(); again();
   });
@@ -9774,7 +9779,7 @@ function clashTune(p) {   // open-field ranges for everyone, and a Covenant that
 }
 const CSS = 'position:fixed;inset:0;z-index:9000;background:#0a0f18;color:#e6f4ff;overflow:auto;font:15px system-ui,sans-serif;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;';
 function campShow(stn) {
-  const pr = c => Math.round(c * (stn ? 0.85 : 1));
+  const pr = c => Math.round(c * (stn ? 0.85 : 1) * (1 - pk('price')));
   let el = $('camp'); if (!el) { el = document.createElement('div'); el.id = 'camp'; el.style.cssText = CSS; document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#camp button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:9px 10px;min-height:42px}#camp button.on{border-color:#6bff9a;background:#1d4a44}#camp button[disabled]{opacity:.45}#camp .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:620px}#camp h2{margin:4px 0;font-size:20px}'; document.head.appendChild(st); }
   el.style.display = 'flex'; camp.sel = Math.max(0, Math.min(camp.sel, PLANETS.length - 1)); const sel = camp.sel, done = camp.done >= PLANETS.length;
   const pts = [[50, 150], [150, 90], [250, 140], [350, 80], [455, 110]];
@@ -9828,7 +9833,6 @@ function spaceEnd(win) {
   const p = campP, cr = win ? 80 + 50 * p : 25, xp = win ? 60 + 30 * p : 15, lv0 = campLvl();
   camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); if (!win) capture(); campSave(); galShow();
 }
-const canUse = k => !!(SKGUN[k] && skv(SKGUN[k])) || wpnHas(k) && (rankIx() >= (WPN[k] ? WPN[k].rank : 0) || !!(camp.loot || {})[k]);   // looted guns work at any rank
 function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) you don't own, plus salvage for the hold
   const got = [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
   if (stageIx() === 4) for (const k of ['h', 'c', 's']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + ' ' + ARM[k][0].toLowerCase(), take: () => { own['a_' + k + i] = 1; } }); });
@@ -9844,8 +9848,8 @@ function campEnd(win) {
   if (objs) for (const b of objs.bonus) { const ok = win && bonusState(b, win) === true; items.push([b.t, ok]); if (ok) bonus += 100; }
   if (cpts.length) { const held = cptCount('U'), pts = Math.round(cptEarn / 4) + held * 40; if (pts > 0) { bonus += win ? pts : Math.round(pts / 3); items.push(['Strongpoints held' + (held ? ' (' + held + ' at the end)' : ''), true]); } }
   const kills = stats.C, fl = win && fleetRes === 'win' ? 100 : 0;
-  const pay = (fleetRes === 'inv' ? 0.8 : 1) * (soloRun ? 3 : 1), cr = Math.round(((win ? 150 + 90 * p : 40) + kills * 3 + bonus + fl) * pay), xp = Math.round(((win ? 120 + 60 * p : 30) + kills * 2 + bonus / 2) * pay), lv0 = campLvl();
-  camp.cr += cr; camp.xp += xp; let unlock = '', freeF = '';
+  const pay = (fleetRes === 'inv' ? 0.8 : 1) * (soloRun ? 3 : 1), cr = Math.round(((win ? 150 + 90 * p : 40) + kills * 3 + bonus + fl) * pay * (1 + pk('pay'))), xp = Math.round(((win ? 120 + 60 * p : 30) + kills * 2 + bonus / 2) * pay), lv0 = campLvl();
+  camp.cr += cr; camp.xp += xp; if (win) sxAdd('tact', 220); sxAdd('trade', cr * 0.15); let unlock = '', freeF = '';
   warInit(); if (camp.site) warSiteEnd(win);
   serveBattle(win);
   const nodeP = WNB['c' + p];
@@ -9863,8 +9867,8 @@ function campEnd(win) {
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP &nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span></p>' +
     (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (loot.length ? '<p style="color:#ffd24a;margin:4px 0">Loot: ' + loot.join(', ') + '</p>' : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
-    (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' skill points. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
-    (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
+    (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
+    sxGains() + (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
     vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') +
     (win && camp.done >= PLANETS.length ? '<p style="color:#ffd24a;font-size:18px">The campaign is won!</p>' : '') +
     '<button class="b" id="toMap">Back to the map</button>';
@@ -10097,7 +10101,7 @@ function aimTick(dt) {
   aimUI(on);
   squadUI(on);
   if (!on) return;
-  const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.62 * VW.ads) * (1 + 0.8 * VW.bloomX) * (VW.ads > 0.9 && mf < 0.15 && VW.bloomX < 0.25 ? 0.4 : 1) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
+  const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.62 * VW.ads) * (1 + 0.8 * VW.bloomX) * (1 - pk('mspr') * Math.min(1, mf)) * (VW.ads > 0.9 && mf < 0.15 && VW.bloomX < 0.25 ? 0.4 : 1) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
   VW.spread += (tgt * (hurtArm(s) ? 1.4 : 1) - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en; if (!VW.mort) VW.at = { x: h.x, z: h.z, y: h.y, en: h.en, elv: h.y - H(h.x, h.z), def: { aimY: 0 }, vx: 0, vz: 0 };
   aimAssist(dt, s, R); killUI(dt);
@@ -10157,12 +10161,12 @@ function vhTick(on) {
   vhRadar(s); vhCompass(s);
 }
 function vhRadar(s) {   // motion tracker: 25 m, forward is up. Friends always show, enemies when they move, shoot or have been spotted
-  const c = $('vhR').getContext && $('vhR').getContext('2d'); if (!c) return; const f = VW.hd, sn = Math.sin(f), cs = Math.cos(f), R = 30, r = 78; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 164, 176); c.translate(82, 82);
+  const c = $('vhR').getContext && $('vhR').getContext('2d'); if (!c) return; const f = VW.hd, sn = Math.sin(f), cs = Math.cos(f), R = 30 + pk('radar'), r = 78; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 164, 176); c.translate(82, 82);
   c.fillStyle = 'rgba(11,58,92,.5)'; c.strokeStyle = VCOL; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, r, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = 'rgba(127,212,255,.16)'; const a = clamp(Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), 0.1, 1.3); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, -1.571 - a, -1.571 + a); c.fill();
   c.lineWidth = 1; c.strokeStyle = 'rgba(127,212,255,.4)'; for (const q of [0.62, 0.28]) { c.beginPath(); c.arc(0, 0, r * q, 0, 6.29); c.stroke(); } c.strokeStyle = 'rgba(127,212,255,.22)'; c.beginPath(); c.moveTo(0, -r); c.lineTo(0, r); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke();
   const dot = (q, col, z) => { const dx = q.x - s.x, dz = q.z - s.z; if (dx * dx + dz * dz > R * R) return; const x = (-dx * cs + dz * sn) / R * r, y = -(dx * sn + dz * cs) / R * r; c.fillStyle = col; c.beginPath(); c.arc(x, y, z, 0, 6.29); c.fill(); };
   for (const g of regs) { if (g.gone || g.struct || g.aboard) continue; const foe = g.side === 'C' || g.rebel; for (const q of g.alive) { if (q === s) continue; const v = q.def.veh || q.def.fly; if (!foe) dot(q, g.ally ? '#6ab8ff' : '#ffd84a', v ? 6 : 3.6); else if (Math.abs(q.vx || 0) + Math.abs(q.vz || 0) > 0.4 || q.moving || q.cd > 0 || g.spotU) dot(q, '#ff4d4d', v ? 7 : 4.2); } }
-  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.fill(); c.fillStyle = VCOL; c.font = '600 15px ZF,system-ui,sans-serif'; c.textAlign = 'right'; c.fillText('25m', 80, 92);
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.fill(); c.fillStyle = VCOL; c.font = '600 15px ZF,system-ui,sans-serif'; c.textAlign = 'right'; c.fillText(Math.round(25 + pk('radar') * 0.85) + 'm', 80, 92);
 }
 function vhCompass(s) {   // which way you face, and where the strongpoints and last enemies are
   const c = $('vhC').getContext && $('vhC').getContext('2d'); if (!c) return; const f = VW.hd, hd = Math.atan2(Math.sin(f), -Math.cos(f)), W = 205, A = 1.2, wr = v => Math.atan2(Math.sin(v), Math.cos(v)); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 440, 48); c.translate(220, 16); c.textAlign = 'center'; c.shadowColor = '#001a2c'; c.shadowBlur = 5;
@@ -10266,6 +10270,7 @@ const skNode = id => { for (const t of SK) for (const q of t.sk) if (q.id === id
 const skWhy = id => { const n = skNode(id), [, , ring, from] = n.p; return skv(id) >= n.s.max ? 'Maxed' : ring > skRingNow() ? 'Opens at ' + SKRING[ring] : from && !skv(from) ? 'Buy ' + skNode(from).s.n + ' first' : skFree() < 1 ? 'No points to spend' : ''; };
 function skBuy(id) { if (skWhy(id)) return; camp.sk = camp.sk || {}; camp.sk[id] = skv(id) + 1; if (!adm.on) campSave(); skDraw(); }
 function skDraw() {
+  sxCss(); if (sxTab === 'skills') { sxDraw($('skills')); return; } $('skills').classList.add('sx');
   const el = $('skills'), ring = skRingNow(), show = Object.keys(SKPOS).filter(id => SKPOS[id][2] <= ring + 1 || skv(id) > 0);   // the next ring shows greyed; later ones stay hidden
   const xs = show.map(id => SKPOS[id][0]).concat(0), ys = show.map(id => SKPOS[id][1]).concat(0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const C = Math.min(84, Math.floor((Math.min(window.innerWidth || 800, 800) - 28) / (x1 - x0 + 1))), B = Math.round(C * 0.8), W = (x1 - x0 + 1) * C, H = (y1 - y0 + 1) * C, X = x => (x - x0 + 0.5) * C, Y = y => (y - y0 + 0.5) * C;
@@ -10276,7 +10281,7 @@ function skDraw() {
     return '<button data-auto="1" class="' + (skSel === id ? 'on' : '') + '" data-node="' + id + '" style="' + at(x, y) + 'background:#000;border:3px solid ' + edge + ';border-radius:6px;padding:0;min-height:0;font-size:' + (B < 50 ? 9 : 12) + 'px;line-height:1.2;text-align:center;opacity:' + (rg > ring && !lv ? 0.5 : 1) + (skSel === id ? ';box-shadow:0 0 0 3px #fff' : '') + '"><b style="color:' + n.t.col + '">' + short + '</b><br>' + lv + '/' + n.s.max + '</button>'; }).join('');
   const core = '<div style="' + at(0, 0) + 'border:3px solid #fff;border-radius:50%;background:#16233c;display:flex;align-items:center;justify-content:center;font-size:' + (B < 50 ? 9 : 12) + 'px">You</div>';
   const sel = skNode(skSel), lv = skv(skSel), why = skWhy(skSel), y = el.scrollTop;
-  el.innerHTML = '<div style="width:100%;max-width:800px;display:flex;flex-direction:column;gap:8px;align-items:center"><div style="width:100%;display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Skill tree \u00b7 ' + SKRING[ring] + '</b><button id="skClose">Close</button></div>' +
+  el.innerHTML = sxHead('tree') + '<div class="tree" style="width:100%;max-width:800px;margin:0 auto;display:flex;flex-direction:column;gap:8px;align-items:center"><div style="width:100%;display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">' + SKRING[ring] + ' ring</b></div>' +
     '<div style="width:100%">Level ' + campLvl() + ' \u00b7 points: <b style="color:#ffd9a0;font-size:18px">' + skFree() + '</b> <span style="opacity:.7;font-size:12px">(2 each level)' + (ring < 3 ? ' \u00b7 grey ones open at ' + SKRING[ring + 1] : '') + '</span></div>' +
     '<div style="width:100%;position:sticky;top:-14px;z-index:2;background:#0d1526;border:1px solid ' + sel.t.col + ';border-radius:10px;padding:8px 10px;display:flex;gap:10px;align-items:center;justify-content:space-between"><div><b style="color:' + sel.t.col + '">' + sel.s.n + '</b> ' + lv + '/' + sel.s.max + ' <span style="font-size:11px;opacity:.7">' + sel.t.n + '</span><br><span style="font-size:13px">' + (lv ? 'Now: ' + sel.s.d(lv) : sel.s.d(1)) + (lv && lv < sel.s.max ? '<br>Next: ' + sel.s.d(lv + 1) : '') + '</span></div><button id="skUp" style="min-width:96px;' + (why ? 'opacity:.5' : 'border-color:#6bff9a') + '">' + (why || 'Upgrade') + '</button></div>' +
     '<div style="position:relative;width:' + W + 'px;height:' + H + 'px;flex:none"><svg width="' + W + '" height="' + H + '" style="position:absolute;left:0;top:0">' + lines + '</svg>' + core + nodes + '</div>' +
@@ -10285,12 +10290,131 @@ function skDraw() {
   el.querySelectorAll('[data-node]').forEach(b => b.onclick = () => { if (skSel === b.dataset.node) skBuy(skSel); else { skSel = b.dataset.node; skDraw(); } });
   $('skUp').onclick = () => skBuy(skSel);
   $('skReset').onclick = () => { camp.sk = {}; if (!adm.on) campSave(); skDraw(); };
-  $('skClose').onclick = () => { el.style.display = 'none'; const pe = $('pmenu'); if (pe && pe.style.display === 'block') { pmDraw(); return; } gal.pause = false; galHud(); };
+  $('skClose').onclick = sxClose; sxTabs(el);
 }
+// ---------------------------------------------------------------- what you are good at: six attributes with three skills each. Skills grow by doing, points decide how fast and how far
+const pc1 = v => Math.round(v * 100) + '%';
+const STX = {   // every bonus a skill or perk can give, and how to say it. Each one is read somewhere in the game with pk()
+  dR: v => '+' + pc1(v) + ' damage with rifles and SMGs', dP: v => '+' + pc1(v) + ' sidearm damage', dS: v => '+' + pc1(v) + ' damage with marksman guns', dH: v => '+' + pc1(v) + ' shotgun and machine gun damage', dE: v => '+' + pc1(v) + ' explosive damage',
+  head: v => '+' + pc1(v) + ' headshot damage', rel: v => pc1(v) + ' faster reloads', spr: v => pc1(v) + ' tighter aim', rec: v => pc1(v) + ' less recoil', mag: v => '+' + pc1(v) + ' magazine size', rng: v => '+' + pc1(v) + ' gun range', blast: v => '+' + pc1(v) + ' blast size', nade: v => 'Grenades ready ' + v + ' s sooner',
+  mel: v => '+' + pc1(v) + ' melee damage', reach: v => 'Melee reaches ' + v + ' m further', melcd: v => 'Swing ' + pc1(v) + ' faster', hp: v => '+' + pc1(v) + ' health', sh: v => '+' + pc1(v) + ' shield, once you have one', inj: v => 'Wounds are ' + pc1(v) + ' lighter', low: v => 'Take ' + pc1(v) + ' less damage when badly hurt', expR: v => 'Take ' + pc1(v) + ' less from explosions',
+  stam: v => '+' + Math.round(v) + ' stamina', spd: v => '+' + pc1(v) + ' move speed', mspr: v => pc1(v) + ' steadier aim on the move', heal: v => 'Heal ' + (+v.toFixed(1)) + '% a second out of danger, up to 60% health', shr: v => 'Shield recharges ' + pc1(v) + ' sooner', rev: v => 'Back on your feet ' + pc1(v) + ' faster', revh: v => 'Get up with ' + pc1(v) + ' more health',
+  vspd: v => '+' + pc1(v) + ' vehicle speed when you drive', ram: v => '+' + pc1(v) + ' damage running things over', varm: v => 'Your vehicle takes ' + pc1(v) + ' less damage', vdmg: v => '+' + pc1(v) + ' damage with vehicle guns', vspr: v => pc1(v) + ' steadier vehicle guns', vrel: v => 'Vehicle guns fire ' + pc1(v) + ' faster', vveh: v => '+' + pc1(v) + ' vehicle gun damage to vehicles',
+  rspd: v => '+' + pc1(v) + ' speed driving across a planet', fspd: v => '+' + pc1(v) + ' speed flying and between worlds', mor: v => 'Squads recover morale ' + pc1(v) + ' faster', sqhp: v => '+' + pc1(v) + ' squad health', sqdmg: v => '+' + pc1(v) + ' squad damage', sqarm: v => 'Squads take ' + pc1(v) + ' less damage', sqrng: v => '+' + pc1(v) + ' squad range', sqvhp: v => '+' + pc1(v) + ' health for your vehicles', slot: v => '+' + v + ' army slot', vet: v => 'Squads earn veteran ranks ' + pc1(v) + ' faster',
+  cap: v => 'Take points ' + pc1(v) + ' faster', medh: v => 'Medics heal ' + pc1(v) + ' faster', sqheal: v => 'Squads heal ' + (+v.toFixed(1)) + '% a second out of danger', vrep: v => 'Your vehicles repair ' + (+v.toFixed(1)) + '% a second out of danger', sight: v => '+' + pc1(v) + ' sight range', radar: v => 'Motion tracker reaches ' + v + ' m further', price: v => pc1(v) + ' off at every shop', pay: v => '+' + pc1(v) + ' credits from battles', hold: v => '+' + v + ' cargo space'
+};
+const ATR = [
+  { id: 'aim', n: 'Aim', col: '#ffb347', sk: [
+    { id: 'rifle', n: 'Rifles', g: 'Hit enemies with rifles, SMGs and plasma rifles.', s: { dR: 0.0025 }, p: [[['Controlled bursts', { rec: 0.2 }], ['Fast hands', { rel: 0.12 }]], [['Marksman drills', { spr: 0.2, rng: 0.08 }], ['Hard hitter', { dR: 0.12 }]]] },
+    { id: 'pistol', n: 'Sidearms', g: 'Hit enemies with a pistol or magnum.', s: { dP: 0.004 }, p: [[['Point blank', { dP: 0.15 }], ['Light kit', { spd: 0.04 }]], [['Deadeye', { dP: 0.15, head: 0.1 }], ['Spare magazines', { mag: 0.2 }]]] },
+    { id: 'prec', n: 'Precision', g: 'Land headshots with any gun, or hit with marksman guns.', s: { dS: 0.003 }, p: [[['Breath control', { spr: 0.15 }], ['Vital spots', { head: 0.15 }]], [['Long eye', { rng: 0.15 }], ['Executioner', { head: 0.3 }]]] }] },
+  { id: 'might', n: 'Might', col: '#ff7a6a', sk: [
+    { id: 'heavy', n: 'Heavy guns', g: 'Hit enemies with a shotgun or machine gun.', s: { dH: 0.003 }, p: [[['Braced', { rec: 0.25 }], ['Belt fed', { mag: 0.2 }]], [['Wall of lead', { dH: 0.15 }], ['Strong back', { spd: 0.05, hp: 0.04 }]]] },
+    { id: 'expl', n: 'Explosives', g: 'Hit enemies with grenades, launchers and rockets.', s: { dE: 0.003 }, p: [[['Wide blast', { blast: 0.12 }], ['Spare frags', { nade: 4 }]], [['Shaped charges', { dE: 0.2 }], ['Flak vest', { expR: 0.35 }]]] },
+    { id: 'melee', n: 'Close combat', g: 'Hit enemies with melee.', s: { mel: 0.006 }, p: [[['Bruiser', { mel: 0.25 }], ['Long reach', { reach: 1 }]], [['Momentum', { melcd: 0.3 }], ['Thick skin', { hp: 0.08 }]]] }] },
+  { id: 'body', n: 'Body', col: '#4fd0ff', sk: [
+    { id: 'tough', n: 'Toughness', g: 'Take damage and stay standing.', s: { hp: 0.002 }, p: [[['Grit', { inj: 0.3 }], ['Thick plates', { hp: 0.06 }]], [['Hard to kill', { low: 0.2 }], ['Second skin', { sh: 0.1, hp: 0.03 }]]] },
+    { id: 'athl', n: 'Athletics', g: 'Run and sprint in battle.', s: { stam: 0.6 }, p: [[['Sprinter', { spd: 0.04 }], ['Endless legs', { stam: 30 }]], [['Fleet', { spd: 0.06 }], ['Sure footed', { mspr: 0.3 }]]] },
+    { id: 'recov', n: 'Recovery', g: 'Shake off wounds, regain shields and get back up.', s: { heal: 0.01 }, p: [[['Field dressing', { heal: 0.5 }], ['Fast shields', { shr: 0.15 }]], [['Never down long', { rev: 0.5 }], ['Deep reserves', { heal: 1 }]]] }] },
+  { id: 'ctrl', n: 'Control', col: '#c9a0ff', sk: [
+    { id: 'drive', n: 'Driving', g: 'Drive in battle and across planets.', s: { vspd: 0.002 }, p: [[['Lead foot', { vspd: 0.1 }], ['Ram', { ram: 0.4 }]], [['Off-roader', { rspd: 0.12 }], ['Armored driver', { varm: 0.2 }]]] },
+    { id: 'fly', n: 'Flying', g: 'Fly the Pelican and the Falcon.', s: { fspd: 0.002 }, p: [[['Tailwind', { fspd: 0.1 }], ['Evasive', { varm: 0.12 }]], [['Long haul', { fspd: 0.15 }], ['Gunship', { vdmg: 0.15 }]]] },
+    { id: 'gun', n: 'Gunnery', g: 'Hit enemies with a vehicle gun you control.', s: { vdmg: 0.003 }, p: [[['Steady mount', { vspr: 0.3 }], ['Hot loads', { vdmg: 0.1 }]], [['Rapid loader', { vrel: 0.25 }], ['Tank killer', { vveh: 0.25 }]]] }] },
+  { id: 'cmd', n: 'Command', col: '#6bff9a', sk: [
+    { id: 'lead', n: 'Leadership', g: 'Have your squads deal damage while you are in the fight.', s: { mor: 0.004 }, p: [[['Drill sergeant', { sqhp: 0.06 }], ['Aggressive', { sqdmg: 0.06 }]], [['Bigger command', { slot: 1 }], ['Veterans', { vet: 0.3 }]]] },
+    { id: 'tact', n: 'Tactics', g: 'Take points and win battles.', s: { sqdmg: 0.0008 }, p: [[['Quick capture', { cap: 0.3 }], ['Dug in', { sqarm: 0.06 }]], [['Combined arms', { sqvhp: 0.15 }], ['Overwatch', { sqrng: 0.1 }]]] },
+    { id: 'medic', n: 'Medicine', g: 'Have your medics and squads heal in battle.', s: { sqheal: 0.01 }, p: [[['Better medics', { medh: 0.4 }], ['Aid kits', { sqheal: 0.5 }]], [['Stay with me', { rev: 0.35, revh: 0.2 }], ['Field hospital', { sqheal: 1 }]]] }] },
+  { id: 'wit', n: 'Cunning', col: '#ffe07a', sk: [
+    { id: 'scout', n: 'Scouting', g: 'Travel across planets and between worlds.', s: { sight: 0.002 }, p: [[['Pathfinder', { rspd: 0.1 }], ['Sharp ears', { radar: 8 }]], [['Far sight', { sight: 0.15 }], ['Smuggler routes', { fspd: 0.08 }]]] },
+    { id: 'trade', n: 'Trade', g: 'Spend and earn credits.', s: { price: 0.0015 }, p: [[['Haggler', { price: 0.05 }], ['Spoils', { pay: 0.1 }]], [['Bulk deals', { hold: 10 }], ['War profits', { pay: 0.2 }]]] },
+    { id: 'engi', n: 'Engineering', g: 'Buy vehicles and upgrades, and repair in battle.', s: { sqvhp: 0.003 }, p: [[['Field repairs', { vrep: 1 }], ['Reinforced hulls', { sqvhp: 0.1 }]], [['Master mechanic', { vrep: 2 }], ['Tuned engines', { vspd: 0.12 }]]] }] }
+];
+const SXL = [], SXI = {}; for (const a of ATR) for (const q of a.sk) { q.a = a.id; q.col = a.col; SXL.push(q); SXI[q.id] = q; }
+const PKT = [25, 60];   // skill levels where you choose one of two perks
+const GCL = { ar: 'rifle', br: 'rifle', smg: 'rifle', plasma: 'rifle', pistol: 'pistol', magnum: 'pistol', dmr: 'prec', rail: 'prec', sniper: 'prec', shotgun: 'heavy', mg: 'heavy', gl: 'expl', rl: 'expl' }, GCD = { rifle: 'dR', pistol: 'dP', prec: 'dS', heavy: 'dH', expl: 'dE' };
+const GREQ = { smg: ['rifle', 12], magnum: ['pistol', 18], shotgun: ['rifle', 20], dmr: ['prec', 25], plasma: ['rifle', 35], gl: ['expl', 25], mg: ['heavy', 30], rl: ['expl', 40], rail: ['prec', 55] };   // on top of the rank each gun needs
+function sxGet() {   // older saves start further along, and keep every gun they already own
+  if (camp.sx && camp.sx.l) return camp.sx; const old = camp.xp > 0 || (camp.t || 0) > 5, L = old ? Math.min(45, 6 + campLvl() * 3) : 5, X = camp.sx = { r: 1, l: {}, x: {}, a: {}, f: {}, p: {}, gf: [] };
+  for (const q of SXL) X.l[q.id] = L; if (!old) X.l.rifle = 10; for (const a of ATR) X.a[a.id] = 2; if (old) X.gf = Object.keys(WPN).filter(k => wpnHas(k) || ownGun(k)); return X;
+}
+let sxC = null;
+function pk(k) {   // the total of one bonus, from skill levels and chosen perks
+  const X = sxGet(); if (!sxC || sxC.X !== X || sxC.r !== X.r) { const t = {}, add = (o, m) => { for (const q in o) t[q] = (t[q] || 0) + o[q] * m; }; for (const q of SXL) { add(q.s, X.l[q.id] || 0); PKT.forEach((_, i) => { const c = X.p[q.id + i]; if (c === 0 || c === 1) add(q.p[i][c][1], 1); }); } sxC = { X, r: X.r, t }; }
+  return sxC.t[k] || 0;
+}
+const sxLv = id => Math.floor(sxGet().l[id] || 0), sxNeed = L => 40 + L * 9, sxCap = id => { const X = sxGet(); return Math.min(100, 20 + 8 * X.a[SXI[id].a] + 10 * (X.f[id] || 0)); }, sxRate = id => { const X = sxGet(); return 0.6 + 0.15 * X.a[SXI[id].a] + 0.35 * (X.f[id] || 0); };
+const sxAF = () => 1 + Math.floor((campLvl() - 1) / 3) - ATR.reduce((t, a) => t + sxGet().a[a.id] - 2, 0), sxFF = () => 2 + campLvl() - SXL.reduce((t, q) => t + (sxGet().f[q.id] || 0), 0);
+const sxPick = id => PKT.map((L, i) => i).filter(i => sxLv(id) >= PKT[i] && sxGet().p[id + i] === undefined), sxTodo = () => Math.max(0, sxAF()) + Math.max(0, sxFF()) + SXL.reduce((t, q) => t + sxPick(q.id).length, 0);
+let SXG = {}, sxTo = [];   // gains since the battle began, and messages waiting to show
+function sxAdd(id, n) {
+  if (!(n > 0) || adm.on || !camp) return; const X = sxGet(), cap = sxCap(id); let L = X.l[id]; if (L >= cap) return;
+  let x = (X.x[id] || 0) + n * sxRate(id), up = 0; while (L < cap && x >= sxNeed(L)) { x -= sxNeed(L); L++; up++; } X.x[id] = L >= cap ? 0 : x; if (!up) return;
+  X.l[id] = L; X.r++; SXG[id] = (SXG[id] || 0) + up; const pr = PKT.find(q => L >= q && L - up < q); sxTo.push([SXI[id], L, !!pr, L >= cap]);
+}
+function sxToast(dt) {   // a quiet line when a skill goes up
+  if (!window.addEventListener || !document.body || !document.body.appendChild) { sxTo.length = 0; return; } let e = $('sxT');
+  if (sxToast.t > 0) { sxToast.t -= dt; if (e) e.style.opacity = Math.min(1, sxToast.t * 3); if (sxToast.t > 0) return; }
+  if (!sxTo.length) return; const [q, L, pr, cap] = sxTo.shift(); if (!e) { e = document.createElement('div'); e.id = 'sxT'; e.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:9150;pointer-events:none;font:600 17px ZF,system-ui,sans-serif;color:#eaf8ff;background:#071827c9;border-left:4px solid;padding:6px 14px;letter-spacing:.3px;white-space:nowrap'; document.body.appendChild(e); }
+  e.style.borderColor = q.col; e.innerHTML = q.n + ' <b style="color:' + q.col + '">' + L + '</b>' + (pr ? ' <span style="color:#ffe07a">New perk to choose</span>' : cap ? ' <span style="opacity:.75">Limit reached: spend a point</span>' : ''); e.style.opacity = 1; sxToast.t = pr ? 3.6 : 2.2;
+}
+sxToast.t = 0;
+const sxGains = () => { const L = Object.keys(SXG).map(k => [SXI[k], SXG[k]]).sort((a, b) => b[1] - a[1]); return L.length ? '<p style="margin:6px 0;font-size:14px">' + L.slice(0, 7).map(([q, n]) => '<span style="color:' + q.col + '">' + q.n + ' +' + n + '</span>').join(' &nbsp; ') + '</p>' : ''; };
+// ---- who may carry what: rank opens the class of gun, a skill level earns it, and you still have to buy it
+const ownGun = k => !!(SKGUN[k] && skv(SKGUN[k])) || wpnHas(k) && (rankIx() >= (WPN[k] ? WPN[k].rank : 0) || !!(camp.loot || {})[k]);
+const gunSkOk = k => !GREQ[k] || sxGet().gf.includes(k) || !!(SKGUN[k] && skv(SKGUN[k])) || sxLv(GREQ[k][0]) >= GREQ[k][1];
+const canUse = k => sxGet().gf.includes(k) || ownGun(k) && gunSkOk(k);   // looted guns still work at any rank, once you have the skill
+const gunWhy = k => { const w = WPN[k]; if (!w || canUse(k)) return ''; const L = []; if (rankIx() < w.rank && !(camp.loot || {})[k]) L.push('Opens at ' + CRANK[w.rank][0]); if (!gunSkOk(k)) L.push('needs ' + SXI[GREQ[k][0]].n + ' ' + GREQ[k][1] + ' (you have ' + sxLv(GREQ[k][0]) + ')'); if (!wpnHas(k)) L.push('buy it at a port or base'); const t = L.join(', '); return t.charAt(0).toUpperCase() + t.slice(1); };
+const shopK = () => 0.85 * (1 - pk('price'));
+function sxSquads() {   // your squads carry your command skills into battle
+  const h = 1 + pk('sqhp'), m = 1 + pk('sqdmg'), r = 1 + pk('sqrng'), v = 1 + pk('sqvhp');
+  for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && q.sqId && !q.sxd) { q.sxd = 1; const veh = q.def.veh, up = d => Object.assign({}, d, veh ? { hp: Math.round(d.hp * v), dmg: +(d.dmg * m).toFixed(2) } : { hp: Math.round(d.hp * h), dmg: +(d.dmg * m).toFixed(2), range: Math.round(d.range * r) }); q.def = up(q.def); for (const o of q.soldiers) { if (o.def) { const f = o.hp / o.def.hp; o.def = up(o.def); o.hp = o.def.hp * f; } } }
+}
+let sxHT = 0;
+function sxTick(dt) {   // out of danger: you, your squads and your vehicles slowly mend
+  sxHT -= dt; if (sxHT > 0) return; sxHT = 0.5; const a = pk('heal') / 200, b = pk('sqheal') / 200, c = pk('vrep') / 200, me = cmdrSoldier(); let hl = 0, rp = 0;
+  if (me && a > 0 && simT - (me.lastHit || -9) > 6 && me.hp < me.def.hp * 0.6) { const g = Math.min(me.def.hp * a, me.def.hp * 0.6 - me.hp); me.hp += g; sxAdd('recov', g * 0.5); }
+  for (const r of regs) { if (r.side !== 'U' || r.ally || r.cmdr || r.struct || r.gone || !r.sqId) continue; const k = r.def.veh ? c : b; if (!(k > 0)) continue; for (const o of r.alive) if (o.hp < o.def.hp && simT - (o.lastHit || -9) > 6) { const g = Math.min(o.def.hp * k, o.def.hp - o.hp); o.hp += g; if (r.def.veh) rp += g; else hl += g; } }
+  if (hl) sxAdd('medic', hl * 0.15); if (rp) sxAdd('engi', rp * 0.05);
+}
+function sxHit(s, amt, by) {   // called for every wound: who learned something from it?
+  if (adm.on || !(amt > 0)) return; const n = Math.min(amt, Math.max(1, s.hp + (s.sh || 0)));
+  if (s.reg.cmdr) { sxAdd('tough', n * 1.6); return; } if (!by || !by.reg || by.reg.side !== 'U' || s.reg.side === 'U') return;
+  if (by.reg.cmdr) { if (SXW === 'melee') sxAdd('melee', n * 1.1); else if (SXW === 'expl' || GCL[by.wpn] === 'expl') sxAdd('expl', n * 0.5); else { sxAdd(GCL[by.wpn] || 'rifle', n * 0.32); if (SXW === 'head') sxAdd('prec', n * 0.7); } }
+  else if (by === VW.ride && VW.man) sxAdd(SXW === 'ram' ? 'drive' : 'gun', n * 0.2); else if (!by.reg.ally && !by.reg.struct && cmdrSoldier()) sxAdd('lead', n * 0.035);
+}
+let SXW = '';   // how the blow being dealt right now was struck
+// ---- the screen
+let sxTab = 'skills', sxSel = 'rifle';
+function sxCss() { if ($('sxcss') || !document.head) return; const s = document.createElement('style'); s.id = 'sxcss'; s.textContent = '#skills.sx{background:radial-gradient(120% 90% at 50% 0,#12344f 0,#081522 55%,#050b13 100%)!important;font-family:ZF,system-ui,sans-serif!important;font-weight:500!important;font-size:17px!important;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))!important;gap:14px!important;align-items:stretch!important}#skills.sx button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;min-height:0;text-align:left}' +
+  '#skills .tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid #7fd4ff40}#skills.sx .tabs button{padding:10px 18px;font-weight:700;font-size:20px;color:#9cc4dc;min-height:46px}#skills.sx .tabs button.on{color:#fff;box-shadow:inset 0 -3px 0 #7fd4ff}#skills .tabs i{font-style:normal;margin-left:auto;font-size:16px;color:#cfe6f2}#skills .tabs i b{color:#ffe07a;font-size:20px;margin:0 2px 0 12px}#skills.sx #skClose{border:1px solid #7fd4ff70;padding:8px 18px;margin-left:16px;min-height:42px}' +
+  '#sxG{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}#sxG .at{background:#0c233599;border-top:3px solid var(--c);padding:10px 10px 12px;display:flex;flex-direction:column;gap:9px}#sxG .ah{display:flex;align-items:center;justify-content:space-between}#sxG .ah b{font-size:25px;font-weight:700}#sxG .ah u{text-decoration:none;font-size:32px;font-weight:700;color:var(--c);line-height:1}#skills.sx .pl{border:1px solid var(--c);color:var(--c);width:36px;height:36px;font-size:22px;text-align:center;font-weight:700;line-height:1}#skills.sx .pl[disabled]{opacity:.22}' +
+  '#skills.sx .sk{display:block;width:100%;padding:8px 9px 9px;background:#0a1a28;box-shadow:inset 0 0 0 1px #7fd4ff26}#skills.sx .sk.on{box-shadow:inset 0 0 0 2px var(--c);background:#113049}#sxG .sk .t{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:600}#sxG .sk .t em{font-style:normal;font-size:23px;font-weight:700}#sxG .br{position:relative;height:7px;background:#ffffff14;margin:5px 0 7px}#sxG .br i{position:absolute;left:0;top:0;bottom:0;background:var(--c)}#sxG .br s{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}#sxG .br q{position:absolute;top:0;bottom:0;width:1px;background:#ffffff55;quotes:none}' +
+  '.sxf{display:inline-flex;gap:4px;vertical-align:middle}.sxf i{width:11px;height:11px;transform:rotate(45deg);box-shadow:inset 0 0 0 1.5px var(--c)}.sxf i.f{background:var(--c)}#sxG .new{color:#ffe07a;font-size:13px;font-weight:700;float:right}' +
+  '#sxD{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.5fr) minmax(0,.85fr);gap:18px;background:#0c2335b8;border-left:4px solid var(--c);padding:14px 18px}#sxD h3{margin:0;font-size:27px;font-weight:700;line-height:1.05}#sxD h4{margin:0 0 7px;font-size:17px;font-weight:600;color:#9cc4dc;letter-spacing:.3px}#sxD p{margin:7px 0;font-size:18px;line-height:1.35}#sxD .big{font-size:46px;font-weight:700;color:var(--c);line-height:1}#skills.sx .act{border:1.5px solid var(--c);padding:9px 15px;min-height:44px;font-weight:700;font-size:16px;color:#fff;margin-top:6px}#skills.sx .act[disabled]{opacity:.4}' +
+  '#sxD .pr{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;margin-bottom:9px;align-items:stretch}#sxD .pr>span{align-self:center;font-size:24px;font-weight:700;color:var(--c)}#sxD .pr.lk>span{color:#7d93a3}#skills.sx .pk{padding:9px 11px;background:#0a1a28;box-shadow:inset 0 0 0 1px #7fd4ff33;min-height:84px}#skills.sx .pk b{display:block;font-size:20px;font-weight:700}#skills.sx .pk small{font-size:17px;opacity:.85;line-height:1.25;display:block}#skills.sx .pk.eq{box-shadow:inset 0 0 0 2.5px var(--c);background:#143a55}#skills.sx .pk.no{opacity:.42}#sxD .gn{display:flex;justify-content:space-between;gap:8px;font-size:18px;padding:6px 0;border-bottom:1px solid #ffffff14}#sxD .gn b{font-weight:600}#sxD .gn i{font-style:normal;color:#9cc4dc}#sxD .gn i.y{color:#8dffb0}' +
+  '@media(max-width:900px){#sxG{grid-template-columns:repeat(3,minmax(0,1fr))}#sxD{grid-template-columns:1fr}}@media(max-width:560px){#sxG{grid-template-columns:repeat(2,minmax(0,1fr))}}'; document.head.appendChild(s); }
+const sxSay = o => Object.keys(o).map(k => STX[k](o[k])).join('. ');
+function sxHead(tab) { const af = Math.max(0, sxAF()), ff = Math.max(0, sxFF()), tf = Math.max(0, skFree()); return '<div class="tabs"><button class="nopad' + (tab === 'skills' ? ' on' : '') + '" data-tab="skills">Skills</button><button class="nopad' + (tab === 'tree' ? ' on' : '') + '" data-tab="tree">Talent tree' + (tf ? ' (' + tf + ')' : '') + '</button><i>Level ' + campLvl() + (tab === 'skills' ? '<b>' + af + '</b>attribute<b>' + ff + '</b>focus' : '<b>' + tf + '</b>talent points') + '</i><button id="skClose">Close</button></div>'; }
+function sxTabs(el) { el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sxTab = b.dataset.tab; el.scrollTop = 0; skDraw(); }); }
+function sxDraw(el) {
+  const X = sxGet(), af = sxAF(), ff = sxFF(), q = SXI[sxSel], at = ATR.find(a => a.id === q.a), L = sxLv(q.id), cap = sxCap(q.id), F = X.f[q.id] || 0, pips = (n, c) => '<span class="sxf" style="--c:' + c + '">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (i < n ? 'f' : '') + '"></i>').join('') + '</span>';
+  const grid = ATR.map(a => '<div class="at" style="--c:' + a.col + '"><div class="ah"><b>' + a.n + '</b><span style="display:flex;align-items:center;gap:10px"><u>' + X.a[a.id] + '</u><button class="pl" data-at="' + a.id + '" aria-label="Raise ' + a.n + '"' + (af > 0 && X.a[a.id] < 8 ? '' : ' disabled') + '>+</button></span></div>' +
+    a.sk.map(k => { const l = sxLv(k.id), c = sxCap(k.id), nx = l >= c ? 0 : (X.x[k.id] || 0) / sxNeed(l); return '<button class="sk' + (sxSel === k.id ? ' on' : '') + '" data-auto="1" data-sk="' + k.id + '"><div class="t"><span>' + k.n + '</span><em>' + l + '</em></div><div class="br"><i style="width:' + Math.min(100, l + nx) + '%"></i>' + PKT.map(t => '<q style="left:' + t + '%"></q>').join('') + '<s style="left:' + Math.min(99.5, c) + '%"></s></div>' + pips(X.f[k.id] || 0, a.col) + (sxPick(k.id).length ? '<span class="new">Choose perk</span>' : '') + '</button>'; }).join('') + '</div>').join('');
+  const guns = Object.keys(WPN).filter(k => (GREQ[k] ? GREQ[k][0] : GCL[k]) === q.id).sort((a, b) => (GREQ[a] ? GREQ[a][1] : 0) - (GREQ[b] ? GREQ[b][1] : 0));
+  const perks = q.p.map((T, i) => { const open = L >= PKT[i], c = X.p[q.id + i]; return '<div class="pr' + (open ? '' : ' lk') + '"><span>' + PKT[i] + '</span>' + T.map((p, j) => '<button class="pk' + (c === j ? ' eq' : c !== undefined || !open ? ' no' : '') + '" data-main="1" data-pk="' + i + '-' + j + '"' + (open ? '' : ' disabled') + '><b>' + p[0] + '</b><small>' + sxSay(p[1]) + (c === j ? '. Active' : '') + '</small></button>').join('') + '</div>'; }).join('');
+  const y = el.scrollTop; el.classList.add('sx'); el.innerHTML = sxHead('skills') + '<div id="sxG">' + grid + '</div><div id="sxD" style="--c:' + at.col + '"><div><h3>' + q.n + '</h3><div style="display:flex;align-items:baseline;gap:12px;margin-top:4px"><span class="big">' + L + '</span><span style="font-size:18px">can reach ' + cap + (L >= cap ? '' : '<br>' + Math.round((X.x[q.id] || 0) / sxNeed(L) * 100) + '% of the way to ' + (L + 1)) + '</span></div><p>' + q.g + (L >= cap && cap < 100 ? ' <b style="color:#ffe07a">At its limit: add focus or ' + at.n + ' to go further.</b>' : '') + '</p><p style="color:var(--c);font-weight:600">' + sxSay(Object.fromEntries(Object.entries(q.s).map(([k, v]) => [k, v * L]))) + '</p><p>Learns at ' + Math.round(sxRate(q.id) * 100) + '% speed</p><div style="display:flex;align-items:center;gap:12px"><button class="act" data-main="1" id="sxF"' + (ff > 0 && F < 5 ? '' : ' disabled') + '>' + (F >= 5 ? 'Focus is full' : ff > 0 ? 'Add focus' : 'No focus points') + '</button>' + pips(F, at.col) + '</div></div>' +
+    '<div><h4>Pick one at each level</h4>' + perks + '</div><div><h4>' + (guns.length ? 'Guns' : 'Tip') + '</h4>' + (guns.length ? guns.map(k => { const r = GREQ[k], w = WPN[k]; return '<div class="gn"><b>' + w.n + '</b><i class="' + (gunSkOk(k) ? 'y' : '') + '">' + (r ? r[1] : 'Any') + '</i></div>'; }).join('') + '<p style="font-size:16px;opacity:.8">You also need the rank and have to buy the gun.</p>' : '<p>Skills grow while you play. Focus makes one skill learn faster and go further. Attributes do it for all three.</p>') + '</div></div>'; el.scrollTop = y;
+  sxTabs(el); $('skClose').onclick = sxClose;
+  el.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { sxSel = b.dataset.sk; skDraw(); }); const keep = () => { X.r++; if (!adm.on) campSave(); snd('done'); skDraw(); };
+  el.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { if (sxAF() < 1 || X.a[b.dataset.at] >= 8) return; X.a[b.dataset.at]++; keep(); });
+  $('sxF').onclick = () => { if (sxFF() < 1 || (X.f[sxSel] || 0) >= 5) return; X.f[sxSel] = (X.f[sxSel] || 0) + 1; keep(); };
+  el.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.pk.split('-').map(Number), k = sxSel + i; if (X.p[k] === j || sxLv(sxSel) < PKT[i]) return; X.p[k] = j; keep(); });
+}
+function sxClose() { const el = $('skills'); el.style.display = 'none'; const pe = $('pmenu'); if (pe && pe.style.display === 'block') { pmDraw(); return; } gal.pause = false; galHud(); }
 function skInit(cm) {   // called when your Spartan is made at the start of a battle
   const rc = skv('recov'), st = skv('stam');
-  cm.shDelay = 4 - 0.5 * rc; cm.shRate = 1 + 0.15 * rc; cm.skSteady = skv('steady');
-  cm.stamMax = 100 + 20 * st; cm.stam = cm.stamMax; cm.stamRegen = 14 * (1 + 0.1 * st); cm.stamLock = false;
+  cm.shDelay = (4 - 0.5 * rc) * (1 - pk('shr')); cm.shRate = (1 + 0.15 * rc) * (1 + pk('shr')); cm.skSteady = skv('steady');
+  cm.stamMax = 100 + 20 * st + Math.round(pk('stam')); cm.stam = cm.stamMax; cm.stamRegen = 14 * (1 + 0.1 * st); cm.stamLock = false;
   cm.act = { frag: { cd: 0, on: 0 }, rapid: { cd: 0, on: 0 }, rally: { cd: 0, on: 0 }, wind: { cd: 0, on: 0 } }; cm.cd0 = cm.def.cd;
   skActUI(); tpCmdUI();
 }
@@ -10308,7 +10432,7 @@ function skActRefresh(reg) {
   const sb = $('stamBar'); if (sb && sb.style) { sb.style.display = VW.man && reg.stamMax ? 'block' : 'none'; if (sb.firstChild && reg.stamMax) { sb.firstChild.style.width = Math.max(0, reg.stam / reg.stamMax * 100) + '%'; sb.firstChild.style.background = reg.stamLock ? '#ff7a5a' : '#6bd0ff'; } }
 }
 function cmdrSkillTick(reg, dt) {
-  if (VW.fol && reg.alive[0]) folTick(reg.alive[0]);
+  if (VW.fol && reg.alive[0]) folTick(reg.alive[0]); sxTick(dt); { const s = reg.alive[0]; if (s && VW.man && s.moving && !s.onVeh) sxAdd('athl', dt * (simT - (reg.sprT || -9) < 0.15 ? 9 : 2.2)); if (s && s.inj) sxAdd('recov', dt * 2); }
   const a = reg.act; for (const k in a) if (a[k].cd > 0) a[k].cd -= dt;
   if (a.rapid.on > 0) { a.rapid.on -= dt; if (a.rapid.on <= 0) reg.def.cd = reg.cd0; }
   if (reg.stamMax) {
@@ -10323,7 +10447,7 @@ function skUse(id) {
   if (id === 'frag') {
     const hd = VW.man ? VW.hd : s.ang, fx = Math.sin(hd), fz = Math.cos(hd); let tx = s.x + fx * 20, tz = s.z + fz * 20, bd = 40;
     for (const e of army.C) { if (e.dead) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / d > 0.92) { bd = d; tx = e.x; tz = e.z; } }
-    a.cd = 25 - 4 * skv('band'); for (let k = 0; k < 1 + skv('twin'); k++) launch({ kind: 'grenade', from: s, sx: s.x, sz: s.z, sy: 1.6, tx: tx + k * 2.5, tz: tz + k * 2.5, ty: 0.3, tgt: null, dmg: 42 * (1 + 0.15 * skv('shred')), splash: 5.5 * (1 + 0.1 * skv('blast')), side: 'U', wait: k * 0.22 });
+    a.cd = Math.max(5, 25 - 4 * skv('band') - pk('nade')); for (let k = 0; k < 1 + skv('twin'); k++) launch({ kind: 'grenade', from: s, sx: s.x, sz: s.z, sy: 1.6, tx: tx + k * 2.5, tz: tz + k * 2.5, ty: 0.3, tgt: null, dmg: 42 * (1 + 0.15 * skv('shred') + pk('dE')), splash: 5.5 * (1 + 0.1 * skv('blast') + pk('blast')), side: 'U', wait: k * 0.22 });
     say('Frag out'); return; }
   if (id === 'rapid') { a.on = 6; a.cd = 40; reg.def.cd = reg.cd0 * 0.5; say('Rapid fire!'); ringFx(s.x, s.z, 4, 0.8, 0xffb347); }
   else if (id === 'rally') { a.cd = 60; for (const r of regs) if (r.side === 'U' && !r.ally && !r.gone && !r.struct && !r.cmdr) { if (!r.routing) r.morale = 100; for (const q of r.alive) { q.hp = Math.min(q.def.hp, q.hp + q.def.hp * 0.15); q.sh = q.maxSh; q.flash = 0.3; q.fc = [0.2, 1, 0.4]; } } say('Rally! Your squads are steady again'); ringFx(s.x, s.z, 14, 1.2, 0x6bff9a); }
@@ -10973,7 +11097,7 @@ function warSiteBattle(n) {   // fight for a world the war has put in play
 }
 // ---- defeat: taken prisoner, then a slow, unarmed transport back to a UNSC port
 const ESC_SPD = 0.6;
-const fleeing = () => !!camp.escape, galSpd = () => GSPD * (fleeing() ? ESC_SPD : smallFleet() ? 1.2 : 1);
+const fleeing = () => !!camp.escape, galSpd = () => GSPD * (1 + pk('fspd')) * (fleeing() ? ESC_SPD : smallFleet() ? 1.2 : 1);
 const ESC_DAYS = 4;   // how long you can stay uncatchable in the transport
 const escLeft = () => fleeing() && camp.escape.until ? Math.max(0, (camp.escape.until - (camp.t || 0)) / DAY) : 0;
 function escCheck() {   // too slow: a patrol picks you up again
@@ -11856,7 +11980,7 @@ function hubUse(k) {
   if (k === 'gate') { hubLeave(); return; }
   if (ROOMN[k] && !HUB.room) { roomEnter(k); return; }
   if (k === 'motor') {
-    const st = recStock(n), price = id => Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * 0.85);
+    const st = recStock(n), price = id => Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * shopK());
     hubPanel('Motor pool', '<div style="font-size:13px;opacity:.8;margin-bottom:6px">' + camp.cr + ' credits &middot; squads ' + camp.roster.length + '/' + campSlots() + '</div>' + VEHROW.map(id => hubRow(SQ[id].n, !sqOpen(id) ? 'Unlocks at ' + CRANK[SQ_RANK[id]][0] : !st.left[id] ? 'None here right now' : st.left[id] + ' in stock', !sqOpen(id) ? '<span>&#128274;</span>' : '<button class="rb" data-veh="' + id + '"' + (!st.left[id] || camp.cr < price(id) || camp.roster.length >= campSlots() ? ' disabled' : '') + '>Buy ' + price(id) + '</button>')).join('') + '<button class="rb" id="hships">Pelicans and pilots</button>');
     $('hpan').querySelectorAll('[data-veh]').forEach(b => b.onclick = () => { const id = b.dataset.veh, c = price(id); if (!(st.left[id] > 0) || camp.cr < c || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= c; (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); hubUse('motor'); });
     $('hships').onclick = () => hubShop('ship'); return;
@@ -12013,7 +12137,7 @@ function roomBuild(k) {
     const own = loadPick(), rk = rankIx(); box(hw * 2 - 0.6, 2.7, 0.14, 0x23282f, 0, 1.75, -hd + 0.1); for (let i = 0; i < 9; i++) box(hw * 2 - 0.7, 0.04, 0.05, 0x3a424c, 0, 0.6 + i * 0.29, -hd + 0.19); box(hw * 2 - 0.6, 0.5, 0.7, 0x343b44, 0, 0.25, -hd + 0.45); lit(hw * 2 - 0.8, 0.04, 0.04, 0x4fd0ff, 0, 0.53, -hd + 0.82);
     GUNROW.forEach((gk, i) => { const x = gunX(i), G = gunShow(gk, gk === 'rail' || gk === 'mg' || gk === 'dmr' ? 0.92 : gk === 'pistol' || gk === 'magnum' ? 1.35 : 1.08); G.rotation.y = Math.PI / 2; G.position.set(x, 1.86, -hd + 0.42); S.add(G); items['g_' + gk] = { o: G, home: [x, 1.86, -hd + 0.42] }; for (const s of [-0.28, 0.28]) box(0.05, 0.05, 0.26, 0x8d959c, x + s, 1.72, -hd + 0.28);
       box(1.5, 0.08, 0.26, 0x15181c, x, 2.98, -hd + 0.32); lit(1.3, 0.03, 0.14, 0xfff2d8, x, 2.93, -hd + 0.34); if (i) box(0.05, 2.4, 0.3, 0x3a424c, x - 0.9, 1.75, -hd + 0.28);
-      const c = GEAR_W.find(q => q[0] === gk), has = wpnHas(gk), on = own.p === gk || own.s === gk || own.h === gk; rTag(S, 1.5, 0.42, x, 1.05, -hd + 0.36, 0, [[WPN[gk].n, '#eef4ff', 0.9], [on ? 'EQUIPPED' : has ? 'YOURS' : rk < WPN[gk].rank ? 'LOCKED \u00b7 ' + CRANK[WPN[gk].rank][0] : Math.round((c ? c[1] : 0) * 0.85) + ' CR', on || has ? '#6bff9a' : rk < WPN[gk].rank ? '#8a93a0' : '#ffd98a', 0.95]], { bg: '#161c25', edge: '#3a4a62' }); });
+      const c = GEAR_W.find(q => q[0] === gk), has = wpnHas(gk), on = own.p === gk || own.s === gk || own.h === gk; rTag(S, 1.5, 0.42, x, 1.05, -hd + 0.36, 0, [[WPN[gk].n, '#eef4ff', 0.9], [on ? 'EQUIPPED' : has ? 'YOURS' : rk < WPN[gk].rank ? 'LOCKED \u00b7 ' + CRANK[WPN[gk].rank][0] : Math.round((c ? c[1] : 0) * shopK()) + ' CR', on || has ? '#6bff9a' : rk < WPN[gk].rank ? '#8a93a0' : '#ffd98a', 0.95]], { bg: '#161c25', edge: '#3a4a62' }); });
     // counter and quartermaster, shelves of ammo behind
     desk(-9.6, 2.6, 1.1, 4.4, 0x3c4650); lit(0.04, 0.05, 4.3, 0x3ee0c0, -9.02, 0.86, 2.6); staff(-11, 2.6, Math.PI / 2, 'talk', ['Try before you buy. Range is on your right.', 'No refunds on grenades.', 'Every one of these is test fired.']); screen(-9.7, 1.4, 4.1, 1.2); for (let y = 0; y < 3; y++) { box(0.5, 0.05, 4.6, 0x55606a, -11.7, 1.1 + y * 0.75, 2.6); for (let i = 0; i < 6; i++) { box(0.3, 0.3, 0.5, [0x5b6148, 0x6a5a3a, 0x4a5a66][(i + y) % 3], -11.68, 1.28 + y * 0.75, 0.75 + i * 0.75); } } for (let i = 0; i < 5; i++) cyl(0.035, 0.035, 0.16, 0xc9a24a, -9.5 + (i % 2) * 0.1, 1.12, 1.2 + i * 0.12);
     // upgrade bench: vice, half-stripped rifle, tool board
@@ -12033,7 +12157,7 @@ function roomBuild(k) {
   } else if (k === 'motor') {
     VEHROW.forEach((v, i) => { const x = vehX(i), z = -4.4; const d = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 4.1, 0.22, 28), mat(0x33383f)); d.position.set(x, 0.11, z); T.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.05, 6, 40).rotateX(Math.PI / 2), glow(0x3ee0c0)); r.position.set(x, 0.23, z); S.add(r); solid(x - 3.6, x + 3.6, z - 3.6, z + 3.8);
       try { const b = joinVeh(BUILD[v]()), h = grp(S, x, 0.22, z); h.add(b.g); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(b.g), sx = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z), f = Math.min(1.25, 6.6 / sx); b.g.scale.multiplyScalar(f); b.g.position.y = -bx.min.y * f; } h.rotation.y = 0.5 - i * 0.2; items['v_' + v] = { o: h, home: [x, 1.4, z], spin: h.rotation.y, rig: b.rig }; } catch (e) { }
-      const st = recStock(RAB[HUB.id].n), op = sqOpen(v); rTag(S, 2.6, 0.62, x, 0.72, 0.05, 0, [[SQ[v].n, '#eef4ff', 0.9], [!op ? 'LOCKED \u00b7 ' + CRANK[SQ_RANK[v]][0] : !st.left[v] ? 'SOLD OUT' : st.left[v] + ' IN STOCK \u00b7 ' + Math.round(Math.round(SQ[v].c * (st.mul[v] || 1)) * 0.85) + ' CR', !op ? '#8a93a0' : !st.left[v] ? '#ff9a7a' : '#ffd98a']], { px: 384, bg: '#161c25', edge: '#3a4a62' }).rotation.x = -0.35; });
+      const st = recStock(RAB[HUB.id].n), op = sqOpen(v); rTag(S, 2.6, 0.62, x, 0.72, 0.05, 0, [[SQ[v].n, '#eef4ff', 0.9], [!op ? 'LOCKED \u00b7 ' + CRANK[SQ_RANK[v]][0] : !st.left[v] ? 'SOLD OUT' : st.left[v] + ' IN STOCK \u00b7 ' + Math.round(Math.round(SQ[v].c * (st.mul[v] || 1)) * shopK()) + ' CR', !op ? '#8a93a0' : !st.left[v] ? '#ff9a7a' : '#ffd98a']], { px: 384, bg: '#161c25', edge: '#3a4a62' }).rotation.x = -0.35; });
     // overhead crane, roller door, tool walls, tyres, a mechanic welding
     box(hw * 2, 0.4, 0.3, 0xd8a62c, 0, 6.4, -4.4); const cr = grp(S, 0, 6.1, -4.4); part(cr, 1, 0.5, 0.8, mat(0x4a4238), 0, 0, 0); part(cr, 0.05, 1.7, 0.05, mat(0x22262c), 0, -1, 0); part(cr, 0.3, 0.25, 0.1, mat(0xd8a62c), 0, -1.9, 0); anim.push(t => { cr.position.x = Math.sin(t * 0.07) * 24; });
     for (let i = 0; i < 12; i++) box(9, 0.36, 0.08, i % 2 ? 0x6a727a : 0x5c646c, 0, 0.4 + i * 0.42, -hd + 0.1); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) box(0.3, 0.6, 0.12, i % 2 ? 0x1c1f22 : 0xd8a62c, s * 4.8, 0.3 + i * 0.62, -hd + 0.1);
@@ -12047,7 +12171,7 @@ function roomBuild(k) {
     // recruits on a line, bunks down both sides, lockers, boots, a flag
     const st = recStock(RAB[HUB.id].n); box(15.4, 0.12, 2, 0x3a4048, 0, 0.06, -5); lit(15.4, 0.03, 0.06, 0xffb347, 0, 0.13, -3.98);
     MANROW.forEach((m, i) => { const x = manX(i), op = sqOpen(m); try { const b = person(x, -5, 0, SQ[m].r[0], true); b.g.position.y = 0.12; const w = hubWalker(b, 80 + i, { x, z: -5, a: 0, gun: true, staff: 1 }); w.stay = null; w.y0 = 0.12; folk.push(w); items['m_' + m] = { o: b.g, home: [x, 1.2, -5], w }; } catch (e) { }
-      rTag(S, 2.1, 0.52, x, 0.42, -3.7, 0, [[SQ[m].n, '#eef4ff', 0.9], [!op ? 'LOCKED \u00b7 ' + CRANK[SQ_RANK[m]][0] : !st.left[m] ? 'NONE TODAY' : st.left[m] + ' READY \u00b7 ' + Math.round(Math.round(SQ[m].c * (st.mul[m] || 1)) * 0.85) + ' CR', !op ? '#8a93a0' : !st.left[m] ? '#ff9a7a' : '#ffd98a']], { px: 320, bg: '#161c25', edge: '#3a4a62' }).rotation.x = -0.5; }); solid(-8, 8, -8, -3.6);
+      rTag(S, 2.1, 0.52, x, 0.42, -3.7, 0, [[SQ[m].n, '#eef4ff', 0.9], [!op ? 'LOCKED \u00b7 ' + CRANK[SQ_RANK[m]][0] : !st.left[m] ? 'NONE TODAY' : st.left[m] + ' READY \u00b7 ' + Math.round(Math.round(SQ[m].c * (st.mul[m] || 1)) * shopK()) + ' CR', !op ? '#8a93a0' : !st.left[m] ? '#ff9a7a' : '#ffd98a']], { px: 320, bg: '#161c25', edge: '#3a4a62' }).rotation.x = -0.5; }); solid(-8, 8, -8, -3.6);
     const bunk = (x, z, i) => { for (const y of [0.55, 1.85]) { box(2.1, 0.1, 1.0, 0x4a5058, x, y, z); box(2.0, 0.18, 0.92, [0x5b6148, 0x4a5a66][i % 2], x, y + 0.14, z); box(0.45, 0.14, 0.7, 0xd8d4c4, x + (x < 0 ? -0.72 : 0.72), y + 0.29, z); box(1.1, 0.06, 0.96, 0x7a6a4a, x + (x < 0 ? 0.35 : -0.35), y + 0.25, z); } for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.08, 2.5, 0.08, 0x3a4048, x + a * 1.02, 1.25, z + b * 0.46); solid(x - 1.25, x + 1.25, z - 0.75, z + 0.75); box(0.9, 0.45, 0.45, 0x5b5138, x + (x < 0 ? 1.7 : -1.7), 0.23, z); };
     [-1.4, 1.0].forEach((z, i) => bunk(-9.6, z, i)); [-1.4, 0.8].forEach((z, i) => bunk(9.6, z, i + 1));
     for (let i = 0; i < 6; i++) { box(0.6, 2, 0.55, i % 2 ? 0x55624e : 0x4c5846, 4.6 + i * 0.63, 1, hd - 0.35); box(0.04, 0.2, 0.05, 0xc0c6cc, 4.8 + i * 0.63, 1.1, hd - 0.66); for (let q = 0; q < 3; q++) box(0.34, 0.03, 0.02, 0x2a3026, 4.6 + i * 0.63, 1.7 - q * 0.08, hd - 0.64); } solid(4, 8.4, 7, 8);
@@ -12105,11 +12229,11 @@ function insDraw() {
   const port = window.innerHeight > window.innerWidth; el.style.cssText = 'position:absolute;z-index:3;background:#0a1220f0;border:1px solid #4a5a7a;border-radius:14px;padding:14px;color:#eaf2ff;overflow:auto;' + (port ? 'left:10px;right:10px;bottom:max(12px,env(safe-area-inset-bottom));max-height:46%' : 'right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:min(350px,40vw);max-height:88%');
   const id = I.k.slice(2), kind = I.k[0]; let body = '', acts = '', name = '', sub = ''; const rk = rankIx(), lockd = t => '<div style="margin-top:10px;color:#aab4c4">&#128274; ' + t + '</div>', bar = (n, a, av, b, bv) => '<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="opacity:.8">' + n + '</span><span><b>' + av + '</b>' + (bv !== undefined && b !== a ? ' <span style="color:' + (a > b ? '#6bff9a' : '#ff9a7a') + '">' + (a > b ? '&#9650;' : '&#9660;') + '</span>' : '') + '</span></div><div style="position:relative;height:8px;border-radius:5px;background:#1b2740;margin-top:3px"><div style="height:8px;border-radius:5px;width:' + Math.round(a * 100) + '%;background:' + (b === undefined || a >= b ? '#48d0b0' : '#d0903a') + '"></div>' + (b !== undefined ? '<div style="position:absolute;top:-2px;height:12px;width:3px;background:#fff;left:calc(' + Math.round(b * 100) + '% - 1px)"></div>' : '') + '</div></div>';
   if (kind === 'g') {
-    const w = WPN[id], a = gunStat(id), sl = gunSlot(id) || 'p', cur = loadPick()[sl], b = cur !== id && cur !== 'none' ? gunStat(cur) : null, keys = Object.keys(a).filter(q => q !== '_'), c = GEAR_W.find(q => q[0] === id), cost = Math.round((c ? c[1] : 0) * 0.85); name = w.n; sub = w.d + ' &middot; ' + WSLOT[sl][0];
+    const w = WPN[id], a = gunStat(id), sl = gunSlot(id) || 'p', cur = loadPick()[sl], b = cur !== id && cur !== 'none' ? gunStat(cur) : null, keys = Object.keys(a).filter(q => q !== '_'), c = GEAR_W.find(q => q[0] === id), cost = Math.round((c ? c[1] : 0) * shopK()); name = w.n; sub = w.d + ' &middot; ' + WSLOT[sl][0];
     body = keys.map((q, i) => bar(q, a._[i], a[q], b ? b._[i] : undefined, b ? b[q] : undefined)).join('') + (b ? '<div style="font-size:12px;opacity:.7;margin-top:8px">White line: your ' + WPN[cur].n + '</div>' : '');
-    acts = wpnHas(id) ? (cur === id ? '<span style="color:#6bff9a;font-weight:700">Equipped</span>' : '<button class="rb" data-i="equip" style="border-color:#6bff9a">Equip</button>') : rk < w.rank ? lockd('Unlocks at ' + CRANK[w.rank][0]) : '<button class="rb" data-i="buy" style="border-color:#ffd98a"' + (camp.cr < cost ? ' disabled' : '') + '>Buy ' + cost + ' cr</button>'; acts += '<button class="rb" data-i="test">Test fire</button>';
+    acts = wpnHas(id) ? (cur === id ? '<span style="color:#6bff9a;font-weight:700">Equipped</span>' : !canUse(id) ? lockd(gunWhy(id)) : '<button class="rb" data-i="equip" style="border-color:#6bff9a">Equip</button>') : rk < w.rank ? lockd('Unlocks at ' + CRANK[w.rank][0]) : '<button class="rb" data-i="buy" style="border-color:#ffd98a"' + (camp.cr < cost ? ' disabled' : '') + '>Buy ' + cost + ' cr</button>' + (gunSkOk(id) ? '' : '<div style="font-size:13px;color:#ffd98a">To carry it you need ' + SXI[GREQ[id][0]].n + ' ' + GREQ[id][1] + '. You have ' + sxLv(GREQ[id][0]) + '.</div>'); acts += '<button class="rb" data-i="test">Test fire</button>';
   } else {
-    const st = recStock(RAB[HUB.id].n), q = SQ[id], D = DEFS[q.r[0]], cost = Math.round(Math.round(q.c * (st.mul[id] || 1)) * 0.85), full = camp.roster.length >= campSlots(), mine = camp.roster.filter(r => r === id).length; name = q.n; sub = kind === 'v' ? { hog: 'Fast scout car with a heavy gun', scorpion: 'Main battle tank. Slow, thick, and one big gun', falcon: 'Gunship with door gunners that can carry a squad', anvil: 'Shells targets from over 100 m away. Must stop and lower its legs first, and cannot hit anything closer than 24 m', hail: 'Four flak cannons. Reaches over 90 m against flyers, 45 m against ground troops', petrel: 'Flying ambulance: heals everyone below it, carries a squad, light door guns' }[id] : { marines: 'Five riflemen with mixed guns', medics: 'Two medics and two riflemen', snipers: 'Two long-range shooters', flame: 'Two flamethrowers for close work', spartan: 'One armoured super soldier' }[id];
+    const st = recStock(RAB[HUB.id].n), q = SQ[id], D = DEFS[q.r[0]], cost = Math.round(Math.round(q.c * (st.mul[id] || 1)) * shopK()), full = camp.roster.length >= campSlots(), mine = camp.roster.filter(r => r === id).length; name = q.n; sub = kind === 'v' ? { hog: 'Fast scout car with a heavy gun', scorpion: 'Main battle tank. Slow, thick, and one big gun', falcon: 'Gunship with door gunners that can carry a squad', anvil: 'Shells targets from over 100 m away. Must stop and lower its legs first, and cannot hit anything closer than 24 m', hail: 'Four flak cannons. Reaches over 90 m against flyers, 45 m against ground troops', petrel: 'Flying ambulance: heals everyone below it, carries a squad, light door guns' }[id] : { marines: 'Five riflemen with mixed guns', medics: 'Two medics and two riflemen', snipers: 'Two long-range shooters', flame: 'Two flamethrowers for close work', spartan: 'One armoured super soldier' }[id];
     const H = q.r.reduce((t, r) => t + DEFS[r].hp + (DEFS[r].sh || 0), 0), dps = q.r.reduce((t, r) => t + DEFS[r].dmg / DEFS[r].cd, 0); body = bar('Toughness', Math.min(1, H / 560), Math.round(H)) + bar('Damage a second', Math.min(1, dps / 70), Math.round(dps)) + bar('Range', Math.min(1, D.range / 64), D.range + ' m') + bar('Speed', Math.min(1, D.spd / 8), D.spd.toFixed(1)) + '<div style="font-size:13px;opacity:.8;margin-top:9px">You have ' + mine + ' &middot; squads ' + camp.roster.length + '/' + campSlots() + ' &middot; ' + (st.left[id] || 0) + ' here</div>';
     acts = !sqOpen(id) ? lockd('Unlocks at ' + CRANK[SQ_RANK[id]][0]) : '<button class="rb" data-i="hire" style="border-color:#ffd98a"' + (!st.left[id] || camp.cr < cost || full ? ' disabled' : '') + '>' + (!st.left[id] ? 'None left' : full ? 'No room' : (kind === 'v' ? 'Buy ' : 'Recruit ') + cost + ' cr') + '</button>';
   }
@@ -12119,9 +12243,9 @@ function insDraw() {
 function insDo(a) {
   const I = HUB.ins; if (!I) return; const id = I.k.slice(2); if (a === 'x') { insClose(); return; } if (a === 'n' || a === 'p') { snd('ui'); insStep(a === 'n' ? 1 : -1); return; }
   if (a === 'test') { insClose(true); fireOpen(id); return; }
-  if (a === 'equip') { camp.load = loadPick(); camp.load[gunSlot(id)] = id; campSave(); snd('clack'); }
-  if (a === 'buy') { const c = GEAR_W.find(q => q[0] === id), cost = Math.round((c ? c[1] : 0) * 0.85); if (!c || wpnHas(id) || rankIx() < WPN[id].rank || camp.cr < cost) return; camp.cr -= cost; gearOwn()['w_' + id] = 1; camp.load = loadPick(); camp.load[gunSlot(id)] = id; campSave(); snd('done'); }
-  if (a === 'hire') { const st = recStock(RAB[HUB.id].n), cost = Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * 0.85); if (!sqOpen(id) || !(st.left[id] > 0) || camp.cr < cost || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= cost; (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); snd('done'); }
+  if (a === 'equip') { if (!canUse(id)) return; camp.load = loadPick(); camp.load[gunSlot(id)] = id; campSave(); snd('clack'); }
+  if (a === 'buy') { const c = GEAR_W.find(q => q[0] === id), cost = Math.round((c ? c[1] : 0) * shopK()); if (!c || wpnHas(id) || rankIx() < WPN[id].rank || camp.cr < cost) return; camp.cr -= cost; gearOwn()['w_' + id] = 1; sxAdd('trade', cost * 0.4); if (canUse(id)) { camp.load = loadPick(); camp.load[gunSlot(id)] = id; } campSave(); snd('done'); }
+  if (a === 'hire') { const st = recStock(RAB[HUB.id].n), cost = Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * shopK()); if (!sqOpen(id) || !(st.left[id] > 0) || camp.cr < cost || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= cost; sxAdd('trade', cost * 0.4); if (DEFS[SQ[id].b].veh) sxAdd('engi', cost * 0.6); (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); snd('done'); }
   HUB.stale = true; insDraw();
 }
 // ---- the firing range: hold the gun, shoot the targets, read the numbers
@@ -13239,7 +13363,7 @@ function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
     const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; const sw = dn(2); if (sw && !R3.padX) { rSwap(s.drive ? 'air' : 'hog'); R3.hud = 0; } R3.padX = sw; if (!R3.on) return false; }
   R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
-  const V = fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1)); let mx = 0, mz = 0;
+  const V = (fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1))) * (1 + pk(rFlying() ? 'fspd' : 'rspd')); { const m = Math.hypot(R3.vx || 0, R3.vz || 0); if (m > 3) { sxAdd(rFlying() ? 'fly' : 'drive', dt * 2.2); sxAdd('scout', dt * 1.8); } } let mx = 0, mz = 0;
   if (px || pz) { R3.tg = null; R3.free = false; const c = Math.cos(R3.yaw), n = Math.sin(R3.yaw); mx = px * c + pz * n; mz = pz * c - px * n; }   // the stick follows the way you're looking
   else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { const k = Math.min(1, d / 14 + 0.12); mx = dx / d * k; mz = dz / d * k; } }
   if (R3.swap) { mx = mz = 0; px = pz = 0; R3.tg = null; R3.vx = R3.vz = 0; }   // you hold still while you change rides
@@ -13380,7 +13504,7 @@ function galHide() { talkClose(); mindHide(); for (const k of ['kask', 'kstory']
 function galHud() {
   if (!$('gal')) return;
   $('galinfo').innerHTML = (fleeing() && !camp.escape.held ? '<span style="color:#ff8a8a">Patrols catch you in ' + escLeft().toFixed(1) + ' days</span> &middot; ' : '') + rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + clockDay() + ' &middot; ' + clockText() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
-  { const f = skFree(), b = $('gsk'); b.textContent = 'Skills' + (f > 0 ? ' (' + f + ')' : ''); b.classList.toggle('on', f > 0); }
+  { const f = Math.max(0, skFree()) + sxTodo(), b = $('gsk'); b.textContent = 'Skills' + (f > 0 ? ' (' + f + ')' : ''); b.classList.toggle('on', f > 0); }
   const o = gCounts(), cn = $('galcnt'), html = ['U', 'C', 'R', 'N'].map(f => '<span style="color:' + GCOL[f] + '"><b>' + GNAME[f] + '</b> ' + o[f][0] + ' planets &middot; ' + o[f][1] + ' stations</span>').join('') + jobLine() + sosLine();
   if (cn._h !== html) { cn.innerHTML = html; cn._h = html; }
   $('galcnt').onpointerdown = e => { if (e.target.closest('[data-sos]')) { e.preventDefault(); sosCourse(); } };
@@ -14002,7 +14126,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); engTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt); skyWar(paused && started ? 0 : rdt);
+  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); engTick(rdt); hudTick(rdt); sxToast(rdt); atmoTick(paused && started && !deploy ? 0 : rdt); skyWar(paused && started ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
