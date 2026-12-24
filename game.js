@@ -3145,7 +3145,35 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
   rw = { u, c, u0: u, c0: c, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 } };
   for (let i = 0; i < 6 && rw.u > 0 && rwAlive('U') <= RWCAP - 4; i++) { const n = Math.min(5, rw.u, RWCAP - rwAlive('U')); rw.u -= n; rwSquad('U', -38, -48 + i * 19, n); }
   for (let i = 0; i < spots.length && rw.c > 0 && rwAlive('C') < RWCAP; i++) { const n = Math.min(6, rw.c, RWCAP - rwAlive('C')); rw.c -= n; rwSquad('C', spots[i][0], spots[i][1], n); }
-  rwNamed(spots);
+  rwNamed(spots); gvPlan(u, c);
+}
+// ---- armour: in the bigger battles vehicles drive in partway through. UNSC crews pick their own targets
+function gvPlan(u, c) {
+  rw.gv = [];
+  if (u >= 20 && u + c >= 60) rw.gv.push({ t: 20, side: 'U', key: 'hog' });
+  if (u >= 40 && u + c >= 100) rw.gv.push({ t: 50, side: 'U', key: 'scorpion' });
+  if (c >= 70) rw.gv.push({ t: 45, side: 'C', key: 'wraith' });
+}
+function gvSpawn(side, key) {
+  if (!navReady) buildNav(); const U = side === 'U'; let x = U ? -HALF + 8 : HALF - 8, z = (rnd() - 0.5) * 50;
+  if (nblocked(navV, x, z)) { const c = nearestFree(navV, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
+  const name = U ? (key === 'hog' ? 'Allied Warthog' : 'Allied Scorpion') : 'Wraith';
+  const q = makeReg(key, x, z, Object.assign({}, DEFS[key], { name }));
+  if (U) { q.ally = true; q.gv = true; q.gvT = 0; } else q.ai.alert = true;
+  say(U ? name + ' rolling in' : 'Covenant Wraith moving up'); return q;
+}
+function gvDrive(q) {   // close in until there is a clear shot, then stop and fire
+  const tank = q.key === 'scorpion'; let e = null, bs = 1e9;
+  for (const c of regs) { if (c.side !== 'C' || c.gone || c.routing || c.struct || c.def.fly || !c.alive.length) continue; const v = Math.hypot(c.x - q.x, c.z - q.z) - (tank && c.def.veh ? 60 : 0); if (v < bs) { bs = v; e = c; } }
+  if (!e) { q.order = null; return; }
+  const d = Math.hypot(e.x - q.x, e.z - q.z);
+  if (d < q.def.range * 0.8 && d > 8 && shotClear(q.x, q.z, e.x, e.z)) q.order = null;
+  else if (d > 10) { q.order = { type: 'move', x: e.x, z: e.z }; openGoal(q); }
+  else q.order = null;
+}
+function gvStep(dt) {
+  for (const a of rw.gv || []) if (!a.done) { a.t -= dt; if (a.t <= 0) { a.done = true; gvSpawn(a.side, a.key); } }
+  for (const q of regs) if (q.gv && !q.gone) { q.gvT -= dt; if (q.gvT <= 0) { q.gvT = 2; gvDrive(q); } }
 }
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const road = camp.site.rf, at = road ? { x: 0, z: 0 } : RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
@@ -3187,7 +3215,7 @@ function rwDrop(side, n) {   // drop pods and dropships take turns
   }
 }
 function rwStep(dt) {
-  if (!rw || over) return; rw.t -= dt; if (rw.t > 0) return; rw.t = 3.5;
+  if (!rw || over) return; gvStep(dt); rw.t -= dt; if (rw.t > 0) return; rw.t = 3.5;
   {   // nobody has fallen for a while: they are trading shots into walls, so the lances push right up to your people
     const dead = regs.reduce((n, r) => n + (r.deaths || 0), 0); if (dead !== rw.dead) { rw.dead = dead; rw.deadT = simT; } rw.stall = simT - (rw.deadT || 0) > 18;
     if (rw.stall) { const us = regs.filter(r => r.side === 'U' && !r.gone && !r.struct && r.alive.length);
@@ -3641,7 +3669,7 @@ function falconLift(h) {   // is it coming down? (a squad waiting to climb in, o
   h.order = null; return true;
 }
 function regDown(reg) {
-  if (reg.side === 'U' && reg.def.veh && !reg.struct && objs) objs.vehLost = true;
+  if (reg.side === 'U' && reg.def.veh && !reg.struct && !reg.ally && objs) objs.vehLost = true;
   if (reg.downed) return; reg.downed = true;
   sel = sel.filter(r => r !== reg);
   if (reg.key === 'elite') for (const r of regs) if (r.side === reg.side && r.key === 'grunt' && !r.gone) r.morale -= 30;
