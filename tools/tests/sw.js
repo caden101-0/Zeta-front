@@ -1,0 +1,14 @@
+// filmstrips of the new moves
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const fs=require('fs');
+(async()=>{
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:1180,height:820}});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+e.stack.split('\n')[1]));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(1200);
+const ev=(s,a)=>p.evaluate(s,a);await ev(()=>{localStorage.clear()});await p.reload();await p.waitForTimeout(1500);
+await ev(()=>{camp=campNew();$('mmenu')&&($('mmenu').style.display='none');showHub()});await p.waitForTimeout(2500);
+await ev(()=>{window.requestAnimationFrame=()=>0});
+await ev(()=>{const s=reachState();const a=s.areas.find(y=>y.id==='sword');a.own='U';a.g=120;for(const b of s.bands)if(b.f==='C'&&!b.ex){b.down=0;b.at='sword';b.to=null;b.x=RAB.sword.x;b.z=RAB.sword.z;b.troops=40;break}reachBattle('sword');});await p.waitForTimeout(5000);
+for(const [i,[lay,skin,hd,hr]] of [['ridges','autumn',1.57,12],['village','snow',1.1,12],['fort','grass',1.9,21.5],['quarry','ash',1.57,17.5]].entries()){const img=await ev(([lay,skin,hd,hr])=>{loadMap(layId(lay,skin,91+hd*10|0));initBattle();applyTime(hr);started=true;paused=false;cine=null;if(deploy)deployEnd();intro=null;setView('fp');for(let k=0;k<20;k++)viewStep(.1);const c=cmdrSoldier();VW.hd=hd;VW.fpPit=.12;VW.pit=0;
+let P=0,T=[];SW&&(SW.map=0);skyWar(.03);if(SW===false)return 'dead';SW.nB=4;SW.nW=3;for(let k=0;k<230;k++){const t=performance.now();skyWar(.033);T.push(performance.now()-t)}
+visuals();updateCam();renderer.setSize(1300,760,false);camera.aspect=1300/760;camera.updateProjectionMatrix();const q=camera.position.clone();camera.position.set(c.x-3,H(c.x,c.z)+6,c.z);camera.lookAt(c.x-3+Math.sin(hd)*50,H(c.x,c.z)+22,c.z+Math.cos(hd)*50);skyWar(.03);renderer.shadowMap.needsUpdate=true;renderer.info.reset&&renderer.info.reset();renderer.render(scene,camera);T.sort((a,b)=>a-b);return [renderer.domElement.toDataURL('image/jpeg',.9),'ms '+T[115].toFixed(3)+' draws '+renderer.info.render.calls+' tris '+renderer.info.render.triangles+' beam '+SW.beam.t.toFixed(1)]},[lay,skin,hd,hr]);if(typeof img==='string'){console.log(img);continue}console.log(img[1]);fs.writeFileSync('/tmp/arm/sw'+i+'.jpg',Buffer.from(img[0].split(',')[1],'base64'))}
+console.log('errs',errs.slice(0,4));await b.close()})();

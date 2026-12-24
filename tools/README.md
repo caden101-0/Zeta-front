@@ -1,0 +1,22 @@
+# Test tools
+Computer tests only: nothing here runs on an iPad or with a real controller, and sound can't be heard.
+
+- `bash tools/check.sh` must print `0 0`. Run it before every commit.
+- `bash tools/setup.sh`, then `cd /tmp/prev && node <test>.js`. Run setup again after each change. Pictures land in `/tmp/arm`.
+- Tests need Playwright (`/opt/npm-tools/node_modules/playwright`) and Chrome (`/usr/bin/google-chrome`). Drawing is very slow, so tests step the game directly. Blocked accounts.google.com lines are harmless.
+
+| Test | Checks |
+|---|---|
+| ai1 (`q` = only averages) | 22 battles of 90 s: losses each side, stuck men, cover, step time. About 4 minutes |
+| mv `marine,elite dive,vault,getup,slide,peek,limp` | film strips of moves |
+| elites, tm | model line-ups. `node tm.js '[["marine",{}],["brute",{}]]' out.jpg` |
+| tr, fs, ih | first-person battle, sky, injury figure |
+| inj1 | damage by body part |
+| sw | sky battle on four maps |
+| sm | every map loads (a `gen_reach_sword ERR` line is an old test name, harmless) |
+| hd, hd4 | HUD, pause menu, shops and skill tree by controller |
+| h1, k4, st1 | hub shops, captain battles and an old save, riding vehicles |
+| sh, se | guns, trigger, engine and space sounds |
+| sc, fpg, le | star map sizes, first-person guns, last enemies |
+
+Normal numbers (Dec 24, 2026): ai1 averages about 18 UNSC and 25 Covenant lost, 2% stuck, step under 4 ms.

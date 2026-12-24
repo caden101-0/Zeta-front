@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');
+(async()=>{
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:1180,height:820},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+e.stack.split('\n')[1]));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(1200);
+const ev=(s,a)=>p.evaluate(s,a);const W=t=>p.waitForTimeout(t);
+const click=async t=>{await p.getByRole("button",{name:t}).first().click()};
+await ev(()=>{localStorage.clear()});await p.reload();await W(1500);
+await ev(()=>{camp=campNew();$('mmenu')&&($('mmenu').style.display='none');showHub()});await W(3000);
+const fs=require('fs');await ev(()=>{const s=reachState();let x=s.areas.find(y=>y.id==='flats');x.own='C';reachBattle(x.id)});await W(7000);
+const r=await ev(()=>{const out=[];try{started=true;paused=false;cine=null;if(deploy)deployEnd();intro=null;window.requestAnimationFrame=()=>0;const c0=cmdrSoldier();window.C0=c0;rw&&(rw.gv=[],rw.t=1e9);
+const D=document.createElement('canvas');D.width=1800;D.height=1890;const X=D.getContext('2d');window.g9=(n,f)=>{for(let i=0;i<n;i++){over=false;c0.hp=c0.def.hp;f&&f(i);step(1/30);over=false}};g9(10);
+const wipe=()=>{for(const r of regs)if(r!==c0.reg&&!r.def.struct){for(const s of r.alive.slice()){s.hp=0;kill(s)}r.gone=true;for(const s of r.soldiers)s.g.visible=false}};wipe();adm.on=true;adm.god=true;adm.frz=true;
+renderer.setPixelRatio(1);const sh=(s,i,d,a,e,up)=>{const P=s.g.position,c=new THREE.PerspectiveCamera(40,900/630,.1,700);const y=a+s.ang;c.position.set(P.x+Math.sin(y)*d,P.y+e,P.z+Math.cos(y)*d);c.lookAt(P.x,P.y+(up===undefined?1.4:up),P.z);renderer.setSize(900,630,false);renderer.shadowMap.needsUpdate=true;visuals();for(const r of regs)if(r.banner)r.banner.visible=false;renderer.render(scene,c);X.drawImage(renderer.domElement,(i%2)*900,(i>>1)*630)};
+let bx=-100,bz=0,bs=1e9;for(let x=-120;x<20;x+=4)for(let z=-90;z<90;z+=4){let n=0;for(const o of OBS)if(Math.hypot(o.x-x,o.z-z)<16)n++;if(n<bs){bs=n;bx=x;bz=z}}out.push('spot '+bx+','+bz+' '+bs);window.BX=bx;window.BZ=bz;c0.x=bx-20;c0.z=bz;c0.reg.x=c0.x;c0.reg.z=bz;
+const test=(k,i,sk,a,d,e)=>{const h=makeReg(k,bx,bz,Object.assign({},DEFS[k],{n:1})),m=makeReg('marine',bx-6,bz+7);h.role='defend';m.role='follow';h.anchor={x:bx,z:bz};const v=h.soldiers[0];if(v.def.fly){h.pl=simT+30}g9(v.def.fly?170:4);v.x=v.x;boardHog(m,h);let t=0;g9(30*12,q=>{if(!t&&m.mount&&m.alive.every(s=>s.seat&&s.seat.ph==='sit'))t=q/30});out.push(k+': mounted '+!!m.mount+' all seated at '+t.toFixed(1)+'s seats '+m.alive.map(s=>s.seat?s.seat.ph:'-').join());
+const f=makeReg('grunt',h.x+Math.sin(v.ang+1.5)*22,h.z+Math.cos(v.ang+1.5)*22);const n0=f.alive.reduce((q,s)=>q+s.hp,0),sq=v.cd;v.cd=99;g9(45,()=>{v.cd=99;for(const g of v.rig.doors||[])g.cd=9});sh(v,i,d,a,e);g9(60,()=>{v.cd=99;for(const g of v.rig.doors||[])g.cd=9});out.push('  riders dmg to grunts '+(n0-f.alive.reduce((q,s)=>q+s.hp,0)).toFixed(0));
+const y0=m.alive.map(s=>s.elv.toFixed(1)).join();if(v.def.fly){h.pl=simT+9;g9(120)}m.order={type:'move',x:bx-20,z:bz+10};g9(40);out.push('  elv '+y0+' after order: mount '+!!m.mount+' '+m.alive.map(s=>s.seat?s.seat.ph:'ok'+s.elv.toFixed(1)).join());wipe()};
+test('hog',0,0,1.2,7.5,2.6);test('scorpion',1,0,.9,10,4);test('anvil',2,0,.9,10.5,3.4);test('hail',3,0,.9,10,3.6);test('falcon',4,0,1.1,9,1.2);
+{const h=makeReg('scorpion',bx,bz),m=makeReg('marine',bx-5,bz);g9(3);mountUp(m,h,true);g9(10);const v=h.soldiers[0];v.lastBy=null;adm.god=false;v.hp=0;kill(v);g9(12);sh(v,5,12,.9,4);g9(60);out.push('tank blown up: riders '+m.alive.length+'/5 mount '+!!m.mount+' seats '+m.alive.map(s=>!!s.seat));adm.god=true;wipe()}
+return [D.toDataURL('image/jpeg',.88),out.join('\n')]}catch(e){return [null,out.join('\n')+'\nERR '+e.stack.slice(0,500)]}});if(r[0])fs.writeFileSync('/tmp/arm/st1.jpg',Buffer.from(r[0].split(',')[1],'base64'));console.log(r[1]);console.log('errs',JSON.stringify(errs.slice(0,3)));await b.close()})();
