@@ -948,7 +948,7 @@ function joinSoldier(s) {
   walk(s.g);
   for (const nd of nodes) {
     const by = new Map();
-    for (const o of nd.children) { if (!o.isMesh || skip.has(o) || !o.visible || (o.children && o.children.length) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes || !o.geometry.attributes.normal) continue; const mt = o.material, paint = !(s.body && mt === s.body.material) && mt.color && !mt.map && !mt.vertexColors && !(mt.emissive && mt.emissive.getHex()), k = !paint ? mt : mt.isMeshBasicMaterial ? 'B' : 'L';
+    for (const o of nd.children) { if (!o.isMesh || o === r.robe || skip.has(o) || !o.visible || (o.children && o.children.length) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes || !o.geometry.attributes.normal) continue; const mt = o.material, paint = !(s.body && mt === s.body.material) && mt.color && !mt.map && !mt.vertexColors && !(mt.emissive && mt.emissive.getHex()), k = !paint ? mt : mt.isMeshBasicMaterial ? 'B' : 'L';
       let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); }
     for (const [k, L] of by) {
       if (L.length < 2) continue;
@@ -1402,7 +1402,8 @@ function footPath(u, run, cyc) {
   const t = (u - beta) / (1 - beta), e = t * t * (3 - 2 * t), up = Math.sin(Math.PI * Math.min(1, t * (1 + 0.25 * run)));
   return { z: -half + 2 * half * e - Math.sin(Math.PI * t) * 0.18 * run * (1 - t), y: lerp(0.15, 0.46, run) * (t < 0.5 ? Math.max(up, Math.sin(Math.PI * t)) : Math.sin(Math.PI * t)), a: lerp(0.5, -0.3, e) + run * 0.5 * Math.sin(Math.PI * t) };
 }
-function legDrop(c, run) { return 0.085 + 0.07 * run + (c.drop || 0); }
+const legK = c => 0.35 + 0.65 * Math.min(1, c.legLen / 0.95);   // short legs dip less
+function legDrop(c, run) { return (0.085 + 0.07 * run) * legK(c) + (c.drop || 0); }
 function cycLen(c, run) {   // distance covered in one full left-right cycle
   const AH = c.hock || 0.09, R = c.thigh + c.shin - AH, dy = c.legLen + 0.01 - legDrop(c, run) - AH - 0.015, reach = Math.sqrt(Math.max(0.01, R * R - dy * dy)) - (c.hock ? 0.11 : 0);
   return Math.max(0.5, 2 * reach / lerp(0.6, 0.34, run));
@@ -1418,13 +1419,13 @@ function fineLegs(s, r, c, mf, run, dt, aim) {
   s.trn = (s.trn || 0) + (clamp(dt > 0 ? Math.abs(turn) / dt / 2.5 : 0, 0, 1) - (s.trn || 0)) * Math.min(1, dt * 8);
   const step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
   const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf * G.bob;   // walking rises over the planted leg; running sinks into it
-  const drop = (c.drop || 0) + 0.035 + 0.035 * aim * (1 - mf) + (0.05 + G.low) * mf + 0.07 * run * mf + 0.34 * cr + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
-  r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05;
+  const drop = (c.drop || 0) + (0.035 + 0.035 * aim * (1 - mf) + (0.05 + G.low) * mf + 0.07 * run * mf + 0.34 * cr) * legK(c) + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
+  r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05, AH = c.hock || 0.09, folded = (c.hock ? 0.72 : 0.64) * (c.thigh + c.shin - AH);
   const sway = Math.sin(s.ph) * 0.045 * mf * (1 - run) + Math.sin(simT * 0.6 + s.id) * 0.012 * (1 - mf); r.hips.position.x = sway;
   for (const sd of [-1, 1]) {
     const L = sd < 0, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS, f = footPath(u + (L ? 0.5 : 0), run, cyc);
     const idleZ = (L ? 0.17 : -0.15) * size * (0.45 + 0.55 * Math.max(aim, cr)), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
-    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), y = f.y * size * (c.liftK || 1) * G.lift * mf * (1 - 0.6 * cr) + tl;
+    const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), zz = c.hock ? z - 0.12 : z, room = Math.max(0.02, hipY - AH - 0.015 - Math.sqrt(Math.max(0.0025, folded * folded - zz * zz))), y0 = f.y * size * (c.liftK || 1) * G.lift * mf * (1 - 0.6 * cr) + tl, y = y0 / Math.pow(1 + Math.pow(y0 / room, 4), 0.25);   // eases up to the limit instead of hitting it
     solveLeg(th, sh, c, hipY, z, y);
     th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr) * (1 - mf * 0.8) + sd * G.splay * mf - sway * 0.6;   // feet apart when standing, narrow when moving
     (L ? r.lF : r.rF).userData.a = (f.a * mf + tl * 1.5) * (c.hock ? 0.45 : 1);
@@ -1466,6 +1467,15 @@ function gait(s, r, mf, run, dt) {
   } else if (sp === 'jackal') {   // low behind the shield, quick bird-like hops, head jabbing forward
     if (!r.c.fine) r.hips.position.y -= 0.17 * sc * up; legs(-0.6 * up, 1.15 * up); r.hips.position.y += Math.abs(sn) * (r.c.fine ? 0.04 : 0.13) * m; lean(0.3 * up); r.head.rotation.x += -0.22 * up + Math.sin(s.ph * 2) * 0.22 * m;
   }
+}
+// When a pose changes suddenly (into cover, a reload, a hit), start from where the body was and let the difference fade, so nothing snaps
+const BJ = ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'wp'];
+function poseBlend(s, r, dt) {
+  const n = BJ.length * 3 + 6; let B = s.pb; if (!B || simT - B.t > 0.15 || !(dt > 0)) { B = s.pb = { raw: new Float32Array(n), off: new Float32Array(n), t: -9 }; }
+  const fresh = B.t < 0, fast = s.swing > 0 || s.meleeT > 0 || s.throwT > 0 || s.dodgeT > 0, lim = (fast ? 0.7 : 0.26) * Math.max(1, dt * 60), dec = Math.exp(-dt * (fast ? 22 : 13)); B.t = simT;
+  const one = (o, k, i, l) => { const v = o[k], d = v - B.raw[i]; B.raw[i] = v; if (fresh) return; let f = B.off[i] * dec; if (Math.abs(d) > l) f -= Math.abs(d) > 3.6 ? 0 : d; if (Math.abs(f) < 1e-4) f = 0; B.off[i] = clamp(f, -2.2, 2.2); if (f) o[k] = v + B.off[i]; };
+  for (let j = 0; j < BJ.length; j++) { const o = r[BJ[j]]; if (!o) continue; const q = o.rotation; const l = j > 6 && j < 11 ? Math.max(lim, 0.62 * Math.max(1, dt * 60)) : lim; one(q, 'x', j * 3, l); one(q, 'y', j * 3 + 1, l); one(q, 'z', j * 3 + 2, l); }   // running legs are allowed to be quick
+  const m = BJ.length * 3, pl = 0.05 * Math.max(1, dt * 60); one(r.hips.position, 'y', m, pl); one(r.wp.position, 'x', m + 1, pl); one(r.wp.position, 'y', m + 2, pl); one(r.wp.position, 'z', m + 3, pl);
 }
 function capeTick(s, r, v, mf, dt) {   // the cape hangs from the shoulders, streams out behind a run and lags in turns
   const lean = r.torso.rotation.x + r.hips.rotation.x, lift = clamp(v * 0.1, 0, 0.6), low = Math.max(s.stc || 0, s.cr || 0) * (1 - (s.stp || 0)), k = Math.min(1, dt * 6), z = clamp(-(s.trn || 0) * 0.05, -0.16, 0.16); let sum = 0;
@@ -1628,7 +1638,9 @@ function animHuman(s, dt, aimOn) {
       r.torso.rotation.x = lerp(r.torso.rotation.x, -0.3, kp); r.torso.rotation.y *= 1 - kp; r.head.rotation.x += -0.95 * kp;
     } else if (!c.fine) { r.lT.rotation.z = 0; r.rT.rotation.z = 0; }
   }
+  poseBlend(s, r, dt);
   if (c.fine) fineFinish(s, r, c);
+  if (r.robe) robeTick(r);
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 9);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
 }
@@ -1682,23 +1694,33 @@ function ragNew(s) {
     return rag;
   } catch (e) { return null; }
 }
-function ragSim(R, h, gx) {
-  const { P, prev } = R, K = R.K, t = new THREE.Vector3();
-  let moved = 0;
-  for (let i = 0; i < P.length; i++) { const p = P[i], q = prev[i]; t.copy(p); if (p.distanceToSquared(q) > 0.04) q.lerp(p, 1 - 0.2 / p.distanceTo(q)); p.x += (p.x - q.x) * 0.978; p.y += (p.y - q.y) * 0.985 - (K > 1.08 ? 28 : 23) * h * h; p.z += (p.z - q.z) * 0.978; q.copy(t); moved += p.distanceToSquared(q); }
+function ragSim(R, h, gx, s) {
+  const { P, prev } = R, FL = R.fl || (R.fl = new Float32Array(P.length)), lift = s && s.elv || 0, roof = s && s.rf, K = R.K, t = new THREE.Vector3();
+  let moved = 0; const was = R.was || (R.was = P.map(p => p.clone())); for (let i = 0; i < P.length; i++) was[i].copy(P[i]);
+  for (let i = 0; i < P.length; i++) { const p = P[i], q = prev[i]; t.copy(p); if (p.distanceToSquared(q) > 0.04) q.lerp(p, 1 - 0.2 / p.distanceTo(q)); p.x += (p.x - q.x) * 0.978; p.y += (p.y - q.y) * 0.985 - (K > 1.08 ? 28 : 23) * h * h; p.z += (p.z - q.z) * 0.978; q.copy(t); }
+  for (let i = 0; i < P.length; i++) {   // what is under each part of the body: sloping ground, a roof (or the drop past its edge), the top of a crate; the sides of things push it away
+    const p = P[i]; let fl = roof ? (inRoof(roof, p.x, p.z) ? roof.top + 0.05 : H(p.x, p.z)) : H(p.x, p.z) + lift;
+    if (!roof) for (const o of obsAt(p.x, p.z)) { if (!o.solid || o.tree || o.wall || o.tall || o.water || o.cliff) continue; const dx = p.x - o.x, dz = p.z - o.z, d2 = dx * dx + dz * dz; if (d2 >= o.r * o.r || o.h < fl) continue; if (p.y > o.h - 0.3) fl = o.h - 0.05; else { const d = Math.sqrt(d2) || 1e-3, m = (o.r - d) * 0.6, mx = dx / d * m, mz = dz / d * m; p.x += mx; p.z += mz; prev[i].x += mx; prev[i].z += mz; } }
+    FL[i] = fl;
+  }
   const v = new THREE.Vector3(), up = new THREE.Vector3(), rt = new THREE.Vector3(), fw = new THREE.Vector3();
-  const link = (a, b, L, k, onlyPush) => { v.subVectors(P[b], P[a]); const d = v.length() || 1e-4; if (onlyPush && d >= L) return; v.multiplyScalar((d - L) / d * 0.5 * k); P[a].add(v); P[b].sub(v); if (onlyPush) { prev[a].add(v); prev[b].sub(v); } };
-  for (let it = 0; it < 7; it++) {
-    for (let k = 0; k < RBONE.length; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], k < 8 ? 1 : k < 23 ? 0.96 : 0.75, false);
+  const link = (a, b, L, k, onlyPush, still) => { v.subVectors(P[b], P[a]); const d = v.length() || 1e-4; if (onlyPush && d >= L) return; v.multiplyScalar((d - L) / d * 0.5 * k); P[a].add(v); P[b].sub(v); if (onlyPush || still) { prev[a].add(v); prev[b].sub(v); } };
+  for (let it = 0; it < 14; it++) {
+    for (let k = 0; k < RBONE.length; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], k < 8 ? 1 : k < 23 ? 1 : 0.85, false);
     for (let k = 0; k < RMIN.length; k++) link(RMIN[k][0], RMIN[k][1], R.min[k], 0.5, true);
-    if (it === 2) {   // knees only bend forward, elbows only back
+    if (it === 2 || it === 8) {   // knees only bend forward, elbows only back
       up.subVectors(P[1], P[0]).normalize(); rt.subVectors(P[6], P[3]).normalize(); fw.crossVectors(rt, up).normalize();
       for (const [a, b, c, sg] of [[9, 10, 11, 1], [12, 13, 14, 1], [3, 4, 5, -1], [6, 7, 8, -1]]) { v.copy(P[a]).add(P[c]).multiplyScalar(0.5); const off = ((P[b].x - v.x) * fw.x + (P[b].y - v.y) * fw.y + (P[b].z - v.z) * fw.z) * sg; if (off < 0) { const m = -off * 0.5 * sg; for (const [i, q] of [[b, m], [a, -m * 0.5], [c, -m * 0.5]]) { P[i].addScaledVector(fw, q); prev[i].addScaledVector(fw, q); } } }   // moved in both frames, so correcting a joint adds no speed
     }
-    for (let i = 0; i < P.length; i++) { const p = P[i], fl = gx + (i === 0 || i === 1 ? 0.17 : i === 2 ? 0.15 : 0.085) * K; if (p.y < fl) { p.y = fl; const q = prev[i]; q.x += (p.x - q.x) * 0.55; q.z += (p.z - q.z) * 0.55; q.y += (p.y - q.y) * 0.8; } }   // ground: they land dead weight, no skating or bouncing
+    for (let i = 0; i < P.length; i++) { const p = P[i], fl = FL[i] + (i === 0 || i === 1 ? 0.17 : i === 2 ? 0.15 : 0.085) * K; if (p.y < fl) { p.y = fl; const q = prev[i]; q.x += (p.x - q.x) * 0.55; q.z += (p.z - q.z) * 0.55; q.y += (p.y - q.y) * 0.8; } }   // ground: they land dead weight, no skating or bouncing
   }
-  if (MAP.boxes) for (let i = 0; i < P.length; i++) { const p = P[i]; for (const b of MAP.boxes) if (p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3] && p.y < b[4]) { const d = [p.x - b[0], b[1] - p.x, p.z - b[2], b[3] - p.z], m = Math.min(...d), k = d.indexOf(m); if (k === 0) p.x = b[0]; else if (k === 1) p.x = b[1]; else if (k === 2) p.z = b[2]; else p.z = b[3]; prev[i].x = p.x; prev[i].z = p.z; } }
-  return Math.sqrt(moved / P.length) / h;
+  for (let it = 0; it < 3; it++) for (let k = 0; k < 8; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], 1, false, true);   // arms and legs always end the step at their true length, without that adding speed
+  if (MAP.boxes && !roof) for (let i = 0; i < P.length; i++) { const p = P[i]; for (const b of MAP.boxes) if (p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3] && p.y < b[4]) { const d = [p.x - b[0], b[1] - p.x, p.z - b[2], b[3] - p.z], m = Math.min(...d), k = d.indexOf(m); if (k === 0) p.x = b[0]; else if (k === 1) p.x = b[1]; else if (k === 2) p.z = b[2]; else p.z = b[3]; prev[i].x = p.x; prev[i].z = p.z; } }
+  const down = P[0].y < FL[0] + 0.45 * K && P[1].y < FL[1] + 0.5 * K; R.dn = down ? (R.dn || 0) + h : 0;
+  const hold = Math.max(clamp((R.dn - 0.35) / 0.7, 0, 1), R.t > 1.5 && Math.abs(P[0].y - was[0].y) < 2.5 * h ? clamp((R.t - 1.5) / 0.8, 0, 1) : 0); if (hold > 0) for (let i = 0; i < P.length; i++) { P[i].lerp(was[i], hold * 0.9); prev[i].lerp(P[i], hold); }   // once the body is down it goes heavy and still instead of twitching
+  for (let i = 0; i < P.length; i++) moved += P[i].distanceToSquared(was[i]);
+  const speed = Math.sqrt(moved / P.length) / h;
+  return speed;
 }
 function ragPose(s) {   // turn the points back into joint angles
   const R = s.rag, P = R.P, r = s.rig, g = s.g;
@@ -1709,12 +1731,13 @@ function ragPose(s) {   // turn the points back into joint angles
   aim(r.head, root, new THREE.Vector3(0, 1, 0), 1, 2);
   aim(r.lL, aim(r.lU, root, R.rest[0], 3, 4), R.rest[1], 4, 5); aim(r.rL, aim(r.rU, root, R.rest[2], 6, 7), R.rest[3], 7, 8);
   aim(r.lS, aim(r.lT, root, R.rest[4], 9, 10), R.rest[5], 10, 11); aim(r.rS, aim(r.rT, root, R.rest[6], 12, 13), R.rest[7], 13, 14);
+  if (r.robe) robeTick(r, g);
 }
 function ragStep(s, dt) {
   const R = s.rag, gy = H(R.P[0].x, R.P[0].z) + (s.elv || 0), h = 1 / 60;
   if (s.air) { const A = s.air; R.P.forEach((p, i) => { R.prev[i].set(p.x - A.vx * h * 0.7, p.y - A.vy * h * 0.6 * (i < 9 ? 1.15 : 0.8), p.z - A.vz * h * 0.7); }); s.air = null; R.t = 0; R.calm = 0; }   // a blast throws the body
   R.acc = Math.min(0.1, R.acc + dt); let speed = 9;
-  while (R.acc >= h) { R.acc -= h; R.t += h; speed = ragSim(R, h, gy); R.calm = speed < 0.5 ? R.calm + h : 0; }
+  while (R.acc >= h) { R.acc -= h; R.t += h; speed = ragSim(R, h, gy, s); R.calm = speed < 0.5 ? R.calm + h : 0; }
   ragPose(s); s.x = R.P[0].x; s.z = R.P[0].z;
   const G = R.gun; if (G && !G.down) { G.vy -= 17 * dt; G.o.position.x += G.vx * dt; G.o.position.y += G.vy * dt; G.o.position.z += G.vz * dt; G.o.rotation.x += G.sp * dt; G.o.rotation.z += G.sp * 0.6 * dt; const fl = H(G.o.position.x, G.o.position.z) + 0.07; if (G.o.position.y <= fl) { G.o.position.y = fl; G.down = true; G.o.rotation.set(0, G.o.rotation.y, 1.57); } }
   s.fall = Math.min(0.99, R.t / 2);
@@ -1854,6 +1877,30 @@ Object.assign(ELOOKS, {
   ilu: { exarch: 1, lv: 4, armor: 0xd8a830, armor2: 0x9a7418, trim: 0xfff0b0, robe: 0xb88c22, skin: 0xd0c0a8, gunC: 0xffe060, crest: 'sun' },
   maru: { exarch: 1, lv: 4, armor: 0xe8e4d8, armor2: 0xa8a290, trim: 0x8a5ac8, robe: 0xd8d2c0, skin: 0xa8b8c0, gunC: 0xc080ff, crest: 'veil' },
   quor: { exarch: 1, lv: 4, armor: 0x1e3a30, armor2: 0x10241e, trim: 0x70e0a0, robe: 0x17302a, skin: 0x98a890, gunC: 0x50ffa0, crest: 'spikes' } });
+const ROBE = { n: 20, m: 7 };
+function robeMake(col, trim) {   // a cloth robe: rings of points that are laid around the legs every frame
+  if (!THREE.BufferGeometry || !THREE.Float32BufferAttribute || !THREE.Matrix3) return null;
+  const { n, m } = ROBE, geo = new THREE.BufferGeometry(), C = [], I = [], c1 = new THREE.Color(col), c2 = new THREE.Color(trim); if (!geo.setIndex || !geo.computeVertexNormals) return null;
+  for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { const c = j >= m - 1 ? c2 : c1, k = j >= m - 1 ? 1 : 0.86 + 0.14 * (i % 2); C.push(c.r * k, c.g * k, c.b * k); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, a + n, b, b, a + n, b + n); }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((m + 1) * n * 3), 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
+  const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); o.castShadow = true; o.frustumCulled = false; o.userData.keep = 1; return o;
+}
+function robeTick(r, body) {   // body: the fallen soldier's group, so the cloth settles on the ground
+  const o = r.robe, { n, m } = ROBE, A = o.geometry.attributes.position, V = () => new THREE.Vector3(), legs = [[r.lT, r.lS, r.lF], [r.rT, r.rS, r.rF]].map(([t, s, f]) => { const k = V().copy(s.position).applyQuaternion(t.quaternion).add(t.position), a = V().copy(f.position).applyQuaternion(s.quaternion).add(s.position).applyQuaternion(t.quaternion).add(t.position); return [V().copy(t.position).setY(t.position.y + 0.1), k, a]; });
+  const at = (L, t, out) => t < 0.5 ? out.lerpVectors(L[0], L[1], t * 2) : out.lerpVectors(L[1], L[2], t * 2 - 1), a = V(), b = V(), q = V(), inv = body ? r.hips.quaternion.clone().invert() : null, K = body ? body.scale.x || 1 : 1, S = o.userData;
+  for (let j = 0; j <= m; j++) {
+    const u = j >= m - 1 ? (j === m ? 0.93 : 0.89) : j / (m - 1) * 0.89; at(legs[0], u, a); at(legs[1], u, b);
+    const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, cy = (a.y + b.y) / 2; let dx = (a.x - b.x) / 2, dz = (a.z - b.z) / 2; const e = Math.hypot(dx, dz) || 1e-4, dy = (a.y - b.y) / 2; dx /= e; dz /= e; const R = 0.21 + 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12));
+    for (let i = 0; i < n; i++) {
+      const w = i / n * Math.PI * 2, sx = Math.sin(w), sz = Math.cos(w), along = clamp((sx * dx + sz * dz) * 2.2, -1, 1), rr = R * (1 + (i % 2 ? 0.07 : -0.03) * u);
+      q.set(cx + sx * rr + dx * e * along, cy + dy * along * 0.7, cz + sz * rr + dz * e * along);
+      if (body) { q.applyQuaternion(r.hips.quaternion).multiplyScalar(K).add(body.position); const f = H(q.x, q.z) + 0.03; if (q.y < f) q.y = f; q.sub(body.position).multiplyScalar(1 / K).applyQuaternion(inv); }
+      const x = (j * n + i) * 3, F = A.array, k = S.set && !body ? 0.45 : 1; F[x] += (q.x - F[x]) * k; F[x + 1] += (q.y - F[x + 1]) * k; F[x + 2] += (q.z - F[x + 2]) * k;
+    }
+  }
+  S.set = 1; A.needsUpdate = true; o.geometry.computeVertexNormals();
+}
 function exarchBuild(L) {   // the Vhal: tall robed lords with long pale skulls and tall crests
   const b = BUILD.elite(L), r = b.rig, hd = r.head, to = r.torso, SK = mat(L.skin), R = mat(L.robe), A = mat(L.trim), D = mat(0x101216), C = glow(L.gunC);
   if (hd.children) for (const o of hd.children.slice()) hd.remove(o);
@@ -1870,8 +1917,7 @@ function exarchBuild(L) {   // the Vhal: tall robed lords with long pale skulls 
   // mantle, high collar and a long robe over the legs
   for (const x of [-1, 1]) { const o = part(to, 0.34, 0.09, 0.34, A, x * 0.4, 0.68, 0); o.rotation.z = x * 0.28; part(to, 0.2, 0.3, 0.05, R, x * 0.17, 0.82, -0.16).rotation.z = -x * 0.3; }
   part(to, 0.16, 0.62, 0.04, R, 0, 0.3, 0.22); part(to, 0.03, 0.62, 0.02, A, 0, 0.3, 0.245); ball(to, 0.06, C, 0.55, 1, 1, 0.6, 0, 0.235);
-  const hips = r.hips || to; piece(hips, new THREE.CylinderGeometry(0.24, 0.5, 0.98, 12, 1, true), new THREE.MeshLambertMaterial({ color: L.robe, side: THREE.DoubleSide }), 0, -0.44, 0);
-  piece(hips, new THREE.TorusGeometry(0.49, 0.022, 6, 24), A, 0, -0.91, 0).rotation.x = Math.PI / 2;
+  const hips = r.hips || to, rb = robeMake(L.robe, L.trim); if (rb && r.lT && r.lF) { hips.add(rb); r.robe = rb; robeTick(r); } else piece(hips, new THREE.CylinderGeometry(0.24, 0.5, 0.98, 12, 1, true), new THREE.MeshLambertMaterial({ color: L.robe, side: THREE.DoubleSide }), 0, -0.44, 0);
   if (r.blade) r.blade.visible = false; if (r.hilt) r.hilt.visible = false;
   part(r.wp, 0.05, 0.05, 1.1, A, 0, 0, 0.45); ball(r.wp, 0.1, C, 0, 1, 1, 1.4, 0, 1.05);
   return b;
