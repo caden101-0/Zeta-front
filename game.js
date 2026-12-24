@@ -1456,7 +1456,7 @@ function animVeh(s, dt, tg) {
 // ---------------------------------------------------------------- ragdolls: a fallen soldier is a jointed set of weights that falls, folds and settles
 // points: 0 pelvis, 1 chest, 2 head, 3-5 left shoulder/elbow/hand, 6-8 right arm, 9-11 left hip/knee/foot, 12-14 right leg
 const RBONE = [[3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14], [0, 1], [0, 3], [0, 6], [0, 9], [0, 12], [1, 3], [1, 6], [1, 9], [1, 12], [3, 6], [3, 9], [3, 12], [6, 9], [6, 12], [9, 12], [2, 1], [2, 3], [2, 6]];
-const RMIN = [[3, 5, 0.45], [6, 8, 0.45], [9, 11, 0.55], [12, 14, 0.55], [2, 0, 0.85], [10, 13, 0.7], [5, 0, 0.5], [8, 0, 0.5]];   // limbs cannot fold flat through themselves
+const RMIN = [[3, 5, 0.68], [6, 8, 0.68], [9, 11, 0.66], [12, 14, 0.66], [2, 0, 0.94], [10, 13, 0.75], [5, 0, 0.55], [8, 0, 0.55]];   // limbs cannot fold flat through themselves
 function ragNew(s) {
   const r = s.rig; if (!r || !r.lU || !r.lL || !r.lT || !r.lS || !r.hips || !THREE.Quaternion || !THREE.Matrix4 || !s.g.updateMatrixWorld) return null;
   try {
@@ -1467,9 +1467,10 @@ function ragNew(s) {
     const sl = at(r.lU), sr = at(r.rU), neck = at(r.head);
     const P = [at(r.hips), sl.clone().add(sr).multiplyScalar(0.5), at(r.head, new THREE.Vector3(0, 0.22, 0)), sl, at(r.lL), at(r.lL, eL), sr, at(r.rL), at(r.rL, eR), at(r.lT), at(r.lS), at(r.lS, fL), at(r.rT), at(r.rS), at(r.rS, fR)];
     if (P.some(p => !isFinite(p.x + p.y + p.z))) return null;
-    const push = s.killPush || 0, big = (s.lastAmt || 0) >= 45 || push >= 2, dx = -Math.sin(s.hitA || 0), dz = -Math.cos(s.hitA || 0), sp = 1.3 + push * 0.75 + (big ? 2.2 : 0), hy = P[11].y + (s.hitY || 0.65) * 1.8 * K;
-    const h = 1 / 60, prev = P.map((p, i) => { const w = Math.max(0.15, 1 - Math.abs(p.y - hy) / (1.1 * K)), twist = (rnd() - 0.5) * 1.6;
-      return new THREE.Vector3(p.x - ((s.vx || 0) * 0.7 + dx * sp * w + twist * dz) * h, p.y - ((big ? 2.4 : 0.5) * w + (i > 8 ? 0 : 0.2)) * h, p.z - ((s.vz || 0) * 0.7 + dz * sp * w - twist * dx) * h); });
+    const push = s.killPush || 0, big = (s.lastAmt || 0) >= 45 || push >= 2, dx = -Math.sin(s.hitA || 0), dz = -Math.cos(s.hitA || 0), heavy = K > 1.08 ? 0.7 : 1, sp = (0.8 + push * 0.6 + (big ? 1.8 : 0)) * heavy, hy = P[11].y + (s.hitY || 0.65) * 1.8 * K;
+    const h = 1 / 60, prev = P.map((p, i) => { const w = Math.max(0.15, 1 - Math.abs(p.y - hy) / (1.1 * K)), twist = (rnd() - 0.5) * 0.7 * heavy;
+      return new THREE.Vector3(p.x - ((s.vx || 0) * 0.7 + dx * sp * w + twist * dz) * h, p.y - ((big ? 1.7 : 0) * w - (i < 3 ? 1.1 : 0)) * h, p.z - ((s.vz || 0) * 0.7 + dz * sp * w - twist * dx) * h); });
+    { const kx = Math.sin(s.ang), kz = Math.cos(s.ang); for (const i of [10, 13]) { prev[i].x -= kx * 1.6 * h; prev[i].z -= kz * 1.6 * h; } prev[0].x += kx * 0.5 * h; prev[0].z += kz * 0.5 * h; }   // the legs give way first: knees go forward, hips drop back
     const len = RBONE.map(([a, b]) => P[a].distanceTo(P[b]));
     const min = RMIN.map(([a, b, f]) => { const via = a === 3 || a === 6 || a === 9 || a === 12 ? P[a].distanceTo(P[a + 1]) + P[a + 1].distanceTo(P[b]) : P[a].distanceTo(P[b]); return via * f; });
     const rest = o => o && o.position && o.position.lengthSq() > 1e-4 ? o.position.clone().normalize() : new THREE.Vector3(0, -1, 0);
@@ -1483,17 +1484,17 @@ function ragNew(s) {
 function ragSim(R, h, gx) {
   const { P, prev } = R, K = R.K, t = new THREE.Vector3();
   let moved = 0;
-  for (let i = 0; i < P.length; i++) { const p = P[i], q = prev[i]; t.copy(p); if (p.distanceToSquared(q) > 0.04) q.lerp(p, 1 - 0.2 / p.distanceTo(q)); p.x += (p.x - q.x) * 0.992; p.y += (p.y - q.y) * 0.992 - 17 * h * h; p.z += (p.z - q.z) * 0.992; q.copy(t); moved += p.distanceToSquared(q); }
+  for (let i = 0; i < P.length; i++) { const p = P[i], q = prev[i]; t.copy(p); if (p.distanceToSquared(q) > 0.04) q.lerp(p, 1 - 0.2 / p.distanceTo(q)); p.x += (p.x - q.x) * 0.978; p.y += (p.y - q.y) * 0.985 - (K > 1.08 ? 28 : 23) * h * h; p.z += (p.z - q.z) * 0.978; q.copy(t); moved += p.distanceToSquared(q); }
   const v = new THREE.Vector3(), up = new THREE.Vector3(), rt = new THREE.Vector3(), fw = new THREE.Vector3();
   const link = (a, b, L, k, onlyPush) => { v.subVectors(P[b], P[a]); const d = v.length() || 1e-4; if (onlyPush && d >= L) return; v.multiplyScalar((d - L) / d * 0.5 * k); P[a].add(v); P[b].sub(v); if (onlyPush) { prev[a].add(v); prev[b].sub(v); } };
   for (let it = 0; it < 7; it++) {
-    for (let k = 0; k < RBONE.length; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], k < 8 ? 1 : k < 23 ? 0.9 : 0.5, false);
+    for (let k = 0; k < RBONE.length; k++) link(RBONE[k][0], RBONE[k][1], R.len[k], k < 8 ? 1 : k < 23 ? 0.96 : 0.75, false);
     for (let k = 0; k < RMIN.length; k++) link(RMIN[k][0], RMIN[k][1], R.min[k], 0.5, true);
     if (it === 2) {   // knees only bend forward, elbows only back
       up.subVectors(P[1], P[0]).normalize(); rt.subVectors(P[6], P[3]).normalize(); fw.crossVectors(rt, up).normalize();
       for (const [a, b, c, sg] of [[9, 10, 11, 1], [12, 13, 14, 1], [3, 4, 5, -1], [6, 7, 8, -1]]) { v.copy(P[a]).add(P[c]).multiplyScalar(0.5); const off = ((P[b].x - v.x) * fw.x + (P[b].y - v.y) * fw.y + (P[b].z - v.z) * fw.z) * sg; if (off < 0) { const m = -off * 0.5 * sg; for (const [i, q] of [[b, m], [a, -m * 0.5], [c, -m * 0.5]]) { P[i].addScaledVector(fw, q); prev[i].addScaledVector(fw, q); } } }   // moved in both frames, so correcting a joint adds no speed
     }
-    for (let i = 0; i < P.length; i++) { const p = P[i], fl = gx + (i === 0 || i === 1 ? 0.17 : i === 2 ? 0.15 : 0.085) * K; if (p.y < fl) { p.y = fl; const q = prev[i]; q.x += (p.x - q.x) * 0.22; q.z += (p.z - q.z) * 0.22; } }   // ground, with drag
+    for (let i = 0; i < P.length; i++) { const p = P[i], fl = gx + (i === 0 || i === 1 ? 0.17 : i === 2 ? 0.15 : 0.085) * K; if (p.y < fl) { p.y = fl; const q = prev[i]; q.x += (p.x - q.x) * 0.55; q.z += (p.z - q.z) * 0.55; q.y += (p.y - q.y) * 0.8; } }   // ground: they land dead weight, no skating or bouncing
   }
   if (MAP.boxes) for (let i = 0; i < P.length; i++) { const p = P[i]; for (const b of MAP.boxes) if (p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3] && p.y < b[4]) { const d = [p.x - b[0], b[1] - p.x, p.z - b[2], b[3] - p.z], m = Math.min(...d), k = d.indexOf(m); if (k === 0) p.x = b[0]; else if (k === 1) p.x = b[1]; else if (k === 2) p.z = b[2]; else p.z = b[3]; prev[i].x = p.x; prev[i].z = p.z; } }
   return Math.sqrt(moved / P.length) / h;
@@ -1512,7 +1513,7 @@ function ragStep(s, dt) {
   const R = s.rag, gy = H(R.P[0].x, R.P[0].z) + (s.elv || 0), h = 1 / 60;
   if (s.air) { const A = s.air; R.P.forEach((p, i) => { R.prev[i].set(p.x - A.vx * h * 0.7, p.y - A.vy * h * 0.6 * (i < 9 ? 1.15 : 0.8), p.z - A.vz * h * 0.7); }); s.air = null; R.t = 0; R.calm = 0; }   // a blast throws the body
   R.acc = Math.min(0.1, R.acc + dt); let speed = 9;
-  while (R.acc >= h) { R.acc -= h; R.t += h; speed = ragSim(R, h, gy); R.calm = speed < 0.25 ? R.calm + h : 0; }
+  while (R.acc >= h) { R.acc -= h; R.t += h; speed = ragSim(R, h, gy); R.calm = speed < 0.5 ? R.calm + h : 0; }
   ragPose(s); s.x = R.P[0].x; s.z = R.P[0].z;
   const G = R.gun; if (G && !G.down) { G.vy -= 17 * dt; G.o.position.x += G.vx * dt; G.o.position.y += G.vy * dt; G.o.position.z += G.vz * dt; G.o.rotation.x += G.sp * dt; G.o.rotation.z += G.sp * 0.6 * dt; const fl = H(G.o.position.x, G.o.position.z) + 0.07; if (G.o.position.y <= fl) { G.o.position.y = fl; G.down = true; G.o.rotation.set(0, G.o.rotation.y, 1.57); } }
   s.fall = Math.min(0.99, R.t / 2);
@@ -1584,6 +1585,18 @@ function woundPose(s) {   // applied over the usual animation
     r.lT.rotation.set(0.1 + t * 0.35, 0, -0.14); r.rT.rotation.set(0.1 - t * 0.35, 0, 0.14); r.lS.rotation.x = 0.35; r.rS.rotation.x = 0.35;
     if (s.side1) { arm.rotation.set(-2.85 + t * 0.2, 0, 0); fore.rotation.x = -0.2; }
   } else if ((lost.lU || lost.rU) && s.side1 && arm) { if (s.aim > 0.3 || s.aimT > 0 || s.rec > 0.1) { arm.rotation.set(-1.45 - (s.rec || 0) * 0.3, 0, 0); fore.rotation.set(-0.08, 0, 0); } else { arm.rotation.set(-0.15, 0, 0); fore.rotation.set(-0.3, 0, 0); } }
+}
+const BMB = {};
+const bloodBright = c => BMB[c] || (BMB[c] = new THREE.MeshBasicMaterial({ color: c }));
+function bloodSquirt(s, amt, fx, fz) {   // a pumping jet out of the hole, back toward you and off to one side
+  if (fxs.length > 170 || s.def.veh || s.def.struct) return;
+  const K = s.def.scale || 1, l = Math.hypot(fx - s.x, fz - s.z) || 1, tx = (fx - s.x) / l, tz = (fz - s.z) / l, side = rnd() < 0.5 ? -1 : 1, col = bloodOf(s), m = bloodBright(col);
+  const y = H(s.x, s.z) + (s.elv || 0) + (s.crawl ? 0.35 : (s.hitY || 0.6) * 1.8 * K), jx = tx * 0.55 - tz * side * 0.85, jz = tz * 0.55 + tx * side * 0.85, n = Math.min(16, 9 + (amt / 5 | 0));
+  for (let i = 0; i < n; i++) { const o = new THREE.Mesh(boxG, m); o.position.set(s.x + tx * 0.3 * K, y, s.z + tz * 0.3 * K); o.visible = false; battle.add(o);
+    const sz = 0.038 + Math.random() * 0.032, wait = i * 0.018, pw = 3.4 + Math.random() * 1.6 - i * 0.09; let vx = jx * pw + (Math.random() - 0.5) * 0.7, vy = 1.6 + Math.random() * 1.3, vz = jz * pw + (Math.random() - 0.5) * 0.7, last = wait;
+    fxs.push({ m: o, t: 0, life: wait + 0.55, r: 0, shared: true, upd: f => { if (f.t < wait) return; f.m.visible = true; const d = f.t - last; last = f.t; vy -= 13 * d; const p = f.m.position, fl = H(p.x, p.z) + 0.04;
+      if (p.y > fl) { p.x += vx * d; p.y = Math.max(fl, p.y + vy * d); p.z += vz * d; f.m.rotation.order = 'YXZ'; f.m.rotation.y = Math.atan2(vx, vz); f.m.rotation.x = -Math.atan2(vy, Math.hypot(vx, vz)); f.m.scale.set(sz, sz, sz * 3.6); } else { f.m.rotation.x = 0; f.m.scale.set(sz * 2.6, 0.01, sz * 2.6); } } }); }
+  bloodSplat(s.x + jx * (0.9 + rnd() * 0.5), s.z + jz * (0.9 + rnd() * 0.5), col, 0.25 + rnd() * 0.25);
 }
 function woundHit(s, amt, fx, fz) {   // blood where a round gets through, and now and then a limb
   if (s.def.veh || s.def.struct || (VW.man && s.reg.cmdr)) { s.limbZone = null; return; }
@@ -3729,7 +3742,7 @@ function hurt(s, amt, fx, fz, by) {
   if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
-  if (amt > 0) { s.hp -= amt; woundHit(s, amt, fx, fz); if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
+  if (amt > 0) { s.hp -= amt; woundHit(s, amt, fx, fz); if (VW.man && by && by.reg && by.reg.cmdr && s.reg.side !== by.reg.side) bloodSquirt(s, amt, by.x, by.z); if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
 function creditKill(r, v) {   // squads earn ranks from kills: +6% damage and 5% less damage taken per rank
