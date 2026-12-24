@@ -6593,7 +6593,7 @@ function knownTarget(reg) {   // the nearest UNSC squad the Covenant know about 
 
 // ---------------------------------------------------------------- auto specials: your squads use their own special when it clearly pays off (movement is still only what you order)
 let autoSp = true, autoT = 0;
-function say(t) { const h = $('hint'); if (!h) return; h.textContent = t; h.style.opacity = 1; h.style.top = VW.man ? '134px' : ''; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
+function say(t) { const h = $('hint'); if (!h) return; h.textContent = t; h.style.opacity = 1; h.style.top = VW.man ? '86px' : ''; clearTimeout(say.t); say.t = setTimeout(() => { h.style.opacity = 0; }, 2200); }
 function autoSpecials() {
   for (const r of regs) {
     if (r.side !== 'U' || r.gone || r.routing || !r.def.ab || r.abCd > 0) continue;
@@ -7238,84 +7238,148 @@ function applyGear(reg) {   // swap the guns (model and numbers) of every soldie
   reg.def = w ? Object.assign({}, reg.def0, { range: Math.round(DEFS[reg.def0.base === 'spartan' ? 'spartan' : 'marine'].range * w.range) }) : reg.def0;
 }
 let pm = null;
+// ---------------------------------------------------------------- the controller drives every full-screen menu: D-pad or left stick moves, A picks, B goes back, LB and RB change tab
+const UIN = { root: null, key: null, was: {}, hold: {} };
+const uiRoot = () => { for (const id of ['skills', 'ranks', 'armor', 'loadout', 'camp', 'pmenu', 'hpan']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
+const uiKey = b => b.id ? '#' + b.id : Object.keys(b.dataset).filter(k => k !== 't').map(k => k + '=' + b.dataset[k]).join('|') || b.textContent.slice(0, 24);
+function uiList(root) { return [...root.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.nopad') && b.offsetParent !== null); }
+function uiFocus(root, b, quiet) {
+  for (const o of root.querySelectorAll('.pf')) o.classList.remove('pf'); if (!b) return; UIN.key = uiKey(b); b.classList.add('pf'); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!quiet && b.dataset.auto && !b.classList.contains('on')) { b.click(); uiSync(root); }   // lists on the left change what you see as you move through them
+}
+function uiSync(root) { const L = uiList(root), b = L.find(q => uiKey(q) === UIN.key); if (b) { if (!b.classList.contains('pf')) uiFocus(root, b, true); return b; } const f = L.find(q => q.classList.contains('eq') || q.classList.contains('on')) || L.find(q => !q.dataset.x) || L[0]; uiFocus(root, f, true); return f; }
+function uiPad(gp, dt) {   // true when a menu has the controller
+  const root = uiRoot(), W = UIN.was, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); if (!root) { UIN.root = null; return false; }
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, now = { u: dn(12) || ay < -0.6, d: dn(13) || ay > 0.6, l: dn(14) || ax < -0.6, r: dn(15) || ax > 0.6, a: dn(0), b: dn(1), y: dn(3), lb: dn(4), rb: dn(5), st: dn(9) };
+  if (UIN.root !== root) { UIN.root = root; UIN.key = null; for (const k in now) W[k] = true; if (!document.getElementById('uipf') && document.head) { const s = document.createElement('style'); s.id = 'uipf'; s.textContent = '.pf{outline:3px solid #7fd4ff!important;outline-offset:2px!important}'; document.head.appendChild(s); } uiSync(root); }
+  const hit = k => { const h = UIN.hold; if (!now[k]) { h[k] = 0; W[k] = false; return false; } if (!W[k]) { W[k] = true; h[k] = 0.38; return true; } if ('udlr'.includes(k) && h[k] > 0 && (h[k] -= dt) <= 0) { h[k] = 0.12; return true; } return false; };
+  const done = () => { VW.padHold = true; gal.padA = gal.padB = gal.padS = R3.padA = R3.padS = HUB.padA = HUB.padB = true; };
+  const dir = ['u', 'd', 'l', 'r'].filter(hit)[0], A = hit('a'), B = hit('b'), Y = hit('y'), LB = hit('lb'), RB = hit('rb'), ST = hit('st'), pmo = root.id === 'pmenu';
+  if ((LB || RB)) { const T = [...root.querySelectorAll('[data-tab]')].filter(b => b.closest('.tabs,.row')), i = T.findIndex(b => b.classList.contains('on')); if (T.length) { T[(i + (RB ? 1 : -1) + T.length) % T.length].click(); UIN.key = null; uiSync(root); snd('ui'); return true; } }
+  if (pmo && ST) { pmClose(true); done(); return true; } if (pmo && Y && started && !over) { padSettings(); return true; }
+  const cur = uiSync(root);
+  if (dir && cur) { const c = cur.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2; let best = null, bs = 1e9;
+    for (const b of uiList(root)) { if (b === cur) continue; const q = b.getBoundingClientRect(), x = (q.left + q.right) / 2 - cx, y = (q.top + q.bottom) / 2 - cy, v = dir === 'u' || dir === 'd', m = v ? (dir === 'u' ? -y : y) : (dir === 'l' ? -x : x); if (m < 4) continue;
+      const gap = v ? Math.max(0, Math.max(q.left, c.left) - Math.min(q.right, c.right)) : Math.max(0, Math.max(q.top, c.top) - Math.min(q.bottom, c.bottom)); if (v && gap > 0 && b.dataset.auto !== cur.dataset.auto) continue; const sc = m + gap * 3 + Math.abs(v ? x : y) * 0.15; if (sc < bs) { bs = sc; best = b; } }
+    if (best && best.dataset.auto && !cur.dataset.auto) best = root.querySelector('[data-auto].on') || best; if (best) { uiFocus(root, best); snd('ui'); } else if (root.scrollBy) root.scrollBy(0, dir === 'd' ? 120 : dir === 'u' ? -120 : 0); }
+  if (A && cur) { const mv = cur.dataset.auto && uiList(root).find(b => b.dataset.main); if (mv) uiFocus(root, uiList(root).find(b => b.dataset.main && b.classList.contains('eq')) || mv); else { cur.click(); if (uiRoot() !== root) done(); else uiSync(root); } snd('ui'); return true; }
+  if (B) { const back = cur && cur.dataset.main && root.querySelector('[data-auto].on'); if (back) uiFocus(root, back); else if (pmo) { pmClose(true); done(); } else { const x = root.querySelector('#skClose,#cExit,#ldX,#arX,#rkX,#hx') || [...root.querySelectorAll('button')].find(b => /^(Close|Back|Done|X)$/.test(b.textContent.trim())); if (x) x.click(); done(); } return true; }
+  const rs = gp.axes[3] || 0; if (Math.abs(rs) > 0.3 && root.scrollBy && !(pmo && pm.tab === 'armory')) root.scrollBy(0, rs * 900 * dt);
+  return true;
+}
+// ---------------------------------------------------------------- the pause menu
+const PMTABS = [['loadout', 'Loadout'], ['armory', 'Armory'], ['squads', 'Squads'], ['player', 'Skills'], ['quests', 'Quests'], ['inv', 'Cargo'], ['war', 'War'], ['people', 'People']];
+const GPIC = {};
+function lkInit() {   // one small 3D view, shared by the armory soldier and the gun pictures
+  if (LK.R) return; const cv = document.createElement('canvas'); cv.id = 'lkcv'; cv.style.cssText = 'width:100%;height:100%;touch-action:none;display:block';
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.setPixelRatio(1);
+  const sc = new THREE.Scene(), cm = new THREE.PerspectiveCamera(30, 1, 0.1, 30); sc.add(new THREE.HemisphereLight(0xcfe4ff, 0x202a36, 0.8)); const dl = new THREE.DirectionalLight(0xfff0dc, 0.95); dl.position.set(2.5, 3, 4); sc.add(dl); const bl = new THREE.DirectionalLight(0x5ab8ff, 0.9); bl.position.set(-3, 2, -3); sc.add(bl);
+  Object.assign(LK, { R, sc, cm, cv }); cv.onpointerdown = e => { LK.drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (LK.drag !== null) { LK.ang += (e.clientX - LK.drag) * 0.012; LK.drag = e.clientX; } }; cv.onpointerup = cv.onpointercancel = () => { LK.drag = null; };
+}
+function gunPic(k) {   // a side-on picture of a gun, made once
+  if (GPIC[k] !== undefined) return GPIC[k]; GPIC[k] = ''; if (!THREE.Box3) return '';
+  try { lkInit(); const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(20, 2.2, 0.1, 30), g = gunTemplate(k); S.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1)); const d = new THREE.DirectionalLight(0xffffff, 0.8); d.position.set(3, 3, 2); S.add(d, g); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), l = Math.max(b.max.z - b.min.z, 0.75);
+    C.position.set(l * 1.42 + 0.3, c.y + 0.12, c.z); C.lookAt(c); LK.R.setSize(484, 220, false); LK.sz = ''; LK.R.render(S, C); GPIC[k] = LK.cv.toDataURL('image/png'); } catch (e) { console.warn(e); }
+  return GPIC[k];
+}
 function pmOpen(from) {
   let el = $('pmenu');
   if (!el) {
     if (!document.head) return;
-    el = document.createElement('div'); el.id = 'pmenu'; el.style.cssText = 'position:fixed;inset:0;z-index:9050;background:#070c16ee;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 14px';
-    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center;padding:9px 4px}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
+    el = document.createElement('div'); el.id = 'pmenu';
+    const st = document.createElement('style'); st.textContent = '#pmenu{position:fixed;inset:0;z-index:9050;overflow:hidden;display:none;flex-direction:column;background:repeating-linear-gradient(60deg,#ffffff05 0 1px,#0000 1px 26px),repeating-linear-gradient(-60deg,#ffffff05 0 1px,#0000 1px 26px),radial-gradient(circle at 68% 45%,#16475c 0,#0b2836 38%,#06141d 78%);color:#dff1ff;font:500 18px ZF,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}' +
+      '#pmenu button{font:inherit;color:#dff1ff;background:#0a2533cc;border:0;border-left:4px solid #2d5b70;border-radius:0;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#7fd4ff;background:#174a63}#pmenu button b,#pmenu b{font-weight:600}#pmenu small{display:block;color:#9fc3d5;font-size:16px;font-weight:400;line-height:1.3}' +
+      '#pmenu .tabs{display:flex;align-items:center;gap:2px;border-bottom:1px solid #3d7a96;padding-bottom:9px;overflow-x:auto;flex:none}#pmenu .tabs button{background:none;border:0;font-size:22px;font-weight:600;padding:5px 13px;min-height:42px;color:#86aec2;white-space:nowrap}#pmenu .tabs button.on{color:#fff;background:linear-gradient(#0000,#2f8fb555);box-shadow:inset 0 -4px #7fd4ff}#pmenu .bk{flex:none;font-weight:700;font-size:16px;border:2px solid #86aec2;border-radius:7px;padding:2px 9px;margin:0 6px 0 0}#pmenu .bk:last-child{margin:0 0 0 auto}' +
+      '#pmenu .bd{flex:1;min-height:0;overflow:auto;padding:14px 3px 8px}#pmenu .ft{flex:none;display:flex;align-items:center;gap:8px 22px;padding-top:9px;font-size:18px;color:#cfe6f2;flex-wrap:wrap}#pmenu .ft span{display:flex;align-items:center;gap:7px}#pmenu .ft u{text-decoration:none;display:inline-flex;min-width:27px;height:27px;border:2.5px solid;border-radius:14px;align-items:center;justify-content:center;font-weight:700;font-size:15px;padding:0 6px}#pmenu .ft em{font-style:normal;font-weight:600;color:#ffd24a;margin-left:auto}#pmenu .ft button{min-height:38px;padding:4px 16px;border:0;font-weight:600}' +
+      '#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px;align-items:start}#pmenu .box{background:#061a25d9;border-left:4px solid #3d7a96;padding:12px 16px}#pmenu .hd{font-size:20px;font-weight:600;color:#7fd4ff;margin:0 0 8px}' +
+      '#pmenu .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-bottom:16px}#pmenu .gn{border:0!important;border-bottom:4px solid #2d5b70!important;padding:8px 13px 10px!important}#pmenu .gn img{display:block;width:100%;height:78px;object-fit:contain}#pmenu .gn b{font-size:20px}#pmenu .eq{border-color:#7be36a!important}#pmenu .eq small{color:#7be36a}#pmenu .ld{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,330px);gap:22px;align-items:start}#pmenu .ld .box{position:sticky;top:0}#pmenu .ld .box img{width:100%;max-height:150px;object-fit:contain}#pmenu .mt{display:flex;align-items:center;font-size:17px;margin-top:6px}#pmenu .mt span{width:92px}#pmenu .mt i{flex:1;height:8px;background:#ffffff1c}#pmenu .mt i u{display:block;height:8px;background:#7fd4ff}' +
+      '#pmenu .ar{display:grid;grid-template-columns:minmax(200px,2.7fr) minmax(200px,5fr) minmax(170px,2.2fr);gap:14px;height:100%;min-height:380px}#pmenu .ar .sl button{display:flex;justify-content:space-between;align-items:center;font-size:21px;font-weight:600;background:none;border:0;border-bottom:1px solid #ffffff14;min-height:54px}#pmenu .ar .sl small{display:inline;font-size:17px}#pmenu .ar .sl button.on{background:linear-gradient(90deg,#7fd4ff,#7fd4ff22);color:#04202e}#pmenu .ar .sl button.on small{color:#e6f7ff}#lkv{position:relative;min-height:300px}#lkv canvas{position:absolute;inset:0}#pmenu .plate{border-top:2px solid #7fd4ff;background:#061a25d9;display:flex;align-items:center;gap:14px;padding:9px 16px;font-size:20px;font-weight:600;grid-column:2/4}#pmenu .plate i{flex:1;height:7px;background:#ffffff1f}#pmenu .plate i u{display:block;height:7px;background:#ffd24a}#pmenu .ar.wd{grid-template-rows:minmax(0,1fr) auto}#pmenu .ar.wd .sl{grid-row:1/3}' +
+      '@media(max-width:820px){#pmenu .ar{grid-template-columns:1fr 1fr;height:auto}#pmenu .ar.wd .sl{grid-row:auto}#lkv{grid-column:1/3;grid-row:1;height:44vh}#pmenu .plate{grid-column:1/3}#pmenu .ld{grid-template-columns:1fr}#pmenu .bk{display:none}}';
     document.head.appendChild(st); document.body.appendChild(el);
   }
-  pm = { from, tab: 'locker', pick: pm && pm.pick, who: pm && pm.who }; el.style.display = 'block'; pmDraw();
+  if (from === 'battle' && VW.man) VW.padHold = true; pm = { from, tab: 'loadout', pick: pm && pm.pick, who: pm && pm.who }; el.style.display = 'flex'; pmDraw();
 }
-function pmBattleBar(el) {   // speed, retreat and ship calls live here when you're on a controller
-  if (!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean))) return;
-  const d = document.createElement('div'); d.className = 'w'; d.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px';
-  const add = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => fn(b); d.appendChild(b); };
-  for (const v of SPEEDS) add(v + 'x speed', () => { speed = v; refreshButtons(); });
-  add('Retreat', b => { const r = $('bRetreat'); r.click(); if (r.textContent === 'Sure?') b.textContent = 'Sure?'; else el.style.display = 'none'; });
-  for (const [id, n] of [['s_supply', 'Supply drop'], ['s_patrol', 'Pelican patrol']]) add(n, () => { pmClose(true); $(id).click(); });
-  add('Controller settings (Y)', () => padSettings());
-  add(VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden', b => { VW.allBtns = !VW.allBtns; b.textContent = VW.allBtns ? 'Screen buttons: shown' : 'Screen buttons: hidden'; });
-  el.insertBefore(d, el.firstChild);
+function pmBattle(box) {   // speed, retreat, ship calls and screen options while a battle is paused
+  const b = (k, t, s, on) => '<button data-bt="' + k + '"' + (on ? ' class="on"' : '') + '>' + t + (s ? '<small>' + s + '</small>' : '') + '</button>', g = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:16px';
+  return '<div class="hd">Battle speed</div><div style="' + g + '">' + SPEEDS.map(v => b('sp' + v, v + 'x speed', '', speed === v)).join('') + '</div><div class="hd">Orders</div><div style="' + g + '">' + b('supply', 'Supply drop', 'Call it in from the ship') + b('patrol', 'Pelican patrol', 'Air cover for a while') + b('look', 'Look around', 'Hide this menu, stay paused') + b('retreat', pm.sure ? 'Sure?' : 'Retreat', 'Leave the battle') + '</div>' +
+    '<div class="hd">Screen and controls</div><div style="' + g + '">' + b('pad', 'Controller settings', 'Y opens this any time') + b('eye', 'View', fpOn ? 'First person' : 'Third person') + b('xh', 'Crosshair', XHN[xhStyle]) + b('as', 'Aim assist', assistOn ? 'On' : 'Off') + b('snd', 'Sound', SND.muted ? 'Off' : 'On') + b('btns', 'Touch buttons', VW.allBtns ? 'Shown' : 'Hidden while a controller is on') + '</div>';
+}
+function pmBattleDo(k) {
+  if (k.startsWith('sp')) { speed = +k.slice(2); refreshButtons(); } else if (k === 'supply' || k === 'patrol') { pmClose(true); $('s_' + k).click(); return; } else if (k === 'look') { pmClose(false); return; }
+  else if (k === 'retreat') { const r = $('bRetreat'); r.click(); if (r.textContent !== 'Sure?') { $('pmenu').style.display = 'none'; pm.sure = false; return; } pm.sure = true; } else if (k === 'pad') { padSettings(); return; }
+  else if (k === 'eye') { const e = $('eyeBtn'); if (e) { fpOn = !fpOn; try { localStorage.setItem('zeta.eye', fpOn ? '1' : '0'); } catch (x) {} e.textContent = fpOn ? 'View: First person' : 'View: Third person'; VNAME.fp = fpOn ? 'First person' : 'Third-person'; } } else if (k === 'xh') { if ($('xhBtn')) $('xhBtn').click(); } else if (k === 'as') { if ($('asBtn')) $('asBtn').click(); } else if (k === 'snd') $('sndBtn').click(); else if (k === 'btns') VW.allBtns = !VW.allBtns;
+  pmDraw();
 }
 function pmClose(resume) {
   mindHide();
-  const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return;
+  const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return; pm.sure = false;
   if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
   if (pm.from !== 'gal') refreshButtons();
 }
-function pmDraw() { pmBody(); if (pm.from === 'battle') pmBattleBar($('pmenu')); if (pm.tab === 'locker') lkShow(); }
+function pmDraw() { const el = $('pmenu'), o = el.querySelector('.bd'), y = o && pm.tab === pm.last ? o.scrollTop : 0; pmBody(); pm.last = pm.tab; const n = el.querySelector('.bd'); if (n && y) n.scrollTop = y; if (pm.tab === 'armory') lkShow(); }
+const LKARM = ['h', 'c', 's', 'col', 'gold'], LKGUN = [['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
+function gunStats(k) { const w = WPN[k]; return w && w.bar ? '<b style="font-size:24px">' + w.n + '</b><small style="margin-bottom:8px">' + w.d + '</small>' + ['Power', 'Range', 'Speed'].map((n, i) => '<div class="mt"><span>' + n + '</span><i><u style="width:' + w.bar[i] * 20 + '%"></u></i></div>').join('') + '<div class="mt"><span>Magazine</span><b>' + (w.mag || 32) + '</b></div>' : ''; }
+function pmLoadout(box) {   // only what you own and can use. A on a gun carries it, A again puts it away
+  const cur = pm.gun && WPN[pm.gun] ? pm.gun : loadPick().p;
+  return '<div class="ld"><div>' + LKGUN.map(([id, n]) => { const L = lkOpts(id).filter(o => o[3] && o[0] !== 'none'); return '<div class="hd">' + n + '</div>' + (L.length ? '<div class="gr">' + L.map(o => '<button class="gn' + (o[4] ? ' eq' : '') + '" data-gun="' + o[0] + '" data-slot="' + id + '"><img alt="" src="' + gunPic(o[0]) + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Equipped' : 'Owned') + '</small></button>').join('') + '</div>' : '<small style="margin-bottom:16px">Nothing yet. Heavy weapons are sold in hub armories.</small>'); }).join('') +
+    '</div><div class="box"><img alt="" src="' + gunPic(cur) + '">' + gunStats(cur) + '<small style="margin-top:12px">More guns are sold in hub armories. Changes apply from your next battle.</small></div></div>';
+}
+function pmArmory() {
+  if (!LKARM.includes(LK.sl)) LK.sl = 'h'; const own = id => lkOpts(id).filter(o => o[3]), nm = id => { const o = own(id).find(q => q[4]); return o ? o[1] : 'Standard'; }, i = rankIx(), nx = CRANK[i + 1], t = LKSLOT.find(q => q[0] === LK.sl)[1];
+  return '<div class="ar wd"><div class="col sl" style="gap:0">' + LKARM.map(id => '<button data-lks="' + id + '" data-auto="1"' + (LK.sl === id ? ' class="on"' : '') + '>' + LKSLOT.find(q => q[0] === id)[1] + '<small>' + nm(id) + '</small></button>').join('') + '</div><div id="lkv"></div><div class="col"><div class="hd">' + t + '</div>' + own(LK.sl).map(o => '<button data-main="1" data-lkv="' + o[0] + '" class="' + (o[4] ? 'eq' : '') + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Wearing it' : o[2] || 'Owned') + '</small></button>').join('') + '<small style="margin-top:8px">Only gear you own shows here. Buy more in a hub armory.</small></div>' +
+    '<div class="plate">' + STAGE[stageIx()].n + '<i><u style="width:' + (nx ? clamp((camp.xp - CRANK[i][1]) / (nx[1] - CRANK[i][1]), 0, 1) * 100 : 100) + '%"></u></i><small>' + (nx ? 'next: ' + nx[0] : 'top rank') + '</small></div></div>';
+}
 function pmBody() {
-  const el = $('pmenu'), tab = pm.tab, box = h => '<div class="box">' + h + '</div>';
+  const el = $('pmenu'), box = h => '<div class="box">' + h + '</div>', TABS = PMTABS.concat(pm.from === 'battle' ? [['battle', 'Battle']] : []); if (!TABS.some(t => t[0] === pm.tab)) pm.tab = 'loadout'; const tab = pm.tab;
   const roster = camp.roster || [], types = [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
   let body = '';
-  if (tab === 'locker') body = lkBody(box);
+  if (tab === 'loadout') body = pmLoadout(box);
+  else if (tab === 'armory') body = pmArmory();
+  else if (tab === 'battle') body = pmBattle(box);
   else if (tab === 'squads') {
-    if (pm.pick !== 'me' && !types.includes(pm.pick)) pm.pick = types[0] || 'me';
-    const list = types.map(id => { const n = roster.filter(x => x === id).length; return '<button data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '>' + SQ[id].n + (n > 1 ? ' \u00d7' + n : '') + '<small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('') +
-      '<button data-sq="me"' + (pm.pick === 'me' ? ' class="on"' : '') + '>You<small>' + STAGE[stageIx()].n + '</small></button>';
+    if (!types.includes(pm.pick)) pm.pick = types[0];
+    const list = types.map(id => { const n = roster.filter(x => x === id).length; return '<button data-auto="1" data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '><b>' + SQ[id].n + (n > 1 ? ' \u00d7' + n : '') + '</b><small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('');
     let right;
-    if (pm.pick === 'me') right = '<b>Your gear</b><div class="col" style="margin-top:8px"><button data-tab="locker">Open locker<small>Armor and weapons</small></button></div><small style="margin-top:8px">Weapon changes apply from your next battle.</small>';
-    else if (!gearable(pm.pick)) right = '<b>' + SQ[pm.pick].n + '</b><small style="margin-top:8px">Vehicles use their built-in weapons.</small>';
+    if (!pm.pick) right = box('<b>No squads yet</b><small>Recruit some at a hub barracks.</small>');
+    else if (!gearable(pm.pick)) right = box('<b>' + SQ[pm.pick].n + '</b><small>Vehicles use their built-in weapons.</small>');
     else {
-      const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue for this troop type', true]].concat(SQW.map(k => { const w = WPN[k], open = adm.on || canUse(k); return [k, w.n, open ? w.d : rankIx() < w.rank ? 'Unlocks at ' + CRANK[w.rank][0] : 'Buy it at a port shop', open]; }));
-      right = '<b>' + SQ[pm.pick].n + ' weapon</b><div class="col" style="margin-top:8px">' + opts.map(o => '<button data-w="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + (o[3] ? '' : ' style="opacity:.45"') + '>' + o[1] + '<small>' + o[2] + '</small></button>').join('') + '</div>';
+      const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue']].concat(SQW.filter(k => adm.on || canUse(k)).map(k => [k, WPN[k].n, WPN[k].d]));
+      right = '<div class="hd">' + SQ[pm.pick].n + ' weapon</div><div class="gr">' + opts.map(o => '<button class="gn' + (cur === o[0] ? ' eq' : '') + '" data-main="1" data-w="' + o[0] + '">' + (o[0] ? '<img alt="" src="' + gunPic(o[0]) + '">' : '') + '<b>' + o[1] + '</b><small>' + (cur === o[0] ? 'Equipped' : o[2]) + '</small></button>').join('') + '</div>';
     }
-    body = '<div class="two"><div class="col">' + list + '</div>' + box(right) + '</div>';
+    body = '<div class="two"><div class="col">' + list + '</div><div>' + right + '</div></div>';
   } else if (tab === 'inv') {
-    const guns = Object.keys(WPN).filter(canUse).map(k => WPN[k].n), cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
-    body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Ships &middot; room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
+    const cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
+    body = '<div class="col" style="gap:10px">' + box('<b>Credits</b><small>' + camp.cr + '</small>') + box('<b>Ships, room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>') + '</div>';
   } else if (tab === 'war') {
     body = warHtml(box);
   } else if (tab === 'people') {
     if (!pm.who || !mindOf(pm.who)) pm.who = 'vance';
-    body = '<div class="two"><div class="col">' + mindKeys().sort((a, b) => b.startsWith('v_') - a.startsWith('v_')).map(k => '<button data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '>' + mindName(k) + '<small>' + (k.startsWith('v_') ? (vetRec(k).fallen ? 'Fallen' : 'Your squad') : mindBand(k) ? 'Reach' : 'Fleet') + ' \u00b7 level ' + mindOf(k).lv + '</small></button>').join('') + '</div>' + box(mindHtml(pm.who)) + '</div>';
+    body = '<div class="two"><div class="col">' + mindKeys().sort((a, b) => b.startsWith('v_') - a.startsWith('v_')).map(k => '<button data-auto="1" data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '><b>' + mindName(k) + '</b><small>' + (k.startsWith('v_') ? (vetRec(k).fallen ? 'Fallen' : 'Your squad') : mindBand(k) ? 'Reach' : 'Fleet') + ', level ' + mindOf(k).lv + '</small></button>').join('') + '</div><div style="position:sticky;top:0">' + box(mindHtml(pm.who)) + '</div></div>';
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
-    body = box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + '<div style="height:8px"></div>' + (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
+    body = '<div class="col" style="gap:10px">' + box('<b>Renown ' + renown() + '</b><small>' + (serveLine() || 'You serve no commander. Talk to one and ask to serve with them.') + '</small>') + (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') : '') + (camp.quests || []).map(q => box('<b>Clear ' + RAB[q.area].n + '</b><small>For ' + q.from + '. Pays ' + q.pay + ' credits.</small>')).join('') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No distress signals</b><small>Calls for help show up here.</small>') + '</div>';
   } else {
     const i = rankIx(), next = CRANK[i + 1];
-    body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
+    body = '<div class="col" style="gap:10px">' + box('<b style="font-size:24px">' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ', ' + camp.xp + ' XP' + (next ? '. ' + next[0] + ' at ' + next[1] : '') + '</small>') + '<button data-go="skills"><b>Skill tree</b><small>' + skFree() + ' points to spend. Changes apply from your next battle.</small></button>' + (clsSlot() ? '<div class="hd" style="margin-top:8px">' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</div>' + CLS.map(c => '<button data-cls="' + c[0] + '" class="' + (clsNow() === c[0] ? 'eq' : '') + '"><b>' + c[1] + '</b><small>' + (clsNow() === c[0] ? 'Active. ' : '') + c[2] + '</small></button>').join('') : '') + '</div>';
   }
-  el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits \u00b7 Day ' + clockDay() + ' ' + clockText() + '</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
-    '<div class="tabs">' + [['locker', 'Locker'], ['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['war', 'War'], ['people', 'People'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
-  el.querySelectorAll('[data-lks]').forEach(b => b.onclick = () => { LK.sl = b.dataset.lks; pmDraw(); });
-  el.querySelectorAll('[data-lkv]').forEach(b => b.onclick = () => lkPick(LK.sl, b.dataset.lkv));
-  el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pm.tab = b.dataset.tab; pmDraw(); });
-  el.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); });
-  el.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { pm.who = b.dataset.who; pmDraw(); });
-  el.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => { pm.pick = b.dataset.sq; pmDraw(); });
-  el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+  const pad = !!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)), hint = (l, c, t) => '<span><u style="color:' + c + ';border-color:' + c + '">' + l + '</u>' + t + '</span>', two = tab === 'loadout' || tab === 'armory';
+  el.innerHTML = '<div class="tabs">' + (pad ? '<span class="bk">LB</span>' : '') + TABS.map(t => '<button class="nopad' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + (pad ? '<span class="bk">RB</span>' : '') + '</div><div class="bd">' + body + '</div><div class="ft">' +
+    (pad ? hint('A', '#7be36a', two ? 'Equip, press again to take off' : 'Select') + hint('B', '#ff6b5e', 'Back') + (pm.from === 'battle' ? hint('Y', '#ffd24a', 'Controller settings') : '') + (tab === 'armory' ? hint('RS', '#cfe6f2', 'Turn') : '') : '<button class="nopad on" data-go="resume">Resume</button>') + '<em>' + camp.cr + ' cr</em><span>Day ' + clockDay() + ', ' + clockText() + '</span></div>';
+  const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
+  on('[data-bt]', b => pmBattleDo(b.dataset.bt)); on('[data-tab]', b => { pm.tab = b.dataset.tab; pm.sure = false; pmDraw(); }); on('[data-lks]', b => { LK.sl = b.dataset.lks; pmDraw(); });
+  on('[data-gun]', b => { const id = b.dataset.slot, k = b.dataset.gun, eq = loadPick()[lkWs(id)] === k; pm.gun = k; lkPick(id, eq ? (id === 'hv' ? 'none' : id === 'p' ? 'br' : 'pistol') : k); });
+  on('[data-lkv]', b => { const v = +b.dataset.lkv; lkPick(LK.sl, armorPick()[LK.sl] === v ? 0 : v); });
+  on('[data-cls]', b => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); }); on('[data-who]', b => { pm.who = b.dataset.who; pmDraw(); }); on('[data-sq]', b => { pm.pick = b.dataset.sq; pmDraw(); });
+  on('[data-w]', b => {
     const k = b.dataset.w; if (k && !(adm.on || canUse(k))) return;
-    if (k) squadGear()[pm.pick] = k; else delete squadGear()[pm.pick]; if (!adm.on) campSave();
+    if (k && squadGear()[pm.pick] !== k) squadGear()[pm.pick] = k; else delete squadGear()[pm.pick]; if (!adm.on) campSave();
     if (started && !over) for (const r of regs) if (r.sqId === pm.pick && !r.gone) applyGear(r);
     pmDraw();
   });
-  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const a = b.dataset.go; if (a === 'resume') pmClose(true); else if (a === 'look') pmClose(false); else if (a === 'load') loadShow(); else if (a === 'armor') armShow(); else skShow(); });
+  on('[data-go]', b => { if (b.dataset.go === 'resume') pmClose(true); else skShow(); });
 }
 // ---- the Locker: your soldier in 3D with everything you're wearing and carrying
-const LK = { sl: 'p', ang: 0.55, drag: null };
+const LK = { sl: 'h', ang: 0.3, drag: null };
 const LKSLOT = [['h', 'Helmet'], ['c', 'Chest'], ['s', 'Shoulders'], ['col', 'Color'], ['gold', 'Trim'], ['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
 const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : null;
 function lkOpts(id) {   // [value, name, note, open, picked] for one slot
@@ -7328,14 +7392,6 @@ function lkPick(id, v) {
   const ws = lkWs(id); if (ws) { camp.load = loadPick(); camp.load[ws] = o[0]; } else { camp.armor = armorPick(); camp.armor[id] = o[0]; }
   if (!adm.on) campSave(); pmDraw();
 }
-function lkBody(box) {
-  const name = id => { const o = lkOpts(id).find(q => q[4]); return o ? o[1] : 'None'; };
-  const i = rankIx(), next = CRANK[i + 1];
-  return '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start"><div style="flex:1 1 280px;max-width:340px"><div id="lkv"></div><small>' + STAGE[stageIx()].n + ' \u00b7 level ' + campLvl() + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] + ' XP' : '') + '<br>Drag or right stick to turn</small></div>' +
-    '<div class="col" style="flex:1 1 150px">' + LKSLOT.map(([id, n]) => '<button data-lks="' + id + '"' + (LK.sl === id ? ' class="on"' : '') + '>' + n + '<small>' + name(id) + '</small></button>').join('') + '</div>' +
-    '<div class="col" style="flex:1 1 200px">' + lkOpts(LK.sl).map(o => '<button data-lkv="' + o[0] + '"' + (o[4] ? ' class="on"' : '') + (o[3] ? '' : ' style="opacity:.45"') + '>' + (o[3] ? '' : '\ud83d\udd12 ') + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>').join('') +
-    '<button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div></div>';
-}
 function lkModel() {
   const st = stageIx(), b = BUILD[STAGE[st].model](suitSpec()), a = armorPick();
   applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0 } : a);
@@ -7344,19 +7400,11 @@ function lkModel() {
   return b.g;
 }
 function lkShow() {   // the 3D view is made once and moved into the page each time it redraws
-  const host = $('lkv'); if (!host) return;
-  if (!LK.R) {
-    const cv = document.createElement('canvas'); cv.style.cssText = 'width:100%;aspect-ratio:300/420;border-radius:12px;background:#121c30;touch-action:none;display:block';
-    const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(300, 420, false);
-    const sc = new THREE.Scene(), cm = new THREE.PerspectiveCamera(32, 300 / 420, 0.1, 30); cm.position.set(0, 1.35, 4.6); cm.lookAt(0, 1.05, 0);
-    sc.add(new THREE.HemisphereLight(0xdde8ff, 0x26303a, 0.85)); const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 3, 4); sc.add(dl);
-    Object.assign(LK, { R, sc, cm, cv });
-    cv.onpointerdown = e => { LK.drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (LK.drag !== null) { LK.ang += (e.clientX - LK.drag) * 0.012; LK.drag = e.clientX; } }; cv.onpointerup = cv.onpointercancel = () => { LK.drag = null; };
-  }
-  host.appendChild(LK.cv);
+  const host = $('lkv'); if (!host) return; lkInit(); LK.cv.style.display = 'block'; host.appendChild(LK.cv);
   if (LK.man) LK.sc.remove(LK.man); LK.man = lkModel(); LK.sc.add(LK.man);
-  const loop = () => { const pe = $('pmenu'); if (!pe || pe.style.display === 'none' || pm.tab !== 'locker') { LK.on = false; return; }
+  const loop = () => { const pe = $('pmenu'), h = $('lkv'); if (!pe || pe.style.display === 'none' || pm.tab !== 'armory' || !h) { LK.on = false; return; }
     const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean), rx = gp ? gp.axes[2] || 0 : 0; if (Math.abs(rx) > 0.25) LK.ang += rx * 0.05;
+    const w = h.clientWidth, t = h.clientHeight, d = Math.min(2, window.devicePixelRatio || 1), sz = w + 'x' + t; if (w && t && LK.sz !== sz) { LK.sz = sz; LK.R.setSize(Math.round(w * d), Math.round(t * d), false); LK.cm.aspect = w / t; const z = 4.7 * Math.max(1, 0.72 / LK.cm.aspect); LK.cm.position.set(0, 1.3, z); LK.cm.lookAt(0, 1.1, 0); LK.cm.updateProjectionMatrix(); }
     LK.man.rotation.y = LK.ang; LK.R.render(LK.sc, LK.cm); requestAnimationFrame(loop); };
   if (!LK.on) { LK.on = true; loop(); }
 }
@@ -9493,8 +9541,8 @@ function tpCmdUI() {
 }
 
 // ---------------------------------------------------------------- real aiming: crosshair ray, spread, ADS, crouch + prone, crosshair styles
-const XH = ['cross', 'dot', 'circle', 'bracket', 'scope'], XHN = { cross: 'Cross', dot: 'Dot', circle: 'Circle', bracket: 'Brackets', scope: 'Scope' };
-let xhStyle = 'cross'; try { const v = localStorage.getItem('zeta.xh'); if (XH.includes(v)) xhStyle = v; } catch (e) { }
+const XH = ['arc', 'cross', 'dot', 'circle', 'bracket', 'scope'], XHN = { arc: 'Visor', cross: 'Cross', dot: 'Dot', circle: 'Circle', bracket: 'Brackets', scope: 'Scope' };
+let xhStyle = 'arc'; try { const v = localStorage.getItem('zeta.xh'); if (XH.includes(v)) xhStyle = v; } catch (e) { }
 function stanceBtn(down) {   // tap: stand <-> crouch. hold: prone
   if (!VW.man) return;
   if (down) { if (!VW.sbOn) { VW.sbOn = true; VW.sbT = 0; VW.sbHold = false; } }
@@ -9615,46 +9663,81 @@ function aimTick(dt) {
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en; if (!VW.mort) VW.at = { x: h.x, z: h.z, y: h.y, en: h.en, elv: h.y - H(h.x, h.z), def: { aimY: 0 }, vx: 0, vz: 0 };
   aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
-  el.classList && el.classList.toggle('sights', fpOn && !!FPV.show && VW.ads > 0.35); el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
+  el.classList && el.classList.toggle('sights', fpOn && !!FPV.show && VW.ads > 0.35); el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : xhStyle === 'arc' ? '#9adfff' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
   { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8) * (0.7 + 0.6 * (VW.hitD || 0.6))) + ')'; }
 }
 function xhBuild() {
   const el = $('reticle'); if (!el) return; el.dataset.s = xhStyle;
-  const S = { dot: '<i class="d"></i>', cross: '<i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="d"></i>', circle: '<i class="r"></i><i class="d"></i>', bracket: '<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="d"></i>', scope: '<i class="sr"></i><i class="sh"></i><i class="sv"></i><i class="d"></i>' };
+  const S = { arc: '<i class="r"></i><i class="d"></i>', dot: '<i class="d"></i>', cross: '<i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="d"></i>', circle: '<i class="r"></i><i class="d"></i>', bracket: '<i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="d"></i>', scope: '<i class="sr"></i><i class="sh"></i><i class="sv"></i><i class="d"></i>' };
   el.innerHTML = S[xhStyle] + '<b class="hm"><i></i><i></i><i></i><i></i></b>'; const b = $('xhBtn'); if (b) b.textContent = 'Crosshair: ' + XHN[xhStyle];
 }
-function gunHud(on) {
-  let am = $('ammo');
-  if (!am) {
-    am = document.createElement('button'); am.id = 'ammo'; am.style.cssText = 'display:none;position:fixed;left:calc(50% + 46px);top:calc(50% + 26px);z-index:7;font:700 14px system-ui;color:#fff;background:#0b122099;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;touch-action:none;text-align:left'; document.body.appendChild(am);
-    am.addEventListener('pointerdown', e => { VW.rl = true; e.stopPropagation(); e.preventDefault(); });
-    const bar = document.createElement('div'); bar.id = 'rlBar'; bar.style.cssText = 'display:none;position:fixed;left:calc(50% - 60px);top:calc(50% + 62px);width:120px;z-index:6;pointer-events:none;text-align:center;font:700 10px system-ui;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000';
-    bar.innerHTML = 'RELOADING<div style="height:6px;margin-top:3px;background:#0b1220cc;border:1px solid #ffffff66;border-radius:4px;overflow:hidden"><div id="rlFill" style="height:100%;width:0;background:#48e0d0"></div></div>'; document.body.appendChild(bar);
-  }
-  const s = on && cmdrSoldier(), show = !!(s && s.wpn && !s.onVeh && !s.gat), rl = show && s.reloadT > 0;
-  const fpv = FPV.show; am.style.left = fpv ? 'auto' : 'calc(50% + 46px)'; am.style.top = fpv ? 'auto' : 'calc(50% + 26px)'; am.style.right = fpv ? 'max(8px,env(safe-area-inset-right))' : 'auto'; am.style.bottom = fpv ? '296px' : 'auto';
-  am.style.display = show ? 'block' : 'none'; $('rlBar').style.display = rl ? 'block' : 'none';
-  if (!show) return;
-  const t = WPN[s.wpn].n + '  ' + (rl ? '--' : s.mag) + ' / ' + s.def.mag; if (am.textContent !== t) am.textContent = t;
-  am.style.color = !rl && s.mag <= s.def.mag * 0.25 ? '#ffb04a' : '#fff';
-  if (rl) $('rlFill').style.width = Math.round(clamp(1 - s.reloadT / (s.rlDur || s.def.reload), 0, 1) * 100) + '%';
+// ---------------------------------------------------------------- the visor: everything on screen while you control your soldier
+// health and shield sit beside the motion tracker, the ammo counter is top right, compass top centre, score top left
+const VH = { el: null, t: 0, tags: [] };
+const VCOL = '#7fd4ff';
+function vhBuild() {
+  const st = document.createElement('style'); st.textContent = '#vh{position:fixed;inset:0;pointer-events:none;z-index:6;display:none;font-family:ZF,system-ui,sans-serif;color:#eaf8ff;--k:1;--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));text-shadow:0 0 6px #2aa8ff88,0 1px 2px #001a2c}' +
+    'body.cine #vh,body.hub #vh{display:none!important}#vh>*{position:absolute}#vhS{left:var(--l);top:var(--t);font-weight:700;font-size:21px;letter-spacing:.4px;transform:scale(var(--k));transform-origin:0 0;white-space:nowrap}#vhS u{text-decoration:none;color:#8dffb0}#vhS i{font-style:normal;color:#d79bff}#vhS s{text-decoration:none;font-size:15px;color:#cfe6f5;margin:0 7px}#vhS small{font-size:15px;font-weight:600;opacity:.8;margin-left:4px}' +
+    '#vhC{left:50%;top:var(--t);transform:translateX(-50%) scale(var(--k));transform-origin:50% 0;width:440px;height:48px}#vhR{left:var(--l);bottom:var(--b);width:164px;height:176px;transform:scale(var(--k));transform-origin:0 100%}' +
+    '#vhH{left:calc(var(--l) + 178px*var(--k));bottom:calc(var(--b) + 22px*var(--k));width:300px;transform:scale(var(--k));transform-origin:0 100%;font-weight:600;font-size:15px;letter-spacing:.8px;color:' + VCOL + '}#vhH .sh{position:relative;height:18px;margin:3px 0 7px;transform:skewX(-18deg);background:#0b3a5ca6;box-shadow:inset 0 0 0 1.5px #7fd4ff99}#vhH .sh i{position:absolute;left:0;top:0;bottom:0;background:#58c4ff}#vhH .sh i+i{background:#ffd25a}#vhH.brk .sh{box-shadow:inset 0 0 0 2px #ff5a5a;animation:vhb .5s infinite}' +
+    '#vhH .hp{display:flex;gap:5px;transform:skewX(-18deg)}#vhH .hp i{flex:1;height:17px;background:#ff5a5a42;position:relative;overflow:hidden}#vhH .hp i u{position:absolute;left:0;top:0;bottom:0;background:#eaf8ff}#vhH.mid .hp u{background:#ffd27a}#vhH.low .hp u{background:#ff5a5a}#vhH.low .hp{animation:vhb .9s infinite}#vhH .st{height:4px;margin-top:5px;transform:skewX(-18deg);background:#0b3a5ca6}#vhH .st i{display:block;height:4px;background:#ffd24a}#vhH .rw{display:flex;justify-content:space-between;margin-top:4px}#vhH b{color:#eaf8ff}@keyframes vhb{50%{opacity:.45}}' +
+    '#ammo{pointer-events:auto;touch-action:none;right:var(--r);top:var(--t);transform:scale(var(--k));transform-origin:100% 0;background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;text-shadow:inherit;width:250px}#ammo .c{font-weight:700;font-size:56px;line-height:.92}#ammo .m{font-weight:600;font-size:24px;color:' + VCOL + ';margin-left:7px}#ammo .p{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin:8px 0 5px}#ammo .p i{width:8px;height:14px;border-radius:2px;background:' + VCOL + '}#ammo .p i.o{opacity:.2}#ammo .n{font-weight:600;font-size:17px;letter-spacing:.6px;color:' + VCOL + ';text-transform:uppercase}#ammo .o2{font-weight:500;font-size:15px;opacity:.75;margin-top:2px}#ammo.lo .c,#ammo.lo .p i{color:#ff6b5e}#ammo.lo .p i{background:#ff6b5e}#ammo .g{font-weight:600;font-size:17px;margin-top:5px;color:' + VCOL + '}#ammo .g.no{opacity:.45}' +
+    '#rlBar{position:absolute;left:50%;top:calc(50% + 58px);width:150px;margin-left:-75px;text-align:center;font-weight:600;font-size:14px;letter-spacing:2px;color:' + VCOL + '}#rlBar div{height:5px;margin-top:3px;background:#0b3a5ca6;transform:skewX(-18deg)}#rlBar i{display:block;height:5px;background:#eaf8ff}' +
+    '#vh .tg{position:absolute;transform:translate(-50%,-100%);font-weight:600;font-size:15px;letter-spacing:.4px;color:' + VCOL + ';white-space:nowrap;text-align:center;line-height:1}#vh .tg i{display:block;width:10px;height:10px;margin:3px auto 0;border-right:3px solid ' + VCOL + ';border-bottom:3px solid ' + VCOL + ';transform:rotate(45deg)}' +
+    'body.vh #mm,body.vh #top,body.vh #stamBar{display:none!important}body.vh #sndBtn{top:184px;right:calc(max(8px,env(safe-area-inset-right)) + 124px)}body.vh #sqCards button{font:600 15px ZF,system-ui,sans-serif;letter-spacing:.3px;background:#0b3a5c80;border:0;border-left:4px solid #7fd4ff66;border-radius:0;width:150px;min-height:40px;color:#eaf8ff}body.vh #sqCards button.on{border-color:#7fd4ff}body.vh #sqCards button.hot{border-color:#ff6b5e}body.vh #sqCards{left:max(18px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 34px)}body.vh.padon #spd,body.vh.padon #sndBtn,body.vh.padon #asBtn,body.vh.padon #eyeBtn,body.vh.padon #xhBtn,body.vh.padon #sqCmd,body.vh.padon #skAct{display:none!important}body.vh:not(.padon) #vhR{bottom:calc(var(--b) + 96px)}body.vh:not(.padon) #vhH{bottom:calc(var(--b) + 118px)}body.vh:not(.padon) #vhC{display:none}body.vh:not(.padon) #skAct{bottom:300px!important}' +
+    '#reticle[data-s=arc] .r{border-radius:50%;-webkit-mask:conic-gradient(from 22deg,#000 0 46deg,#0000 0 90deg,#000 0 136deg,#0000 0 180deg,#000 0 226deg,#0000 0 270deg,#000 0 316deg,#0000 0);mask:conic-gradient(from 22deg,#000 0 46deg,#0000 0 90deg,#000 0 136deg,#0000 0 180deg,#000 0 226deg,#0000 0 270deg,#000 0 316deg,#0000 0)}';
+  document.head.appendChild(st);
+  const e = VH.el = document.createElement('div'); e.id = 'vh'; e.innerHTML = '<div id="vhM" style="inset:0"></div><div id="vhS"></div><canvas id="vhC" width="880" height="96"></canvas><canvas id="vhR" width="328" height="352"></canvas><div id="vhH"><div class="sw">SHIELD<div class="sh"><i></i><i></i></div></div><div class="hp">' + '<i><u></u></i>'.repeat(10) + '</div><div class="st"><i></i></div><div class="rw"><span id="vhL">HEALTH</span><b></b></div></div><button id="ammo"><span class="c"></span><span class="m"></span><div class="p"></div><div class="n"></div><div class="o2"></div><div class="g"></div></button><div id="rlBar">RELOADING<div><i id="rlFill"></i></div></div>';
+  document.body.appendChild(e); $('ammo').addEventListener('pointerdown', v => { VW.rl = true; v.stopPropagation(); v.preventDefault(); });
 }
-function vitalsHud(on) {   // your shield and health, big and on screen; gold shows extra overshield
-  let el = $('vit');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'vit'; el.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:96px;width:min(320px,62vw);z-index:6;pointer-events:none;font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000';
-    const bar = (id, h, col) => '<div style="position:relative;height:' + h + 'px;margin-top:3px;background:#0b1220cc;border:1px solid #ffffff77;border-radius:5px;overflow:hidden"><div id="' + id + '" style="height:100%;background:' + col + '"></div>';
-    el.innerHTML = bar('vSh', 12, '#4fd0ff') + '<div id="vOs" style="position:absolute;left:0;top:0;bottom:0;background:#ffd25a"></div></div>' + bar('vHp', 9, '#6bff9a') + '</div><div id="vTx" style="text-align:center;margin-top:2px"></div>'; document.body.appendChild(el);
-  }
-  const s = on && cmdrSoldier(); el.style.display = s ? 'block' : 'none'; if (!s) return;
-  const sh = clamp(s.sh / (s.maxSh || 1), 0, 1), os = clamp((s.sh - s.maxSh) / (s.maxSh * 0.6 || 1), 0, 1), hp = clamp(s.hp / s.def.hp, 0, 1);
-  $('vSh').style.width = sh * 100 + '%'; $('vOs').style.width = os * 100 + '%'; $('vHp').style.width = hp * 100 + '%'; $('vHp').style.background = hp < 0.35 ? '#ff5a7a' : hp < 0.65 ? '#ffb347' : '#6bff9a';
-  $('vSh').parentNode.style.display = s.maxSh ? '' : 'none';
-  const t = (s.maxSh ? 'SHIELD ' + Math.ceil(Math.max(0, s.sh)) + '  \u00b7  ' : '') + 'HEALTH ' + Math.ceil(Math.max(0, s.hp)) + (adm.on && adm.god ? '  \u00b7  GOD MODE ON' : ''); if ($('vTx').textContent !== t) $('vTx').textContent = t;
+const vhT = (e, t) => { if (e._t !== t) e.textContent = e._t = t; };
+function vhTick(on) {
+  if (!VH.el) { if (!on || !document.head) return; vhBuild(); }
+  const e = VH.el, s = on ? cmdrSoldier() : null; if (VH.on !== !!s) { VH.on = !!s; e.style.display = s ? 'block' : 'none'; document.body.classList && document.body.classList.toggle('vh', !!s); VH.t = 0; }
+  if (!s) return; vhTags(s);
+  const now = performance.now(); if (now < VH.t) return; VH.t = now + 66;
+  const k = clamp(Math.min(window.innerWidth / 1180, window.innerHeight / 780), 0.6, 1.15); if (VH.k !== k) e.style.setProperty('--k', VH.k = k);
+  // score
+  { const u = army.U.filter(q => !q.reg.struct).length, c = army.C.filter(q => !q.reg.rebel).length, reb = !adm.on && camp.site && camp.site.foe === 'R', h = '<u>UNSC ' + u + (rw && rwLeft('U') ? '<small>+' + rwLeft('U') + '</small>' : '') + '</u><s>VS</s><i>' + c + (rw && rwLeft('C') ? '<small>+' + rwLeft('C') + '</small>' : '') + (reb ? ' REBELS' : ' COVENANT') + '</i>', b = $('vhS'); if (b._t !== h) b.innerHTML = b._t = h; }
+  // shield, health, stamina
+  { const b = $('vhH'), sh = clamp(s.sh / (s.maxSh || 1), 0, 1), os = clamp((s.sh - s.maxSh) / (s.maxSh * 0.6 || 1), 0, 1), hp = clamp(s.hp / s.def.hp, 0, 1), sw = b.children[0], hb = b.children[1], sb = b.children[2], r = s.reg;
+    sw.style.display = s.maxSh ? 'block' : 'none'; if (s.maxSh) { const z = sw.querySelectorAll('i'); z[0].style.width = sh * 100 + '%'; z[1].style.width = os * 100 + '%'; }
+    const cl = (s.maxSh && s.sh <= 0 ? 'brk ' : '') + (hp < 0.35 ? 'low' : hp < 0.65 ? 'mid' : ''); if (b.className !== cl) b.className = cl;
+    for (let i = 0; i < 10; i++) hb.children[i].firstChild.style.width = clamp(hp * 10 - i, 0, 1) * 100 + '%';
+    const st = r.stamMax ? r.stam / r.stamMax : 1; sb.style.visibility = st < 0.99 ? 'visible' : 'hidden'; sb.firstChild.style.width = st * 100 + '%'; sb.firstChild.style.background = r.stamLock ? '#ff6b5e' : '#ffd24a';
+    vhT(b.querySelector('b'), Math.ceil(hp * 100) + ''); vhT($('vhL'), adm.on && adm.god ? 'HEALTH, GOD MODE ON' : 'HEALTH'); }
+  // the gun in your hands
+  { const a = $('ammo'), W = s.wpn && WPN[s.wpn], show = !!(W && !s.onVeh && !s.gat), rl = show && s.reloadT > 0; a.style.display = show ? 'block' : 'none'; $('rlBar').style.display = rl ? 'block' : 'none';
+    if (show) { const m = s.def.mag, n = rl ? 0 : s.mag, per = Math.max(1, Math.ceil(m / 40)), pn = Math.ceil(m / per), q = a.children; vhT(q[0], rl ? '--' : n + ''); vhT(q[1], '/ ' + m); a.classList.toggle('lo', !rl && n <= m * 0.25);
+      const pk = pn + ':' + Math.ceil(n / per); if (q[2]._t !== pk) { q[2]._t = pk; let h = ''; for (let i = 0; i < pn; i++) h += i < pn - Math.ceil(n / per) ? '<i class="o"></i>' : '<i></i>'; q[2].innerHTML = h; }
+      vhT(q[3], W.n); const l = loadPick(), o = [l.p, l.s, l.h].find(x => x !== s.wpn && x !== 'none' && WPN[x]); vhT(q[4], o ? WPN[o].n : ''); const f = s.reg.act && skv('frag') > 0 ? s.reg.act.frag : null; vhT(q[5], !f ? '' : f.cd > 0 ? 'Grenade ' + Math.ceil(f.cd) + 's' : 'Grenade ready'); q[5].className = 'g' + (f && f.cd > 0 ? ' no' : '');
+      if (rl) $('rlFill').style.width = Math.round(clamp(1 - s.reloadT / (s.rlDur || s.def.reload), 0, 1) * 100) + '%'; } }
+  vhRadar(s); vhCompass(s);
+}
+function vhRadar(s) {   // motion tracker: 25 m, forward is up. Friends always show, enemies when they move, shoot or have been spotted
+  const c = $('vhR').getContext && $('vhR').getContext('2d'); if (!c) return; const f = VW.hd, sn = Math.sin(f), cs = Math.cos(f), R = 30, r = 78; c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 164, 176); c.translate(82, 82);
+  c.fillStyle = 'rgba(11,58,92,.5)'; c.strokeStyle = VCOL; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, r, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = 'rgba(127,212,255,.16)'; const a = clamp(Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), 0.1, 1.3); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, -1.571 - a, -1.571 + a); c.fill();
+  c.lineWidth = 1; c.strokeStyle = 'rgba(127,212,255,.4)'; for (const q of [0.62, 0.28]) { c.beginPath(); c.arc(0, 0, r * q, 0, 6.29); c.stroke(); } c.strokeStyle = 'rgba(127,212,255,.22)'; c.beginPath(); c.moveTo(0, -r); c.lineTo(0, r); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke();
+  const dot = (q, col, z) => { const dx = q.x - s.x, dz = q.z - s.z; if (dx * dx + dz * dz > R * R) return; const x = (-dx * cs + dz * sn) / R * r, y = -(dx * sn + dz * cs) / R * r; c.fillStyle = col; c.beginPath(); c.arc(x, y, z, 0, 6.29); c.fill(); };
+  for (const g of regs) { if (g.gone || g.struct || g.aboard) continue; const foe = g.side === 'C' || g.rebel; for (const q of g.alive) { if (q === s) continue; const v = q.def.veh || q.def.fly; if (!foe) dot(q, g.ally ? '#6ab8ff' : '#ffd84a', v ? 6 : 3.6); else if (Math.abs(q.vx || 0) + Math.abs(q.vz || 0) > 0.4 || q.moving || q.cd > 0 || g.spotU) dot(q, '#ff4d4d', v ? 7 : 4.2); } }
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.fill(); c.fillStyle = VCOL; c.font = '600 15px ZF,system-ui,sans-serif'; c.textAlign = 'right'; c.fillText('25m', 80, 92);
+}
+function vhCompass(s) {   // which way you face, and where the strongpoints and last enemies are
+  const c = $('vhC').getContext && $('vhC').getContext('2d'); if (!c) return; const f = VW.hd, hd = Math.atan2(Math.sin(f), -Math.cos(f)), W = 205, A = 1.2, wr = v => Math.atan2(Math.sin(v), Math.cos(v)); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 440, 48); c.translate(220, 16); c.textAlign = 'center'; c.shadowColor = '#001a2c'; c.shadowBlur = 5;
+  for (let i = 0; i < 48; i++) { const b = wr(i * Math.PI / 24 - hd); if (Math.abs(b) > A) continue; const x = b / A * W, al = 1 - Math.pow(Math.abs(b) / A, 2) * 0.85; c.globalAlpha = al; if (i % 6 === 0) { c.fillStyle = '#eaf8ff'; c.font = '700 ' + (i % 12 ? 16 : 20) + 'px ZF,system-ui,sans-serif'; c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][i / 6], x, 6); } else { c.fillStyle = VCOL; c.fillRect(x - 0.9, -4, 1.8, 8); } }
+  const mark = (x, z, col, t) => { const dx = x - s.x, dz = z - s.z, b = wr(Math.atan2(dx, -dz) - hd), q = clamp(b, -A, A) / A * W; c.globalAlpha = Math.abs(b) > A ? 0.55 : 1; c.fillStyle = col; if (t) { c.font = '700 15px ZF,system-ui,sans-serif'; c.fillText(t, q, 27); } else { c.beginPath(); c.moveTo(q - 5, 14); c.lineTo(q + 5, 14); c.lineTo(q, 22); c.fill(); } };
+  for (const q of cpts) mark(q.x, q.z, q.own === 'U' ? '#8dffb0' : q.own === 'C' ? '#d79bff' : '#fff', q.k + ' ' + Math.round(Math.hypot(q.x - s.x, q.z - s.z) * 0.85) + 'm'); for (const g of lastL) if (g.alive.length) mark(g.alive[0].x, g.alive[0].z, '#ff5a5a'); c.globalAlpha = 1;
+}
+function vhTags(s) {   // a chevron and a name over your own people: named veterans first, then one per squad
+  const L = [], box = $('vhM'), v = vhTags.v || (vhTags.v = new THREE.Vector3()), W = window.innerWidth, Hh = window.innerHeight;
+  for (const g of mySquads()) { if (g.def.fly) continue; const nm = g.alive.filter(q => q.named), P = nm.length ? nm : g.alive.slice(0, 1); for (const q of P) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < 55 && !q.seat) L.push([d, q, q.named && vetRec(q.named) ? vetRec(q.named).last : g.def.name]); if (q.tag) q.tag.visible = false; } }
+  L.sort((a, b) => a[0] - b[0]); let k = 0;
+  for (const [d, q, n] of L) { if (k >= 6) break; v.set(q.x, H(q.x, q.z) + (q.elv || 0) + (q.def.veh ? 4 : 2.5), q.z).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.9) continue; let m = VH.tags[k]; if (!m) { m = VH.tags[k] = document.createElement('div'); m.className = 'tg'; m.innerHTML = '<span></span><i></i>'; box.appendChild(m); } k++;
+    m.style.display = 'block'; m.style.left = (v.x + 1) / 2 * W + 'px'; m.style.top = (1 - v.y) / 2 * Hh + 'px'; m.style.opacity = VW.ads > 0.5 ? 0.25 : clamp(1.25 - d / 50, 0.25, 0.95); vhT(m.firstChild, n); }
+  for (; k < VH.tags.length; k++) VH.tags[k].style.display = 'none';
 }
 function aimUI(on) {
-  vitalsHud(on);
-  gunHud(on);
+  vhTick(on);
   let b = $('fpAim');
   if (!b) {
     const mk = (id, txt, css) => { const e = document.createElement('button'); e.id = id; e.textContent = txt; e.style.cssText = 'display:none;position:fixed;border-radius:50%;color:#fff;font:700 13px system-ui;z-index:7;touch-action:none;' + css; document.body.appendChild(e); return e; };
@@ -9748,7 +9831,7 @@ function skDraw() {
   const lines = show.map(id => { const [x, y, rg, from] = SKPOS[id], f = from ? SKPOS[from] : [0, 0]; return '<line x1="' + X(f[0]) + '" y1="' + Y(f[1]) + '" x2="' + X(x) + '" y2="' + Y(y) + '" stroke="' + (skv(id) ? '#d8dee8' : '#56617a') + '" stroke-width="' + (skv(id) ? 3 : 2) + '"' + (rg > ring ? ' stroke-dasharray="4 4"' : '') + '/>'; }).join('');
   const at = (x, y) => 'position:absolute;left:' + (X(x) - B / 2) + 'px;top:' + (Y(y) - B / 2) + 'px;width:' + B + 'px;height:' + B + 'px;';
   const nodes = show.map(id => { const n = skNode(id), [x, y, rg, , short] = n.p, lv = skv(id), edge = lv >= n.s.max ? '#c9b10a' : lv ? '#00e600' : !skWhy(id) || skWhy(id) === 'No points to spend' ? '#2f9e44' : '#3a4358';
-    return '<button data-node="' + id + '" style="' + at(x, y) + 'background:#000;border:3px solid ' + edge + ';border-radius:6px;padding:0;min-height:0;font-size:' + (B < 50 ? 9 : 12) + 'px;line-height:1.2;text-align:center;opacity:' + (rg > ring && !lv ? 0.5 : 1) + (skSel === id ? ';box-shadow:0 0 0 3px #fff' : '') + '"><b style="color:' + n.t.col + '">' + short + '</b><br>' + lv + '/' + n.s.max + '</button>'; }).join('');
+    return '<button data-auto="1" class="' + (skSel === id ? 'on' : '') + '" data-node="' + id + '" style="' + at(x, y) + 'background:#000;border:3px solid ' + edge + ';border-radius:6px;padding:0;min-height:0;font-size:' + (B < 50 ? 9 : 12) + 'px;line-height:1.2;text-align:center;opacity:' + (rg > ring && !lv ? 0.5 : 1) + (skSel === id ? ';box-shadow:0 0 0 3px #fff' : '') + '"><b style="color:' + n.t.col + '">' + short + '</b><br>' + lv + '/' + n.s.max + '</button>'; }).join('');
   const core = '<div style="' + at(0, 0) + 'border:3px solid #fff;border-radius:50%;background:#16233c;display:flex;align-items:center;justify-content:center;font-size:' + (B < 50 ? 9 : 12) + 'px">You</div>';
   const sel = skNode(skSel), lv = skv(skSel), why = skWhy(skSel), y = el.scrollTop;
   el.innerHTML = '<div style="width:100%;max-width:800px;display:flex;flex-direction:column;gap:8px;align-items:center"><div style="width:100%;display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Skill tree \u00b7 ' + SKRING[ring] + '</b><button id="skClose">Close</button></div>' +
@@ -13320,8 +13403,8 @@ function pollPad(dt) {
     if (h && h.style) h.style.display = need ? 'block' : 'none'; }
   let mx = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0), mz = (keys['s'] ? 1 : 0) - (keys['w'] ? 1 : 0);
   if (VW.man && !gp0) { VW.mv = [mx, -mz]; mx = 0; mz = 0; }
-  if (PS) { VW.fire = false; VW.aimP = false; VW.spr = false; VW.lx = VW.ly = 0; VW.mv = [0, 0]; if (gp) psPad(gp, dt); return; }
-  if (gp && paused) { const pmv = $('pmenu'); if (pmv && pmv.style.display === 'block') { const y = !!(gp.buttons[3] && gp.buttons[3].pressed); if (y && !padPrev[3]) { padPrev[3] = true; padSettings(); return; } } }
+  if (PS) { VW.fire = false; VW.aimP = false; VW.spr = false; VW.lx = VW.ly = 0; VW.mv = [0, 0]; UIN.root = null; if (gp) psPad(gp, dt); return; }
+  if (gp && uiPad(gp, dt)) { VW.fire = VW.aimP = VW.spr = false; VW.lx = VW.ly = 0; VW.mv = [0, 0]; return; }
   if (keys['r']) cam.pitch = clamp(cam.pitch + 0.9 * dt, 0.25, 1.5); if (keys['f']) cam.pitch = clamp(cam.pitch - 0.9 * dt, 0.25, 1.5); if (keys['q']) cam.yaw += 1.4 * dt; if (keys['e']) cam.yaw -= 1.4 * dt;
   if (keys['t']) cam.pitch = clamp(cam.pitch - 0.8 * dt, 0.2, 1.4); if (keys['g']) cam.pitch = clamp(cam.pitch + 0.8 * dt, 0.2, 1.4);
   if (keys['='] || keys['+']) cam.dist = clamp(cam.dist - 50 * dt, 22, 130); if (keys['-']) cam.dist = clamp(cam.dist + 50 * dt, 22, 130);
