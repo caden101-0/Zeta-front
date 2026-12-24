@@ -560,6 +560,9 @@ function fpTick(dt) {
   FPV.pump += dt; const slide = q.pump ? fpS(0.14, 0.26, FPV.pump) - fpS(0.3, 0.44, FPV.pump) : 0; if (slide) u.lh.position.z += slide * 0.09; if (u.fore) u.fore.position.z = -slide * 0.09 / FPS_;
   u.bolt.position.z = u.boltP.z + (FPV.flash > 0 ? 0.04 : 0) + rack * 0.06 + slide * 0.07; z += rack * 0.015;
   if (s.meleeT > 0) { const m = 1 - clamp(s.meleeT / 0.4, 0, 1), wind = fpS(0, 0.3, m), hit = fpS(0.3, 0.55, m), back = fpS(0.65, 1, m), sw = wind * (1 - hit); x += 0.1 * sw - 0.2 * (hit - back); z += 0.1 * sw - 0.22 * (hit - back); ry += -0.4 * sw + 1.1 * (hit - back); rz += -0.7 * (hit - back); }
+  { const f = VW.hd, side = -(s.vx || 0) * Math.cos(f) + (s.vz || 0) * Math.sin(f), fwd = (s.vx || 0) * Math.sin(f) + (s.vz || 0) * Math.cos(f), kk = Math.min(1, dt * 7); FPV.stf = (FPV.stf || 0) + (clamp(side / 5, -1, 1) - (FPV.stf || 0)) * kk; FPV.fwd = (FPV.fwd || 0) + (clamp(fwd / 5, -1, 1) - (FPV.fwd || 0)) * kk;
+    const air = s.jy > 0.02; if (FPV.air && !air) FPV.ldv = (FPV.ldv || 0) - 1.5; FPV.air = air; const dst = VW.stH - (FPV.sth === undefined ? VW.stH : FPV.sth); FPV.sth = VW.stH; FPV.ldv = (FPV.ldv || 0) + dst * 1.4; FPV.ldv += (-150 * (FPV.ld || 0) - 15 * FPV.ldv) * dt; FPV.ld = clamp((FPV.ld || 0) + FPV.ldv * dt, -0.12, 0.08); if (air) FPV.ldv += clamp(s.jv || 0, -4, 4) * -0.05 * dt * 60 * 0.1;
+    rz -= FPV.stf * 0.055 * calm; x -= FPV.stf * 0.012 * calm; z += FPV.fwd * 0.012 * calm; y += FPV.ld * (0.5 + 0.5 * calm); rx += FPV.ld * 0.9 * calm; }
   rz += FPV.kx * 0.12 - (VW.ln || 0) * 0.09; x += FPV.kx * 0.006;
   g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
   u.rh.userData.arm.rotation.x = 0.5 + 0.75 * a; u.lh.userData.arm.rotation.x = 0.62 + 0.65 * a;   // elbows drop when you aim
@@ -4919,7 +4922,7 @@ function hurt(s, amt, fx, fz, by) {
     s.flinchA = Math.min(1.8, s.flinchA * 1.35); const h = (s.def.hh || 1.8) * 0.65, l = Math.hypot(by.x - s.x, by.z - s.z) || 1;
     fpSparks(s.x + (by.x - s.x) / l * 0.4, H(s.x, s.z) + (s.elv || 0) + h, s.z + (by.z - s.z) / l * 0.4, s.sh > 0 ? 0x7fd8ff : s.def.veh ? 0xffc070 : 0xb070ff, s.sh > 0 ? 6 : 8);
   }
-  if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); snd('hurt', s.x, s.z); }
+  if (VW.man && s.reg.cmdr && amt > 0) { jolt(Math.min(0.6, 0.2 + amt / 60)); hurtFlash(s.sh > 0); hurtFrom(s, by, by && by.x !== undefined ? by.x : fx, by && by.z !== undefined ? by.z : fz, amt); snd('hurt', s.x, s.z); }
   if (s.sh > 0) { s.fc = [0.2, 0.45, 1]; const a = Math.min(s.sh, amt); s.sh -= a; amt -= a; if (!(VW.man && s.reg.cmdr && fpOn) && a > 0) shieldFlare(s, fx, fz, s.sh <= 0); }
   else s.fc = [1, 0.25, 0.15];
   if (s.ar > 0 && amt > 0) amt = bruteArmour(s, amt, fx, fz);
@@ -5108,6 +5111,9 @@ function snd(kind, x, z, vol) {
     case 'clack': nz(0.05, 'bandpass', 1500, 700, 0.45, 1.5); tone('square', 420, 200, 0.04, 0.1); break;
     case 'step': nz(0.07, 'lowpass', 420, 120, 0.3); tone('sine', 85, 45, 0.07, 0.18); break;
     case 'hit': tone('square', 900, 500, 0.035, 0.09); nz(0.04, 'highpass', 2600, 2000, 0.16); break;
+    case 'hitsh': tone('sine', 1500, 900, 0.06, 0.11); nz(0.05, 'highpass', 4200, 3000, 0.12); break;
+    case 'hitar': tone('triangle', 520, 330, 0.09, 0.2); nz(0.05, 'bandpass', 1900, 900, 0.25); break;
+    case 'hitlow': tone('square', 1250, 720, 0.045, 0.1); nz(0.04, 'highpass', 2600, 2000, 0.16); break;
     case 'hurt': nz(0.14, 'bandpass', 700, 200, 0.6, 1.2); tone('sine', 140, 60, 0.14, 0.3); break;
     case 'sniper': nz(0.35, 'bandpass', 3000, 400, 0.9, 0.6); tone('sawtooth', 220, 40, 0.3, 0.25); break;
     case 'flame': nz(0.22, 'lowpass', 1200, 300, 0.5); break;
@@ -5284,7 +5290,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : 0; snd('hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && p.y <= H(p.x, p.z) + 0.25 && p.vy < 0) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -8850,13 +8856,44 @@ function aimCast(o, d, maxD, side, reg, spotted) {   // first thing the ray touc
   if (!en) for (let t = 3; t < maxD; t += 1.5) { const x = o.x + d.x * t, z = o.z + d.z * t; if (o.y + d.y * t <= H(x, z) + 0.1) { bt = t; break; } }
   return { t: bt, en, x: o.x + d.x * bt, y: o.y + d.y * bt, z: o.z + d.z * bt };
 }
+// ---- recoil you can learn: every gun climbs and drifts the same way each time you hold the trigger. v: climb per shot, h: drift per shot (+ is right), fade: the climb eases off to this share, back: how much comes back by itself
+const RCL = {
+  ar:      { v: 0.0088, h: [0, 0.1, -0.05, 0.15, 0.3, 0.45, 0.5, 0.35, 0.1, -0.2, -0.45, -0.55, -0.45, -0.2, 0.1, 0.35, 0.45, 0.25, -0.05, -0.3], fade: 0.4, back: 0.85 },
+  smg:     { v: 0.0056, h: [0, -0.15, -0.3, -0.35, -0.2, 0.1, 0.35, 0.45, 0.35, 0.1, -0.2, -0.4], fade: 0.5, back: 0.85 },
+  mg:      { v: 0.0062, h: [0, 0.2, 0.35, 0.4, 0.3, 0.1, -0.15, -0.35, -0.45, -0.35, -0.1, 0.15], fade: 0.35, back: 0.7 },
+  plasma:  { v: 0.0046, h: [0, 0.1, 0.2, 0.1, -0.1, -0.2, -0.1], fade: 0.5, back: 0.9 },
+  br:      { v: 0.0082, h: [0, 0.14, 0.24], fade: 1, back: 0.95 },
+  pistol:  { v: 0.015, h: [0.1, -0.12, 0.16, -0.08], fade: 0.8, back: 0.9 },
+  magnum:  { v: 0.045, h: [0.12, -0.1, 0.16], fade: 1, back: 0.95 },
+  dmr:     { v: 0.022, h: [0.1, -0.1, 0.14, -0.08], fade: 1, back: 0.95 }
+};
+const ADST = { pistol: 0.13, smg: 0.16, magnum: 0.17, ar: 0.2, plasma: 0.2, shotgun: 0.2, br: 0.23, dmr: 0.27, gl: 0.28, mg: 0.36, rail: 0.34, rl: 0.36 };   // seconds to bring the sights up
+function recoilKick(s, d) {
+  const P = RCL[s.wpn] || { v: d.recoil || 0, h: [0.12, -0.12, 0.08], fade: 1, back: 0.95 }, base0 = WPN[s.wpn] && WPN[s.wpn].recoil, k = (base0 ? clamp((d.recoil || 0) / base0, 0.4, 1.2) : 1) * (1 - 0.35 * VW.ads) * [1, 0.85, 0.65][VW.st], i = VW.rcN = simT - (VW.rcT === undefined ? -9 : VW.rcT) > Math.max(0.24, (d.cd || 0) * 1.4) ? 0 : (VW.rcN || 0) + 1; VW.rcT = simT;
+  const up = P.v * k * Math.max(P.fade, 1 - i * 0.07) * (i === 0 && P.h.length > 6 ? 0.7 : 1), sd = P.v * k * P.h[i % P.h.length] * 1.1 + (rnd() - 0.5) * P.v * k * 0.12;
+  VW.rkP = (VW.rkP || 0) + up; VW.rkY = (VW.rkY || 0) - sd; VW.rkB = P.back; VW.punch = Math.min(1.2, (VW.punch || 0) + 0.3 + up * 9);
+}
+function recoilTick(dt, s) {   // the push is spread over a few frames so it feels like weight, then the gun settles back once you let go
+  const k = 1 - Math.exp(-dt * 34), up = (VW.rkP || 0) * k, sd = (VW.rkY || 0) * k; VW.rkP = (VW.rkP || 0) - up; VW.rkY = (VW.rkY || 0) - sd;
+  const a = Math.min(0.7, VW.fpPit + up) - VW.fpPit; VW.fpPit += a; VW.hd += sd; const b = VW.rkB || 0.9; VW.kickAcc = Math.min(0.35, (VW.kickAcc || 0) + a * b); VW.kickYaw = clamp((VW.kickYaw || 0) + sd * b * 0.7, -0.12, 0.12);
+  if (simT - (VW.rcT || 0) > Math.max(0.12, Math.min(0.2, (s.def.cd || 0) * 1.1))) { const q = 1 - Math.exp(-dt * 8.5); const u = VW.kickAcc * q, y = VW.kickYaw * q; VW.fpPit -= u; VW.kickAcc -= u; VW.hd -= y; VW.kickYaw -= y; }
+}
+const lookMag = () => { const b = fpOn ? 0.649 : 0.554, m = clamp(Math.tan(camera.fov * Math.PI / 360) / b, 0.16, 1); return lerp(1, m, clamp(VW.ads * 1.2, 0, 1)); };   // look speed follows the zoom, so a scope feels the same as the hip
+function hurtFrom(s, by, fx, fz, amt) {   // remember which way you were hit from
+  const L = VW.dirs || (VW.dirs = []), a = Math.atan2(fx - s.x, fz - s.z), o = L.find(q => Math.abs(angDiff(q.a, a)) < 0.35); if (o) { o.a = a; o.t = 1.3; o.w = Math.min(1, o.w + amt / 60); } else { L.push({ a, t: 1.3, w: clamp(0.35 + amt / 50, 0.35, 1) }); if (L.length > 5) L.shift(); }
+}
+function dirUI(dt, on) {   // red arcs round the crosshair point at whoever is shooting you
+  let el = $('dmgDir'); if (!el) { if (!on || !document.createElementNS) return; el = document.createElement('div'); el.id = 'dmgDir'; el.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none'; for (let i = 0; i < 5; i++) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;display:none'; d.innerHTML = '<svg width="150" height="40" viewBox="0 0 150 40" style="position:absolute;left:-75px;top:-150px;overflow:visible"><path d="M12 32 Q75 -6 138 32 Q75 10 12 32Z" fill="#ff3b30" stroke="#5a0b08" stroke-width="1"/></svg>'; el.appendChild(d); } document.body.appendChild(el); }
+  const L = VW.dirs || []; for (let i = L.length - 1; i >= 0; i--) if ((L[i].t -= dt) <= 0 || !on) L.splice(i, 1);
+  for (let i = 0; i < el.children.length; i++) { const d = el.children[i], q = L[i]; if (!q) { if (d.style.display !== 'none') d.style.display = 'none'; continue; } d.style.display = 'block'; d.style.opacity = Math.min(1, q.t * 1.8) * (0.45 + 0.55 * q.w); d.style.transform = 'rotate(' + (-angDiff(VW.hd, q.a) * 180 / Math.PI).toFixed(1) + 'deg)'; }
+}
 function aimShot(s) {
   const d = s.def; s.reg.fireT = simT;
   if (d.mag && --s.mag <= 0) { s.mag = d.mag; s.reloadT = s.rlDur = d.reload * (0.9 + rnd() * 0.2); s.shots = 0; }
   if (s.rig && s.rig.muzzle) { s.rig.muzzle.scale.setScalar(0.8 + rnd() * 1.1); s.rig.muzzle.rotation.z = rnd() * 3; }
   s.rec = 1; s.mz = 0.11; s.aimT = d.aim * 3; VW.shots = (VW.shots || 0) + 1;
   if (d.burst) { s.shots++; if (s.shots >= d.burst) { s.shots = 0; s.cd = d.cd * (d.burst - (d.burst - 1) * 0.4) * (0.85 + rnd() * 0.3); } else s.cd = d.cd * (d.tight || 0.4); } else s.cd = d.cd * (0.85 + rnd() * 0.3);
-  VW.bloomX = Math.min(1.6, VW.bloomX + 0.35 + (d.kick || 0)); { const kick = (d.recoil || 0) * (1 - 0.4 * VW.ads), up = Math.min(0.7, VW.fpPit + kick) - VW.fpPit; VW.fpPit += up; VW.kickAcc = Math.min(0.35, (VW.kickAcc || 0) + up * 0.8); VW.hd += (rnd() - 0.5) * kick * 0.5; VW.punch = Math.min(1.2, (VW.punch || 0) + 0.35 + kick * 8); }
+  VW.bloomX = Math.min(1.6, VW.bloomX + 0.35 + (d.kick || 0)); recoilKick(s, d);
   const R = aimRay(), up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(R.d, up).normalize(), u2 = new THREE.Vector3().crossVectors(rt, R.d).normalize(), sg = VW.spread;
   R.d.addScaledVector(rt, gauss() * sg * 0.4).addScaledVector(u2, gauss() * sg * 0.4).normalize();
   const hit = aimCast(R.o, R.d, 220, s.reg.side, s.reg, false);
@@ -8904,24 +8941,25 @@ function aimTick(dt) {
   const s = VW.man ? cmdrSoldier() : null, on = !!s && !over;
   if (VW.sbOn) { VW.sbT += dt; if (!VW.sbHold && VW.sbT > 0.4) { VW.sbHold = true; VW.st = 2; } }
   VW.aim = on && (VW.aimP || VW.aimM || VW.aimT);
-  VW.ads += ((VW.aim ? 1 : 0) - VW.ads) * Math.min(1, dt * 9);
+  { const T = (s && ADST[s.wpn]) || 0.24; VW.adsL = clamp((VW.adsL || 0) + (VW.aim && !(s && s.reloadT > 0 && fpOn) ? dt / T : -dt / (T * 0.8)), 0, 1); const u = 1 - VW.adsL; VW.ads = 1 - u * u * (0.35 + 0.65 * u); }   // light guns come up fast, heavy ones take a moment
   VW.stH += ([1, 0.68, 0.34][VW.st] - VW.stH) * Math.min(1, dt * 6);
   if (!on || VW.ride || VW.spr || VW.st === 2) VW.lnT = 0;   // no leaning while sprinting, prone or aboard
   VW.ln = (VW.ln || 0) + ((VW.lnT || 0) - (VW.ln || 0)) * Math.min(1, dt * 11);
   VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2); VW.punch = Math.max(0, (VW.punch || 0) - (VW.punch || 0) * Math.min(1, dt * 11));
-  if (on && VW.kickAcc > 0 && simT - s.reg.fireT > 0.09) { const back = Math.min(VW.kickAcc, Math.max(VW.kickAcc * dt * 9, 0.002)); VW.fpPit -= back; VW.kickAcc -= back; }
-  if (!on) { VW.kickAcc = 0; VW.slow = 1; VW.snap = 0; VW.kill = null; }
+  if (on) recoilTick(dt, s);
+  dirUI(dt, on);
+  if (!on) { VW.kickAcc = 0; VW.kickYaw = VW.rkP = VW.rkY = 0; VW.slow = 1; VW.snap = 0; VW.kill = null; }
   if (!window.addEventListener) return;
   aimUI(on);
   squadUI(on);
   if (!on) return;
-  const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.4 * VW.ads) * (1 + 0.8 * VW.bloomX) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
+  const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.62 * VW.ads) * (1 + 0.8 * VW.bloomX) * (VW.ads > 0.9 && mf < 0.15 && VW.bloomX < 0.25 ? 0.4 : 1) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
   VW.spread += (tgt - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en;
   aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
-  el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS ? 's' : '';
-  { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8)) + ')'; }
+  el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
+  { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8) * (0.7 + 0.6 * (VW.hitD || 0.6))) + ')'; }
 }
 function xhBuild() {
   const el = $('reticle'); if (!el) return; el.dataset.s = xhStyle;
@@ -11667,7 +11705,7 @@ canvas.addEventListener('pointermove', e => {
     else if (p.moved && p.ord) { const l = $('oln'); l.setAttribute('x1', p.ord.sx); l.setAttribute('y1', p.ord.sy); l.setAttribute('x2', e.clientX); l.setAttribute('y2', e.clientY); l.setAttribute('visibility', 'visible'); const dt = $('odt'); dt.setAttribute('cx', p.ord.sx); dt.setAttribute('cy', p.ord.sy); dt.setAttribute('visibility', 'visible'); p.ord.ex = e.clientX; p.ord.ey = e.clientY; }
     else if (p.moved && p.line) { const g = ground(e.clientX, e.clientY); if (g) { p.line.b = g; setGhostW(p.line.a.x, p.line.a.z, true, g); } }
     else if (p.moved && p.dline) { const g = ground(e.clientX, e.clientY); if (g) { digA = p.dline.a; digHover = g; armedDig = 2; $('hint').textContent = 'Let go to start the sandbag wall'; } }
-    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { const sl = VW.slow || 1; VW.hd -= dx * 0.005 * sl; const p0 = VW.fpPit; VW.fpPit = clamp(VW.fpPit - dy * 0.004 * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); }
+    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { const sl = (VW.slow || 1) * lookMag(); VW.hd -= dx * 0.005 * sl; const p0 = VW.fpPit; VW.fpPit = clamp(VW.fpPit - dy * 0.004 * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); }
     else if (p.moved) { if (p.btn === 2) cam.yaw -= dx * 0.006; else if (base && base.armed && !armed && !armedDig && !armedFollow && !armedBoard && !patrolMode) { const g = ground(e.clientX, e.clientY); if (g) setGhost(g.x, g.z, true); } else panCam(dx, dy); }   // while placing a building, one finger drags the ghost
   }
   p.x = e.clientX; p.y = e.clientY;
@@ -11890,8 +11928,8 @@ function pollPad(dt) {
   if (gp) {
     const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2, lsx = stickZ(gp.axes[L], PCFG.dzL), lsy = stickZ(gp.axes[L + 1], PCFG.dzL), rsx = stickZ(gp.axes[R], PCFG.dzR), rsy = stickZ(gp.axes[R + 1], PCFG.dzR);
     if (VW.man) { VW.mv = [lsx, -lsy];
-      const sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
-      const sl = VW.slow || 1, p0 = VW.fpPit, am = 1 - (1 - 0.5 * PCFG.adsSens) * VW.ads; VW.hd -= VW.lx * 2.8 * PCFG.lookX * dt * am * sl; VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
+      const sk = Math.min(1, dt * 26); VW.tb = Math.abs(rsx) > 0.93 && VW.ads < 0.2 ? Math.min(1, (VW.tb || 0) + dt * 3.2) : Math.max(0, (VW.tb || 0) - dt * 9); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
+      const sl = VW.slow || 1, p0 = VW.fpPit, am = lookMag() * lerp(1, PCFG.adsSens, VW.ads); { const hx = VW.lx * 2.8 * (1 + 0.45 * VW.tb) * PCFG.lookX * dt * am * sl; VW.hd -= hx; if (VW.kickYaw * hx < 0) VW.kickYaw *= 0.6; } VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
     else { mx += stickZ(gp.axes[0], PCFG.dzL); mz += stickZ(gp.axes[1], PCFG.dzL);
     if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; if (VW.tilt && !VW.man) cam.pitch = clamp(cam.pitch + stickZ(gp.axes[3], PCFG.dzR) * 1.1 * dt, 0.3, 1.5); else cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
