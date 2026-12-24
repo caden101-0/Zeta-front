@@ -975,7 +975,33 @@ function joinSoldier(s) {
 }
 function joinVeh(b) {   // vehicles: one shape per moving part, edges bevelled
   if (!b.rig || b.rig.vj) return b; b.rig.vj = true; joinSoldier({ g: b.g, rig: b.rig, body: b.body });
-  if (b.g.traverse) b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); return b;
+  if (b.g.traverse) b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); if (b.paint) try { paintVeh(b); } catch (e) { } return b;
+}
+// ---- worn paint for our vehicles: the Pelican's panels and scratches, plus mud thrown up from the ground. Glass, rubber and lamps stay clean
+const UVG = new WeakMap(), PMAT = {};
+function paintVeh(b) {
+  const tex = hullPaint(); if (!tex || !THREE.Matrix4 || !b.g.traverse) return; b.g.updateMatrixWorld(true); const crew = new Set([b.rig.gunner, b.rig.driver]), inv = new THREE.Matrix4().copy(b.g.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), fly = !!b.rig.fans, list = [];
+  const walk = o => { if (crew.has(o)) return; if (o.isMesh && o.visible && o.material && o.material.isMeshLambertMaterial && !o.material.transparent && !o.material.map) list.push(o); for (const c of o.children.slice()) walk(c); }; walk(b.g);
+  for (const o of list) {
+    const m = o.material, own = o === b.body || m === b.body.material, vc = m.vertexColors, key = own ? 'o' : vc ? 'v' : 'c' + m.color.getHex(); let by = UVG.get(o.geometry); if (!by) UVG.set(o.geometry, by = {}); let G = by[key + (o.name || '')];
+    if (!G) {
+      G = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); const P = G.attributes.position, C = G.attributes.color, uv = [], col = []; M.multiplyMatrices(inv, o.matrixWorld);
+      for (let i = 0; i < P.count; i += 3) {
+        const T = [0, 1, 2].map(j => [P.getX(i + j), P.getY(i + j), P.getZ(i + j)]), a = T[1].map((q, k) => q - T[0][k]), c = T[2].map((q, k) => q - T[0][k]), nx = Math.abs(a[1] * c[2] - a[2] * c[1]), ny = Math.abs(a[2] * c[0] - a[0] * c[2]), nz = Math.abs(a[0] * c[1] - a[1] * c[0]); const cr = C ? C.getX(i) : m.color.r, cg = C ? C.getY(i) : m.color.g, cb = C ? C.getZ(i) : m.color.b, hi = Math.max(cr, cg, cb), clean = hi < 0.17 || cb > cr * 1.35 || cr > cg * 1.18 && cr > 0.4;
+        for (const [x, y, z] of T) { const s = 0.19; if (clean) uv.push(0.012, 0.012); else if (ny >= nx && ny >= nz) uv.push(z * s, x * s); else if (nx >= nz) uv.push(z * s, y * s); else uv.push(x * s, y * s);
+          v.set(x, y, z).applyMatrix4(M); const q = fly ? 0 : clamp((1.15 - v.y) / 1.0, 0, 1) * (0.62 + 0.38 * Math.sin(v.x * 7.3 + v.z * 5.1)) * (hi > 0.12 ? 0.8 : 0.45), br = clean ? 1 : 1.16, k = C ? [cr * br, cg * br, cb * br] : [br, br, br], d = 1; col.push(k[0] * (1 - q) + (C ? 0.36 : 0.9) * q * d, k[1] * (1 - q) + (C ? 0.27 : 0.62) * q, k[2] * (1 - q) + (C ? 0.17 : 0.42) * q); }
+      }
+      G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); by[key + (o.name || '')] = G;
+    }
+    o.geometry = G; if (o.userData.hi) { o.userData.hi = o.userData.lo = G; }
+    if (own) { m.map = tex; m.vertexColors = true; m.needsUpdate = true; } else o.material = PMAT[key] || (PMAT[key] = new THREE.MeshLambertMaterial({ color: vc ? 0xffffff : m.color.getHex(), map: tex, vertexColors: true }));
+  }
+}
+const DECM = {};
+function vehDecal(g, txt, Q, col) {   // stencilled markings, all in one shape. Q: [x, y, z, turn, width, height, tilt]
+  if (!THREE.Float32BufferAttribute) return; const k = txt + (col || ''), m = DECM[k] || (DECM[k] = new THREE.MeshLambertMaterial({ emissive: 0x3a392f, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: canvasTex(256, 128, (c, r) => { c.clearRect(0, 0, 256, 128); c.fillStyle = col || '#e6e4d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (txt[0] === '*') { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 24 : 58; c.lineTo(128 + Math.cos(a) * q, 64 + Math.sin(a) * q); } c.fill(); } else { let f = 104; do { c.font = '900 ' + f + 'px "Arial Narrow",Impact,sans-serif'; f -= 5; } while (c.measureText(txt).width > 236); c.fillText(txt, 128, 70); } c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) c.fillRect(r() * 256, 0, 3 + r() * 4, 128 * (i < 2 ? 1 : 0)); for (let i = 0; i < 260; i++) { c.globalAlpha = 0.3 + r() * 0.7; c.fillRect(r() * 256, r() * 128, 1 + r() * 6, 1 + r() * 3); } }) }));
+  const P = [], N = [], U = [], E = new THREE.Euler(), a = new THREE.Vector3(), n = new THREE.Vector3(); for (const [x, y, z, ry, w, h, rx] of Q) { E.set(rx || 0, ry, 0, 'YXZ'); n.set(0, 0, 1).applyEuler(E); for (const [u, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { a.set((u - 0.5) * w, (t - 0.5) * h, 0).applyEuler(E); P.push(a.x + x, a.y + y, a.z + z); N.push(n.x, n.y, n.z); U.push(u, t); } }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const o = new THREE.Mesh(G, m); o.name = 'decal'; Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); g.add(o); return o;
 }
 function lodSoldier(s, near) {
   if (s.lod === near || !s.rig || !s.rig.head || !s.g.traverse) return; s.lod = near; joinSoldier(s);
@@ -1374,7 +1400,7 @@ const BUILD = {
     { const w = part(ch, 1.56, 0.62, 0.06, gl, 0, 2.23, 3.06); w.rotation.x = -0.83; part(ch, 0.09, 0.74, 0.08, D, 0, 2.23, 3.09).rotation.x = -0.83; part(ch, 1.9, 0.12, 0.2, P2, 0, 1.92, 3.44); part(ch, 1.7, 0.34, 0.1, D, 0, 1.52, 3.66); for (let i = 0; i < 5; i++) part(ch, 0.08, 0.3, 0.06, M, -0.6 + i * 0.3, 1.52, 3.72); }
     for (const sd of [-1, 1]) {
       const wn = part(ch, 0.05, 0.42, 0.7, gl, sd * 1.05, 2.2, 1.95); wn.rotation.z = sd * 0.26; part(ch, 0.07, 0.9, 0.05, D, sd * 1.15, 1.75, 1.35); part(ch, 0.09, 0.07, 0.26, M, sd * 1.19, 1.8, 1.55);
-      part(ch, 0.36, 0.2, 0.1, glow(0xfff2c0), sd * 0.86, 1.2, 3.74); part(ch, 0.46, 0.3, 0.12, D, sd * 0.86, 1.2, 3.68); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.9, 1.2, -3.84); part(ch, 0.16, 0.2, 0.3, Y, sd * 0.85, 0.82, 3.62);
+      part(ch, 0.36, 0.2, 0.1, glow(0xfff2c0), sd * 0.86, 1.2, 3.74); part(ch, 0.46, 0.3, 0.12, D, sd * 0.86, 1.2, 3.68); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.9, 1.2, -3.84); part(ch, 0.14, 0.16, 0.26, Y, sd * 0.45, 0.98, 3.68);
       hull(ch, P, [[1.35, 1.28, 0.3], [1.65, 1.62, 0.3], [2.75, 1.62, 0.3], [3.1, 1.2, 0.3], [2.95, 1.2, 0.3], [2.65, 1.5, 0.3], [1.75, 1.5, 0.3], [1.5, 1.28, 0.3]], sd * 1.3, 0, 0); hull(ch, P, [[-3.45, 1.28, 0.3], [-3.2, 1.6, 0.3], [-0.35, 1.6, 0.3], [-0.05, 1.28, 0.3], [-0.22, 1.28, 0.3], [-0.45, 1.48, 0.3], [-3.1, 1.48, 0.3], [-3.3, 1.28, 0.3]], sd * 1.3, 0, 0);   // mudguards
       for (const [z, f] of [[2.2, 1], [-1.0, 0], [-2.6, 0]]) { const st = grp(g, sd * 1.32, 0.68, z), sp = f ? grp(st, 0, 0, 0) : st, w = new THREE.Mesh(wheelGeo, mat(0x1c1d1f)); w.scale.setScalar(1.24); sp.add(w); rod(sp, P2, 0.36, 0.36, 0.52, 0, 0, 0, 'x', 14); rod(sp, M, 0.15, 0.15, 0.6, 0, 0, 0, 'x', 10); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; part(sp, 0.52, 0.2, 0.12, mat(0x101113), 0, Math.sin(a) * 0.64, Math.cos(a) * 0.64).rotation.x = -a; } rig.wheels.push({ spin: sp, r: 0.68, steer: f ? st : null, front: !!f }); }
       for (const z of [0.55, -3.75]) { const l = grp(ch, sd * 1.35, 0.95, z); part(ch, 0.5, 0.22, 0.3, Y, sd * 1.15, 1.0, z); rod(l, D, 0.12, 0.12, 0.7, 0, 0.15, 0, '', 10); const ft = grp(l, 0, 0, 0); rod(ft, M, 0.08, 0.08, 0.75, 0, -0.1, 0, '', 10); rod(ft, D, 0.32, 0.26, 0.1, 0, -0.5, 0, '', 14); rig.legs.push(ft); }   // stabiliser legs
@@ -2405,6 +2431,7 @@ function hullPaint() {   // worn military paint: panels, rivets, streaks and chi
       if (r() < 0.35 && w > 40 && h > 30) { c.strokeStyle = 'rgba(35,35,30,.6)'; c.lineWidth = 1.5; c.strokeRect(x + w * 0.3, y + h * 0.3, w * 0.35, h * 0.35); } }
     for (let i = 0; i < 130; i++) { const x = r() * 512, y = r() * 512, l = 14 + r() * 70, G = c.createLinearGradient(0, y, 0, y + l); G.addColorStop(0, 'rgba(50,40,28,.26)'); G.addColorStop(1, 'rgba(50,40,28,0)'); c.fillStyle = G; c.fillRect(x, y, 1 + r() * 3.5, l); }
     for (let i = 0; i < 260; i++) { const q = cells[r() * cells.length | 0], e = r() < 0.5; c.fillStyle = r() < 0.55 ? 'rgba(250,250,245,.75)' : 'rgba(70,58,44,.7)'; c.fillRect(q[0] + (e ? r() * q[2] : r() * 5), q[1] + (e ? r() * 5 : r() * q[3]), 1 + r() * 5, 1 + r() * 2.4); }
+    c.fillStyle = '#f2f2ee'; c.fillRect(0, 498, 14, 14);
   }, true));
 }
 function paintMerge(root) {   // everything under root becomes at most three shapes: painted, glowing, glass. Colours are baked in, and the paint is wrapped on from the sides
@@ -3509,6 +3536,47 @@ function tintBlue(reg) {   // allied forces get blue armour so they are not mist
     });
   }
 }
+// ---- the clutter crews bolt, strap and hang on their machines. Everything merges into the vehicle's own shapes
+const KIT = {
+  hog(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x222222), M = mat(0x767c72), O = mat(0x3f4d2a), T = mat(0x8c7d58), R = mat(0x8a3a2a), L = glow(0xfff2c8);
+    for (const s of [-1, 1]) { hull(c, O, [[-0.5, 0.62, 0.05], [0.5, 0.62, 0.05], [0.42, 1.16, 0.04], [-0.42, 1.16, 0.04]], s * 1.03, 0, 0); part(c, 0.03, 0.05, 0.22, M, s * 1.09, 1.0, 0.2); for (const z of [-1.55, -1.25]) { part(c, 0.16, 0.42, 0.24, s > 0 ? O : T, s * 1.02, 1.46, z); part(c, 0.05, 0.06, 0.1, D, s * 1.02, 1.7, z); part(c, 0.17, 0.04, 0.25, D, s * 1.02, 1.5, z); } part(c, 0.4, 0.34, 0.04, D, s * 1.15, 0.52, -1.92);
+      const f = part(c, 0.44, 0.03, 0.5, M, s * 0.4, 1.38, 1.35); f.rotation.x = 0.12; for (const z of [1.7, 1.05]) part(c, 0.06, 0.05, 0.1, M, s * 0.62, 1.32 + (1.7 - z) * 0.18, z); rod(c, R, 0.05, 0.05, 0.16, s * 0.3, 0.72, 2.2, 'z', 8); for (const y of [0.95, 1.11]) part(c, 0.34, 0.025, 0.025, D, s * 0.62, y, 2.04); }
+    for (let i = 0; i < 4; i++) { rod(c, D, 0.09, 0.09, 0.1, -0.54 + i * 0.36, 2.38, -0.56, 'z', 10); rod(c, L, 0.07, 0.07, 0.03, -0.54 + i * 0.36, 2.38, -0.5, 'z', 10); } rod(c, T, 0.14, 0.14, 1.1, 0, 1.36, -1.86, 'x', 10); for (const x of [-0.35, 0.35]) part(c, 0.05, 0.3, 0.3, D, x, 1.36, -1.86); rod(c, mat(0x6b5038), 0.025, 0.025, 1.0, 0.5, 1.42, 1.0, 'z', 6); part(c, 0.16, 0.03, 0.2, M, 0.5, 1.36, 1.55); part(c, 0.5, 0.18, 0.3, O, -0.45, 1.34, 0.42); part(c, 0.2, 0.12, 0.04, glow(0x5fe0c0), 0.4, 1.62, 0.36);
+    rod(t, O, 0.55, 0.55, 0.2, 0, -0.14, 0, '', 18); vehDecal(c, 'A-21', [[1.092, 0.88, -0.14, Math.PI / 2, 0.6, 0.3], [-1.092, 0.88, -0.14, -Math.PI / 2, 0.6, 0.3]]); vehDecal(c, '*', [[0, 1.485, 1.0, 0, 0.62, 0.31, -1.35]]); },
+  scorpion(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x1e2022), P = mat(0x46562f), P2 = mat(0x38462a), M = mat(0x767c70), T = mat(0x8c7d58), G = mat(0x17333f);
+    for (const s of [-1, 1]) {
+      for (const [z, d] of [[1.5, 1], [-1.5, -1]]) { for (let i = 0; i < 3; i++) hull(c, i % 2 ? P : P2, [[-0.36, 0.5, 0.05], [0.36, 0.5, 0.05], [0.36, 1.02, 0.04], [-0.36, 1.02, 0.04]], s * 2.37, 0, z - 0.76 + i * 0.76 + (d > 0 ? 0.1 : -0.1)); for (let i = 0; i < 3; i++) for (const y of [0.58, 0.92]) rod(c, M, 0.035, 0.035, 0.05, s * 2.43, y, z - 0.76 + i * 0.76 + d * 0.1, 'x', 6); part(c, 0.7, 0.05, 0.06, D, s * 1.87, 1.12, z); }
+      for (let i = 0; i < 3; i++) { const q = part(c, 0.46, 0.14, 0.4, P2, s * (0.34 + (i > 0 ? 0.5 : 0)), 1.36 - (i > 1 ? 0.16 : 0), 2.1 + (i > 1 ? 0.52 : 0)); q.rotation.x = 0.42; }   // armour blocks
+      rod(c, M, 0.03, 0.03, 3.4, s * 1.22, 1.56, -0.7, 'z', 6); for (const z of [-2.3, 0.9]) part(c, 0.1, 0.08, 0.16, D, s * 1.22, 1.57, z); rod(c, D, 0.14, 0.17, 0.5, s * 0.95, 1.66, -2.85, 'z', 12); rod(c, mat(0x050505), 0.1, 0.1, 0.04, s * 0.95, 1.66, -3.1, 'z', 10); part(c, 0.16, 0.14, 0.2, mat(0x8a3a2a), s * 0.6, 0.98, 3.02);
+      for (let i = 0; i < 2; i++) { part(t, 0.12, 0.44, 0.3, i ? T : P2, s * 1.2, 0.44, -1.3 - i * 0.36); part(t, 0.13, 0.04, 0.31, D, s * 1.2, 0.5, -1.3 - i * 0.36); } for (const z of [0.5, 0.0]) { const q = part(t, 0.2, 0.1, 0.12, D, s * 0.5, 0.94, z); part(t, 0.16, 0.06, 0.02, G, s * 0.5, 0.95, z + 0.065); } }
+    for (const y of [0.62, 0.86]) part(t, 1.9, 0.05, 0.05, D, 0, y, -2.55); for (const x of [-0.9, 0, 0.9]) part(t, 0.05, 0.4, 0.05, D, x, 0.7, -2.55); rod(t, T, 0.17, 0.17, 1.2, -0.2, 0.86, -2.34, 'x', 10); part(t, 0.4, 0.3, 0.34, P2, 0.62, 0.82, -2.34); for (const x of [-0.6, 0.15]) part(t, 0.05, 0.36, 0.36, D, x, 0.86, -2.34);
+    { const m = grp(t, -0.45, 1.0, 0.15); m.rotation.y = 0.25; rod(m, D, 0.06, 0.06, 0.4, 0, 0.18, 0, '', 8); part(m, 0.16, 0.2, 0.62, D, 0, 0.42, 0.1); rod(m, M, 0.04, 0.03, 0.85, 0, 0.44, 0.8, 'z', 8); part(m, 0.2, 0.18, 0.26, P2, 0.18, 0.38, 0.05); for (const s of [-1, 1]) { const q = part(m, 0.26, 0.4, 0.04, P, s * 0.22, 0.46, 0.3); q.rotation.y = s * 0.3; } }   // roof gun
+    rod(b.rig.brl, D, 0.05, 0.05, 1.1, 0.36, 0.02, 0.9, 'z', 8); for (const z of [0.95, 2.4]) rod(b.rig.brl, M, 0.215, 0.205, 0.07, 0, 0, z, 'z', 14);
+    vehDecal(t, '07', [[1.166, 0.46, -0.1, Math.PI / 2, 0.9, 0.46, -0.06], [-1.166, 0.46, -0.1, -Math.PI / 2, 0.9, 0.46, -0.06]]); vehDecal(c, '*', [[0, 1.535, 0.72, 0, 0.9, 0.45, -1.52]]); },
+  anvil(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x1e2022), P = mat(0x46562f), M = mat(0x767c72), T = mat(0x8c7d58), W = mat(0x6b5038);
+    for (const s of [-1, 1]) { part(c, 0.3, 0.04, 0.04, D, s * 1.2, 2.3, 2.75); part(c, 0.1, 0.42, 0.24, D, s * 1.36, 2.2, 2.75); part(c, 0.02, 0.36, 0.18, mat(0x9fb8c4), s * 1.31, 2.2, 2.74); for (const y of [0.75, 1.0]) part(c, 0.12, 0.05, 0.7, D, s * 1.2, y, 1.1); rod(c, M, 0.03, 0.03, 0.9, s * 1.13, 2.05, 1.18, '', 6);
+      part(c, 0.06, 0.32, 1.9, P, s * 1.2, 1.55, -0.3 - 1.6); for (let i = 0; i < 4; i++) part(c, 0.08, 0.36, 0.06, D, s * 1.21, 1.55, -2.7 + i * 0.52); for (const [i, z] of [[0, -0.55], [1, -0.85]]) part(c, 0.18, 0.44, 0.24, i ? T : P, s * 1.32, 1.42, z); part(c, 0.44, 0.36, 0.05, D, s * 1.3, 0.55, -3.45); for (let i = 0; i < 5; i++) part(t, 0.22, 0.04, 0.05, M, s * 0.98, 0.35 + i * 0.17, -0.35); }
+    rod(c, D, 0.1, 0.1, 1.5, 0.95, 2.35, 0.82, '', 12); rod(c, M, 0.13, 0.13, 0.7, 0.95, 2.2, 0.82, '', 12); { const q = rod(c, D, 0.1, 0.1, 0.24, 0.95, 3.1, 0.74, 'z', 10); q.rotation.x = 0.5; }   // exhaust stack
+    rod(c, D, 0.3, 0.3, 0.1, -0.35, 2.8, 1.85, '', 16); part(c, 0.1, 0.06, 0.2, M, -0.35, 2.87, 1.85); for (let i = 0; i < 4; i++) { rod(c, D, 0.08, 0.08, 0.1, -0.5 + i * 0.33, 2.82, 2.42, 'z', 10); rod(c, glow(0xfff2c8), 0.06, 0.06, 0.03, -0.5 + i * 0.33, 2.82, 2.48, 'z', 10); }
+    rod(c, W, 0.03, 0.03, 1.3, 0.35, 1.47, 0.35, 'x', 6); rod(c, T, 0.16, 0.16, 1.5, 0, 1.6, 0.72, 'x', 10); for (const x of [-0.5, 0.5]) part(c, 0.05, 0.35, 0.35, D, x, 1.6, 0.72); part(t, 0.4, 0.4, 0.3, D, 0, 0.55, -0.92); part(t, 0.24, 0.14, 0.03, glow(0x5fe0c0), 0, 0.62, -1.08); for (const s of [-1, 1]) { const h = rod(b.rig.brl, D, 0.03, 0.03, 1.1, s * 0.56, 0.2, 0.2, 'z', 6); h.rotation.x = 0.25; }
+    vehDecal(c, 'M-14', [[1.196, 1.72, 2.0, Math.PI / 2, 0.8, 0.34, -0.06], [-1.196, 1.72, 2.0, -Math.PI / 2, 0.8, 0.34, -0.06]]); vehDecal(b.rig.brl, 'BOOM', [[0, 0.355, -0.55, 0, 0.8, 0.34, -1.57]], '#d8a640'); },
+  hail(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x1e2022), P = mat(0x4a5a34), M = mat(0x858b88), T = mat(0x8c7d58);
+    for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { hull(c, i % 2 ? P : mat(0x55663c), [[-0.5, 1.02, 0.04], [0.5, 1.02, 0.04], [0.48, 1.5, 0.03], [-0.48, 1.5, 0.03]], s * 1.17, 0, -2.1 + i * 1.1); for (const z of [-0.36, 0.36]) rod(c, M, 0.03, 0.03, 0.05, s * 1.22, 1.4, -2.1 + i * 1.1 + z, 'x', 6); } part(c, 0.2, 0.42, 0.26, T, s * 0.95, 2.02, 0.35); part(c, 0.21, 0.04, 0.27, D, s * 0.95, 2.06, 0.35); rod(c, D, 0.1, 0.12, 0.7, s * 0.95, 1.55, -3.0, 'z', 10); part(c, 0.14, 0.12, 0.18, mat(0x8a3a2a), s * 0.34, 1.02, 3.16); part(c, 0.4, 0.3, 0.05, D, s * 1.2, 0.5, -2.75);
+      for (let i = 0; i < 5; i++) { const q = part(t, 0.16, 0.07, 0.12, mat(0xb08a3a), s * (0.42 + i * 0.07), 0.62 - i * 0.06, 0.1); q.rotation.z = s * 0.7; } for (const y of [-0.15, 0.17]) for (const z of [1.55, 2.1]) rod(b.rig.brl, M, 0.1, 0.1, 0.05, s * 0.82, y, z, 'z', 10); }
+    rod(c, D, 0.28, 0.28, 0.08, 0.35, 1.98, 1.35, '', 16); part(c, 0.09, 0.05, 0.2, M, 0.35, 2.03, 1.35); part(c, 0.2, 0.1, 0.12, D, -0.35, 1.98, 1.6); part(c, 0.16, 0.06, 0.02, mat(0x17333f), -0.35, 1.99, 1.67); rod(c, T, 0.15, 0.15, 1.4, 0, 1.95, -2.82, 'x', 10); for (const x of [-0.45, 0.45]) part(c, 0.05, 0.33, 0.33, D, x, 1.95, -2.82); rod(c, D, 0.02, 0.012, 1.8, 0.9, 2.7, -2.5, '', 6);
+    for (let i = 0; i < 3; i++) part(c, 0.5, 0.05, 0.05, M, 0, 1.0 + i * 0.22, -3.06); vehDecal(c, 'F-33', [[1.2, 1.27, 0.65, Math.PI / 2, 0.8, 0.36, -0.03], [-1.2, 1.27, 0.65, -Math.PI / 2, 0.8, 0.36, -0.03]]); vehDecal(c, '*', [[0, 1.95, 1.55, 0, 0.7, 0.35, -1.2]]); },
+  falcon(b) { const c = b.rig.ch, D = mat(0x202426), P = mat(0x4b573c), M = mat(0x8b9296), Y = mat(0xd0a63a);
+    for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) part(c, 0.04, 0.05, 0.05, M, s * 1.27, 1.2, -1.5 + i * 0.6); for (let i = 0; i < 4; i++) part(c, 0.06, 0.06, 0.34, D, s * 0.88, 0.85, -2.4 - i * 0.24); part(c, 0.5, 0.5, 0.3, P, s * 0.62, 1.55, -0.62); part(c, 0.36, 0.34, 0.05, D, s * 0.62, 1.57, -0.46); { const st = rod(c, D, 0.05, 0.05, 1.6, s * 2.0, 1.15, -0.2, 'x', 8); st.rotation.z = s * 0.55 + Math.PI / 2; } part(c, 0.04, 0.55, 0.7, P, s * 1.3, -0.45, 1.95); part(c, 0.16, 0.1, 0.1, glow(0xfff2c8), s * 0.3, -0.86, 4.44); part(c, 0.05, 0.05, 0.6, Y, s * 1.45, -1.05, 0.5);
+      const rk = rod(c, P, 0.24, 0.24, 1.3, s * 2.4, 1.18, 0.1, 'z', 12); for (let i = 0; i < 4; i++) rod(c, mat(0x0c0c0c), 0.06, 0.06, 0.03, s * 2.4 + (i % 2 ? 0.09 : -0.09), 1.18 + (i > 1 ? 0.09 : -0.09), 0.76, 'z', 8); for (const pod of b.rig.pods) for (let i = 0; i < 4 && s > 0; i++) { const a = i * 1.571 + 0.4; part(pod, 0.1, 0.7, 0.1, D, Math.cos(a) * 0.5, -0.25, Math.sin(a) * 0.5).rotation.y = -a; } }
+    part(c, 0.7, 0.05, 1.6, D, 0, 1.63, -0.3); for (let i = 0; i < 5; i++) part(c, 0.6, 0.05, 0.08, M, 0, 1.67, -0.9 + i * 0.3); rod(c, D, 0.02, 0.012, 1.0, 0.3, 2.0, 0.6, '', 6); part(c, 0.12, 0.1, 0.12, glow(0xff3030), 0, 1.72, 0.7); part(c, 0.3, 0.18, 0.5, D, -0.4, 1.68, 0.9);
+    vehDecal(c, 'K-05', [[1.275, 0.02, -2.55 + 0, Math.PI / 2, 0.01, 0.01], [1.862, 1.35, -5.05, Math.PI / 2, 0.75, 0.36, 0.18], [-1.862, 1.35, -5.05, -Math.PI / 2, 0.75, 0.36, 0.18]]); vehDecal(c, '*', [[0, 1.385, 1.35, 0, 0.6, 0.3, -1.57]]); },
+  petrel(b) { const c = b.rig.ch, D = mat(0x1e2226), P = mat(0x56635a), M = mat(0x8b9296), R = mat(0xc8382e);
+    for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) part(c, 0.05, 0.05, 0.05, M, s * 1.22, 1.2, -2.2 + i * 0.8); part(c, 0.16, 0.1, 0.1, glow(0xfff2c8), s * 0.3, -0.46, 4.56); part(c, 0.06, 0.1, 2.9, R, s * 1.16, -0.62, -0.3); for (let i = 0; i < 4; i++) part(c, 0.05, 0.4, 0.06, D, s * 0.8, 1.45, -2.3 + i * 0.16); part(c, 0.5, 0.18, 0.5, P, s * 1.75, 1.16, 1.75); part(c, 0.5, 0.18, 0.5, P, s * 1.75, 1.16, -2.7); }
+    { rod(c, D, 0.09, 0.09, 0.5, 1.15, 1.35, 1.0, '', 10); const a = part(c, 0.9, 0.12, 0.16, D, 1.5, 1.6, 1.0); rod(c, M, 0.14, 0.14, 0.2, 1.75, 1.45, 1.0, 'z', 12); rod(c, M, 0.015, 0.015, 0.9, 1.9, 1.05, 1.0, '', 6); part(c, 0.12, 0.16, 0.08, mat(0xd8a62c), 1.9, 0.6, 1.0); }   // rescue hoist
+    rod(c, D, 0.02, 0.012, 1.0, -0.3, 2.3, -1.9, '', 6); part(c, 0.12, 0.1, 0.12, glow(0xff3030), 0, 1.92, -2.0); vehDecal(c, 'MEDIC', [[1.205, -0.05, -2.75, Math.PI / 2, 0.66, 0.3], [-1.205, -0.05, -2.75, -Math.PI / 2, 0.66, 0.3], [0.99, 2.15, -5.02, Math.PI / 2, 0.7, 0.34, 0.3], [-0.99, 2.15, -5.02, -Math.PI / 2, 0.7, 0.34, 0.3]]); }
+};
+for (const k in KIT) { const old = BUILD[k]; BUILD[k] = () => { const b = old(); if (THREE.LatheGeometry && THREE.Euler) try { KIT[k](b); } catch (e) { console.warn && console.warn('kit ' + k + ' ' + e.message); } b.paint = true; return b; }; }
+{ const old = BUILD.mongoose; BUILD.mongoose = () => { const b = old(); b.paint = true; return b; }; }
 BUILD.troop = () => {   // Warthog with the gun taken off and a canvas-covered troop bed
   const b = BUILD.hog(), r = b.rig, ch = r.ch, cv = mat(0xa8a38a), fr = mat(0x3a3f2a);
   r.tur.visible = false;
@@ -5206,7 +5274,7 @@ function kill(s) {
   } else { deathPose(s); s.dp = null; }
   if (!reg.def.veh && !reg.cmdr) { const front = Math.cos((s.hitA || 0) - s.ang) > 0, r = rnd(); s.dStyle = r < 0.2 ? 3 : r < 0.4 ? 2 : front ? 0 : 1; s.dSide = rnd() < 0.5 ? 1 : -1; s.g.rotation.order = 'YXZ'; }
   if (reg.def.veh) {
-    explode(s.x, s.z, reg.key === 'scorpion' || reg.key === 'anvil' ? 6 : 4.5, 0xff8030); s.body.material.color.setHex(0x1b1a18);
+    explode(s.x, s.z, reg.key === 'scorpion' || reg.key === 'anvil' ? 6 : 4.5, 0xff8030); s.body.material.color.setHex(0x1b1a18); if (s.g.traverse) s.g.traverse(o => { if (o.name === 'decal') o.visible = false; });
     s.burn = 16; s.turV = 9 + rnd() * 3; s.turSpin = (rnd() - 0.5) * 3; s.turY0 = s.rig.tur ? s.rig.tur.position.y : 0;
     s.g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.3); } });   // charred
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
