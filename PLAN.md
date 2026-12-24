@@ -4,5 +4,5 @@
 3. Own models for named characters: armour, colours, helmet/face, signature weapon (Johnson, Keyes, Hood, Chief, ODSTs, Noble-style squad, the five enemy leaders). Names slightly altered, original designs. Picture first.
 4. Conversations: face-to-face dialogue screen at hubs and outposts; lines depend on their traits, goals, memory and the war; player picks replies.
 5. Joining and outposts: ask to join a named squad or army (renown), orders from them, relationships that rise and fall, side quests tied to their goals.
-6. They act in the world: named characters travel, fight, argue, take major orders; news reaches the player.
+6. They act in the world: named characters travel, fight, argue, take major orders; news reaches the player. (DONE: major orders, War tab, arguments, bonds)
 7. Planet-side polish pass.
