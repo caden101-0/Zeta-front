@@ -958,26 +958,28 @@ function humanoid(c) {
 }
 const BUILD = {
   marine() {
-  const AR = 0x66744a, AR2 = 0x4b5735, UN = 0x2e3228, PT = 0x525a3e;
+  const [AR, AR2, UN, PT] = heroPal ? heroPal.c : [0x66744a, 0x4b5735, 0x2e3228, 0x525a3e];
   const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.16, hipW: 0.125, chestW: 0.52, chestD: 0.29, torsoH: 0.58, armW: 0.105, upArm: 0.3, foreArm: 0.28, hunch: 0.05,
-    armor: PT, armor2: AR2, under: UN, pants: PT, boot: 0x23201c, skin: 0xbd8e68, glove: 0x25231f,
+    armor: PT, armor2: AR2, under: UN, pants: PT, boot: 0x23201c, skin: heroPal ? heroPal.skin : 0xbd8e68, glove: 0x25231f,
     weapon(wp, rig) { const D = mat(0x1d1f20), M = mat(0x454a45);
       part(wp, 0.085, 0.13, 0.42, M, 0, 0, 0.12); part(wp, 0.1, 0.1, 0.28, D, 0, -0.005, 0.46); part(wp, 0.035, 0.035, 0.3, D, 0, 0.015, 0.72); part(wp, 0.055, 0.055, 0.07, D, 0, 0.015, 0.88);
       part(wp, 0.07, 0.15, 0.24, M, 0, -0.025, -0.2); part(wp, 0.08, 0.17, 0.04, D, 0, -0.03, -0.33); part(wp, 0.06, 0.2, 0.09, D, 0, -0.15, 0.17); part(wp, 0.05, 0.13, 0.06, D, 0, -0.12, -0.02);
       part(wp, 0.05, 0.03, 0.3, D, 0, 0.08, 0.14); part(wp, 0.055, 0.07, 0.16, D, 0, 0.13, 0.15); part(wp, 0.04, 0.045, 0.02, glow(0x6ab4ff), 0, 0.13, 0.235); part(wp, 0.025, 0.07, 0.025, D, 0, 0.09, 0.58);
       rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.96); },
     extra(rig, to, hd, bm, A2, SK) {
-      const G = mat(AR), G2 = mat(AR2), U = mat(UN), D = mat(0x1d1f20), W = mat(0x7a6c48), W2 = mat(0x5e5236), HI = mat(0x8a9862), LIP = mat(0x8d5f4a), HAIR = mat(0x3a2a1c);
+      const G = mat(AR), G2 = mat(AR2), U = mat(UN), D = mat(0x1d1f20), W = mat(0x7a6c48), W2 = mat(0x5e5236), HI = mat(0x8a9862), LIP = mat(0x8d5f4a), HAIR = mat(heroPal ? heroPal.hair : 0x3a2a1c);
       // ---- head: face with brow, eyes, nose, mouth and jaw
       ball(hd, 0.105, SK, 0.17, 1, 1.14, 1, 0, 0.015); part(hd, 0.13, 0.07, 0.1, SK, 0, 0.095, 0.05);
       for (const s of [-1, 1]) { part(hd, 0.045, 0.02, 0.012, mat(0xe8e2d8), s * 0.042, 0.19, 0.117); part(hd, 0.018, 0.02, 0.012, mat(0x2a1c12), s * 0.04, 0.19, 0.124); part(hd, 0.06, 0.016, 0.02, HAIR, s * 0.043, 0.215, 0.116); part(hd, 0.025, 0.05, 0.035, SK, s * 0.108, 0.17, 0.0); }
       part(hd, 0.03, 0.065, 0.035, SK, 0, 0.162, 0.125); part(hd, 0.06, 0.014, 0.012, LIP, 0, 0.11, 0.106);
+      rig.faceN = hd.children ? hd.children.length : 0;
       // ---- helmet: rounded shell, brim, ear guards, chin strap, goggles up, headset mic
       dome(hd, G, 0.155, 0.15, 0.17, 0.235, -0.005); part(hd, 0.3, 0.028, 0.325, G2, 0, 0.238, -0.005); part(hd, 0.19, 0.028, 0.07, G2, 0, 0.245, 0.17);
       for (const s of [-1, 1]) { part(hd, 0.05, 0.12, 0.17, G, s * 0.135, 0.2, -0.035); part(hd, 0.03, 0.07, 0.07, D, s * 0.163, 0.19, -0.01); part(hd, 0.016, 0.14, 0.022, U, s * 0.104, 0.12, 0.05); part(hd, 0.022, 0.018, 0.07, G2, s * 0.155, 0.3, 0.0); }
       part(hd, 0.26, 0.12, 0.05, G, 0, 0.19, -0.165); part(hd, 0.2, 0.05, 0.06, G2, 0, 0.11, -0.15); part(hd, 0.07, 0.02, 0.05, U, 0, 0.058, 0.08);
       part(hd, 0.27, 0.035, 0.34, D, 0, 0.272, -0.005); for (const s of [-1, 1]) { part(hd, 0.085, 0.052, 0.03, D, s * 0.055, 0.29, 0.155); part(hd, 0.062, 0.032, 0.012, glow(0x7fc4d8), s * 0.055, 0.29, 0.174); }
       part(hd, 0.05, 0.05, 0.045, G2, 0, 0.345, 0.13); part(hd, 0.012, 0.012, 0.09, D, -0.13, 0.12, 0.09); part(hd, 0.03, 0.025, 0.03, D, -0.085, 0.11, 0.135);
+      rig.coatN = to.children ? to.children.length : 0;
       // ---- torso: rounded jacket, plate carrier front and back, straps, pouches
       for (const s of [-1, 1]) { part(to, 0.1, 0.05, 0.36, G, s * 0.15, 0.6, -0.005); part(to, 0.085, 0.2, 0.04, G, s * 0.15, 0.52, 0.168); part(to, 0.025, 0.045, 0.02, D, s * 0.15, 0.49, 0.195); part(to, 0.06, 0.24, 0.24, G2, s * 0.262, 0.3, 0); }
       part(to, 0.4, 0.22, 0.075, G, 0, 0.42, 0.158); part(to, 0.3, 0.06, 0.08, G, 0, 0.55, 0.14); part(to, 0.34, 0.012, 0.082, G2, 0, 0.44, 0.162); part(to, 0.09, 0.035, 0.02, HI, 0.1, 0.49, 0.2); part(to, 0.07, 0.07, 0.02, D, -0.11, 0.47, 0.198);
@@ -989,6 +991,7 @@ const BUILD = {
       part(to, 0.1, 0.14, 0.07, D, -0.25, 0.42, 0.1); part(to, 0.014, 0.4, 0.014, D, -0.27, 0.68, 0.08);
       // ---- belt and hips
       for (const x of [-0.17, 0.17]) part(to, 0.1, 0.1, 0.08, W2, x, 0.1, 0.155); part(to, 0.09, 0.12, 0.1, W, -0.27, 0.07, -0.02); ball(to, 0.045, G2, 0.08, 1, 1.25, 1, 0.27, 0.11); part(to, 0.2, 0.1, 0.08, W2, 0, 0.09, -0.17);
+      rig.kitN = to.children ? to.children.length : 0;
       // ---- limbs
       for (const s of [-1, 1]) {
         const T = s < 0 ? rig.lT : rig.rT, S = s < 0 ? rig.lS : rig.rS, Up = s < 0 ? rig.lU : rig.rU, Lo = s < 0 ? rig.lL : rig.rL;
@@ -1602,6 +1605,105 @@ function deathPose(s) {
   r.lU.rotation.set(-0.3 + rnd() * 1.2, 0, 0.9 + rnd() * 0.5); r.rU.rotation.set(-0.3 + rnd() * 1.2, 0, -(0.9 + rnd() * 0.5));
   r.lT.rotation.set(-0.2 + rnd() * 0.5, 0, 0.18); r.rT.rotation.set(0.1 + rnd() * 0.5, 0, -0.18); r.lS.rotation.x = 0.5; r.rS.rotation.x = 0.2;
   r.torso.rotation.set(0, 0, 0); if (r.lF) { r.lF.rotation.set(0.4, 0, 0); r.rF.rotation.set(0.2, 0, 0); r.lH.rotation.set(0.3, 0, 0); r.rH.rotation.set(0.3, 0, 0); } r.wp.rotation.x = 1.0; if (r.blade) r.blade.visible = false; r.hips.position.y = r.baseY;
+}
+
+// ---------------------------------------------------------------- named characters: their own faces, headgear, clothes and signature weapons
+let heroPal = null;
+// c: armour, trim armour, under-suit, trousers.  All designs are original.
+const HERO = {
+  vance: { c: [0x1f2c4a, 0x17223a, 0x10182a, 0x1f2c4a], skin: 0xd2a684, hair: 0xd9d9d9, hat: 'cap', capC: 0xeef0f2, coat: 'dress', gun: 'pistol', acc: 0xd8b04a },
+  okoro: { c: [0x2b3548, 0x1d2534, 0x14181f, 0x2b3548], skin: 0x6b4430, hair: 0x14100c, hat: 'beret', capC: 0x7a1f26, beard: 'short', gun: 'shotgun', acc: 0xd8b04a },
+  singh: { c: [0x4a6478, 0x34495a, 0x1f2a33, 0x3d5161], skin: 0xa87048, hair: 0x120c0a, hat: 'headset', bun: true, gun: 'rifle', acc: 0x53c8e8 },
+  kane: { c: [0x6e4a2c, 0x4e331e, 0x2a211a, 0x3f3a32], skin: 0xc59070, hair: 0x7a2f1a, hat: 'bandana', capC: 0xa8322c, bun: true, coat: 'jacket', gun: 'smg', acc: 0xd9822b },
+  doyle: { c: [0x34302a, 0x25221e, 0x1a1815, 0x2c2924], skin: 0xb98a6a, hair: 0x9a968e, hat: 'bare', beard: 'full', patch: true, coat: 'long', gun: 'shotgun', acc: 0xa8322c },
+  r_jackson: { c: [0x5c6b36, 0x424e27, 0x2c3122, 0x4d5733], skin: 0x6e4630, hair: 0x17120e, hat: 'cap', capC: 0x4a552c, beard: 'mustache', gun: 'sniper', acc: 0xe0b030, stripe: 3 },
+  r_kane: { c: [0x57684a, 0x3e4c34, 0x262d20, 0x4a5640], skin: 0xc89a76, hair: 0x8d8a84, hat: 'beret', capC: 0x1f3a5a, gun: 'rifle', acc: 0x9fc4ff, stripe: 2 },
+  r_echo: { c: [0x2a3038, 0x1d2228, 0x121418, 0x262b31], skin: 0xa87850, hair: 0x221a12, hat: 'visor', capC: 0x2f3742, gun: 'smg', silencer: true, acc: 0x37d0c0, stripe: 1 }
+};
+Object.assign(ELOOKS, {
+  vakar: { lv: 3, armor: 0xe8e2d2, armor2: 0xa89a78, trim: 0xffc53a, cape: 0x6a1f7a, crest: 'crown', gun: 'sword' },   // Zealot Ulra 'Vakar
+  kesa: { lv: 3, armor: 0x7a1418, armor2: 0x3c0a0c, trim: 0x20181a, cape: 0x14080a, crest: 'blade', gun: 'heavy', gunC: 0xff5a2a },   // Shipmaster Rho 'Kesa
+  murai: { lv: 3, armor: 0x1c2f6a, armor2: 0x101c42, trim: 0xc9d6ea, cape: 0x14202e, crest: 'fan', gun: 'long', gunC: 0xb46aff }   // Fleetmaster Tavo 'Murai
+});
+Object.assign(ELOOKS.vorak, { gun: 'sword' }); Object.assign(ELOOKS.ruun, { gun: 'heavy', gunC: 0xff7a22 }); Object.assign(ELOOKS.tel, { gun: 'long', gunC: 0x6fffe0 });
+const heroElite = key => ELOOKS[key.startsWith('r_') ? key.slice(2) : key];
+const hasHero = key => !!(HERO[key] || (heroElite(key) && heroElite(key).crest));
+function heroGun(rig, type, acc) {   // swap the issue rifle for their own weapon
+  const wp = rig.wp; if (wp.children) for (const o of wp.children.slice()) wp.remove(o);
+  const D = mat(0x1d1f20), M = mat(0x454a45), W = mat(0x6a4426), A = mat(acc); let tip = 0.8;
+  if (type === 'sniper') { part(wp, 0.08, 0.12, 0.5, M, 0, 0, 0.14); part(wp, 0.035, 0.035, 0.75, D, 0, 0.02, 0.76); part(wp, 0.06, 0.06, 0.12, D, 0, 0.02, 1.16); part(wp, 0.07, 0.07, 0.34, D, 0, 0.13, 0.16); part(wp, 0.08, 0.08, 0.03, glow(0xff5a4a), 0, 0.13, 0.34); part(wp, 0.07, 0.15, 0.3, W, 0, -0.03, -0.24); part(wp, 0.05, 0.16, 0.07, D, 0, -0.13, 0.14); part(wp, 0.02, 0.16, 0.02, D, 0.04, -0.1, 0.62); tip = 1.24; }
+  else if (type === 'shotgun') { part(wp, 0.1, 0.13, 0.34, D, 0, 0, 0.08); for (const x of [-0.027, 0.027]) part(wp, 0.048, 0.048, 0.5, M, x, 0.025, 0.48); part(wp, 0.09, 0.07, 0.2, W, 0, -0.045, 0.42); part(wp, 0.07, 0.14, 0.3, W, 0, -0.04, -0.22); part(wp, 0.05, 0.13, 0.06, D, 0, -0.12, -0.02); tip = 0.75; }
+  else if (type === 'smg') { part(wp, 0.09, 0.14, 0.34, D, 0, 0, 0.1); part(wp, 0.045, 0.045, 0.18, M, 0, 0.02, 0.35); part(wp, 0.05, 0.24, 0.06, M, 0, -0.17, 0.14); part(wp, 0.05, 0.12, 0.06, D, 0, -0.11, -0.02); part(wp, 0.03, 0.09, 0.2, M, 0, -0.01, -0.15); part(wp, 0.02, 0.05, 0.18, A, 0.052, 0.02, 0.1); tip = 0.46; }
+  else if (type === 'pistol') { part(wp, 0.06, 0.09, 0.26, D, 0, 0.01, 0.08); part(wp, 0.05, 0.13, 0.07, W, 0, -0.08, -0.01); part(wp, 0.065, 0.03, 0.2, A, 0, 0.065, 0.09); tip = 0.24; }
+  else { part(wp, 0.085, 0.13, 0.46, M, 0, 0, 0.12); part(wp, 0.035, 0.035, 0.44, D, 0, 0.015, 0.56); part(wp, 0.07, 0.15, 0.24, D, 0, -0.025, -0.2); part(wp, 0.06, 0.2, 0.09, D, 0, -0.15, 0.17); part(wp, 0.055, 0.07, 0.18, A, 0, 0.12, 0.14); tip = 0.82; }
+  rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, tip); rig.muzzle.visible = false;
+}
+function heroHead(rig, H_) {
+  const hd = rig.head; if (hd.children) for (const o of hd.children.slice(H_.hat === 'headset' ? rig.faceN : rig.faceN)) hd.remove(o);
+  const HAIR = mat(H_.hair), D = mat(0x14161a), C = mat(H_.capC || H_.c[0]), A = mat(H_.acc), hair = () => { dome(hd, HAIR, 0.122, 0.1, 0.13, 0.235, -0.01); part(hd, 0.2, 0.12, 0.05, HAIR, 0, 0.19, -0.105); for (const x of [-1, 1]) part(hd, 0.025, 0.07, 0.09, HAIR, x * 0.108, 0.215, -0.02); };
+  if (H_.hat === 'cap') { hair(); dome(hd, C, 0.138, 0.095, 0.148, 0.255, -0.005); part(hd, 0.29, 0.035, 0.3, C, 0, 0.262, -0.005); part(hd, 0.18, 0.02, 0.11, D, 0, 0.252, 0.175); part(hd, 0.29, 0.022, 0.302, D, 0, 0.245, -0.005); part(hd, 0.05, 0.045, 0.015, A, 0, 0.31, 0.142); }
+  else if (H_.hat === 'beret') { hair(); dome(hd, C, 0.142, 0.085, 0.152, 0.268, -0.01); const t = ball(hd, 0.085, C, 0.3, 1.25, 0.55, 1.2, 0.075, -0.02); part(hd, 0.262, 0.028, 0.278, D, 0, 0.262, -0.005); part(hd, 0.04, 0.05, 0.015, A, -0.065, 0.3, 0.128); }
+  else if (H_.hat === 'bandana') { hair(); dome(hd, C, 0.128, 0.105, 0.138, 0.245, -0.008); part(hd, 0.255, 0.05, 0.275, C, 0, 0.248, -0.008); part(hd, 0.06, 0.13, 0.03, C, -0.06, 0.18, -0.15); part(hd, 0.05, 0.1, 0.03, C, 0.03, 0.19, -0.155); }
+  else if (H_.hat === 'headset') { hair(); part(hd, 0.27, 0.025, 0.035, D, 0, 0.33, -0.01); for (const x of [-1, 1]) part(hd, 0.045, 0.09, 0.08, D, x * 0.132, 0.2, -0.01); part(hd, 0.012, 0.012, 0.1, D, -0.125, 0.15, 0.06); part(hd, 0.035, 0.025, 0.03, A, -0.095, 0.135, 0.12); part(hd, 0.075, 0.035, 0.008, glow(H_.acc), 0.045, 0.19, 0.133); }
+  else if (H_.hat === 'visor') { if (hd.children) for (const o of hd.children.slice()) hd.remove(o); ball(hd, 0.132, C, 0.19, 1.08, 1.12, 1.14, 0, -0.01); dome(hd, D, 0.15, 0.13, 0.165, 0.245, -0.015); part(hd, 0.23, 0.04, 0.03, glow(H_.acc), 0, 0.205, 0.145); part(hd, 0.05, 0.12, 0.03, glow(H_.acc), 0, 0.14, 0.148); part(hd, 0.2, 0.08, 0.08, D, 0, 0.1, 0.1); part(hd, 0.012, 0.16, 0.012, D, 0.15, 0.32, -0.04); }
+  else hair();
+  if (H_.bun) ball(hd, 0.062, HAIR, 0.2, 1, 1, 1, 0, -0.165);
+  if (H_.beard === 'short') { part(hd, 0.14, 0.05, 0.05, HAIR, 0, 0.072, 0.085); part(hd, 0.08, 0.016, 0.014, HAIR, 0, 0.128, 0.128); }
+  if (H_.beard === 'full') { ball(hd, 0.075, HAIR, 0.062, 1.15, 0.9, 0.8, 0, 0.082); part(hd, 0.11, 0.028, 0.025, HAIR, 0, 0.128, 0.122); for (const x of [-1, 1]) part(hd, 0.025, 0.1, 0.06, HAIR, x * 0.095, 0.11, 0.045); }
+  if (H_.beard === 'mustache') { part(hd, 0.095, 0.024, 0.02, HAIR, 0, 0.13, 0.128); for (const x of [-1, 1]) part(hd, 0.022, 0.04, 0.018, HAIR, x * 0.048, 0.112, 0.122); }
+  if (H_.patch) { part(hd, 0.055, 0.045, 0.014, D, -0.042, 0.19, 0.13); part(hd, 0.24, 0.014, 0.014, D, 0, 0.225, 0.11); part(hd, 0.008, 0.11, 0.008, mat(0x8d4a3a), 0.062, 0.14, 0.12); }
+}
+function heroBody(rig, H_) {
+  const to = rig.torso, C = mat(H_.c[0]), C2 = mat(H_.c[1]), D = mat(0x14161a), A = mat(H_.acc);
+  if (H_.coat && to.children) for (const o of to.children.slice(rig.coatN, rig.kitN)) to.remove(o);
+  if (H_.coat) {
+    part(to, 0.46, 0.34, 0.06, C, 0, 0.4, 0.15); part(to, 0.015, 0.5, 0.012, D, 0, 0.32, 0.185);
+    for (const x of [-1, 1]) { const l = part(to, 0.08, 0.22, 0.015, C2, x * 0.065, 0.5, 0.188); l.rotation.z = -x * 0.42; }
+    if (H_.coat === 'dress') { for (const x of [-1, 1]) { part(to, 0.16, 0.035, 0.2, A, x * 0.27, 0.615, 0); for (let i = 0; i < 4; i++) part(to, 0.025, 0.025, 0.012, A, x * 0.05, 0.22 + i * 0.075, 0.19); } for (let i = 0; i < 3; i++) part(to, 0.038, 0.024, 0.012, mat([0xc0392f, 0x3a78c8, 0xe0b030][i]), -0.18 + i * 0.043, 0.47, 0.188); part(to, 0.4, 0.2, 0.035, C, 0, -0.02, -0.17); }
+    if (H_.coat === 'jacket') { part(to, 0.3, 0.09, 0.2, mat(H_.acc), 0, 0.64, 0.01); const st = part(to, 0.055, 0.62, 0.015, D, 0, 0.34, 0.195); st.rotation.z = 0.7; for (let i = -2; i <= 2; i++) part(to, 0.04, 0.055, 0.035, A, i * 0.07, 0.34 + i * 0.058, 0.2); }
+    if (H_.coat === 'long') { for (const x of [-1, 1]) { const f = part(to, 0.2, 0.62, 0.05, C, x * 0.16, -0.26, 0.1); f.rotation.z = x * 0.08; part(to, 0.1, 0.12, 0.05, C2, x * 0.14, 0.66, 0.02); } part(to, 0.52, 0.66, 0.05, C, 0, -0.24, -0.17); part(to, 0.34, 0.07, 0.015, A, 0.02, 0.56, 0.19); }
+  }
+  if (H_.stripe) for (let i = 0; i < H_.stripe; i++) part(rig.lU, 0.02, 0.025, 0.14, A, -0.158, -0.02 - i * 0.042, 0);
+}
+function heroBuild(key) {
+  const L = heroElite(key);
+  if (!HERO[key]) {
+    const b = BUILD.elite(L), r = b.rig, C = glow(L.gunC || 0x7fd0ff);
+    if (L.gun === 'sword' && r.hilt) { r.blade.visible = true; r.hilt.visible = true; }
+    if (L.gun === 'heavy') { part(r.wp, 0.2, 0.22, 0.34, mat(L.armor2), 0, 0, 0.5); part(r.wp, 0.09, 0.09, 0.3, C, 0, 0, 0.75); for (const x of [-0.12, 0.12]) part(r.wp, 0.04, 0.1, 0.5, C, x, 0, 0.3); }
+    if (L.gun === 'long') { part(r.wp, 0.07, 0.07, 0.7, mat(0x20242e), 0, 0.03, 0.85); part(r.wp, 0.11, 0.11, 0.06, C, 0, 0.03, 1.2); part(r.wp, 0.06, 0.09, 0.28, C, 0, 0.17, 0.25); }
+    return b;
+  }
+  const H_ = HERO[key]; heroPal = H_; const b = BUILD.marine(); heroPal = null;
+  heroHead(b.rig, H_); heroBody(b.rig, H_); heroGun(b.rig, H_.gun, H_.acc);
+  if (H_.silencer) part(b.rig.wp, 0.07, 0.07, 0.2, mat(0x14161a), 0, 0.02, 0.56);
+  return b;
+}
+function vetDress(s, key) {   // a veteran keeps their issue kit but makes it theirs
+  const r = s.rig; if (!r || !r.torso || !r.head || !r.lU) return; const h = gHash(key + ':kit'), col = [0xd8382c, 0xe0b030, 0x37a0e8, 0x44c060, 0xd86ad8, 0xf07a20][h % 6], A = mat(col), D = mat(0x14161a);
+  const side = h % 2 ? r.lU : r.rU, sx = h % 2 ? -1 : 1; ball(side, 0.118, A, 0.035, 1.15, 0.78, 1.22, sx * 0.04);
+  const k = (h >> 3) % 4;
+  if (k === 0) { part(r.head, 0.022, 0.012, 0.3, A, 0, 0.385, -0.005); part(r.head, 0.012, 0.2, 0.012, D, 0.16, 0.33, -0.05); }
+  if (k === 1) { part(r.torso, 0.24, 0.08, 0.24, A, 0, 0.645, 0.01); part(r.torso, 0.09, 0.22, 0.02, A, -0.08, 0.53, 0.205); }
+  if (k === 2) { part(r.head, 0.29, 0.03, 0.335, A, 0, 0.246, -0.005); }
+  if (k === 3) { part(r.head, 0.2, 0.055, 0.02, glow(col), 0, 0.195, 0.14); }
+}
+// portraits: each character drawn once from their real model
+const PORT = {};
+function portrait(key) {
+  if (PORT[key] !== undefined) return PORT[key];
+  try {
+    let P = PORT._;
+    if (!P) { const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setSize(300, 360, false); const S = new THREE.Scene(); S.add(new THREE.AmbientLight(0xffffff, 0.62)); const d = new THREE.DirectionalLight(0xfff2e0, 0.75); d.position.set(2, 3, 4); S.add(d); const rim = new THREE.DirectionalLight(0x88b8ff, 0.5); rim.position.set(-3, 2, -2); S.add(rim); P = PORT._ = { R, S, C: new THREE.PerspectiveCamera(30, 300 / 360, 0.1, 40) }; }
+    const vr = key.startsWith('v_') ? vetRec(key) : null, b = vr ? BUILD[SQ[vr.sqId].b === 'spartan' ? 'spartan' : 'marine']() : heroBuild(key), r = b.rig;
+    if (vr) vetDress({ rig: r }, key);
+    const elite = !HERO[key] && !vr, wp = r.wp; r.lU.rotation.z = -0.12; r.rU.rotation.z = 0.12;
+    wp.position.set(0.02, elite ? 0.5 : 0.42, elite ? -0.5 : -0.4); wp.rotation.set(-1.25, 0, 0); wp.rotation.order = 'ZYX'; wp.rotation.z = 0.62; if (elite && r.blade) r.blade.visible = false;
+    b.g.rotation.y = 0.32; P.S.add(b.g); b.g.updateMatrixWorld(true);
+    const hp = new THREE.Vector3(); r.head.getWorldPosition(hp); const y = hp.y - (elite ? 0.02 : 0.1), dist = elite ? 3.95 : 2.35;
+    P.C.position.set(0, y + 0.08, dist); P.C.lookAt(0, y, 0); P.R.render(P.S, P.C); PORT[key] = P.R.domElement.toDataURL('image/png'); P.S.remove(b.g);
+  } catch (e) { PORT[key] = ''; }
+  return PORT[key];
 }
 
 // ---------------------------------------------------------------- terrain: props, cover, defensive positions
@@ -2391,7 +2493,7 @@ function makeReg(key, x, z, dOver, roles) {
     soldiers: [], alive: [], wide: false, boost: 0, boostMul: 1, crush: false, abCd: 0, lastCas: -99, fireT: -99, conceal: false, spotU: false, routing: false, gone: false,
     downed: false, fort: null, routT: 0, deaths: 0, ai: { t: 0.5 + rnd(), until: 0, side: 0, fT: 0 } };
   for (let i = 0; i < d.n; i++) {
-    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = BUILD[roles ? roles[i] : (dOver && dOver.model) || key](look);
+    const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = dOver && dOver.hero ? heroBuild(dOver.hero) : BUILD[roles ? roles[i] : (dOver && dOver.model) || key](look);
     b.g.scale.setScalar(sd.scale || 1);
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
@@ -2654,8 +2756,11 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
 }
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const at = RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
-  for (const b of camp.reach.bands) { if (!ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
-    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); }
+  for (const b of camp.reach.bands) { if (b.f !== 'C' || !ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
+    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { hero: 'r_' + b.id, look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); }
+  let j = 0;
+  for (const b of camp.reach.bands) { const key = 'r_' + b.id; if (b.f !== 'U' || !HERO[key] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
+    const n = b.id === 'echo' ? 4 : 1, hp = Math.round(DEFS.marine.hp * (n > 1 ? 1.8 : 3.5) * mCombat(key)), r = makeReg('marine', -34, -20 + j++ * 14, Object.assign({}, DEFS.marine, { hero: key, n, name: b.n, mLoss: 130 / n, hp, dmg: DEFS.marine.dmg * 1.3 * mCombat(key) })); r.boss = true; say(b.n + ' is with you'); }
 }
 function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct), ux = mine.length ? mine.reduce((a, r) => a + r.x, 0) / mine.length : -50, uz = mine.length ? mine.reduce((a, r) => a + r.z, 0) / mine.length : 0;
@@ -7542,7 +7647,7 @@ function vetDeploy() {
     const id = reg.sqId, u = used[id] || (used[id] = { named: vets().filter(v => !v.fallen && v.sqId === id), pool: (men[id] || []).slice().sort((a, b) => b.b * 3 + b.k - a.b * 3 - a.k) });
     for (const s of reg.soldiers) {
       if (s.def.veh) continue; const v = u.named.shift();
-      if (v) { s.named = v.key; s.kills = 0; vetTag(s, v.nick + ' ' + v.last); vetOut.push({ s, id, v }); }
+      if (v) { s.named = v.key; s.kills = 0; vetDress(s, v.key); vetTag(s, v.nick + ' ' + v.last); vetOut.push({ s, id, v }); }
       else vetOut.push({ s, id, rec: u.pool.shift() || { b: 0, k: 0 } });
     }
   }
@@ -7663,11 +7768,12 @@ const mCombat = key => 1 + (mHas(key, 'duel') ? 0.2 : 0) + mStat(key, 1) * 0.05;
 const mGuard = key => Math.max(0.6, 1 - (mHas(key, 'rally') ? 0.15 : 0) - mStat(key, 0) * 0.03);
 function mindHtml(key) {
   const m = mindOf(key), d = MIND[key], col = GCOL[mindSide(key)], g = m.goal, side = mindSide(key);
-  const sec = (t, h) => '<div style="margin-top:10px"><div style="font-size:11px;letter-spacing:2px;opacity:.6">' + t + '</div>' + h + '</div>';
+  const sec = (t, h) => '<div style="margin-top:10px;clear:both"><div style="font-size:11px;letter-spacing:2px;opacity:.6">' + t + '</div>' + h + '</div>';
   const vr = key.startsWith('v_') ? vetRec(key) : null, traits = m.tr.map((v, i) => v >= 7 ? MTRAIT[i][0] : v <= 3 ? MTRAIT[i][1] : '').filter(Boolean).join(' \u00b7 ') || 'Hard to read';
   const moods = ['Grim', 'Bitter', 'Uneasy', 'Steady', 'Hopeful', 'Confident', 'Elated'];
   const view = m.op >= 40 ? 'Devoted' : m.op >= 20 ? 'Friendly' : m.op > -10 ? 'Undecided' : m.op > -35 ? 'Distrustful' : 'Hostile';
-  return '<b style="color:' + col + ';font-size:17px">' + mindName(key) + '</b> <span style="font-size:12px;opacity:.7">Level ' + m.lv + ' \u00b7 ' + traits + '</span><div style="font-size:12px;opacity:.75;margin-top:4px">' + d.bio + '</div>' +
+  const pic = portrait(key);
+  return (pic ? '<img src="' + pic + '" alt="" style="float:left;width:104px;height:125px;margin:0 12px 6px 0;border-radius:10px;border:1px solid ' + col + ';background:radial-gradient(circle at 50% 35%,#2a3a5c,#0c1424)">' : '') + '<b style="color:' + col + ';font-size:17px">' + mindName(key) + '</b> <span style="font-size:12px;opacity:.7">Level ' + m.lv + ' \u00b7 ' + traits + '</span><div style="font-size:12px;opacity:.75;margin-top:4px">' + d.bio + '</div>' +
     (vr ? '<div style="font-size:12px;margin-top:4px;color:' + (vr.fallen ? '#ff8a8a' : '#ffd86b') + '">' + SQ[vr.sqId].n + ' \u00b7 ' + vr.battles + ' battles \u00b7 ' + vr.kills + ' kills' + (vr.fallen ? ' \u00b7 Fell on day ' + vr.fallen : '') + '</div>' : '') +
     sec(vr && vr.fallen ? 'LAST THOUGHTS' : side === 'C' ? 'INTERCEPTED THOUGHTS' : 'ON THEIR MIND', '<div style="font-size:13px;font-style:italic">&ldquo;' + m.th[0].t + '&rdquo;</div>') +
     sec('GOAL', '<div style="font-size:13px">' + mindGoalText(m) + (g.need > 1 ? ' (' + g.n + '/' + g.need + ')' : '') + ' \u00b7 ' + m.done + ' achieved</div>') +
@@ -8322,7 +8428,7 @@ function hubBuild() {
   park(BUILD.hog, 17.5, -17, -0.6, 1); park(BUILD.hog, -7, 25, 0.5, 1); park(BUILD.scorpion, 9.5, -22, 0.3, 0.8);
   const person = (x, z, ry, key, armed) => { const m = BUILD[key](); m.g.position.set(x, 0, z); m.g.rotation.y = ry; if (m.rig.wp) m.rig.wp.visible = !!armed; S.add(m.g); return m; };
   const folk = [person(-16.8, -9, Math.PI / 2, 'marine'), person(16.8, -9, -Math.PI / 2, 'marine'), person(-16.8, 10, Math.PI / 2, 'odst'), person(16.6, 10.5, -Math.PI / 2, 'marine'), person(13, 6.4, 0.4, 'marine'), person(4.6, 27, Math.PI, 'marine', true), person(-4.6, 27, Math.PI, 'marine', true)];
-  if (hubOfficer()) folk.push(person(0, -25.2, 0, 'odst'));
+  if (hubOfficer()) { const key = 'r_' + hubOfficer().id; if (HERO[key]) { const m = heroBuild(key); m.g.position.set(0, 0, -25.2); if (m.rig.wp) m.rig.wp.visible = false; S.add(m.g); folk.push(m); } else folk.push(person(0, -25.2, 0, 'odst')); }
   const me = person(0, 19, Math.PI, STAGE[stageIx()].model);
   Object.assign(HUB, { S, walls, folk, me, x: 0, z: 19, face: Math.PI, yaw: 0, ph: 0, sp: 0, stick: null, look: null, goal: null, near: null, t: 0 });
   HUB.cam = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 300); HUB.w = 0;
