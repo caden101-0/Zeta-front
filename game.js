@@ -362,7 +362,7 @@ function facade(T, x, z, w, d, h, col) {
   skin(2.6, h, B.walls[style], tint, 10.8, 9.6, 0);
   for (const [bx, bz, bw, bd] of [[0, hd + 0.08, w + 0.4, 0.24], [0, -hd - 0.08, w + 0.4, 0.24], [hw + 0.08, 0, 0.24, d], [-hw - 0.08, 0, 0.24, d]]) { box(bw, 0.55, bd, 0x8c877e, x + bx, h + 0.65, z + bz); box(bw, 0.2, bd + 0.02, 0x6f6a62, x + bx, 2.65, z + bz); }   // parapet and the ledge over the shops
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.42, h, 0.42, 0x9a948a, x + sx * hw, h / 2, z + sz * hd);   // corner piers
-  for (let i = 0; i < 2; i++) { const ux = x + (r() - 0.5) * (w - 4), uz = z + (r() - 0.5) * (d - 4); box(1.7, 0.9, 1.2, 0xb4b6b4, ux, h + 0.85, uz); box(0.8, 0.08, 0.8, 0x34373a, ux, h + 1.34, uz); }   // air units
+  for (let i = 0; i < 2; i++) { const ux = x + (r() - 0.5) * (w - 4), uz = z + (r() - 0.5) * (d - 4); box(1.7, 0.9, 1.2, 0xb4b6b4, ux, h + 0.85, uz); (MAP.rt || (MAP.rt = [])).push([ux, uz]); box(0.8, 0.08, 0.8, 0x34373a, ux, h + 1.34, uz); }   // air units
   if (r() < 0.5) { const ux = x + (r() - 0.5) * (w - 3), uz = z + (r() - 0.5) * (d - 3); box(0.1, 3.4, 0.1, 0x3a3d40, ux, h + 2.1, uz); box(1.2, 0.08, 0.08, 0x3a3d40, ux, h + 3.2, uz); }
   const holes = r() < 0.3 ? 0 : r() < 0.7 ? 1 : 2;
   for (let i = 0; i < holes; i++) {   // shell damage: a torn opening with floor and rebar showing, rubble spilled underneath
@@ -372,6 +372,17 @@ function facade(T, x, z, w, d, h, col) {
     for (let k = 0; k < 7; k++) { const q = 0.25 + r() * 0.6, m = box(q * 1.5, q * 0.5, q, r() < 0.5 ? 0x8a857c : 0x8a5a46, x + px + nx * (0.4 + r() * 1.1) + (r() - 0.5) * sz * (nz ? 1 : 0.3), q * 0.2, z + pz + nz * (0.4 + r() * 1.1) + (r() - 0.5) * sz * (nx ? 1 : 0.3), r() * 3); m.rotation.z = (r() - 0.5) * 0.5; }
   }
   return true;
+}
+function groundTiles(gm, n) {   // the ground is cut into squares that share one set of points, so only the squares in view are drawn
+  const g = gm.geometry, K = 8, q = n / K; if (!g || !g.index || !g.index.array || !THREE.Sphere || !THREE.BufferAttribute) return gm;
+  const G = new THREE.Group(), pos = g.attributes.position, src = g.index.array;
+  for (let tj = 0; tj < K; tj++) for (let ti = 0; ti < K; ti++) {
+    const I = new Uint32Array(q * q * 6), B = new THREE.Box3(), v = new THREE.Vector3(); let k = 0;
+    for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const at = ((tj * q + j) * n + ti * q + i) * 6; for (let e = 0; e < 6; e++) { I[k++] = src[at + e]; B.expandByPoint(v.fromBufferAttribute(pos, src[at + e])); } }
+    const t = new THREE.BufferGeometry(); for (const a in g.attributes) t.setAttribute(a, g.attributes[a]); t.setIndex(new THREE.BufferAttribute(I, 1)); t.boundingSphere = B.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(t, gm.material); m.receiveShadow = true; m.matrixAutoUpdate = false; G.add(m);
+  }
+  return G;
 }
 function buildGround() {   // (FLATC, when set, is picked up by H)
   const g = new THREE.PlaneGeometry(HALF * 3, HALF * 3, 240, 240);
@@ -402,8 +413,8 @@ function buildGround() {   // (FLATC, when set, is picked up by H)
     cols.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals();
-  if (groundMesh) { scene.remove(groundMesh); if (groundMesh.geometry && groundMesh.geometry.dispose) groundMesh.geometry.dispose(); }
-  { const slab = MAP.theme === 'city' && cityTex(), own = !slab && themeGround(MAP.theme || 'grass'), map = slab ? slab.pave : own || GRAIN, tile = slab ? 8 : own ? 13 : 9; if (map) map.repeat.set(HALF * 3 / tile, HALF * 3 / tile); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true })); gm.receiveShadow = true; scene.add(gm); groundMesh = gm; }
+  if (groundMesh) { scene.remove(groundMesh); const kill_ = o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }; if (groundMesh.traverse) groundMesh.traverse(kill_); else kill_(groundMesh); }
+  { const slab = MAP.theme === 'city' && cityTex(), own = !slab && themeGround(MAP.theme || 'grass'), map = slab ? slab.pave : own || GRAIN, tile = slab ? 8 : own ? 13 : 9; if (map) map.repeat.set(HALF * 3 / tile, HALF * 3 / tile); const gm = new THREE.Mesh(g, new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true })); gm.receiveShadow = true; groundMesh = groundTiles(gm, 240); scene.add(groundMesh); }
 }
 
 function resize() {
@@ -658,17 +669,47 @@ function flameFrames() {   // eight looping frames of churning flame, painted fr
   }
   return (FLAMES = out);
 }
+// Smoke, flames, glows and embers: hundreds of small pictures that always face the camera, packed into one shape per picture
+function flameSheet() {
+  const F = flameFrames(); if (!F || !F[0].image) return null; if (flameSheet.t) return flameSheet.t;
+  const c = document.createElement('canvas'); c.width = 768; c.height = 160; const g = c.getContext('2d'); F.forEach((t, i) => g.drawImage(t.image, i * 96, 0)); return (flameSheet.t = new THREE.CanvasTexture(c));
+}
+class Puffs {
+  constructor(G, map, add, frames) {
+    this.L = []; this.fr = frames || 1; this.G = G;
+    this.mt = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, fog: !add, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  }
+  add(color, opacity) { const p = { position: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1), color: new THREE.Color(color), opacity, frame: 0, cy: 0.5, flat: false, d: 0 }; this.L.push(p); return p; }
+  build() {
+    const n = this.L.length; if (!n) return; const g = new THREE.BufferGeometry(), I = new Uint16Array(n * 6), dyn = (a, k) => { const q = new THREE.BufferAttribute(new Float32Array(n * 4 * k), k); q.usage = THREE.DynamicDrawUsage; g.setAttribute(a, q); return q; };
+    for (let i = 0; i < n; i++) I.set([0, 1, 2, 0, 2, 3].map(e => e + i * 4), i * 6);
+    this.p = dyn('position', 3); this.c = dyn('color', 4); this.u = dyn('uv', 2); g.setIndex(new THREE.BufferAttribute(I, 1));
+    this.m = new THREE.Mesh(g, this.mt); this.m.frustumCulled = false; this.m.renderOrder = 4; this.G.add(this.m);
+  }
+  pack(R, Up, F) {
+    if (!this.m) return; const P = this.p.array, C = this.c.array, U = this.u.array, L = this.L, fw = 1 / this.fr;
+    for (const p of L) p.d = p.position.x * F.x + p.position.y * F.y + p.position.z * F.z; if (this.mt.blending === THREE.NormalBlending) L.sort((a, b) => b.d - a.d);   // far ones first
+    for (let i = 0; i < L.length; i++) {
+      const p = L[i], c = p.position, w = p.scale.x / 2, h = p.scale.y, y0 = -h * p.cy, y1 = h * (1 - p.cy), a = i * 12, b = i * 16, t = i * 8, u0 = p.frame * fw;
+      const rx = p.flat ? w : R.x * w, ry = p.flat ? 0 : R.y * w, rz = p.flat ? 0 : R.z * w, ux = p.flat ? 0 : Up.x, uy = p.flat ? 0 : Up.y, uz = p.flat ? -1 : Up.z;
+      P[a] = c.x - rx + ux * y0; P[a + 1] = c.y - ry + uy * y0; P[a + 2] = c.z - rz + uz * y0; P[a + 3] = c.x + rx + ux * y0; P[a + 4] = c.y + ry + uy * y0; P[a + 5] = c.z + rz + uz * y0;
+      P[a + 6] = c.x + rx + ux * y1; P[a + 7] = c.y + ry + uy * y1; P[a + 8] = c.z + rz + uz * y1; P[a + 9] = c.x - rx + ux * y1; P[a + 10] = c.y - ry + uy * y1; P[a + 11] = c.z - rz + uz * y1;
+      for (let k = 0; k < 4; k++) { C[b + k * 4] = p.color.r; C[b + k * 4 + 1] = p.color.g; C[b + k * 4 + 2] = p.color.b; C[b + k * 4 + 3] = p.opacity; }
+      U[t] = u0; U[t + 1] = 0; U[t + 2] = u0 + fw; U[t + 3] = 0; U[t + 4] = u0 + fw; U[t + 5] = 1; U[t + 6] = u0; U[t + 7] = 1;
+    }
+    this.p.needsUpdate = this.c.needsUpdate = this.u.needsUpdate = true;
+  }
+}
 function atmoBuild() {
   const G = new THREE.Group(); scene.add(G);
   const A = ATMO = { G, map: curMap, t: 0, smoke: [], fire: [], ships: [], flash: [], nextShip: 3, nextFlash: 1 };
   if (!THREE.Sprite || !THREE.SpriteMaterial || !glowTex) return;
   const puff = canvasTex(128, 128, (g, r) => { for (let i = 0; i < 26; i++) { const a = r() * 6.3, d = r() * 30, q = 14 + r() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,0.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); } });
-  if (!puff) return;
+  const sheet = flameSheet(); if (!puff || !sheet || !THREE.DynamicDrawUsage) return;
+  const smokeB = new Puffs(G, puff, false), flameB = new Puffs(G, sheet, false, 8), flameA = new Puffs(G, sheet, true, 8), glowB = new Puffs(G, glowTex, true), junk = new THREE.Group(); G.add(junk); A.bat = [smokeB, flameB, flameA, glowB];
   let n = [...String(curMap)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7) + 1; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  const sprite = (map, col, op, add) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add })); m.renderOrder = 4; G.add(m); return m; };
-  const column = (x, z, big) => { const y = H(x, z), c = { x, y, z, big, puffs: [] }; for (let i = 0; i < (big ? 12 : 7); i++) c.puffs.push({ m: sprite(puff, 0x2e2a2c, 0), o: i / (big ? 12 : 7), a: r() * 6.3 }); A.smoke.push(c); };
-  const FL = flameFrames();
-  const fire = (x, z, size, pit) => { const y = H(x, z), small = size < 2, D = new THREE.Group(); G.add(D);
+  const column = (x, z, big) => { const y = H(x, z), c = { x, y, z, big, puffs: [] }; for (let i = 0; i < (big ? 12 : 7); i++) c.puffs.push({ m: smokeB.add(0x2e2a2c, 0), o: i / (big ? 12 : 7), a: r() * 6.3 }); A.smoke.push(c); };
+  const fire = (x, z, size, pit) => { const y = H(x, z), small = size < 2, D = junk;
     const put = (w, h, d, m, px, py, pz, ry, rz) => { const o = part(D, w, h, d, m, px, py, pz); o.rotation.y = ry || 0; o.rotation.z = rz || 0; return o; };
     const char_ = mat(0x1a1614), bark = mat(0x3a281c), coal = glow(0xff6a18), ash = mat(0x55504a);
     { const sc = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.95, size * 0.95, 0.04, 16), mat(0x221d18)); sc.position.set(x, y + 0.1, z); D.add(sc); }   // scorched ground
@@ -676,12 +717,11 @@ function atmoBuild() {
     for (let i = 0; i < 14; i++) { const a = r() * 6.3, d = r() * size * 0.55, q = size * (0.07 + r() * 0.1); put(q, q * 0.6, q, r() < 0.55 ? coal : r() < 0.5 ? char_ : ash, x + Math.cos(a) * d, y + 0.14 + q * 0.2, z + Math.sin(a) * d, r() * 3, (r() - 0.5) * 0.6); }   // glowing coals and ash
     if (pit) for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, q = size * (0.24 + r() * 0.1); const sm = mat(r() < 0.5 ? 0x77726a : 0x5c5850), sx = x + Math.cos(a) * size * 0.95, sz = z + Math.sin(a) * size * 0.95; if (THREE.DodecahedronGeometry) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(q * 0.78, 0), sm); st.position.set(sx, y + q * 0.4, sz); st.rotation.set(r() * 3, r() * 3, r() * 3); st.scale.y = 0.75; D.add(st); } else put(q * 1.25, q, q, sm, sx, y + q * 0.45, sz, -a + 1.57); }   // ring of stones
     else for (let i = 0; i < 7; i++) { const q = size * (0.16 + r() * 0.2), a = r() * 6.3, d = size * (0.6 + r() * 0.5); put(q * 2.4, q * 0.3, q * 0.7, r() < 0.6 ? char_ : mat(0x5a3626), x + Math.cos(a) * d, y + q * 0.25, z + Math.sin(a) * d, a, (r() - 0.5) * 0.5); }   // burnt scrap
-    mergeStatic(D); shade(D, true);
-    for (let i = 0, n = small ? 4 : 6; i < n; i++) { const d = i ? size * (0.15 + r() * 0.35) : 0, a = i * 1.7 + r(), h = size * (i ? 0.8 + r() * 0.7 : 1.8), m = sprite(FL ? FL[i % 8] : glowTex, 0xffffff, i ? 0.92 : 0.95, i === 1 || i === 3); m.center && m.center.set(0.5, 0.04); A.fire.push({ m, x: x + Math.cos(a) * d, y: y + 0.1, z: z + Math.sin(a) * d, s: h, w: 0.62, p: r() * 6.3 }); }
-    A.fire.push({ m: sprite(glowTex, 0xff7a20, 0.3, true), x, y: y + size * 0.55, z, s: size * 3, w: 1, p: r() * 6.3, glow: true });
-    if (THREE.PlaneGeometry) { const g = new THREE.Mesh((THREE.CircleGeometry ? new THREE.CircleGeometry(size * 3.2, 24) : new THREE.PlaneGeometry(size * 6.5, size * 6.5)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff6a18, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 })); g.position.set(x, y + 0.16, z); G.add(g); A.fire.push({ m: g, p: r() * 6.3, ground: true }); }   // light thrown on the ground
-    for (let i = 0, n = small ? 6 : 12; i < n; i++) { const m = sprite(glowTex, i % 3 ? 0xffa030 : 0xffe080, 1, true); A.fire.push({ m, x, y, z, s: size, o: i / n + r() * 0.05, p: r() * 6.3, ember: true }); } };
-  const wreck = (x, z) => { const y = H(x, z), W = new THREE.Group(); W.position.set(x, y, z); W.rotation.y = r() * 6.3; G.add(W);
+    for (let i = 0, n = small ? 4 : 6; i < n; i++) { const d = i ? size * (0.15 + r() * 0.35) : 0, a = i * 1.7 + r(), h = size * (i ? 0.8 + r() * 0.7 : 1.8), m = (i === 1 || i === 3 ? flameA : flameB).add(0xffffff, i ? 0.92 : 0.95); m.cy = 0.04; A.fire.push({ m, x: x + Math.cos(a) * d, y: y + 0.1, z: z + Math.sin(a) * d, s: h, w: 0.62, p: r() * 6.3 }); }
+    A.fire.push({ m: glowB.add(0xff7a20, 0.3), x, y: y + size * 0.55, z, s: size * 3, w: 1, p: r() * 6.3, glow: true });
+    { const g = glowB.add(0xff6a18, 0.35); g.flat = true; g.position.set(x, y + 0.2, z); g.scale.set(size * 6.4, size * 6.4, 1); A.fire.push({ m: g, p: r() * 6.3, ground: true }); }   // light thrown on the ground
+    for (let i = 0, n = small ? 6 : 12; i < n; i++) { const m = glowB.add(i % 3 ? 0xffa030 : 0xffe080, 1); A.fire.push({ m, x, y, z, s: size, o: i / n + r() * 0.05, p: r() * 6.3, ember: true }); } };
+  const wreck = (x, z) => { const y = H(x, z), W = new THREE.Group(); W.position.set(x, y, z); W.rotation.y = r() * 6.3; junk.add(W);
     const bit = (w, h, d, c, px, py, pz, rz) => { const m = part(W, w, h, d, mat(c), px, py, pz); if (rz) m.rotation.z = rz; return m; };
     bit(6.5, 1.5, 3, 0x26272a, 0, 1, 0, 0.12); bit(2.6, 1.1, 2.6, 0x33352f, -1, 2.2, 0, 0.22); bit(3.4, 0.25, 1.4, 0x1c1d1f, 3.4, 2, 1.2, 0.7); bit(2.4, 0.3, 0.3, 0x141416, -2.6, 2.6, 0.2, -0.3); for (const px of [-2.2, 2.2]) for (const pz of [-1.7, 1.7]) bit(1.2, 1.2, 0.5, 0x121213, px, 0.6, pz, r() * 0.6); };
   // big fires and wrecks sit just past the edge of the field so they never block a path
@@ -691,6 +731,7 @@ function atmoBuild() {
   // small fires among the fighting
   for (let i = 0, k = 0; i < 60 && k < (MAP.theme === 'city' ? 5 : 2); i++) { const x = (r() - 0.5) * HALF * 1.5, z = (r() - 0.5) * HALF * 1.5; if (SPAWNS.some(p => Math.hypot(x - p[0], z - p[1]) < 20) || OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + 1)) continue; k++; column(x, z, false); fire(x, z, 1.4); }
   for (const [x, z] of MAP.pits || []) fire(x, z, 0.75, true);   // camp fire pits
+  mergeStatic(junk, null, 1e5); shade(junk, true); for (const b of A.bat) b.build();
 }
 function atmoShip(covenant) {
   const g = new THREE.Group(), bit = (geo, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); g.add(m); return m; };
@@ -702,19 +743,20 @@ function atmoShip(covenant) {
 }
 function atmoTick(dt) {
   if (!curMap || !THREE.Sprite) return;
-  if (!ATMO || ATMO.map !== curMap) { if (ATMO) scene.remove(ATMO.G); atmoBuild(); }
+  if (!ATMO || ATMO.map !== curMap) { if (ATMO) { scene.remove(ATMO.G); ATMO.G.traverse(o => { if (o.userData && o.userData.merged || o.frustumCulled === false) o.geometry.dispose(); }); } atmoBuild(); }
   const A = ATMO, top = VW.v !== 'fp'; A.t += dt;
   for (const c of A.smoke) for (const p of c.puffs) { const u = (p.o + A.t * (c.big ? 0.035 : 0.07)) % 1, H0 = c.big ? 62 : 16, s = (c.big ? 5 + u * 24 : 1.4 + u * 6);
     p.m.position.set(c.x + u * u * H0 * 0.55 + Math.sin(p.a + A.t * 0.3) * u * 2, c.y + 1 + u * H0, c.z + u * u * H0 * 0.18 + Math.cos(p.a) * u * 3); p.m.scale.set(s, s, 1);
-    p.m.material.opacity = Math.min(1, u * 9) * (1 - u) * (c.big ? 0.85 : 0.6) * (top ? 0.45 : 1); }
+    p.m.opacity = Math.min(1, u * 9) * (1 - u) * (c.big ? 0.85 : 0.6) * (top ? 0.45 : 1); }
   for (const f of A.fire) {
     const k = 0.72 + 0.28 * Math.sin(A.t * 11 + f.p) * Math.sin(A.t * 6.3 + f.p * 2.7);
-    if (f.ground) f.m.material.opacity = 0.16 + 0.26 * k;
-    else if (f.ember) { const u = (A.t * 0.55 + f.o) % 1, q = 0.05 + f.s * 0.07 * (1 - u); f.m.position.set(f.x + Math.sin(f.p + u * 7) * f.s * (0.2 + u * 0.7), f.y + 0.3 + u * f.s * 4, f.z + Math.cos(f.p * 1.7 + u * 5) * f.s * (0.2 + u * 0.6)); f.m.scale.set(q * 2, q * 2, 1); f.m.material.opacity = (1 - u) * Math.min(1, u * 8); }
+    if (f.ground) f.m.opacity = 0.16 + 0.26 * k;
+    else if (f.ember) { const u = (A.t * 0.55 + f.o) % 1, q = 0.05 + f.s * 0.07 * (1 - u); f.m.position.set(f.x + Math.sin(f.p + u * 7) * f.s * (0.2 + u * 0.7), f.y + 0.3 + u * f.s * 4, f.z + Math.cos(f.p * 1.7 + u * 5) * f.s * (0.2 + u * 0.6)); f.m.scale.set(q * 2, q * 2, 1); f.m.opacity = (1 - u) * Math.min(1, u * 8); }
     else { f.m.position.set(f.x + Math.sin(A.t * 5 + f.p) * 0.05, f.y, f.z);
-      if (f.glow) { f.m.scale.set(f.s * (0.85 + k * 0.2), f.s * 0.8, 1); f.m.material.opacity = 0.14 + 0.16 * k; }
-      else { if (FLAMES) f.m.material.map = FLAMES[(A.t * 13 + f.p * 4 | 0) % 8]; f.m.scale.set(f.s * f.w * (1.12 - k * 0.18), f.s * (0.75 + k * 0.38), 1); } }
+      if (f.glow) { f.m.scale.set(f.s * (0.85 + k * 0.2), f.s * 0.8, 1); f.m.opacity = 0.14 + 0.16 * k; }
+      else { f.m.frame = (A.t * 13 + f.p * 4 | 0) % 8; f.m.scale.set(f.s * f.w * (1.12 - k * 0.18), f.s * (0.75 + k * 0.38), 1); } }
   }
+  if (A.bat) { camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, R = { x: e[0], y: e[1], z: e[2] }, Up = { x: e[4], y: e[5], z: e[6] }, F = { x: -e[8], y: -e[9], z: -e[10] }; for (const b of A.bat) b.pack(R, Up, F); }
   if ((A.nextShip -= dt) <= 0) { A.nextShip = 9 + Math.random() * 11; const cov = Math.random() < 0.5, a = Math.random() * 6.3, off = (Math.random() - 0.5) * HALF, y = 34 + Math.random() * 30, reach = HALF * 1.9, n = 1 + (Math.random() * 3 | 0);
     for (let i = 0; i < n; i++) { const m = atmoShip(cov); m.scale.setScalar(1.7); const sd = off + (i - (n - 1) / 2) * 16, lag = reach + i % 2 * 12; m.position.set(-Math.cos(a) * lag - Math.sin(a) * sd, y + i * 2, -Math.sin(a) * lag + Math.cos(a) * sd); m.rotation.y = -a; A.G.add(m); A.ships.push({ m, vx: Math.cos(a) * 34, vz: Math.sin(a) * 34, y: y + i * 2, left: reach * 2 / 34, p: Math.random() * 6 }); } }
   for (let i = A.ships.length - 1; i >= 0; i--) { const p = A.ships[i]; p.left -= dt; p.m.position.x += p.vx * dt; p.m.position.z += p.vz * dt; p.m.position.y = p.y + Math.sin(A.t * 1.7 + p.p) * 0.8; p.m.rotation.x = Math.sin(A.t * 0.9 + p.p) * 0.08; p.m.visible = !top;
@@ -790,34 +832,72 @@ const geo = (w, h, d) => GC[w + ',' + h + ',' + d] || (GC[w + ',' + h + ',' + d]
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
 const bmat = c => new THREE.MeshLambertMaterial({ color: c });
 // Merge the static meshes under `root` into one mesh per material (cuts draw calls). Anything in `keep` (and its children) is left alone.
-function mergeStatic(root, keep) {
+// With `cell`, plain coloured pieces share one painted material and are split into map squares that size, so squares out of view are not drawn at all.
+let paintL = null, paintB = null;
+function bakeMeshes(list, material, inv, paint) {
+  const nm = new THREE.Matrix3(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let nv = 0, ni = 0, vo = 0, io = 0;
+  for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni), U = material.map ? new Float32Array(nv * 2) : null, C = paint || material.vertexColors ? new Uint8Array(nv * 3) : null;
+  for (const o of list) {
+    const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color, mc = o.material.color; m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4);
+    for (let i = 0; i < pa.count; i++) {
+      const k = (vo + i) * 3; v.fromBufferAttribute(pa, i).applyMatrix4(m4); P[k] = v.x; P[k + 1] = v.y; P[k + 2] = v.z; v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N[k] = v.x; N[k + 1] = v.y; N[k + 2] = v.z;
+      if (C) { C[k] = Math.round(clamp(paint ? mc.r : ca.getX(i), 0, 1) * 255); C[k + 1] = Math.round(clamp(paint ? mc.g : ca.getY(i), 0, 1) * 255); C[k + 2] = Math.round(clamp(paint ? mc.b : ca.getZ(i), 0, 1) * 255); }
+    }
+    if (U) { const ua = g.attributes.uv; for (let i = 0; i < pa.count; i++) { U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); } }
+    if (g.index) for (let i = 0; i < g.index.count; i++) I[io++] = g.index.getX(i) + vo; else for (let i = 0; i < pa.count; i++) I[io++] = vo + i;
+    vo += pa.count;
+  }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (U) bg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (C) bg.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); bg.setIndex(new THREE.BufferAttribute(I, 1));
+  const mm = new THREE.Mesh(bg, material); mm.userData.merged = true; mm.matrixAutoUpdate = false; return mm;
+}
+function mergeStatic(root, keep, cell) {
   if (typeof root.updateMatrixWorld !== "function" || !THREE.BufferGeometry || !THREE.Matrix3) return;   // headless mock
   keep = keep || new Set(); root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), nm = new THREE.Matrix3(), m4 = new THREE.Matrix4(), by = new Map(), rm = [];
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map(), rm = [], many = new Map(), c = new THREE.Vector3();
   const inKeep = o => { for (let q = o; q && q !== root; q = q.parent) if (keep.has(q)) return true; return false; };
+  if (cell) root.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material.transparent) many.set(o.material, (many.get(o.material) || 0) + 1); });
   root.traverse(o => {
     if (o === root || !o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.visible || inKeep(o)) return;
-    const mt = o.material; if (mt.vertexColors || (mt.map && !o.geometry.attributes.uv) || mt.transparent || o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry' || (o.userData && (o.userData.water || o.userData.decal))) return;
+    const mt = o.material, dec = !!(o.userData && o.userData.decal), hole = cell && dec && mt.transparent && mt.map && many.get(mt) > 1 && o.geometry.attributes.uv;   // shell holes on the walls share one picture
+    if (!hole && (mt.vertexColors || (mt.map && !o.geometry.attributes.uv) || mt.transparent || o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry' || dec || (o.userData && o.userData.water))) return;
     for (let q = o.parent; q && q !== root; q = q.parent) if (!q.visible) return;
     const g = o.geometry; if (!g.attributes.position || !g.attributes.normal) return;
-    let L = by.get(o.material); if (!L) by.set(o.material, L = []); L.push(o); rm.push(o);
+    let k = mt, pt = null;
+    if (cell && !mt.map) { const hex = mt.color.getHex(); if (MC[hex] === mt) pt = 'L'; else if (glowM[hex] === mt) pt = 'B';
+      if (pt) { if (!g.boundingSphere) g.computeBoundingSphere(); c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); k = pt + Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell); } }
+    let L = by.get(k); if (!L) by.set(k, L = { pt, mt, hole, l: [] }); L.l.push(o); rm.push(o);
   });
-  for (const [material, list] of by) {
-    let nv = 0, ni = 0; for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni), U = material.map ? new Float32Array(nv * 2) : null; let vo = 0, io = 0;
-    for (const o of list) {
-      const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal; m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4);
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m4); P[(vo + i) * 3] = v.x; P[(vo + i) * 3 + 1] = v.y; P[(vo + i) * 3 + 2] = v.z; v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N[(vo + i) * 3] = v.x; N[(vo + i) * 3 + 1] = v.y; N[(vo + i) * 3 + 2] = v.z; }
-      if (U) { const ua = g.attributes.uv; for (let i = 0; i < pa.count; i++) { U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); } }
-      if (g.index) for (let i = 0; i < g.index.count; i++) I[io++] = g.index.getX(i) + vo; else for (let i = 0; i < pa.count; i++) I[io++] = vo + i;
-      vo += pa.count;
-    }
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (U) bg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); bg.setIndex(new THREE.BufferAttribute(I, 1));
-    const mm = new THREE.Mesh(bg, material); mm.userData.merged = true; root.add(mm);
+  for (const { pt, mt, hole, l } of by.values()) {
+    const m = pt === 'L' ? paintL || (paintL = new THREE.MeshLambertMaterial({ vertexColors: true })) : pt === 'B' ? paintB || (paintB = new THREE.MeshBasicMaterial({ vertexColors: true })) : mt, mm = bakeMeshes(l, m, inv, !!pt);
+    if (hole) mm.userData.decal = true; root.add(mm);
   }
   for (const o of rm) if (o.parent) o.parent.remove(o);
 }
+// Trees and grass: one big batch becomes a batch per map square, so the ones behind you are skipped. Returns the same setMatrixAt handle the clearing code uses
+function splitInstances(T, big, cell) {
+  const g = big.geometry, n = big.count; if (!g || !g.attributes || !big.instanceMatrix || !big.instanceMatrix.array || !THREE.Sphere || n * (g.index ? g.index.count : g.attributes.position.count) / 3 < 8000) return big;
+  const by = new Map(), a = big.instanceMatrix.array, m = new THREE.Matrix4(), at = [];
+  for (let i = 0; i < n; i++) { const k = Math.floor(a[i * 16 + 12] / cell) + ',' + Math.floor(a[i * 16 + 14] / cell); if (!by.has(k)) by.set(k, []); by.get(k).push(i); }
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  for (const L of by.values()) {
+    const q = new THREE.BufferGeometry(), B = new THREE.Box3(), v = new THREE.Vector3(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); if (g.index) q.setIndex(g.index);
+    const im = new THREE.InstancedMesh(q, big.material, L.length); let big_ = 0;
+    L.forEach((i, j) => { m.fromArray(a, i * 16); im.setMatrixAt(j, m); at[i] = [im, j]; B.expandByPoint(v.setFromMatrixPosition(m)); big_ = Math.max(big_, m.getMaxScaleOnAxis()); if (big.instanceColor) { im.instanceColor = im.instanceColor || new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3); im.instanceColor.array.set(big.instanceColor.array.subarray(i * 3, i * 3 + 3), j * 3); } });
+    q.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += big_ * (g.boundingSphere.radius + g.boundingSphere.center.length()); Object.assign(im.userData, big.userData); T.add(im);
+  }
+  T.remove(big); return { setMatrixAt(i, mt) { const e = at[i]; if (e) { e[0].setMatrixAt(e[1], mt); e[0].instanceMatrix.needsUpdate = true; } } };
+}
+// Loose rocks are drawn as a few big pieces during a battle; they are split up again when something has to be cleared out of the way
+let ROCKS = null;
+function rocksJoin() {
+  if (ROCKS || !terrainGroup || !terrainGroup.updateMatrixWorld || !THREE.Matrix3 || !THREE.BufferAttribute) return;
+  const by = new Map(); terrainGroup.updateMatrixWorld(true);
+  for (const o of terrainGroup.children) { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.userData.rock || !o.geometry.attributes.normal) continue; const k = Math.floor(o.position.x / 60) + ',' + Math.floor(o.position.z / 60); if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+  const inv = new THREE.Matrix4().copy(terrainGroup.matrixWorld).invert(); ROCKS = { T: terrainGroup, src: [], big: [] };
+  for (const L of by.values()) { if (L.length < 2) continue; const m = bakeMeshes(L, L[0].material, inv, false); m.castShadow = m.receiveShadow = true; terrainGroup.add(m); ROCKS.big.push(m); for (const o of L) { o.visible = false; ROCKS.src.push(o); } }
+}
+function rocksSplit() { if (!ROCKS) return; if (ROCKS.T === terrainGroup) { for (const o of ROCKS.src) o.visible = true; for (const m of ROCKS.big) { ROCKS.T.remove(m); m.geometry.dispose(); } } ROCKS = null; }
 function part(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(geo(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
 const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12); wheelGeo.rotateZ(Math.PI / 2);
 const wheelGeoS = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 10); wheelGeoS.rotateZ(Math.PI / 2);
@@ -1419,8 +1499,8 @@ function animHuman(s, dt, aimOn) {
   const sw = sn * (0.3 + 0.25 * run) * mf;
   // weapon: low-ready when walking, raised to the shoulder and pitched at the target when aiming; hands follow the gun
   const tgt = s.tgt && !s.tgt.dead ? s.tgt : null, ap = tgt ? clamp(s.aimT / Math.max(s.def.aim, 0.05), 0, 1) : 0, k = a * (0.55 + 0.45 * ap);
-  let el = 0; if (tgt && a > 0.2) { const dd = Math.hypot(tgt.x - s.x, tgt.z - s.z) + 0.5; el = Math.atan2((H(tgt.x, tgt.z) + (tgt.def.aimY || 1)) - (H(s.x, s.z) + (s.def.aimY || 1)), dd); }
-  s.pitch = (s.pitch || 0) + (clamp(el, -0.5, 0.5) - (s.pitch || 0)) * Math.min(1, dt * 6);
+  let el = 0; if (tgt && a > 0.2) { const dd = Math.hypot(tgt.x - s.x, tgt.z - s.z) + 0.5; el = Math.atan2((H(tgt.x, tgt.z) + (tgt.elv || 0) + (tgt.def.aimY || 1)) - (H(s.x, s.z) + (s.elv || 0) + (s.def.aimY || 1)), dd); }   // up and down hill, and to or from a roof
+  s.pitch = (s.pitch || 0) + (clamp(el, s.rf ? -0.95 : -0.5, 0.6) - (s.pitch || 0)) * Math.min(1, dt * 6);
   const still = mf < 0.15, tc = Math.sin(simT * 1.3 + s.id) * 0.012 + Math.sin(simT * 2.9 + s.id * 2) * 0.007, sway = tc * (1 + (1 - ap) * 1.5 + mf);
   let lowTh = still ? 0.95 : 0.7, q = s.rl, th = lerp(lerp(lowTh, 1.0, q), -(s.pitch + (s.aimPit || 0)), k * (1 - q)) + sway, ph2 = lerp(-0.6, -0.45, k) + Math.sin(simT * 2.1 + s.id) * 0.008 * (1 + mf);
   let wx = c.chestW * lerp(0.44, 0.46, k), wy = lerp(still ? 0.3 : 0.36, c.torsoH * 0.86, k) - q * 0.08 + Math.sin(2 * s.ph) * 0.025 * mf * (1 - k * 0.7), wz = c.chestD / 2 + lerp(0.2, 0.18, k) - s.rec * 0.07 + Math.cos(s.ph) * 0.015 * mf;
@@ -1457,7 +1537,9 @@ function animHuman(s, dt, aimOn) {
   if (c0 && !s.pc0 && mf > 0.35) s.dive = 1; s.pc0 = c0;   // arrived at cover at a run: dive in
   s.cr += (c0 - s.cr) * Math.min(1, dt * (c0 ? 8 : 4.5));
   const hide = s.reg.digging ? 0 : (s.rl > 0.5 || (s.reg.supp || 0) > 6 || s.reg.pin || s.crack > 0 || s.flinch > 0.3) ? 1 : 0, fire = (a > 0.6 && !hide && !s.reg.digging) ? 1 : 0;
-  const dT = s.reg.digging ? 1 : hide ? 1.15 : fire ? (lip ? 0.62 : 0.5) : 0.85;   // pop up to shoot over the cover, drop down to reload or when pinned
+  const top = !!s.rf && !mine && c0 === 1, look = top && !tgt && !hide ? clamp(Math.sin(simT * 0.55 + s.id * 2.3) * 4 - 1.6, 0, 1) : 0;   // on a roof with nothing to shoot: ease up for a look over the wall, then back down
+  s.lean = (s.lean || 0) + ((top && fire ? clamp(-s.pitch * 1.6, 0.25, 1) : 0) - (s.lean || 0)) * Math.min(1, dt * 6); s.look = (s.look || 0) + (look - (s.look || 0)) * Math.min(1, dt * 4);
+  const dT = s.reg.digging ? 1 : top && !hide ? (fire ? 0.28 : 0.95 - 0.55 * look) : hide ? 1.15 : fire ? (lip ? 0.62 : 0.5) : 0.85;   // pop up to shoot over the cover, drop down to reload or when pinned
   s.dep = (s.dep === undefined ? 1 : s.dep) + (dT - (s.dep === undefined ? 1 : s.dep)) * Math.min(1, dt * 9);
   if (s.cr > 0.01) {   // posted behind cover: kneel, rise to fire, duck to reload
     const k = s.cr * s.dep, sc = c.legLen / 0.9;
@@ -1467,6 +1549,8 @@ function animHuman(s, dt, aimOn) {
     r.torso.rotation.x += 0.16 * k + (lip && fire ? 0.1 : 0) * s.cr; r.hips.rotation.z *= 1 - k;
     if (hide) { r.head.rotation.x += 0.3 * s.cr; r.torso.rotation.x += 0.12 * s.cr; }
   }
+  if (s.lean > 0.01) { const q = s.lean; r.torso.rotation.x += 0.34 * q; r.hips.position.z = 0.12 * q; r.lT.rotation.x -= 0.5 * q; r.lS.rotation.x += 0.45 * q; r.rT.rotation.x += 0.22 * q; }   // roof: a foot up by the wall, chest over the edge to fire down
+  else if (r.hips.position.z) r.hips.position.z = 0;
   if (s.dive > 0) {   // dive into cover: body pitches forward, legs tuck, then settles
     s.dive = Math.max(0, s.dive - dt * 2.8); const q = Math.sin(clamp(s.dive, 0, 1) * Math.PI);
     r.torso.rotation.x += 0.55 * q; r.hips.position.y -= 0.14 * q * (c.legLen / 0.9); r.lT.rotation.x -= 0.7 * q; r.rT.rotation.x -= 0.4 * q; r.hips.rotation.z += 0.25 * q * (s.id % 2 ? 1 : -1);
@@ -1490,6 +1574,7 @@ function animHuman(s, dt, aimOn) {
   if (s.flinch <= 0) {   // head: tracks the target while aiming; looks around when idle
     const idle = still && !tgt && !s.reg.routing; r.head.rotation.y = idle ? Math.sin(simT * 0.45 + s.id * 3) * 0.7 * clamp(Math.sin(simT * 0.17 + s.id) * 3, -1, 1) : 0; r.head.rotation.x = -s.pitch * 0.6 * a; r.head.rotation.y -= tw;
   }
+  if (s.look > 0.01) { r.torso.rotation.x += 0.2 * s.look; r.head.rotation.y += Math.sin(simT * 1.6 + s.id) * 0.75 * s.look; r.head.rotation.x += 0.22 * s.look; }   // scanning the street below
   gait(s, r, mf, run, dt);
   const trn = dt > 0 ? clamp(angDiff(s.ang0 === undefined ? s.ang : s.ang0, s.ang) / dt, -9, 9) : 0; s.ang0 = s.ang; s.trn = (s.trn || 0) + (trn - (s.trn || 0)) * Math.min(1, dt * 9);
   const push = dt > 0 ? clamp((v - (s.v0 === undefined ? v : s.v0)) / dt, -20, 20) : 0; s.v0 = v;
@@ -2035,7 +2120,25 @@ function buildPelican() {   // UNSC Pelican dropship: swept wings, tilting engin
   part(g, 1.4, 0.5, 1.6, fl, 0, -0.7, -5.2);                                            // belly thruster glow
   return g;
 }
-let OBS = [], POSTS = []; let TREEM = null;
+// Obstacles live in a grid of 8 m cells, so movement, bullets and sight only look at what is close by. Any add or remove rebuilds it on the next lookup.
+const OBS = [], OGC = 8, OPAD = 2.6; let OBG = null, OGN = 0, obsVer = 0, obsStamp = 0; const OGOUT = [];
+OBS.push = function (...a) { OBG = null; obsVer++; return Array.prototype.push.apply(this, a); };
+OBS.splice = function (...a) { OBG = null; obsVer++; return Array.prototype.splice.apply(this, a); };
+const ogc = v => { const c = Math.floor((v + HALF) / OGC); return c < 0 ? 0 : c >= OGN ? OGN - 1 : c; };
+function obsGrid() {
+  if (OBG) return OBG;
+  OGN = Math.ceil(HALF * 2 / OGC); OBG = Array.from({ length: OGN * OGN }, () => []);
+  for (const o of OBS) { o.tl = o.h - H(o.x, o.z); o.stp = 0; const R = o.r + OPAD, i0 = ogc(o.x - R), i1 = ogc(o.x + R), j0 = ogc(o.z - R), j1 = ogc(o.z + R); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) OBG[j * OGN + i].push(o); }
+  return OBG;
+}
+function obsAt(x, z) { const g = obsGrid(); return g[ogc(z) * OGN + ogc(x)]; }   // everything that could touch something standing here
+function obsRay(x0, z0, x1, z1) {   // everything along a line; the returned list is reused by the next call
+  const g = obsGrid(), out = OGOUT, st = ++obsStamp, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4)); out.length = 0; let last = -1;
+  for (let k = 0; k <= n; k++) { const c = ogc(z0 + (z1 - z0) * k / n) * OGN + ogc(x0 + (x1 - x0) * k / n); if (c === last) continue; last = c; const L = g[c]; for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.stp !== st) { o.stp = st; out.push(o); } } }
+  return out;
+}
+function obsBox(x, z, R, out) { const g = obsGrid(), i0 = ogc(x - R), i1 = ogc(x + R), j0 = ogc(z - R), j1 = ogc(z + R); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of g[j * OGN + i]) if (!out.includes(o)) out.push(o); return out; }
+let POSTS = []; let TREEM = null;
 const SPAWNS = [[-85, -20], [-85, 0], [-85, 20], [-94, 8], [-82, -40], [-104, -8], [85, -20], [85, 0], [85, 20], [100, -8], [100, 12], [118, 2]];
 // Valley Pass: a long cliff ridge down the middle (x = 0) with two gaps; everything has to funnel through them
 const RIDGE = { gaps: [{ z: 0, hw: 9 }, { z: 80, hw: 4.5 }] };
@@ -2051,10 +2154,9 @@ function waypoint(x, z, tx, tz) {   // where to head next if a straight line wou
 
 // ---------------------------------------------------------------- navigation: grid path search, line of fire, firing positions
 const NC = 3; let NN = Math.ceil(HALF * 2 / NC), navI = new Uint8Array(NN * NN), navV = new Uint8Array(NN * NN);
-let navReady = false, OBSH = null;
+let navReady = false;
 function buildNav() {
   navReady = true; navI.fill(0); navV.fill(0);
-  OBSH = OBS.filter(o => !o.wall && o.h - H(o.x, o.z) > 1.1);
   for (const o of OBS) {
     if (!o.solid) continue;
     for (const [g, inf] of [[navI, o.r === 0.6 ? 0.9 : 1.4], [navV, 2.4]]) {
@@ -2136,12 +2238,12 @@ function navNext(reg, tx, tz) {            // same, but remembers the route so i
 function shotClear(sx, sz, tx, tz, hi, thi) {   // hi: the shooter stands on the wall; thi: the target does        // would a bullet from here reach there? same rules as the projectile (low cover near either end is fired over)
   if (!navReady) buildNav();
   const minx = Math.min(sx, tx) - 6, maxx = Math.max(sx, tx) + 6, minz = Math.min(sz, tz) - 6, maxz = Math.max(sz, tz) + 6, dx = tx - sx, dz = tz - sz, L2 = dx * dx + dz * dz || 1;
-  for (const o of OBSH) {
-    if (o.x < minx || o.x > maxx || o.z < minz || o.z > maxz) continue;
+  for (const o of obsRay(sx, sz, tx, tz)) {
+    if (o.wall || o.tl <= 1.1) continue;
     const ds = Math.hypot(sx - o.x, sz - o.z); if (ds < o.r + 0.2) continue;
     if (o.bb && Math.hypot(tx - o.x, tz - o.z) < 3.4) continue;   // aiming at that building itself
     if (o.rb && ((hi && inRoof(o.rb, sx, sz)) || (thi && inRoof(o.rb, tx, tz)))) continue;   // firing from, or at, the top of that building
-    if (!o.tree && !o.cliff && o.h - H(o.x, o.z) < 1.7 && (ds < o.r + 3.2 || Math.hypot(tx - o.x, tz - o.z) < o.r + 2.2)) continue;
+    if (!o.tree && !o.cliff && o.tl < 1.7 && (ds < o.r + 3.2 || Math.hypot(tx - o.x, tz - o.z) < o.r + 2.2)) continue;
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t);
     if (ex * ex + ez * ez < o.r * o.r) return false;
   }
@@ -2343,7 +2445,7 @@ function busModel(T, x, z, a, col) {
 function buildTerrain() {
   const TH = MAP.theme ? THEMES[MAP.theme] : null;
   let seed = TH ? MAP.seed + MAP.retry * 977 + 11 : 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const T = new THREE.Group(); scene.add(T); terrainGroup = T; MAP.boxes = null; MAP.lots = null;
+  const T = new THREE.Group(); scene.add(T); terrainGroup = T; MAP.boxes = null; MAP.lots = null; MAP.rt = [];
   const addObs = (x, z, r, h, solid) => OBS.push({ x, z, r, h: h + H(x, z), solid });
   const free = (x, z, rad) => {
     for (const p of SPAWNS) if (Math.hypot(x - p[0], z - p[1]) < rad + 9) return false;
@@ -2364,7 +2466,7 @@ function buildTerrain() {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; } catch (e) { return new THREE.DodecahedronGeometry(1, 0); } })();
   const rockM = new THREE.MeshLambertMaterial({ vertexColors: !!rockGeo.attributes.color, color: TH ? TH.rockC : rockGeo.attributes.color ? 0xffffff : 0x7d7a72, flatShading: true });
   const rock = (x, z, sc, solid) => {
-    const m = new THREE.Mesh(rockGeo, rockM); m.scale.set(sc, sc * 0.75, sc * (0.8 + tr() * 0.5)); m.position.set(x, sc * 0.3, z); m.rotation.y = tr() * 6; T.add(m);
+    const m = new THREE.Mesh(rockGeo, rockM); m.scale.set(sc, sc * 0.75, sc * (0.8 + tr() * 0.5)); m.position.set(x, sc * 0.3, z); m.rotation.y = tr() * 6; m.userData.rock = true; T.add(m);
     addObs(x, z, sc * 0.85, sc * 0.7, solid !== false); OBS[OBS.length - 1].m = m;
   };
   const bag = (x, z, ang) => {
@@ -2403,7 +2505,7 @@ function buildTerrain() {
     const sc = 4 + tr() * 1.6, r = sc * 0.85; let skip = false;
     for (const q of RIDGE.gaps) if (Math.abs(z - q.z) < q.hw + r) skip = true;
     if (skip) continue;
-    const x = (tr() - 0.5) * 2.5, m = new THREE.Mesh(rockGeo, cliffM); m.scale.set(sc, sc * 1.5, sc * 0.95); m.position.set(x, sc * 0.9, z); m.rotation.y = tr() * 6; T.add(m);
+    const x = (tr() - 0.5) * 2.5, m = new THREE.Mesh(rockGeo, cliffM); m.scale.set(sc, sc * 1.5, sc * 0.95); m.position.set(x, sc * 0.9, z); m.rotation.y = tr() * 6; m.userData.rock = true; T.add(m);
     addObs(x, z, r, 9, true); OBS[OBS.length - 1].cliff = true;
   }
   const hedge = (x, z) => {   // tank trap: three crossed beams
@@ -2788,23 +2890,23 @@ function buildTerrain() {
     dm.position.set(x, 1.8 * sc + 2.3 * sc + lift + H(x, z), z); dm.scale.setScalar(sc); dm.updateMatrix(); cones.setMatrixAt(nt, dm.matrix);
     if (cones.setColorAt && !(TH && MAP.theme !== 'grass' && !woods)) cones.setColorAt(nt, new THREE.Color().setHSL(0.27 + tr() * 0.07, 0.42 + tr() * 0.18, 0.78 + tr() * 0.4)); addObs(x, z, 0.5 * sc, 7, true); OBS[OBS.length - 1].tree = true; OBS[OBS.length - 1].ti = nt; nt++;
   }
-  cones.count = trunks.count = nt; T.add(cones); T.add(trunks); TREEM = { cones, trunks };
+  cones.count = trunks.count = nt; T.add(cones); T.add(trunks); TREEM = { cones: splitInstances(T, cones, 84), trunks: splitInstances(T, trunks, 84) };
   const NB = MAP.sc.bush, bushes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.8, 6, 5), new THREE.MeshLambertMaterial({ color: TH ? TH.bush : 0x3f6b2e }), NB);
   for (let i = 0; i < NB; i++) { const sc = 0.6 + tr() * 0.9, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.3 * sc + H(bx, bz), bz); dm.scale.set(sc, sc * 0.6, sc); dm.updateMatrix(); bushes.setMatrixAt(i, dm.matrix); if (bushes.setColorAt && !(TH && MAP.theme !== 'grass')) bushes.setColorAt(i, new THREE.Color().setHSL(0.24 + tr() * 0.1, 0.4 + tr() * 0.2, 0.7 + tr() * 0.5)); }
-  T.add(bushes);
+  T.add(bushes); splitInstances(T, bushes, 84);
   const NG = MAP.sc.tufts, tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.8, 4), new THREE.MeshLambertMaterial({ color: TH ? TH.tuft : 0x7ea84e }), NG);
   for (let i = 0; i < NG; i++) { const gx = (tr() - 0.5) * HALF * 2.1, gz = (tr() - 0.5) * HALF * 2.1, sc = 0.6 + tr() * 0.9; dm.position.set(gx, 0.3 * sc + H(gx, gz), gz); dm.scale.set(sc, sc * (0.8 + tr() * 0.7), sc); dm.rotation.set(0, tr() * 6, 0); dm.updateMatrix(); tufts.setMatrixAt(i, dm.matrix); if (tufts.setColorAt && !(TH && MAP.theme !== 'grass')) tufts.setColorAt(i, new THREE.Color().setHSL(0.2 + tr() * 0.1, 0.4 + tr() * 0.3, 0.7 + tr() * 0.5)); }
-  dm.rotation.set(0, 0, 0); T.add(tufts);
-  const NR = MAP.sc.rub, rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), rockM, NR);
+  dm.rotation.set(0, 0, 0); tufts.userData.decal = true; T.add(tufts); splitInstances(T, tufts, 84);
+  const NR = MAP.sc.rub, rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), new THREE.MeshLambertMaterial({ color: TH ? { city: 0x8a857c, desert: 0xa9855a, snow: 0xb4bcc8, forest: 0x6f6a5a, grass: 0x7d7a72 }[MAP.theme] || 0x7d7a72 : 0x7d7a72, flatShading: true }), NR);
   for (let i = 0; i < NR; i++) { const sc = 0.5 + tr() * 1.2, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.1 + H(bx, bz), bz); dm.scale.setScalar(sc); dm.updateMatrix(); rub.setMatrixAt(i, dm.matrix); }
   T.add(rub);
   if (TH) detailPass(T, addObs);
   T.children.forEach(o => { if (!o.isInstancedMesh && !(o.userData && o.userData.baked)) o.position.y += H(o.position.x, o.position.z); });
   if (MAP.water) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.8, depthWrite: false })); wm.position.y = MAP.water; wm.renderOrder = 1; T.add(wm); wm.userData.water = true; }
-  { const kp = new Set(POSTS.map(q => q.ring)); mergeStatic(T, kp); }
+  { const kp = new Set(POSTS.map(q => q.ring)); mergeStatic(T, kp, 56); }
   shade(T, true); T.traverse(o => { if (o.geometry && o.geometry.type === 'CircleGeometry') o.castShadow = false; if (o.userData && o.userData.water) { o.castShadow = false; o.receiveShadow = false; } });
   POSTS.forEach(q => { q.ring.castShadow = false; q.ring.receiveShadow = false; });
-  T.traverse(o => { if (o.userData && o.userData.decal) o.castShadow = false; if (o.isInstancedMesh && o.count === MAP.sc.tufts) o.castShadow = false; });
+  T.traverse(o => { if (o.userData && o.userData.decal) o.castShadow = false; });
 }
 
 // ---------------------------------------------------------------- state
@@ -3209,7 +3311,7 @@ function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the p
 function hbFlat(x, z) { let lo = 1e9, hi = -1e9; for (const a of [-6, 0, 6]) for (const b of [-6, 0, 6]) { const h = H(x + a, z + b); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { x, z, lo, hi }; }   // city lots are exact, so a building never spills into a road
 function hbBuild(spot) {
   const x = spot.x, z = spot.z, top = spot.hi + HBH, G = new THREE.Group(); G.position.set(x, 0, z);
-  hb = { x, z, top, obs: [], roof: [] }; hbs.push(hb);
+  rocksSplit(); hb = { x, z, top, obs: [], roof: [] }; hbs.push(hb);
   for (let i = OBS.length - 1; i >= 0; i--) { const o = OBS[i]; if (o.solid && !o.water && !o.cliff && !o.wall && Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6) { if (o.m) o.m.visible = false; OBS.splice(i, 1); } }
   const wm = mat(0x9b9484), trim = mat(0x6a655a), h = top - spot.lo, base_ = spot.lo;
   const wall = (lx, lz, w, d) => { part(G, w, h - 0.05, d, wm, lx, base_ + (h - 0.05) / 2, lz); const n = Math.max(1, Math.ceil(Math.max(w, d) / 1.1)); for (let i = 0; i < n; i++) { const o = { x: x + lx + (w > d ? -w / 2 + (i + 0.5) * w / n : 0), z: z + lz + (w > d ? 0 : -d / 2 + (i + 0.5) * d / n), r: 0.6, h: top - 0.2, solid: true, wall: true }; OBS.push(o); hb.obs.push(o); } };
@@ -3289,10 +3391,10 @@ function roofsInit() {
     const px = cx + f.nx * (w / 2 + 0.16), pz = cz + f.nz * (d / 2 + 0.16), y = H(f.x, f.z), put = (bw, bh, bd, m, u, ly, out) => part(G, f.nx ? bd : bw, bh, f.nx ? bw : bd, m, px + (f.nx ? f.nx * out : u), y + ly, pz + (f.nz ? f.nz * out : u));
     put(1.9, 2.7, 0.12, mat(0x1d1a18), 0, 1.35, 0); for (const u of [-1.05, 1.05]) put(0.22, 2.9, 0.22, mat(0xd8d2c2), u, 1.45, 0.02); put(2.32, 0.22, 0.22, mat(0xd8d2c2), 0, 2.85, 0.02); put(1.1, 0.26, 0.1, glow(0x6bff9a), 0, 3.2, 0.06);
     // a solid deck and a low wall all round
-    part(G, w, 0.06, d, mat(0x74716a), cx, R.top + 0.02, cz);
+    part(G, w, 0.06, d, mat(0x74716a), cx, R.top + 0.02, cz); R.units = (MAP.rt || []).filter(q => inRoof(R, q[0], q[1]));
     for (const sg of [-1, 1]) { part(G, w + 0.5, 0.65, 0.35, mat(0x8f8a80), cx, R.top + 0.3, cz + sg * d / 2); part(G, 0.35, 0.65, d + 0.5, mat(0x8f8a80), cx + sg * w / 2, R.top + 0.3, cz); }
   }
-  mergeStatic(G);
+  mergeStatic(G, null, 56); shade(G, true);
 }
 function roofSeen(p) {   // the building you are pointing at: the line from the camera to that spot on the ground passes through it
   const c = camera.position, y = H(p.x, p.z);
@@ -3358,7 +3460,9 @@ function roofSoldier(s, reg, man, tx, tz) {   // where this soldier should head:
   s.cov = Math.hypot(t[0] - s.x, t[1] - s.z) < 0.8;   // in place: kneel behind the wall and pop up to shoot
   return t;
 }
-function roofHold(s) { const R = s.rf; if (!R) return; s.x = clamp(s.x, R.x0 + 0.6, R.x1 - 0.6); s.z = clamp(s.z, R.z0 + 0.6, R.z1 - 0.6); s.lv = 1; s.elv = R.top + 0.05 - H(s.x, s.z); }
+function roofHold(s) { const R = s.rf; if (!R) return;
+  if (R.units) for (const [ux, uz] of R.units) { const dx = s.x - ux, dz = s.z - uz, a = 1.25 - Math.abs(dx), b = 1.0 - Math.abs(dz); if (a > 0 && b > 0) { if (a < b) s.x = ux + (dx < 0 ? -1.25 : 1.25); else s.z = uz + (dz < 0 ? -1 : 1); } }   // walk round the air units
+  s.x = clamp(s.x, R.x0 + 0.6, R.x1 - 0.6); s.z = clamp(s.z, R.z0 + 0.6, R.z1 - 0.6); s.lv = 1; s.elv = R.top + 0.05 - H(s.x, s.z); }
 function roofNear(s) { return s.rf || ROOFS.find(R => Math.hypot(R.door[0] - s.x, R.door[1] - s.z) < 4.5) || null; }
 function roofPress() {   // your Spartan: A (or the on-screen button) at a door goes up, and again on the roof comes down
   const s = cmdrSoldier(); if (!VW.man || !s || over || s.onVeh) return false;
@@ -3571,7 +3675,7 @@ function misSetup() {
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
-    cptSetup(); hbExtra();
+    cptSetup(); hbExtra(); rocksJoin();
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
     if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
@@ -3887,7 +3991,7 @@ function coverSpots(reg, R = 17) {   // places close by where a rifleman can cro
     if ((o.x - reg.x) ** 2 + (o.z - reg.z) ** 2 > R * R) continue;
     const x = o.x - fx * (o.r + 1.2), z = o.z - fz * (o.r + 1.2);
     let ok = true;
-    for (const q of OBS) { if (q.solid && !q.water && Math.hypot(q.x - x, q.z - z) < q.r + 0.7 && q.h - H(q.x, q.z) > 0.5) { ok = false; break; } }
+    for (const q of obsAt(x, z)) { if (q.solid && !q.water && q.tl > 0.5 && Math.hypot(q.x - x, q.z - z) < q.r + 0.7) { ok = false; break; } }
     if (!ok) continue;
     for (const p of out) if (Math.hypot(p[0] - x, p[1] - z) < 1.9) { ok = false; break; }
     if (ok) out.push([x, z]);
@@ -4041,7 +4145,7 @@ function coverShip(side, x, z, face, n) {
     if (OBS.some(o => o.solid && Math.hypot(o.x - bx, o.z - bz) < o.r + 0.3)) continue;
     const m = barrier(side), y = H(bx, bz), land = 2.2 + i * 0.07; m.position.set(bx, y + 9, bz); m.rotation.y = face; m.visible = false; battle.add(m);
     timers.push({ t: 1.7 + i * 0.07, fn: () => { m.visible = true; fxs.push({ m: new THREE.Group(), t: 0, life: land - 1.7 - i * 0.07, r: 0, shared: true, upd: (f, u) => { m.position.y = y + 9 * (1 - u * u); } }); } });
-    timers.push({ t: land, fn: () => { m.position.y = y; puff(bx, bz); OBS.push({ x: bx, z: bz, r: 0.6, h: y + 1.15, solid: false, dug: true, drop: side }); OBSH = OBS.filter(o => !o.wall && o.h - H(o.x, o.z) > 1.1); } });
+    timers.push({ t: land, fn: () => { m.position.y = y; puff(bx, bz); OBS.push({ x: bx, z: bz, r: 0.6, h: y + 1.15, solid: false, dug: true, drop: side }); } });
   }
 }
 function barrier(side) {
@@ -4341,8 +4445,8 @@ function updateSoldier(s, dt) {
   }
   let hitSolid = false;
   if (s.ghost > 0) s.ghost -= dt;
-  if (!reg.gone && !d.fly) for (const o of OBS) {
-    if (!o.solid || s.rf || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
+  if (!reg.gone && !d.fly && !s.rf) for (const o of obsAt(s.x, s.z)) {
+    if (!o.solid || (s.ghost > 0 && !o.water && !o.hard && !o.tall) || (o.wall && s.lv === 1)) continue; const ox = s.x - o.x, oz = s.z - o.z, rr = o.r + (d.veh ? 1.8 : 0.4);
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
       const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
@@ -4698,7 +4802,7 @@ function prep(p) { // work out the real launch velocity so the path arrives at t
   p.vx = (p.tx - p.sx) / T; p.vz = (p.tz - p.sz) / T; p.vy = (p.ty - p.sy + 0.5 * k.g * T * T) / T; p.g = k.g; if (p.flat || (!p.lob && LINEAR[p.kind])) { p.vy = (p.ty - p.sy) / T; p.g = 0; }   // your own shots fly straight to the crosshair
   p.x = p.sx; p.y = p.sy; p.z = p.sz; p.t = 0; p.ox = p.sx; p.oz = p.sz;
   // shooters fire over the low cover they stand behind (sandbags, walls, rubble within a few steps), never into it
-  p.ign = OBS.filter(o => { const d = Math.hypot(p.sx - o.x, p.sz - o.z); if (d < o.r + 0.2) return true; if (o.tree || o.cliff || o.h - H(o.x, o.z) >= 1.7) return false;
+  p.ign = obsBox(p.tx, p.tz, 2.4, obsBox(p.sx, p.sz, 3.4, [])).filter(o => { const d = Math.hypot(p.sx - o.x, p.sz - o.z); if (d < o.r + 0.2) return true; if (o.tree || o.cliff || o.tl >= 1.7) return false;
     return d < o.r + 3.2 || Math.hypot(p.tx - o.x, p.tz - o.z) < o.r + 2.2; });   // ...and the cover in front of the target only trims damage (fort rule), it does not eat the bullets
   p.mesh.visible = true; p.mesh.position.set(p.x, p.y, p.z);
   if (p.kind === 'grenade' || p.kind === 'mortar') diveWarn(p);
@@ -4773,10 +4877,10 @@ function updateProjs(dt) {
         const el = Math.sqrt(L2) || 1, sg = rnd() < 0.5 ? 1 : -1; best.dodgeT = 0.3; best.dodgeCd = 3.5; best.dodgeSide = sg; best.ddx = -ez / el * sg * 9; best.ddz = ex / el * sg * 9; best.flash = 0.25; best.fc = [0.4, 0.8, 1]; p.dg = best; best = null;
       }
       let ob = null, ot = 2;   // rocks, walls, sandbags and trees stop shots
-      for (const o of OBS) {
-        if (p.ign.includes(o) || (o.rb && (o.rb === p.rbS || o.rb === p.rbT))) continue; if (o.bb && best && best.reg.bld === o.bb) continue;
+      for (const o of obsRay(ox, oz, p.x, p.z)) {
+        if ((o.rb && (o.rb === p.rbS || o.rb === p.rbT))) continue; if (o.bb && best && best.reg.bld === o.bb) continue;
         const t = L2 > 1e-6 ? clamp(((o.x - ox) * ex + (o.z - oz) * ez) / L2, 0, 1) : 0, dx = o.x - (ox + ex * t), dz = o.z - (oz + ez * t);
-        if (dx * dx + dz * dz < o.r * o.r && oy + (p.y - oy) * t < o.h && t < ot) { ot = t; ob = o; }
+        if (dx * dx + dz * dz < o.r * o.r && oy + (p.y - oy) * t < o.h && t < ot && !p.ign.includes(o)) { ot = t; ob = o; }
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
@@ -6824,6 +6928,7 @@ function buildCompound(cx, cz) {
   return W;
 }
 function clearForCompound(x, z, rad) {   // trees and rocks inside the compound footprint are cleared
+  rocksSplit();
   const zero = new THREE.Matrix4(); if (zero.makeScale) zero.makeScale(0, 0, 0);
   for (let i = OBS.length - 1; i >= 0; i--) { const o = OBS[i]; if (!o.solid || o.wall || Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) >= (rad || KK + 10) + o.r) continue;
     if (o.tree && TREEM) { TREEM.cones.setMatrixAt(o.ti, zero); TREEM.trunks.setMatrixAt(o.ti, zero); if (TREEM.cones.instanceMatrix) TREEM.cones.instanceMatrix.needsUpdate = TREEM.trunks.instanceMatrix.needsUpdate = true; }
@@ -7437,14 +7542,14 @@ function updatePosts() {
 
 // ---------------------------------------------------------------- fog of war: unexplored ground is shadowy, explored ground is dimmed, units only show in sight
 let VN = 75, VC = HALF * 2 / VN;
-let visNow = new Uint8Array(VN * VN), visExp = new Uint8Array(VN * VN), visTex = null, visData = null, visT = 0, visCliffs = [], visBlk = [], visTall = false;
+let visNow = new Uint8Array(VN * VN), visExp = new Uint8Array(VN * VN), visTex = null, visData = null, visT = 0, visTall = false; const visMemo = new Map(); let visVer = -1;
 const SIGHT = { shrike: 60, troop: 55, marine: 45, spartan: 50, hog: 55, scorpion: 55, falcon: 62 };
 const vcell = (x, z) => { const ix = Math.floor((x + HALF) / VC), iz = Math.floor((z + HALF) / VC); return ix < 0 || iz < 0 || ix >= VN || iz >= VN ? -1 : iz * VN + ix; };
 function visAt(x, z) { const c = vcell(x, z); return c >= 0 && visNow[c] === 1; }
 let shroudMesh = null;
 function buildShroud() {
   if (shroudMesh) scene.remove(shroudMesh);
-  visCliffs = OBS.filter(o => o.cliff || o.tall);
+  visMemo.clear();
   const data = visData = new Uint8Array(VN * VN * 4);
   visTex = new THREE.DataTexture(data, VN, VN, THREE.RGBAFormat); visTex.magFilter = THREE.LinearFilter; visTex.minFilter = THREE.LinearFilter; visTex.needsUpdate = true;
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, VN, VN); g.rotateX(-Math.PI / 2);
@@ -7453,10 +7558,9 @@ function buildShroud() {
   m.renderOrder = 5; scene.add(m); shroudMesh = m;
 }
 function losClear(sx, sz, tx, tz) {
-  const minx = Math.min(sx, tx) - 6, maxx = Math.max(sx, tx) + 6, minz = Math.min(sz, tz) - 6, maxz = Math.max(sz, tz) + 6;
   const dx = tx - sx, dz = tz - sz, L2 = dx * dx + dz * dz || 1;
-  for (const o of visBlk) {
-    if (o.x < minx || o.x > maxx || o.z < minz || o.z > maxz || (visTall && o.bb)) continue;   // a watchtower sees over buildings
+  for (const o of obsRay(sx, sz, tx, tz)) {
+    if (!(o.cliff || o.tall || (o.bb && o.bb.done && !o.bb.dead)) || (visTall && o.bb)) continue;   // only cliffs, towers and finished buildings cast sight shadows; a watchtower sees over buildings
     if (Math.hypot(o.x - sx, o.z - sz) < o.r * 0.9 + (o.bb ? 1.5 : 0)) continue;     // standing in/at the cliff or against a building: can see out
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t);
     if (ex * ex + ez * ez < o.r * o.r * (o.bb ? 1 : 0.7)) return false;
@@ -7465,18 +7569,18 @@ function losClear(sx, sz, tx, tz) {
 }
 function updateVision() {
   visNow.fill(0);
-  visBlk = visCliffs; if (base && base.blds.length) { visBlk = visCliffs.slice(); for (const b of base.blds) if (b.obs && !b.dead && b.done) for (const o of b.obs) visBlk.push(o); }   // finished buildings cast sight shadows
+  if (visVer !== obsVer || visMemo.size > 900 || (base && base.blds.length)) { visMemo.clear(); visVer = obsVer; }   // what each spot can see is remembered until the obstacles change
   const src = new Map();
   for (const s of army.U) { const c = vcell(s.x, s.z); if (c < 0) continue; const r = (SIGHT[s.reg.key] || 45) + clamp((H(s.x, s.z) - 1.5) * 2, 0, 8); if (!src.has(c) || src.get(c).r < r) src.set(c, { x: s.x, z: s.z, r, tall: s.reg.key === 'tower' }); }
   for (const q of src.values()) {
     visTall = !!q.tall;
-    const i0 = Math.floor((q.x - q.r + HALF) / VC), i1 = Math.floor((q.x + q.r + HALF) / VC), j0 = Math.floor((q.z - q.r + HALF) / VC), j1 = Math.floor((q.z + q.r + HALF) / VC);
+    const mk = vcell(q.x, q.z) * 1024 + Math.round(q.r * 4) * 2 + (visTall ? 1 : 0), seen = visMemo.get(mk); if (seen) { for (let i = 0; i < seen.length; i++) visNow[seen[i]] = 1; continue; }
+    const list = [], i0 = Math.floor((q.x - q.r + HALF) / VC), i1 = Math.floor((q.x + q.r + HALF) / VC), j0 = Math.floor((q.z - q.r + HALF) / VC), j1 = Math.floor((q.z + q.r + HALF) / VC);
     for (let j = Math.max(0, j0); j <= Math.min(VN - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(VN - 1, i1); i++) {
       const cx = -HALF + (i + 0.5) * VC, cz = -HALF + (j + 0.5) * VC;
-      if (Math.hypot(cx - q.x, cz - q.z) > q.r) continue;
-      if (visNow[j * VN + i]) continue;
-      if (losClear(q.x, q.z, cx, cz)) visNow[j * VN + i] = 1;
+      if (Math.hypot(cx - q.x, cz - q.z) <= q.r && losClear(q.x, q.z, cx, cz)) { visNow[j * VN + i] = 1; list.push(j * VN + i); }
     }
+    visMemo.set(mk, list);
   }
   for (const e of army.C) if (e.rf) { const c = vcell(e.x, e.z); if (c >= 0 && !visNow[c]) for (const q of src.values()) if (Math.hypot(e.x - q.x, e.z - q.z) < q.r) { visNow[c] = 1; break; } }   // enemies up on a roof can be spotted
   const d = visData;
@@ -7559,6 +7663,7 @@ function visuals() {
     const tp = VW.man, half = tp ? 40 : 70, sc = sun.shadow.camera; let sx = cam.x, sz = cam.z;
     if (tp) { sx += Math.sin(VW.hd || 0) * 18; sz += Math.cos(VW.hd || 0) * 18; }
     if (sc && sc.right !== half && sc.updateProjectionMatrix) { sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
+    sx = Math.round(sx / 3) * 3; sz = Math.round(sz / 3) * 3;   // moves in steps, so shadow edges stay still while you walk
     sun.target.position.set(sx, H(sx, sz), sz); sun.position.set(sx + SUNV.x, H(sx, sz) + SUNV.y, sz + SUNV.z);
   }
   if (glowTex) {
@@ -11255,11 +11360,13 @@ function frame(now) {
     for (let i = 0; i < n; i++) step(dt / n);
   }
   roofHud(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
-  renderer.render(scene, camera); fpDraw();
+  PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
+  renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;
   if (PERF.acc >= 1.5) {
     const ms = PERF.acc / PERF.n * 1000; PERF.acc = 0; PERF.n = 0;
+    PERF.lo = PERF.pr <= 0.75 ? ms > 22 || (PERF.lo && ms > 18) : false;
     if (ms > 26 && PERF.pr > 0.75) setPR(PERF.pr - 0.25); else if (ms < 17 && PERF.pr < PERF.max) setPR(PERF.pr + 0.25);
   }
 }
@@ -11270,7 +11377,7 @@ function setWorld(h) {   // maps can be different sizes: nav grid, fog-of-war gr
 let curMap = null;
 function loadMap(id) {
   if (curMap === id) return; curMap = id; FLATC = null; FLATC2 = null; FLATX = []; MAP = MAPS[id]; setWorld(MAP.half || 150);
-  const make = () => { if (terrainGroup) scene.remove(terrainGroup); OBS.length = 0; POSTS.length = 0; TREES = null; navReady = false; RIDGE.gaps = MAP.gaps.slice(); buildTerrain(); };
+  const make = () => { if (terrainGroup) { scene.remove(terrainGroup); if (terrainGroup.traverse) terrainGroup.traverse(o => { if (o.isMesh && o.geometry && o.geometry.dispose) o.geometry.dispose(); }); } OBS.length = 0; OBG = null; obsVer++; POSTS.length = 0; TREES = null; navReady = false; RIDGE.gaps = MAP.gaps.slice(); buildTerrain(); };
   setMood(MAP.theme || 'day'); buildGround(); make();
   if (MAP.theme) for (MAP.retry = 0; !mapOpen() && MAP.retry < 5;) { MAP.retry++; make(); }   // never hand over a map that walls troops off
   buildShroud();
