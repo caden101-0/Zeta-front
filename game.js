@@ -726,7 +726,7 @@ const DEFS = {
   rebel:    { name: 'Rebels',  tag: 'Rebels', side: 'C', n: 4, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5 },
   spartan:  { name: 'Spartan', tag: 'UNSC', side: 'U', n: 1,  hp: 90, sh: 140, spd: 4.6, range: 34, dmg: 9,  cd: 0.35, acc: 0.9,  sp: 3.2, scale: 1.3, aim: 0.35, burst: 3, kick: 0.2, mag: 32, reload: 1.6, proj: 'bullet', spread: 0.012, movePen: 1, ab: 'overshield', abName: 'Overshield',  abCd: 25 },
   hog:      { name: 'Warthogs', tag: 'UNSC', side: 'U', n: 2,  hp: 160, sh: 0,  settle: 0.5, mag: 14, reload: 0.9, spd: 6.0, turn: 1.9, acc2: 3.5, range: 28, dmg: 8.4,  cd: 0.16, acc: 0.6,  sp: 6,   veh: true, proj: 'bullet', spread: 0.05, movePen: 1, ab: 'charge',      abName: 'Boost Charge', abCd: 14, targeted: true, abRange: 60 },
-  falcon:   { name: 'Falcon',    tag: 'UNSC', side: 'U', n: 1,  hp: 150, sh: 0, settle: 0.3, mag: 30, reload: 1.4, spd: 7.0, turn: 1.5, acc2: 3.2, range: 40, dmg: 6.5, cd: 0.14, acc: 0.6, sp: 7, veh: true, fly: true, proj: 'bullet', spread: 0.045, movePen: 0.6, tspd: 2.6 },
+  falcon:   { name: 'Falcon',    tag: 'UNSC', side: 'U', n: 1,  hp: 150, sh: 0, settle: 0.3, mag: 30, reload: 1.4, spd: 7.0, turn: 1.5, acc2: 3.2, range: 40, dmg: 6.5, cd: 0.14, acc: 0.6, sp: 7, veh: true, fly: true, proj: 'bullet', spread: 0.045, movePen: 0.6, tspd: 2.6, ab: 'lift', abName: 'Pick up / Drop', abCd: 2 },
   scorpion: { name: 'Scorpions',tag: 'UNSC', side: 'U', n: 1,  hp: 520, sh: 0,  spd: 3.0, turn: 1.0, acc2: 1.6, settle: 0.9, tspd: 1.1, range: 48, dmg: 122, cd: 4.6,  acc: 0.85, sp: 8,   veh: true, proj: 'shell', splash: 6, spread: 0.025, movePen: 3 },
   grunt:    { name: 'Grunts',   tag: 'COV',  side: 'C', n: 6,  hp: 22, sh: 0,   spd: 3.9, range: 24, dmg: 3.2, cd: 0.55, acc: 0.5, sp: 2.0, scale: 1.0, aim: 0.6, burst: 2, kick: 0.5, mag: 16, reload: 1.4, proj: 'plasma', spread: 0.06, movePen: 1.5, pcol: 0x6dff7a },
   jackal:   { name: 'Jackals',  tag: 'COV',  side: 'C', n: 2,  hp: 26, sh: 0, shield: 70, spd: 4.6, range: 26, dmg: 4.2, cd: 0.7, acc: 0.8, sp: 2.0, scale: 1.08, aim: 0.5, burst: 1, kick: 0.3, mag: 12, reload: 1.5, proj: 'plasma', spread: 0.03, movePen: 1.3, pcol: 0x7fffd0 },
@@ -3586,13 +3586,13 @@ function startRout(reg) {
 }
 // ---------------------------------------------------------------- Troop Hogs: infantry climb in, ride, and are dropped off
 function boardHog(inf, hog) {
-  if (hog.cargo && !hog.cargo.gone) { say('That Troop Hog is full'); return; }
-  inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; say(inf.def.name + ' heading for the Troop Hog');
+  const fal = hog.key === 'falcon'; if (hog.cargo && !hog.cargo.gone) { say(fal ? 'That Falcon is full' : 'That Troop Hog is full'); return; }
+  inf.boardT = hog; inf.follow = null; inf.postTo = null; inf.order = null; say(inf.def.name + (fal ? ' heading for the Falcon' : ' heading for the Troop Hog')); if (fal) { hog.order = null; hog.dropping = false; inf.hold = false; }
 }
 function loadIn(r, h) {
   r.boardT = null; r.aboard = true; r.inHog = h; h.cargo = r; r.order = null;
   for (const q of r.soldiers) q.g.visible = false;
-  army.U = army.U.filter(x => x.reg !== r); sel = sel.filter(x => x !== r); select(sel); say(r.def.name + ' loaded: drive the Troop Hog, then Unload');
+  army.U = army.U.filter(x => x.reg !== r); sel = sel.filter(x => x !== r); select(sel); say(r.def.name + (h.key === 'falcon' ? ' aboard. Fly there, then use Drop' : ' loaded: drive the Troop Hog, then Unload'));
 }
 function unloadHog(h, hurtF) {
   const r = h.cargo; if (!r) return; h.cargo = null; r.aboard = false; r.inHog = null; r.order = null;
@@ -3604,13 +3604,22 @@ function boardStep(dt) {
   for (const r of regs) {
     if (r.boardT) {
       const h = r.boardT; if (h.gone || h.cargo || r.gone || r.aboard || (r.order && !r.order.bd)) { r.boardT = null; continue; }
-      if (Math.hypot(h.x - r.x, h.z - r.z) < 6.5) { loadIn(r, h); continue; }
+      const low = h.key !== 'falcon' || (h.soldiers[0] && h.soldiers[0].elv < -5.5);
+      if (Math.hypot(h.x - r.x, h.z - r.z) < 6.5 && low) { loadIn(r, h); continue; }
       r.bt = (r.bt || 0) - dt; if (r.bt <= 0 || !r.order) { r.bt = 0.5; r.order = { type: 'move', x: h.x, z: h.z, bd: true }; }
     }
     if (r.cargo && r.gone) unloadHog(r, 0.6);   // the hog was destroyed: the squad tumbles out hurt
   }
 }
-function unloadBtn() { for (const q of sel) if (q.cargo) { unloadHog(q); say('Squad unloaded'); } refreshButtons(); }
+function unloadBtn() { for (const q of sel) if (q.cargo) { if (q.key === 'falcon') { q.dropping = true; q.order = null; say('Falcon coming in to drop the squad'); } else { unloadHog(q); say('Squad unloaded'); } } refreshButtons(); }
+function falconLift(h) {   // is it coming down? (a squad waiting to climb in, or one to set down) Never onto a roof
+  const pickup = !h.cargo && regs.some(r => r.boardT === h && Math.hypot(r.x - h.x, r.z - h.z) < 22), want = !h.gone && !h.routing && (h.dropping || pickup);
+  if (!want) return false;
+  if (MAP.boxes) for (const q of MAP.boxes) if (h.x > q[0] - 4 && h.x < q[1] + 4 && h.z > q[2] - 4 && h.z < q[3] + 4) {   // slide off the building first
+    const d = [h.x - q[0] + 4.5, q[1] + 4.5 - h.x, h.z - q[2] + 4.5, q[3] + 4.5 - h.z], m = Math.min(...d), k = d.indexOf(m);
+    h.order = { type: 'move', x: k === 0 ? q[0] - 4.5 : k === 1 ? q[1] + 4.5 : h.x, z: k === 2 ? q[2] - 4.5 : k === 3 ? q[3] + 4.5 : h.z }; return false; }
+  h.order = null; return true;
+}
 function regDown(reg) {
   if (reg.side === 'U' && reg.def.veh && !reg.struct && objs) objs.vehLost = true;
   if (reg.downed) return; reg.downed = true;
@@ -4030,8 +4039,11 @@ function falconStep(s, dt) {
   s.fp = (s.fp || 0) + (clamp(fwd * 0.032 + acc * 0.02, -0.25, 0.32) - (s.fp || 0)) * Math.min(1, dt * 2.5);
   s.fr = (s.fr || 0) + (clamp(-yr * 0.25 - lat * 0.035, -0.35, 0.35) - (s.fr || 0)) * Math.min(1, dt * 2.5);
   let want = H(s.x, s.z) + 9; if (MAP.boxes) for (const q of MAP.boxes) { const ax = s.x + vx * 0.9, az = s.z + vz * 0.9; if ((s.x > q[0] - 5 && s.x < q[1] + 5 && s.z > q[2] - 5 && s.z < q[3] + 5) || (ax > q[0] - 5 && ax < q[1] + 5 && az > q[2] - 5 && az < q[3] + 5)) want = Math.max(want, q[4] + 3.5); }   // climb over buildings
+  const landing = falconLift(s.reg); if (landing) want = H(s.x, s.z) + 2.3;
   s.alt = s.alt === undefined ? want : s.alt + (want - s.alt) * Math.min(1, dt * (want > s.alt ? 2.4 : 0.9)); s.elv = s.alt - H(s.x, s.z) - 9;
-  s.g.position.y = s.alt + Math.sin(simT * 0.9 + s.id * 2) * 0.18;
+  s.g.position.y = s.alt + Math.sin(simT * 0.9 + s.id * 2) * (landing ? 0.04 : 0.18);
+  if (s.reg.dropping && s.reg.cargo && s.alt - H(s.x, s.z) < 2.9) { unloadHog(s.reg); s.reg.dropping = false; const sq = regs.find(q => q.inHog === null && q.boardT === null && !q.aboard && !q.def.veh && q.side === 'U' && !q.ally && Math.hypot(q.x - s.x, q.z - s.z) < 2); if (sq) sq.hold = true; say('Squad dropped: holding there'); }
+  if (!s.reg.cargo) s.reg.dropping = false;
   s.g.rotation.x = s.fp + Math.sin(simT * 1.3 + s.id) * 0.018; s.g.rotation.z = s.fr + Math.sin(simT * 1.7 + s.id * 3) * 0.025;
   if (Math.hypot(vx, vz) < 3 && (s.washT = (s.washT || 0) - dt) <= 0 && fxs.length < 35) { s.washT = 0.16; const a = rnd() * 6.28, rr = 1.5 + rnd() * 3; puff(s.x + Math.sin(a) * rr, s.z + Math.cos(a) * rr); }   // rotor wash kicking up dust
   const foes = s.reg.side === 'U' ? army.C : army.U; let near = null, nd = d.range;
@@ -4612,7 +4624,13 @@ function useAbility(reg, pt) {
     const dx = pt.x - reg.x, dz = pt.z - reg.z, l = Math.hypot(dx, dz) || 1;
     if (l > d.abRange) pt = { x: reg.x + dx / l * d.abRange, z: reg.z + dz / l * d.abRange };
   }
-  if (d.ab === 'grenade') {
+  if (d.ab === 'lift') {
+    if (reg.cargo) { reg.dropping = true; reg.order = null; say('Falcon coming in to drop the squad'); }
+    else {
+      let best = null, bd = 60; for (const q of mySquads()) { if (q.def.veh || q.def.fly || q.boardT) continue; const k = Math.hypot(q.x - reg.x, q.z - reg.z); if (k < bd) { bd = k; best = q; } }
+      if (!best) { say('No squad close enough to pick up'); return false; } boardHog(best, reg);
+    }
+  } else if (d.ab === 'grenade') {
     for (let k = 0; k < 2; k++) {
       const src = reg.alive[(rnd() * reg.alive.length) | 0];
       launch({ kind: 'grenade', from: src, sx: src.x, sz: src.z, sy: 1.6, tx: pt.x + (rnd() - 0.5) * 6, tz: pt.z + (rnd() - 0.5) * 6, ty: 0.3,
@@ -4756,7 +4774,7 @@ function tapWorld(p) {
   if (en && sel.length) { for (const r of sel) { r.order = { type: 'attack', target: en.reg }; r.hold = false; r.q = []; r.fdir = null; } return; }
   if (sel.length && sel.some(r => !r.def.veh)) { const pb = POSTS.find(q => q.bk && Math.abs(p.x - q.x) < q.b.cells * GR / 2 + 0.5 && Math.abs(p.z - q.z) < q.b.cells * GR / 2 + 0.5); if (pb) { occupySel(pb); return; } }   // tap a building: man it
   if (sel.length && base && base.wall && sel.some(r => !r.def.veh)) { const wc = wallTapPost(p); if (wc) { occupySel(wc); return; } }   // tap a wall, tower or stairs: man it
-  if (fr && fr.reg.key === 'troop') { const inf = sel.filter(q => !q.def.veh && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
+  if (fr && (fr.reg.key === 'troop' || fr.reg.key === 'falcon') && !fr.reg.ally) { const inf = sel.filter(q => !q.def.veh && !q.struct && !q.aboard && !q.gone); if (inf.length) { boardHog(inf[0], fr.reg); return; } }   // infantry selected, tap a Troop Hog: climb in
   if (fr) { if (sel.includes(fr.reg)) { select(sel.filter(r => r !== fr.reg)); say('Deselected'); } else select([fr.reg]); return; }   // tap a selected squad again: deselect it
   if (sel.length) { const pst = POSTS.find(q => q.slots.length && Math.hypot(p.x - q.x, p.z - q.z) < Math.min(q.r, 12)); if (pst && sel.some(r => !r.def.veh)) occupySel(pst); else moveSel(p.x, p.z); }
 }
@@ -7645,7 +7663,7 @@ function roleTick(reg, dt) {
   reg.roleT = (reg.roleT || 0) - dt; if (reg.roleT > 0) return; reg.roleT = 0.4 + rnd() * 0.2;
   reg.led = !!cs && Math.hypot(reg.x - cs.x, reg.z - cs.z) < 24;
   if (reg.routing || reg.gone || reg.aboard || (mis.allies && mis.allies.includes(reg))) return;
-  if (reg.hold || reg.postTo || reg.hbUp || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
+  if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
