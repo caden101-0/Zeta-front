@@ -35,6 +35,7 @@ h1{margin:0;font-size:30px}p{margin:0;max-width:420px;line-height:1.5}
 <div id="msg"><h1 id="h">Void Line</h1><p id="t">You fly the command ship: tap space to move, tap an enemy to target it. For a frigate, tap it or its card, then tap an enemy, and it fights on its own. Drag from your ship to steer it, drag empty space to turn the camera, pinch to zoom. Guns are on the sides, so ships turn side-on to fire. They drift and take time to brake. The rail gun fires forward after a long charge. Shields drop before hull. When a red line appears, move off it.</p><button id="go">Star map</button><button id="quit" hidden>Quit to map</button></div>
 <div id="map" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="ships.js"></script>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),$=i=>document.getElementById(i);
 let W=1800,H=2500,ships,shots,fx,sel,aim,cool,missCool,state='menu',note='',noteT=0,last=0;
@@ -239,83 +240,8 @@ const HM={a:mat(0x7d8a9a),b:mat(0xaab6c4),c:mat(0x56616f),dk:mat(0x2b323f),red:m
 function broadTurret(G,x,z,s,y){const t=new THREE.Group();t.position.set(x,y,z);G.add(t);add(t,cylG,HM.b,0,0,0,.045,.05,.045);add(t,boxG,HM.a,0,.03,s*.02,.07,.035,.07);
  const br=new THREE.Group();br.position.z=s*.08;t.add(br);for(const d of[-.017,.017])add(br,boxG,HM.dk,d,.025,0,.014,.014,.13);G.userData.tur.push({t,br,side:s,z:s*.08})}
 function topTurret(G,x,y){const t=new THREE.Group();t.position.set(x,y,0);G.add(t);add(t,cylG,HM.c,0,0,0,.07,.04,.07);add(t,boxG,HM.b,0,.035,0,.1,.045,.09);const br=new THREE.Group();br.position.x=.11;t.add(br);for(const z of[-.022,.022])add(br,boxG,HM.dk,0,.035,z,.16,.018,.018);G.userData.tur.push({t,br,side:0,x:.11})}
-function humanModel(big){const G=new THREE.Group(),{a,b,c,dk,red,blue,win}=HM;G.userData.tur=[];
- const stern=new THREE.Group(),mid=new THREE.Group(),bow=new THREE.Group();G.add(stern,mid,bow);
- const w=big?1:.8;
- slab(mid,[[-.5,-.23*w],[.35,-.2*w],[.35,.2*w],[-.5,.23*w]],.2,0,a);
- slab(mid,[[-.45,-.15*w],[.3,-.13*w],[.3,.13*w],[-.45,.15*w]],.07,.15,b);
- slab(mid,[[-.45,-.1],[.3,-.1],[.3,.1],[-.45,.1]],.08,-.16,c);
- if(big){slab(bow,[[.37,-.2],[.66,-.24],[1.05,-.15],[1.05,-.05],[.75,-.05],[.75,.05],[1.05,.05],[1.05,.15],[.66,.24],[.37,.2]],.17,0,a);
-  slab(bow,[[.42,-.14],[.8,-.17],[.95,-.11],[.45,-.06]],.05,.12,b);slab(bow,[[.45,.06],[.95,.11],[.8,.17],[.42,.14]],.05,.12,b);
-  add(bow,boxG,dk,.72,0,0,.7,.06,.06);for(const z of[-.045,.045])add(bow,boxG,c,.82,.03,z,.56,.025,.02);for(let i=0;i<5;i++)add(bow,boxG,blue,.62+i*.1,.03,0,.018,.04,.11)}
- else{slab(bow,[[.37,-.16],[.75,-.11],[1.08,0],[.75,.11],[.37,.16]],.15,0,a);slab(bow,[[.42,-.09],[.75,-.06],[.95,0],[.75,.06],[.42,.09]],.05,.11,b);
-  for(const s of[-1,1]){add(bow,boxG,c,.55,0,s*.19,.26,.07,.04);add(bow,boxG,dk,.72,0,s*.19,.12,.03,.02)}add(bow,boxG,red,.6,.145,0,.04,.01,.13)}
- slab(stern,[[-1,-.28*w],[-.72,-.36*w],[-.52,-.3*w],[-.52,.3*w],[-.72,.36*w],[-1,.28*w]],.25,0,c);
- slab(stern,[[-.95,-.2*w],[-.56,-.18*w],[-.56,.18*w],[-.95,.2*w]],.08,.19,a);
- const tx=big?-.66:-.7,h=big?1:.65;
- add(stern,boxG,a,tx,.29,0,.24,.13*h,.18);add(stern,boxG,b,tx+.02,.29+.11*h,0,.15,.09*h,.12);add(stern,boxG,c,tx,.29+.19*h,0,.1,.06*h,.2);
- add(stern,boxG,win,tx+.098,.29+.11*h,0,.006,.025,.1);add(stern,boxG,win,tx+.053,.29+.19*h,0,.006,.018,.17);
- for(const z of[-.03,.04])add(stern,cylG,dk,tx-.07,.42+.17*h,z,.006,.2*h,.006);add(stern,ball,dk,tx+.02,.33+.19*h,.07,.035,.02,.035);
- for(const z of big?[-.21,-.07,.07,.21]:[-.11,.11]){const r=big?.065:.08;const n=add(stern,cylG,dk,-1.04,0,z,r,.14,r);n.rotation.z=Math.PI/2;const i=add(stern,cylG,blue,-1.115,0,z,r*.7,.012,r*.7);i.rotation.z=Math.PI/2;add(stern,boxG,b,-.92,.14,z,.14,.03,.05)}
- for(const s of[-1,1]){
-  add(mid,boxG,c,-.08,-.01,s*.235*w,.78,.1,.05);
-  add(mid,boxG,dk,-.14,-.04,s*.263*w,.3,.07,.012);add(mid,boxG,blue,-.14,-.072,s*.27*w,.28,.008,.006);
-  for(let i=0;i<(big?14:8);i++)add(mid,boxG,win,-.45+i*(big?.055:.095),.06,s*.226*w,.012,.012,.008);
-  for(let i=0;i<(big?5:3);i++){const x=-.4+i*(big?.16:.26);add(mid,boxG,b,x,.11,s*.19*w,.11,.025,.06);add(mid,boxG,dk,x+.07,.19,s*.08,.03,.02,.03)}
-  add(mid,boxG,red,.27,.19,s*.085,.05,.008,.07);
-  if(big){add(stern,boxG,a,-.7,-.01,s*.43,.46,.14,.13);add(stern,boxG,b,-.66,.075,s*.43,.3,.03,.09);add(stern,boxG,dk,-.46,-.01,s*.43,.03,.09,.09);add(stern,boxG,c,-.7,-.02,s*.34,.18,.05,.08)}
-  const n=big?6:3;for(let i=0;i<n;i++)broadTurret(G,-.38+i*(big?.135:.29),s*.27*w,s,.04)}
- if(big){topTurret(G,.2,.24);topTurret(G,-.08,.24);topTurret(G,-.36,.24)}else topTurret(G,.12,.24);
- for(const sec of[stern,mid,bow])merge(sec);return G}
 const AM={a:mat(0x5d3590,{metalness:.65,roughness:.28,flatShading:false}),b:mat(0x8e5cc8,{metalness:.65,roughness:.22,flatShading:false}),d:mat(0x2c1b4d,{metalness:.5,roughness:.4}),pink:lit(0xff8ad0),teal:lit(0x5fffd0),core:lit(0xe9b8ff)};
-function tube(par,pts,r,m){return add(par,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),24,r,6),m,0,0,0,1,1,1)}
-function alienModel(flag){const G=new THREE.Group(),{a,b,d,pink,teal,core}=AM;
- const stern=new THREE.Group(),mid=new THREE.Group(),bow=new THREE.Group();G.add(stern,mid,bow);
- if(flag){add(mid,ball,a,-.12,0,0,.5,.19,.34);add(mid,ball,b,-.1,.13,0,.38,.11,.22);add(mid,ball,d,-.1,-.13,0,.34,.11,.22);
-  add(bow,ball,a,.52,0,0,.42,.1,.16);add(bow,ball,b,.62,.06,0,.3,.06,.09);add(bow,ball,d,.95,-.01,0,.16,.035,.05);
-  add(stern,ball,a,-.64,.01,0,.38,.17,.3);add(stern,ball,b,-.68,.14,0,.26,.1,.17);add(stern,ball,d,-.95,0,0,.12,.11,.2);
-  add(mid,ball,core,-.08,.245,0,.08,.035,.07);add(mid,ball,core,-.2,-.25,0,.09,.04,.09);
-  for(const s of[-1,1]){slab(mid,[[.2,s*.28],[-.15,s*.62],[-.7,s*.6],[-.95,s*.4],[-.55,s*.42],[-.25,s*.3]],.06,-.01,a);
-   add(mid,ball,b,-.38,.02,s*.55,.34,.07,.09);
-   tube(bow,[[.98,0,s*.02],[.6,.09,s*.13],[.15,.17,s*.25],[-.4,.19,s*.3]],.007,teal);
-   tube(stern,[[-.4,.19,s*.3],[-.65,.2,s*.2],[-.93,.08,s*.12]],.007,teal);
-   tube(bow,[[.25,0,s*.3],[.75,.02,s*.3],[1.02,0,s*.14]],.028,b);
-   for(let i=0;i<5;i++){add(mid,ball,d,-.45+i*.14,0,s*.335,.05,.035,.03);add(mid,ball,pink,-.45+i*.14,0,s*.36,.02,.016,.012)}
-   add(stern,ball,pink,-.99,.01,s*.34,.05,.055,.07)}
-  for(let i=0;i<4;i++)slab(mid,[[-.45+i*.16,-.03],[-.36+i*.16,0],[-.45+i*.16,.03]],.09-i*.012,.27,b)}
- else{add(mid,ball,a,-.15,0,0,.42,.15,.2);add(mid,ball,b,-.1,.1,0,.28,.09,.13);add(bow,ball,a,.45,0,0,.45,.07,.09);add(bow,ball,d,.86,0,0,.2,.03,.035);
-  add(stern,ball,d,-.62,0,0,.26,.11,.15);add(mid,ball,core,.02,.18,0,.06,.03,.05);
-  for(const s of[-1,1]){slab(mid,[[.15,s*.16],[-.35,s*.3],[-.75,s*.68],[-.95,s*.66],[-.66,s*.34],[-.5,s*.16]],.05,0,b);
-   add(stern,ball,a,-.78,0,s*.6,.24,.055,.065);add(stern,ball,pink,-1,0,s*.6,.035,.04,.05);
-   tube(bow,[[.95,0,0],[.5,.07,s*.08],[0,.13,s*.15]],.006,teal);tube(stern,[[0,.13,s*.15],[-.5,.06,s*.3],[-.85,.03,s*.62]],.006,teal);
-   for(let i=0;i<3;i++)add(mid,ball,pink,-.3+i*.17,0,s*.195,.022,.018,.012)}
-  slab(stern,[[-.55,-.02],[-.9,0],[-.55,.02]],.2,.14,a)}
- add(stern,ball,pink,-.99,0,0,.05,.08,.11);
- for(const sec of[stern,mid,bow])merge(sec);return G}
-function extraModel(kind){const G=new THREE.Group();G.userData.tur=[];const stern=new THREE.Group(),mid=new THREE.Group(),bow=new THREE.Group();G.add(stern,mid,bow);
- const{a,b,c,dk,red,blue,win}=HM,A=AM;
- const nozzle=(z,r)=>{const n=add(stern,cylG,dk,-.98,0,z,r,.14,r);n.rotation.z=Math.PI/2;const i=add(stern,cylG,blue,-1.06,0,z,r*.7,.012,r*.7);i.rotation.z=Math.PI/2};
- if(kind==='dest'){slab(mid,[[-.6,-.13],[.5,-.09],[.5,.09],[-.6,.13]],.15,0,a);slab(bow,[[.52,-.08],[1.15,-.025],[1.15,.025],[.52,.08]],.1,0,b);
-  slab(stern,[[-.95,-.24],[-.62,-.18],[-.62,.18],[-.95,.24]],.2,0,c);add(stern,boxG,b,-.72,.22,0,.18,.14,.12);add(stern,boxG,win,-.625,.25,0,.006,.03,.09);
-  for(const s of[-1,1]){add(mid,boxG,c,-.05,.02,s*.25,.55,.13,.14);add(mid,boxG,red,.2,.09,s*.25,.05,.01,.14);for(let i=0;i<6;i++)add(mid,boxG,dk,-.27+i*.09,.09,s*.25,.05,.012,.09);add(mid,boxG,a,-.05,0,s*.16,.1,.05,.08);
-   for(let i=0;i<2;i++)broadTurret(G,-.45+i*.75,s*.12,s,.09);nozzle(s*.13,.085)}
-  topTurret(G,.3,.16)}
- else if(kind==='carr'){slab(mid,[[-.65,-.3],[.55,-.3],[.55,.3],[-.65,.3]],.2,0,c);add(mid,boxG,dk,-.02,.15,0,1.15,.03,.4);
-  for(let i=0;i<8;i++)add(mid,boxG,win,-.5+i*.14,.175,0,.05,.008,.014);
-  slab(bow,[[.57,-.3],[.95,-.2],[.95,-.07],[.7,-.07],[.7,.07],[.95,.07],[.95,.2],[.57,.3]],.18,0,a);
-  slab(stern,[[-1,-.34],[-.67,-.34],[-.67,.34],[-1,.34]],.24,0,a);
-  add(mid,boxG,a,-.3,.24,.27,.34,.18,.1);add(mid,boxG,b,-.26,.37,.27,.2,.1,.08);add(mid,boxG,win,-.158,.37,.27,.006,.03,.06);add(mid,cylG,dk,-.34,.52,.27,.008,.2,.008);
-  for(const s of[-1,1]){add(mid,boxG,a,0,-.01,s*.42,.8,.16,.16);for(let i=0;i<4;i++){add(mid,boxG,dk,-.27+i*.19,-.01,s*.503,.12,.09,.012);add(mid,boxG,blue,-.27+i*.19,-.05,s*.51,.1,.008,.006)}
-   for(let i=0;i<2;i++)broadTurret(G,-.3+i*.6,s*.47,s,.09);nozzle(s*.09,.075);nozzle(s*.25,.075)}}
- else if(kind==='raid'){add(mid,ball,A.a,0,0,0,.45,.12,.18);add(mid,ball,A.core,.12,.11,0,.08,.04,.07);add(bow,ball,A.b,.45,0,0,.4,.05,.06);
-  for(const s of[-1,1]){slab(mid,[[.1,s*.15],[.35,s*.6],[1.05,s*.45],[.45,s*.85],[-.35,s*.7],[-.45,s*.15]],.07,0,A.b);tube(mid,[[1,.05,s*.46],[.4,.07,s*.72],[-.35,.06,s*.62]],.012,A.teal);add(stern,ball,A.pink,-.55,0,s*.4,.07,.06,.09)}
-  slab(stern,[[-.35,-.1],[-1.05,0],[-.35,.1]],.09,0,A.a)}
- else{add(mid,ball,A.a,-.2,0,0,.6,.26,.45);add(mid,ball,A.b,-.2,.2,0,.42,.13,.3);add(mid,ball,A.d,-.2,-.2,0,.4,.12,.3);add(mid,ball,A.core,-.15,.335,0,.11,.04,.1);
-  for(const s of[-1,1]){add(bow,ball,A.a,.55,0,s*.3,.55,.11,.13);add(bow,ball,A.b,.6,.08,s*.3,.38,.06,.08);tube(bow,[[1.1,0,s*.3],[.55,.15,s*.34],[-.1,.3,s*.25]],.008,A.teal);
-   add(stern,ball,A.b,-.72,.05,s*.42,.32,.13,.14);add(stern,ball,A.pink,-1.02,.05,s*.42,.05,.08,.09);
-   for(let i=0;i<6;i++){add(mid,ball,A.d,-.55+i*.14,0,s*.445,.055,.04,.035);add(mid,ball,A.pink,-.55+i*.14,0,s*.475,.022,.018,.012)}}
-  add(bow,ball,A.core,.3,0,0,.09,.09,.09);slab(stern,[[-.6,-.04],[-.95,0],[-.6,.04]],.26,.18,A.b)}
- for(const q of[stern,mid,bow])merge(q);return G}
+const KIT=SHIPKIT(THREE,{gamma:1.55,h:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.3}),c:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.3,metalness:.5,side:THREE.DoubleSide}),g:new THREE.MeshBasicMaterial({vertexColors:true})});
 // Rebel fleet: original designs - refitted freighters and mining haulers, mismatched armour, orange war paint
 const REBEL=new URLSearchParams(location.search).get('foe')==='R';
 const RM={hull:mat(0x6d6450),plate:mat(0x8a4a2c),olive:mat(0x56603f),grey:mat(0x857f74),dk:mat(0x262320),paint:mat(0xe07a1f,{roughness:.7,metalness:.1}),bone:mat(0xd8cdb0),win:lit(0xffb347),hot:lit(0xff7a2a)};
@@ -362,10 +288,10 @@ function rebelModel(kind){const G=new THREE.Group();G.userData.tur=[];const ster
  for(const q of[stern,mid,bow])merge(q);return G}
 function ringMesh(c){const o=new THREE.Mesh(new THREE.RingGeometry(.96,1,64),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false}));o.rotation.x=-Math.PI/2;scene.add(o);return o}
 let views=new Map(),shotM=new Map(),fxM=new Map();
-function view(s){let v=views.get(s);if(v)return v;const rb=REBEL&&s.side===1;const body=rb?rebelModel(s.kind):['dest','carr','raid','heavy'].includes(s.kind)?extraModel(s.kind):s.side?alienModel(s.kind==='flag'):humanModel(s.kind==='cmd');const m=new THREE.Group();m.add(body);m.scale.setScalar(s.r*1.6);scene.add(m);
+function view(s){let v=views.get(s);if(v)return v;const rb=REBEL&&s.side===1;const body=rb?rebelModel(s.kind):KIT.build(s.side?'C':'U',s.kind);const m=new THREE.Group();m.add(body);m.scale.setScalar(s.r*1.6);scene.add(m);
  const R1=s.r*1.6,ec=rb?0xff8a2a:s.side?0xff5fc0:0x4fb8ff;
  const RE={flag:[-.3,0,.3],heavy:[-.21,0,.21],raid:[-.37,0,.37],esc:[-.15,.15]};
- const main=(rb?RE[s.kind]:s.side?[-.34,0,.34]:[-.4,-.14,.14,.4]).map(z=>glow(ec,1,m,rb?(s.kind==='raid'?(z?-.54:-.98):-1.08):s.side?-.98:-1.14,0,z));
+ const main=rb?RE[s.kind].map(z=>glow(ec,1,m,s.kind==='raid'?(z?-.54:-.98):-1.08,0,z)):body.userData.eng.map(e=>{const o=glow(ec,1,m,e[0],e[1],e[2]);o.userData.k=.35+e[3]*8;return o});
  const jet=(x,z)=>glow(0xbfe6ff,.28,m,x,.03,z),jets={fl:jet(.75,-.26),fr:jet(.75,.26),bl:jet(-.8,-.5),br:jet(-.8,.5),n1:jet(1.08,-.1),n2:jet(1.08,.1)};
  const sh=new THREE.Mesh(ball,lit(0x5fd3ff,.1));sh.material.blending=THREE.AdditiveBlending;scene.add(sh);
  v={m,body,main,jets,sh,ring:ringMesh(0x5fe0a0),mark:ringMesh(0xff6b6b),dead:false,roll:0};views.set(s,v);return v}
@@ -375,7 +301,7 @@ function wreck(s,v){v.dead=true;scene.updateMatrixWorld();for(const o of [...v.b
 function animate(s,v,dt){const u=v.body.userData,tg=s.t&&alive(s.t)?s.t:near(s);
  v.roll+=(-s.av*.75-v.roll)*Math.min(1,dt*3);v.body.rotation.x=v.roll;
  v.m.position.y=Math.sin(lastT*.8+s.r)*3;
- v.main.forEach(o=>{const k=s.side?1:.8,p=s.thrF>0?s.thrF:0,f=(.22+p*.75+Math.random()*.08*p)*k;o.scale.set(f,f*.75,1)});
+ v.main.forEach(o=>{const k=s.side?1:.8,p=s.thrF>0?s.thrF:0,f=(.22+p*.75+Math.random()*.08*p)*k*(o.userData.k||1);o.scale.set(f,f*.75,1)});
  const on=(o,c)=>{o.visible=c;if(c){const f=.24+Math.random()*.12;o.scale.set(f,f,1)}};
  const j=v.jets,spin=s.aa||0;on(j.fr,spin<-.05);on(j.bl,spin<-.05);on(j.fl,spin>.05);on(j.br,spin>.05);on(j.n1,s.thrF<-.2);on(j.n2,s.thrF<-.2);
  s.kick=Math.max(0,(s.kick||0)-dt*3);

@@ -7579,7 +7579,16 @@ $('bDone').onclick = () => { if (base) openBuild(false); };
 canvas.addEventListener('pointermove', e => { if (base && base.armed && e.pointerType === 'mouse') { const p = ground(e.clientX, e.clientY); if (p) setGhost(p.x, p.z, true); } });
 // ---------------------------------------------------------------- Covenant waves: drop pods land round the base, dropships unload squads
 const MAXW = 5;
-function buildPhantom() {   // Covenant dropship: long purple hull, swept wings, glowing engine pods and a lit belly
+let KIT0 = null;
+const shipKit = () => { if (KIT0 === null) { try { KIT0 = typeof SHIPKIT === 'function' && THREE.Matrix3 ? SHIPKIT(THREE, { gamma: 1.12, h: new THREE.MeshLambertMaterial({ vertexColors: true }), c: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), g: new THREE.MeshBasicMaterial({ vertexColors: true }) }) : false; } catch (e) { KIT0 = false; } } return KIT0; };
+const SHIPT = {};
+function kitShip(side, kind) {   // one finished template per ship, shared by every copy
+  const K = shipKit(); if (!K) return null; const k = side + kind, T = SHIPT[k] || (SHIPT[k] = (o => { const u = o.userData; o.userData = {}; return { o, eng: u.eng, tur: u.tur.filter(q => !q.side).map(q => o.children.indexOf(q.t)) }; })(kind === 'phantom' ? K.phantom() : K.build(side, kind))), G = T.o.clone(); G.userData = { eng: T.eng, tur: T.tur.map(i => G.children[i]) }; return G;
+}
+function buildPhantom() {   // Covenant dropship, from the shared ship set; nose on +z like the Pelican
+  const s = kitShip('C', 'phantom'); if (!s) return buildPhantomPlain(); const g = new THREE.Group(); s.scale.setScalar(6.9); s.rotation.y = -Math.PI / 2; g.add(s); return g;
+}
+function buildPhantomPlain() {   // Covenant dropship: long purple hull, swept wings, glowing engine pods and a lit belly
   const g = new THREE.Group(), hull = mat(0x6a5a8c), dk = mat(0x3d3356), gl = glow(0xa77bff), gl2 = glow(0x6fd0ff);
   part(g, 3.0, 1.5, 9.0, hull, 0, 0, 0); part(g, 2.2, 1.0, 3.5, hull, 0, 0.25, 5.4).rotation.x = -0.2; part(g, 1.4, 0.7, 2.0, dk, 0, 0.9, 3.0);   // hull, nose, canopy
   part(g, 1.2, 0.25, 1.4, gl2, 0, 1.3, 3.0);
@@ -9785,21 +9794,14 @@ function m3Pelican() {   // the map marker while a Pelican is all you fly: the r
   const g = m3Ship('U', 60), b = g.userData.b; for (const o of b.children) if (o.isMesh) o.visible = false;
   const p = buildPelican(); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(75 / len); } b.add(p); return g;
 }
-function m3Ship(f, L) {   // our own ship shapes; nose points +z; the inner group banks
+function m3Ship(f, L, kind) {   // our own ship shapes; nose points +z; the inner group banks
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.userData.b = b; g.userData.f = f; g.userData.tail = -L * (f === 'C' ? 0.52 : 0.4); g.userData.wid = L * (f === 'C' ? 0.11 : 0.13); g.userData.trailCol = new THREE.Color(f === 'C' ? 0xb04cff : f === 'R' ? 0xff8020 : 0x3a90ff); const mt = c => M3.tex['m' + c] || (M3.tex['m' + c] = m3Mat({ color: c, emissive: c, emissiveIntensity: 0.16 })), lit = c => M3.tex['l' + c] || (M3.tex['l' + c] = new THREE.MeshBasicMaterial({ color: c }));
   const eng = (x, y, z, col, s) => { m3Add(b, new THREE.CylinderGeometry(s * 0.5, s * 0.7, s * 1.2, 10), mt(0x39424f), x, y, z).rotation.x = Math.PI / 2; m3Add(b, new THREE.CircleGeometry(s * 0.5, 10), lit(col), x, y, z - s * 0.62).rotation.y = Math.PI; const sp = m3Spr(col, s * 4, 0.85); sp.position.set(x, y, z - s * 1.2); b.add(sp); (g.userData.eng = g.userData.eng || []).push([sp, s * 4]); };
-  if (f === 'C') {
-    const hull = mt(0x6b3f9c), dark = mt(0x43265f), pod = (x, z, rx, ry, rz, m) => { m3Add(b, new THREE.SphereGeometry(1, 18, 12), m || hull, x * L, 0, z * L).scale.set(rx * L, ry * L, rz * L); };
-    pod(0, 0.2, 0.15, 0.07, 0.3); pod(0, -0.06, 0.07, 0.05, 0.28, dark); pod(0, -0.32, 0.2, 0.08, 0.2);
-    for (const s of [-1, 1]) { pod(s * 0.19, -0.3, 0.06, 0.035, 0.24, dark); m3Add(b, m3Box(L * 0.015, L * 0.012, L * 0.3), lit(0xd07cff), s * L * 0.11, L * 0.04, L * 0.2).rotation.y = -s * 0.16; eng(s * L * 0.1, 0, -L * 0.5, 0xd07cff, L * 0.05); }
-    for (const s of [-1, 1]) {   // swept blade wings ending in points
-      const w = m3Add(b, new THREE.ConeGeometry(L * 0.055, L * 0.44, 4), hull, s * L * 0.27, 0, -L * 0.14); w.rotation.set(Math.PI / 2, 0, -s * 0.5); w.scale.z = 0.25;
-      m3Add(b, new THREE.SphereGeometry(L * 0.014, 6, 5), lit(0xf0c0ff), s * L * 0.375, 0, L * 0.045);
-      m3Turret(g, b, s * L * 0.13, L * 0.066, -L * 0.3, L * 0.022, hull, dark, lit(0xd07cff));
-    }
-    const fin = m3Add(b, new THREE.ConeGeometry(L * 0.05, L * 0.22, 4), dark, 0, L * 0.13, -L * 0.36); fin.rotation.x = -0.6; fin.scale.x = 0.25;
-    m3Turret(g, b, 0, L * 0.07, L * 0.22, L * 0.022, hull, dark, lit(0xd07cff));
-    const eye = m3Spr(0xe0a0ff, L * 0.2); eye.position.set(0, L * 0.04, L * 0.45); b.add(eye); for (let i = 0; i < 5; i++) m3Add(b, new THREE.SphereGeometry(L * 0.012, 6, 5), lit(0xf0c0ff), 0, L * 0.085, L * (-0.4 + i * 0.07));
+  const kit = f === 'R' ? null : kitShip(f, kind || (f === 'C' ? (L >= 125 ? 'flag' : L >= 100 ? 'heavy' : 'esc') : L >= 140 ? 'carr' : L >= 80 ? 'cmd' : L >= 65 ? 'dest' : 'frig'));
+  if (kit) {
+    const k = L / 2.1, eg = g.userData.eng = []; kit.scale.setScalar(k); kit.rotation.y = -Math.PI / 2; b.add(kit); g.userData.tail = -L * 0.5; const gc = f === 'C' ? 0xd07cff : 0x6ab4ff;
+    for (const [x, y, z, r] of kit.userData.eng) { const s = r * k * 5; const sp = m3Spr(gc, s, 0.85); sp.position.set(-z * k, y * k, x * k); b.add(sp); eg.push([sp, s]); }
+    g.userData.tur = kit.userData.tur.filter(Boolean).map((h, i) => ({ h, under: false, ph: i * 2.1 }));
   } else {
     const reb = f === 'R', hull = mt(reb ? 0x8a6a48 : 0x9aa6b6), dark = mt(reb ? 0x4e3b2a : 0x4a5566), acc = mt(reb ? 0xc0702a : 0x2f5f9c), w = L * 0.17, glowC = reb ? 0xffa040 : 0x6ab4ff;
     const P = (a, bb, c, m, x, y, z) => m3Add(b, m3Box(a * L, bb * L, c * L), m, x * L, y * L, z * L);
@@ -9953,7 +9955,7 @@ function m3Render() {
   }
   const f = camp.f || {}, key = [f.f3, f.ds, f.cv].map(v => v ? 1 : 0).join('') + (fleeing() ? 'e' : '') + (smallFleet() ? 'p' : '');
   if (M3.meKey !== key) { if (M3.me) for (const s of [M3.me, ...M3.esc]) { S.remove(s); if (s.userData.trail) S.remove(s.userData.trail.m); } M3.meKey = key; const me = M3.me = smallFleet() && !fleeing() ? m3Pelican() : m3Ship('U', fleeing() ? 45 : 110), ring = m3Spr(0x6bff9a, 200, 0.2); ring.position.y = -20; me.add(ring);
-    M3.esc = []; (fleeing() ? [] : [f.f3 ? 55 : 0, f.ds ? 72 : 0, f.cv ? 150 : 0]).filter(Boolean).forEach(L => { const e = m3Ship('U', L); M3.esc.push(e); S.add(e); }); S.add(me); }
+    M3.esc = []; (fleeing() ? [] : [f.f3 ? 60 : 0, f.ds ? 75 : 0, f.cv ? 150 : 0]).filter(Boolean).forEach(L => { const e = m3Ship('U', L); M3.esc.push(e); S.add(e); }); S.add(me); }
   const hd = camp.hd || 0; m3Move(M3.me, camp.gx, camp.gy, hd, dt);
   const mu = M3.me.userData; M3.esc.forEach((e, i) => { const back = 90 + i * 55, side = (i % 2 ? 1 : -1) * (70 + i * 18); m3Move(e, mu.x - Math.cos(mu.hd) * back - Math.sin(mu.hd) * side, mu.y - Math.sin(mu.hd) * back + Math.cos(mu.hd) * side, mu.hd, dt); });
   for (const s of [M3.me, ...M3.esc, ...Object.values(M3.ships)]) { const moving = s === M3.me || M3.esc.includes(s) ? camp.mv : 1; for (const [sp, base] of s.userData.eng || []) { const z = base * (moving ? 1.25 + Math.random() * 0.25 : 0.6); sp.scale.set(z, z, 1); } }
@@ -11041,7 +11043,8 @@ function rBuild() {
     S.add(g); R3.marks[a[0]] = { cloth, ring, flashes, body, glass: glassed };
   }
   // a Covenant cruiser hanging over the battlefield
-  { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(225, 66, -150); g.rotation.y = -0.7; S.add(g); }
+  const cvs = kitShip('C', 'flag'); if (cvs) { cvs.scale.setScalar(44); cvs.position.set(225, 70, -150); cvs.rotation.y = -0.7 - Math.PI / 2; S.add(cvs); const u = kitShip('U', 'cmd'); u.scale.setScalar(26); u.position.set(-120, 74, 30); u.rotation.y = -0.5; S.add(u); }
+  else { const g = new THREE.Group(), e = (sx, sy, sz, x, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, 0, z); g.add(o); }; e(14, 6, 26, 0, 14, pur); e(7, 4, 24, 0, -8, M(0x43265f)); e(18, 7, 16, 0, -28, pur); const gl = new THREE.Mesh(new THREE.CircleGeometry(5, 16), lit); gl.rotation.x = Math.PI / 2; gl.position.set(0, -6.2, 12); g.add(gl); g.position.set(225, 66, -150); g.rotation.y = -0.7; S.add(g); }
   // your ride and the field armies
   const pel = buildPelican(); S.add(pel);
   R3.hogs = [0, 1, 2].map(() => { const g = new THREE.Group(), v = joinVeh(BUILD.hog()); v.g.scale.setScalar(1.5); g.add(v.g); g.userData.rig = v.rig; g.visible = false; S.add(g); return g; });
