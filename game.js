@@ -2181,6 +2181,73 @@ function tactics(reg, dt) {
   const p = findFirePos(reg, bt); reg.blkT = 0; reg.repo = { x: p[0], z: p[1], until: simT + 9 };
 }
 let terrainGroup = null;
+// ---- the detail pass: street furniture and building trim in the city, camps, fences and growth elsewhere. Its own random numbers, so old layouts stay put
+function detailPass(T, addObs) {
+  let seed = ((MAP.seed || 5) * 7919 + 13) % 2147483646 + 1; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)];
+  const prop = (x, z, a) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a || 0; T.add(g); return g; };
+  const B = (g, w, h, d, col, x, y, z, ry, rz) => { const m = part(g, w, h, d, mat(col), x, y, z); if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; return m; };
+  const cyl = {}, C = (g, rad, h, col, x, y, z, rz, seg) => { const k = rad + ',' + h + ',' + (seg || 8), m = new THREE.Mesh(cyl[k] || (cyl[k] = new THREE.CylinderGeometry(rad, rad, h, seg || 8)), mat(col)); m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); return m; };
+  const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+  const inBox = (x, z, p) => !!MAP.boxes && MAP.boxes.some(q => x > q[0] - p && x < q[1] + p && z > q[2] - p && z < q[3] + p);
+  const clear = (x, z, rad) => Math.abs(x) < HALF - 7 && Math.abs(z) < HALF - 7 && !keep.some(p => Math.hypot(x - p[0], z - p[1]) < rad + 6) && !OBS.some(o => { const k = o.tall ? Math.min(rad, 0.3) : rad; return Math.abs(x - o.x) < o.r + k && Math.abs(z - o.z) < o.r + k; });
+  const n0 = OBS.length, cover = (x, z, rad, h) => { addObs(x, z, rad, h, true); OBS[OBS.length - 1].det = true; };
+  const many = (n, rad, build, spot) => { for (let i = 0, made = 0; i < n * 8 && made < n; i++) { const p = spot ? spot() : [(r() - 0.5) * HALF * 1.9, (r() - 0.5) * HALF * 1.9, r() * 6.3]; if (!clear(p[0], p[1], rad < 0.9 ? rad : rad + 1)) continue; made++; build(p[0], p[1], p[2]); } };
+  // shared pieces
+  const crates = (x, z, a) => { const g = prop(x, z, a), c = pick([0x6a5a38, 0x4d5a3a, 0x7a6a48]); B(g, 1.2, 1.0, 1.2, c, 0, 0.5, 0); B(g, 1.24, 0.1, 1.24, 0x2e2a22, 0, 0.78, 0); B(g, 1.0, 0.9, 1.0, c, 1.25, 0.45, 0.2, 0.3); B(g, 0.9, 0.8, 0.9, pick([0x6a5a38, 0x4d5a3a]), 0.15, 1.4, 0, 0.5); cover(x, z, 1.1, 1.5); };
+  const barrels = (x, z) => { const g = prop(x, z, r() * 6); for (const [u, v] of [[0, 0], [0.9, 0.15], [0.35, 0.85]]) { const c = pick([0x8a3428, 0x3a5a70, 0x55602e]); C(g, 0.42, 1.25, c, u, 0.63, v); C(g, 0.44, 0.08, 0x26282a, u, 0.95, v); C(g, 0.44, 0.08, 0x26282a, u, 0.3, v); } cover(x, z, 1.0, 1.3); };
+  const sandbags = (x, z, a) => { const g = prop(x, z, a); for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - (row > 1 ? 1 : 0); i++) B(g, 0.8, 0.32, 0.5, row % 2 ? 0x9b8960 : 0xa8956a, (i - (row > 1 ? 1 : 1.5)) * 0.78 + (row % 2) * 0.2, 0.17 + row * 0.31, (r() - 0.5) * 0.08, (r() - 0.5) * 0.2); cover(x, z, 1.2, 1.1); };
+  const crater = (x, z) => { const g = prop(x, z, r() * 6), R = 1.6 + r() * 1.8; C(g, R * 0.8, 0.04, 0x565047, 0, 0.09, 0, 0, 14); C(g, R * 0.42, 0.05, 0x39342d, 0, 0.11, 0, 0, 10); for (let i = 0; i < 11; i++) { const t = i / 11 * 6.283 + r() * 0.3, k = 0.2 + r() * 0.4; B(g, k * 1.5, k, k, pick([0x6c675f, 0x4a443a, 0x7a7266]), Math.cos(t) * R * 1.05, k * 0.4, Math.sin(t) * R * 1.05, r() * 3, (r() - 0.5) * 0.8); } };
+  if (MAP.theme === 'city') {
+    const RZ = [-96, -64, -32, 0, 32, 64, 96], RX = [-68, -34, 0, 36, 72, 108];
+    const walk = () => { const side = r() < 0.5 ? -6.3 : 6.3; return r() < 0.6 ? [-64 + r() * 182, pick(RZ) + side, 0] : [pick(RX) + side, -100 + r() * 200, Math.PI / 2]; };
+    const street = () => r() < 0.6 ? [-64 + r() * 182, pick(RZ) + (r() - 0.5) * 8, r() * 6] : [pick(RX) + (r() - 0.5) * 8, -100 + r() * 200, r() * 6];
+    // cover you can use
+    many(22, 1.4, sandbags, () => { const p = street(); p[2] = Math.PI / 2 + (r() - 0.5) * 0.5; return p; });
+    many(34, 1.3, crates, walk);
+    many(26, 1.0, barrels, walk);
+    many(32, 1.1, (x, z, a) => { const g = prop(x, z, a); B(g, 2.0, 0.75, 1.0, 0x8d8a82, 0, 0.38, 0); B(g, 2.1, 0.12, 1.1, 0xa8a49a, 0, 0.8, 0); B(g, 1.8, 0.1, 0.8, 0x3a2c1c, 0, 0.86, 0); for (let i = 0; i < 5; i++) B(g, 0.3, 0.3 + r() * 0.35, 0.3, pick([0x3f6b2e, 0x55604a, 0x6a5a30]), -0.7 + i * 0.35, 1.05, (r() - 0.5) * 0.3, r() * 3); cover(x, z, 1.1, 1.05); }, walk);   // planters
+    many(16, 1.3, (x, z, a) => { const g = prop(x, z, a), c = pick([0x2f5a78, 0x8a3a32, 0x3f6a46]); B(g, 2.4, 1.9, 1.4, 0x9a968c, 0, 0.95, 0); B(g, 2.9, 0.16, 1.9, c, 0, 2.05, 0); B(g, 1.7, 0.7, 0.06, 0x1c2630, 0, 1.3, 0.72); B(g, 1.9, 0.1, 0.35, 0x55524e, 0, 0.9, 0.82); for (let i = 0; i < 4; i++) B(g, 0.3, 0.3, 0.2, pick([0xc9a227, 0xb23a2e, 0xdad6cc]), -0.6 + i * 0.4, 1.08, 0.82); cover(x, z, 1.4, 2.0); }, walk);   // kiosks
+    // street furniture
+    many(40, 0.5, (x, z) => { const g = prop(x, z, r() * 6); C(g, 0.2, 0.6, 0xb23a2e, 0, 0.3, 0); C(g, 0.12, 0.18, 0xb23a2e, 0, 0.68, 0); C(g, 0.09, 0.56, 0x8a2a22, 0, 0.38, 0, Math.PI / 2); }, walk);   // hydrants
+    many(90, 0.5, (x, z) => { const g = prop(x, z, r() * 6); if (r() < 0.5) { C(g, 0.34, 0.9, 0x3c4438, 0, 0.45, 0); C(g, 0.38, 0.08, 0x2a2f28, 0, 0.93, 0); } else for (let i = 0; i < 3; i++) B(g, 0.55, 0.45, 0.5, pick([0x1d1e20, 0x2a2c30, 0x3a3a34]), (r() - 0.5) * 0.8, 0.22, (r() - 0.5) * 0.8, r() * 3, (r() - 0.5) * 0.4); }, walk);   // bins and rubbish bags
+    many(40, 0.8, (x, z, a) => { const g = prop(x, z, a); for (let i = 0; i < 3; i++) { B(g, 1.9, 0.07, 0.16, 0x7a5a34, 0, 0.5, -0.2 + i * 0.2); B(g, 1.9, 0.14, 0.06, 0x7a5a34, 0, 0.7 + i * 0.17, -0.34); } for (const u of [-0.8, 0.8]) { B(g, 0.1, 0.5, 0.5, 0x2a2d30, u, 0.25, 0); B(g, 0.08, 0.7, 0.08, 0x2a2d30, u, 0.8, -0.38); } }, walk);   // benches
+    for (const x of RX) for (const z of RZ) if (r() < 0.75) { const sx = r() < 0.5 ? -6.2 : 6.2, sz = r() < 0.5 ? -6.2 : 6.2; if (!clear(x + sx, z + sz, 0.4)) continue; const g = prop(x + sx, z + sz, 0);
+      C(g, 0.11, 4.6, 0x2c2f33, 0, 2.3, 0); B(g, Math.abs(sx) * 0.55, 0.12, 0.12, 0x2c2f33, -sx * 0.27, 4.55, 0); B(g, 0.36, 0.95, 0.36, 0x1d1f22, -sx * 0.55, 4.05, 0); [0xd83a2e, 0xe0a22a, 0x3ac060].forEach((c, i) => B(g, 0.2, 0.2, 0.4, i === (x + z & 1 ? 0 : 1) ? c : 0x3a3c3e, -sx * 0.55, 4.35 - i * 0.3, 0)); B(g, 1.3, 0.34, 0.06, 0x2f6a46, 0, 3.0, 0); cover(x + sx, z + sz, 0.3, 4); }   // traffic lights
+    many(18, 0.8, (x, z) => { const g = prop(x, z, r() * 6); C(g, 0.1, 5.2, 0x33363a, 2.5, 0.2, 0, Math.PI / 2); B(g, 0.7, 0.18, 0.3, 0x55585c, 5.3, 0.16, 0); B(g, 0.4, 0.3, 0.4, 0x6c675f, 0, 0.15, 0); }, street);   // fallen lamp posts
+    // ground: craters, litter, loose bricks, glass
+    many(34, 1.0, crater, street);
+    for (let i = 0; i < 700; i++) { const p = r() < 0.55 ? walk() : street(); if (inBox(p[0], p[1], 0)) continue; const g = prop(p[0], p[1], r() * 6); if (r() < 0.6) B(g, 0.2 + r() * 0.3, 0.015, 0.14 + r() * 0.2, pick([0xd8d4c8, 0xc2b48a, 0x8aa0b0, 0xb8c4c8]), 0, 0.12 + r() * 0.02, 0); else B(g, 0.34, 0.14, 0.17, pick([0x8a4a3a, 0x9a5a44, 0x77726a]), 0, 0.16, 0, 0, (r() - 0.5) * 0.5); }
+    // building trim
+    for (const q of MAP.boxes || []) {
+      const [x0, x1, z0, z1, h] = q, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+      for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const len = nx ? d : w, at = (u, out, y, bw, bh, bd, col, rz) => { const g = prop(cx + nx * (w / 2 + out) + (nx ? 0 : u), cz + nz * (d / 2 + out) + (nz ? 0 : u), nx ? Math.PI / 2 : 0); return B(g, bw, bh, bd, col, 0, y, 0, 0, rz); };
+        if (r() < 0.55) { const u = (r() - 0.5) * (len - 4), c = pick([0x9a3a32, 0x2f6a5a, 0x35566e, 0xb08a2e]); at(u, 0.55, 2.55, 2.8, 0.1, 1.1, c); at(u, 1.1, 2.42, 2.8, 0.22, 0.06, 0xd8d2c2); }   // awning
+        for (let i = 0; i < 3; i++) if (r() < 0.6 && h > 6) { const u = (r() - 0.5) * (len - 2), y = 3.4 + Math.floor(r() * Math.max(1, (h - 4) / 2.4)) * 2.4; at(u, 0.22, y, 0.9, 0.55, 0.42, 0xa8a8a2); at(u, 0.45, y, 0.55, 0.4, 0.04, 0x55585a); }   // air conditioners
+        at(-len / 2 + 0.3, 0.1, h / 2, 0.16, h, 0.16, 0x4a4640);   // drain pipe
+        if (r() < 0.3) at((r() - 0.5) * (len - 3), 0.14, 3.0, 1.9, 0.55, 0.12, pick([0xd8cfa8, 0x2c3a48, 0x8a2a2a]), (r() - 0.5) * 0.1);   // shop sign
+        for (let u = -len / 2 + 0.8; u < len / 2; u += 2.2) if (r() < 0.45) at(u, 0.4 + r() * 0.3, 0.14, 0.4 + r() * 0.5, 0.2 + r() * 0.2, 0.4, pick([0x6c675f, 0x8a857c, 0x5a554c]), (r() - 0.5) * 0.6);   // fallen masonry along the wall
+      }
+      const roof = (u, v) => prop(cx + u * (w / 2 - 1.3), cz + v * (d / 2 - 1.3), r() * 6);
+      if (r() < 0.5) { const g = roof(r() * 1.2 - 0.6, r() * 1.2 - 0.6); C(g, 0.9, 1.3, 0x7a6248, 0, h + 1.75, 0, 0, 10); C(g, 0.95, 0.14, 0x4a3a2a, 0, h + 2.45, 0, 0, 10); for (const u of [-0.6, 0.6]) for (const v of [-0.6, 0.6]) B(g, 0.12, 0.8, 0.12, 0x2e2e30, u, h + 0.8, v); }   // water tank
+      { const g = roof(r() * 1.6 - 0.8, r() * 1.6 - 0.8); B(g, 0.07, 2.6, 0.07, 0x2e3032, 0, h + 1.6, 0); B(g, 1.0, 0.05, 0.05, 0x2e3032, 0, h + 2.6, 0); B(g, 0.7, 0.05, 0.05, 0x2e3032, 0, h + 2.2, 0); }   // aerial
+    }
+  } else {
+    const snow = MAP.theme === 'snow', desert = MAP.theme === 'desert', woodC = desert ? 0x8a6a42 : 0x5a4028;
+    many(14, 1.4, crates); many(10, 1.2, barrels); many(16, 1.4, sandbags, () => [(r() - 0.5) * 150, (r() - 0.5) * 190, Math.PI / 2 + (r() - 0.5)]); many(20, 1.0, crater);
+    many(22, 2.6, (x, z, a) => { const g = prop(x, z, a); for (let i = 0; i < 4; i++) { const u = -2.4 + i * 1.6; B(g, 0.16, 1.15, 0.16, woodC, u, 0.57, 0, 0, (r() - 0.5) * 0.2); if (i < 3 && r() < 0.8) { B(g, 1.6, 0.1, 0.07, woodC, u + 0.8, 0.85, 0, 0, (r() - 0.5) * 0.12); B(g, 1.6, 0.1, 0.07, woodC, u + 0.8, 0.45, 0); } if (snow) B(g, 0.22, 0.1, 0.22, 0xf2f6fa, u, 1.18, 0); } });   // broken fences
+    many(16, 2.0, (x, z, a) => { const g = prop(x, z, a), L = 3 + r() * 2; C(g, 0.45, L, woodC, 0, 0.42, 0, Math.PI / 2); C(g, 0.34, 0.06, 0xb8966a, L / 2 + 0.02, 0.42, 0, Math.PI / 2); B(g, 0.14, 0.7, 0.14, woodC, L * 0.2, 0.9, 0, 0, 0.5); if (snow) B(g, L * 0.8, 0.14, 0.5, 0xf2f6fa, 0, 0.88, 0); const c = Math.cos(a), sn = -Math.sin(a); for (const u of [-1, 0, 1]) cover(x + c * u * L / 3, z + sn * u * L / 3, 0.6, 0.95); });   // fallen logs
+    many(8, 2.2, (x, z, a) => { const g = prop(x, z, a), c = desert ? 0xb89a6a : snow ? 0xc8d0d8 : 0x5a6440; for (const s of [-1, 1]) B(g, 2.0, 0.08, 3.0, c, s * 0.68, 0.85, 0, 0, -s * 0.85); B(g, 0.1, 1.55, 0.1, woodC, 0, 0.78, 1.45); B(g, 1.1, 0.02, 1.6, 0x2a2620, 0, 0.1, 0); C(g, 0.5, 0.1, 0x2a2622, 2.2, 0.12, 0); for (let i = 0; i < 3; i++) B(g, 0.8, 0.12, 0.12, woodC, 2.2, 0.22, 0, i * 1.05); cover(x, z, 1.4, 1.4); });   // small camps
+    many(desert ? 40 : 26, 0.8, (x, z, a) => { const g = prop(x, z, a); if (desert) { const h = 1.4 + r() * 1.6; C(g, 0.22, h, 0x4f7a3a, 0, h / 2, 0); for (const s of [-1, 1]) if (r() < 0.75) { const y = h * (0.35 + r() * 0.3); C(g, 0.13, 0.5, 0x4f7a3a, s * 0.4, y, 0, Math.PI / 2); C(g, 0.13, 0.7, 0x4f7a3a, s * 0.62, y + 0.3, 0); } cover(x, z, 0.35, h); } else { const h = 2 + r() * 2; C(g, 0.16, h, 0x4a3a2a, 0, h / 2, 0); for (let i = 0; i < 4; i++) { const y = h * (0.45 + i * 0.16), s = i % 2 ? -1 : 1; B(g, 1.0 - i * 0.15, 0.09, 0.09, 0x4a3a2a, s * 0.45, y, 0, i * 1.3, s * 0.55); } cover(x, z, 0.3, h); } });   // cacti or dead trees
+    for (let i = 0; i < 700; i++) { const x = (r() - 0.5) * HALF * 2, z = (r() - 0.5) * HALF * 2, g = prop(x, z, r() * 6);
+      if (desert || snow || r() < 0.45) B(g, 0.2 + r() * 0.35, 0.14 + r() * 0.14, 0.2 + r() * 0.3, desert ? pick([0xb08a60, 0x9a7048, 0xe8dcc0]) : snow ? pick([0xe8eef4, 0xc4ccd6, 0x8a929a]) : pick([0x8a857c, 0x6c675f]), 0, 0.08, 0, r() * 3, (r() - 0.5) * 0.5);
+      else { B(g, 0.05, 0.34, 0.05, 0x4f7a34, 0, 0.17, 0); B(g, 0.17, 0.1, 0.17, pick([0xe8d24a, 0xd8d8e8, 0xc04a6a, 0x8a70d0]), 0, 0.38, 0); } }   // pebbles and wildflowers
+  }
+  // never wall anyone in: if the new cover closed a route, take it all off the walking grid, then put back every group that leaves the routes open
+  if (!mapOpen()) { const mine = OBS.slice(n0).filter(o => o.solid); for (const o of mine) o.solid = false;
+    if (mapOpen()) for (let i = 0; i < mine.length; i += 6) { const grp_ = mine.slice(i, i + 6); for (const o of grp_) o.solid = true; if (!mapOpen()) for (const o of grp_) o.solid = false; } }
+  navReady = false;
+}
 function buildTerrain() {
   const TH = MAP.theme ? THEMES[MAP.theme] : null;
   let seed = TH ? MAP.seed + MAP.retry * 977 + 11 : 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2639,6 +2706,7 @@ function buildTerrain() {
   const NR = MAP.sc.rub, rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.35, 0), rockM, NR);
   for (let i = 0; i < NR; i++) { const sc = 0.5 + tr() * 1.2, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.1 + H(bx, bz), bz); dm.scale.setScalar(sc); dm.updateMatrix(); rub.setMatrixAt(i, dm.matrix); }
   T.add(rub);
+  if (TH) detailPass(T, addObs);
   T.children.forEach(o => { if (!o.isInstancedMesh && !(o.userData && o.userData.baked)) o.position.y += H(o.position.x, o.position.z); });
   if (MAP.water) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.8, depthWrite: false })); wm.position.y = MAP.water; wm.renderOrder = 1; T.add(wm); wm.userData.water = true; }
   { const kp = new Set(POSTS.map(q => q.ring)); mergeStatic(T, kp); }
