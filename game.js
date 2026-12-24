@@ -590,7 +590,7 @@ function updateCam() {
     const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
     const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
     VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
-    const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (RD ? (RD.def.fly ? 9 + (RD.elv || 0) + 1.6 : 2.6) : 2.1 * VW.stH + bob), so = RD ? 0 : 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads + (RD ? 1.7 : 0), tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
+    const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (RD ? (RD.def.fly ? 9 + (RD.elv || 0) + 1.6 : RD.def.key === 'hog' ? 3 : 2.6) : 2.1 * VW.stH + bob), so = RD ? 0 : 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads + (RD ? 1.7 : 0), tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     const eye = fpOn && !VW.ride;
     if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
@@ -818,7 +818,7 @@ const ISLIFT = k => k === 'falcon' || k === 'petrel', ISHOV = k => k === 'wraith
 DEFS.spartanM = Object.assign({}, DEFS.spartan, { name: 'Spartan Marksman', range: 66, dmg: 22, cd: 1.7, acc: 0.97, aim: 0.8, burst: 0, kick: 0.1, mag: 8, reload: 2.4, spread: 0.004, movePen: 2.5 });   // Spartans: the same armour, trained for other jobs
 DEFS.spartanH = Object.assign({}, DEFS.spartan, { name: 'Spartan Heavy', hp: 110, spd: 4.0, range: 30, dmg: 10, cd: 0.3, mag: 60, reload: 3.0 });
 for (const k in DEFS) { const d = DEFS[k]; d.key = k; d.mLoss = d.veh ? 38 : 130 / d.n;
-  d.hr = d.veh ? (k === 'hog' || k === 'troop' ? 1.5 : k === 'mongoose' ? 1.2 : 2.3) : 0.5 * (d.scale || 1); d.hh = d.veh ? 2.8 : 1.9 * (d.scale || 1); d.aimY = d.veh ? 1.2 : 1.0 * (d.scale || 1); if (d.fly) { d.hr = 2.6; d.hh = 15; d.aimY = 10; } }
+  d.hr = d.veh ? (k === 'hog' || k === 'troop' ? 1.8 : k === 'mongoose' ? 1.2 : 2.3) : 0.5 * (d.scale || 1); d.hh = d.veh ? 2.8 : 1.9 * (d.scale || 1); d.aimY = d.veh ? 1.2 : 1.0 * (d.scale || 1); if (d.fly) { d.hr = 2.6; d.hh = 15; d.aimY = 10; } }
 
 // ---------------------------------------------------------------- meshes
 const GC = {}, MC = {};
@@ -3537,6 +3537,7 @@ function tintBlue(reg) {   // allied forces get blue armour so they are not mist
   }
 }
 // ---- the clutter crews bolt, strap and hang on their machines. Everything merges into the vehicle's own shapes
+const HOGK = 1.2;   // how big the Warthog is; the troop version follows
 const KIT = {
   hog(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x222222), M = mat(0x767c72), O = mat(0x3f4d2a), T = mat(0x8c7d58), R = mat(0x8a3a2a), L = glow(0xfff2c8);
     for (const s of [-1, 1]) { hull(c, O, [[-0.5, 0.62, 0.05], [0.5, 0.62, 0.05], [0.42, 1.16, 0.04], [-0.42, 1.16, 0.04]], s * 1.03, 0, 0); part(c, 0.03, 0.05, 0.22, M, s * 1.09, 1.0, 0.2); for (const z of [-1.55, -1.25]) { part(c, 0.16, 0.42, 0.24, s > 0 ? O : T, s * 1.02, 1.46, z); part(c, 0.05, 0.06, 0.1, D, s * 1.02, 1.7, z); part(c, 0.17, 0.04, 0.25, D, s * 1.02, 1.5, z); } part(c, 0.4, 0.34, 0.04, D, s * 1.15, 0.52, -1.92);
@@ -3575,7 +3576,7 @@ const KIT = {
     { rod(c, D, 0.09, 0.09, 0.5, 1.15, 1.35, 1.0, '', 10); const a = part(c, 0.9, 0.12, 0.16, D, 1.5, 1.6, 1.0); rod(c, M, 0.14, 0.14, 0.2, 1.75, 1.45, 1.0, 'z', 12); rod(c, M, 0.015, 0.015, 0.9, 1.9, 1.05, 1.0, '', 6); part(c, 0.12, 0.16, 0.08, mat(0xd8a62c), 1.9, 0.6, 1.0); }   // rescue hoist
     rod(c, D, 0.02, 0.012, 1.0, -0.3, 2.3, -1.9, '', 6); part(c, 0.12, 0.1, 0.12, glow(0xff3030), 0, 1.92, -2.0); vehDecal(c, 'MEDIC', [[1.205, -0.05, -2.75, Math.PI / 2, 0.66, 0.3], [-1.205, -0.05, -2.75, -Math.PI / 2, 0.66, 0.3], [0.99, 2.15, -5.02, Math.PI / 2, 0.7, 0.34, 0.3], [-0.99, 2.15, -5.02, -Math.PI / 2, 0.7, 0.34, 0.3]]); }
 };
-for (const k in KIT) { const old = BUILD[k]; BUILD[k] = () => { const b = old(); if (THREE.LatheGeometry && THREE.Euler) try { KIT[k](b); } catch (e) { console.warn && console.warn('kit ' + k + ' ' + e.message); } b.paint = true; return b; }; }
+for (const k in KIT) { const old = BUILD[k]; BUILD[k] = () => { const b = old(); if (THREE.LatheGeometry && THREE.Euler) try { KIT[k](b); } catch (e) { console.warn && console.warn('kit ' + k + ' ' + e.message); } if (k === 'hog') { for (const o of b.g.children) { o.position.multiplyScalar(HOGK); o.scale.multiplyScalar(HOGK); } for (const w of b.rig.wheels) w.r *= HOGK; } b.paint = true; return b; }; }
 { const old = BUILD.mongoose; BUILD.mongoose = () => { const b = old(); b.paint = true; return b; }; }
 BUILD.troop = () => {   // Warthog with the gun taken off and a canvas-covered troop bed
   const b = BUILD.hog(), r = b.rig, ch = r.ch, cv = mat(0xa8a38a), fr = mat(0x3a3f2a);
@@ -4940,7 +4941,7 @@ function dismount(s, dmg) {
   if (dmg) hurt(s, dmg, s.x + 1, s.z);
 }
 // ---- driving: push where you want to go, pull back to reverse. Wheels need to roll to turn; tanks and hover tanks can turn on the spot
-const DRV = { hog: [15, 9, 2.0], troop: [15, 9, 2.0], mongoose: [17, 11, 2.4], scorpion: [7, 5, 1.35], anvil: [9.5, 5, 1.5], hail: [12, 7, 1.8], falcon: [15, 8, 1.7], petrel: [18, 9, 1.8], wraith: [7.5, 5, 1.4], carap: [8.5, 6, 1.6] }, CHASE = { hog: 8, scorpion: 10.5, anvil: 11, hail: 10, falcon: 14, petrel: 15.5, wraith: 11, carap: 11 };
+const DRV = { hog: [15, 9, 2.0], troop: [15, 9, 2.0], mongoose: [17, 11, 2.4], scorpion: [7, 5, 1.35], anvil: [9.5, 5, 1.5], hail: [12, 7, 1.8], falcon: [15, 8, 1.7], petrel: [18, 9, 1.8], wraith: [7.5, 5, 1.4], carap: [8.5, 6, 1.6] }, CHASE = { hog: 9.4, troop: 9.4, scorpion: 10.5, anvil: 11, hail: 10, falcon: 14, petrel: 15.5, wraith: 11, carap: 11 };
 function driveVeh(s, dt) {
   const D = DRV[s.def.key] || [s.def.spd * 1.8, 6, 1.6], land = s.reg.pl > simT, m = land || VW.mort ? [0, 0] : VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, wheels = s.rig.wheels && s.rig.wheels.some(w => w.steer); s.stuck = 0; s.ghost = 0; let goal = 0, want = s.ang;
   if (mg > 0.12) {
