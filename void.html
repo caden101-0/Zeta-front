@@ -42,12 +42,13 @@ let W=1800,H=2500,ships,shots,fx,sel,aim,cool,missCool,state='menu',note='',note
 function ship(side,kind,name,x,y){const k={cmd:[1900,550,62,120,24,.5,700],frig:[880,270,36,160,36,.8,350],flag:[3800,1500,78,75,15,.3,0],esc:[760,350,36,135,30,.7,0],dest:[650,200,34,145,32,.75,0],carr:[1400,420,55,100,18,.4,0],raid:[260,90,24,230,70,1.5,0],heavy:[1800,800,62,90,18,.4,0]}[kind];
  return{side,kind,name,x,y,tx:x,ty:y,hull:k[0],max:k[0],sh:k[1],smax:k[1],r:k[2],vmax:k[3],acc:k[4],turn:k[5],vx:0,vy:0,av:0,thr:0,a:side?0:Math.PI,mode:'auto',fa:0,auto:!side&&kind!=='cmd',wcd:4,status:'',think:1,back:0,again:0,mc:8,orbit:x<W/2?1:-1,t:null,gun:1+Math.random()*2,hit:0}}
 function reset(){const b=H-300;
- const M=MIS[mission];
+ const QX=new URLSearchParams(location.search),M=Object.assign({},MIS[mission]);if(QX.has('e')){for(const k of ['e','rd','hv','hp'])M[k]=+QX.get(k);M.boss=0}
  ships=[ship(0,'cmd','Command ship',W/2,b),ship(0,'frig','Frigate 1',W/2-330,b-60),ship(0,'frig','Frigate 2',W/2+330,b-60)];
  if(save.f3)ships.push(ship(0,'frig','Frigate 3',W/2,b+150));
  if(save.ds)ships.push(ship(0,'dest','Destroyer',W/2-620,b+40));
  if(save.cv)ships.push(ship(0,'carr','Carrier',W/2+560,b+130));
- ships.push(ship(1,'flag',REBEL?(M.boss?'Rebel warlord':'Rebel flagship'):M.boss?'Alien warlord':'Alien flagship',W/2,300));
+ for(let i=0;i<Math.min(4,+QX.get('al')||0);i++){const a=ship(0,i?'frig':'dest',i?'Ally '+i:QX.get('an')||'Ally',W/2+(i%2?1:-1)*(230+(i>>1)*420),b-330);a.ally=true;ships.push(a)}
+ ships.push(ship(1,'flag',REBEL?(M.boss?'Rebel warlord':'Rebel flagship'):M.boss?'Alien warlord':'Alien flagship',W/2,300));if(QX.has('fh')){const q=ships[ships.length-1],h=+QX.get('fh');q.hull=q.max=q.max*h;q.sh=q.smax=q.smax*h;q.name=QX.get('nm')||q.name}
  [[-400,380],[400,380],[-650,300],[650,300]].slice(0,M.e).forEach((p,i)=>ships.push(ship(1,'esc','Escort '+'ABCD'[i],W/2+p[0],p[1])));
  [[-800,430],[800,430],[0,520]].slice(0,M.rd).forEach((p,i)=>ships.push(ship(1,'raid','Raider '+(i+1),W/2+p[0],p[1])));
  if(M.hv)ships.push(ship(1,'heavy','Heavy cruiser',W/2+280,200));
@@ -403,12 +404,12 @@ function draw(){frame();drawRocks();const now=performance.now()/1000,dt=Math.min
  R.render(scene,cam);
  g.fillStyle='#fff';g.font='18px system-ui';g.textAlign='left';
  g.textAlign='center';g.font='12px system-ui';g.fillStyle='#ffd166';for(const e of ships)if(e.side&&alive(e)&&(e.eng<=0||e.gunhp<=0||e.stun>0)){const[x,y]=scr(P(e.x,e.y+e.r*1.6));g.fillText([e.eng<=0&&'engines out',e.gunhp<=0&&'guns out',e.stun>0&&'stalled'].filter(Boolean).join(', '),x,y+18)}g.font='18px system-ui';g.fillStyle='#fff';{const t=sel[0]?.t;if(t&&alive(t)){const[x,y]=scr(P(t.x,t.y-t.r*1.5));g.font='13px system-ui';g.fillStyle='#ff8a8a';g.fillText('Your target',x,y);g.fillStyle='#fff';g.font='18px system-ui'}}if(noteT>0)g.fillText(note,vw/2,vh-$('bar').offsetHeight-22);else if(aim)g.fillText('Tap an enemy for the rail gun',vw/2,vh-$('bar').offsetHeight-22)}
-const mate=i=>ships.filter(o=>!o.side&&o.kind!=='cmd')[i];
+const mate=i=>ships.filter(o=>!o.side&&!o.ally&&o.kind!=='cmd')[i];
 const cards=[0,1,2,3,4].map(i=>{const d=document.createElement('div');d.className='card';d.innerHTML='<button class="pick"><span></span><small></small></button><div class="meter"><i><u></u></i></div><button class="mode"></button>';$('cards').appendChild(d);
  const[p,,m]=d.children;p.onclick=()=>{const o=mate(i);if(!o||!alive(o))return;if(!o.auto){sel=[o];pick=null}else{pick=pick===o?null:o;sel=[ships[0]];if(pick)say('Tap an enemy for '+o.name)}ui()};
  m.onclick=()=>{const o=mate(i);if(!o||!alive(o))return;o.auto=!o.auto;o.mode='auto';pick=null;if(o.auto)sel=[ships[0]];else{halt(o);sel=[o]}ui()};return d});
 const all=document.createElement('button');all.id='all';all.textContent='All ships';$('cards').appendChild(all);
-all.onclick=()=>{sel=ships.filter(o=>!o.side&&alive(o));pick=null;ui()};
+all.onclick=()=>{sel=ships.filter(o=>!o.side&&!o.ally&&alive(o));pick=null;ui()};
 function doing(o){if(rail&&o===ships[0])return rail.time>0?'charging rail gun':'lining up the rail gun';const t=o.t&&alive(o.t)?o.t:near(o),v=Math.hypot(o.vx,o.vy),g=GUN[o.kind];
  if(Math.hypot(o.tx-o.x,o.ty-o.y)>60)return o.mode==='broad'?'braking':'under way';if(v>25)return'braking';
  if(o.mode==='face')return'holding your heading';if(t&&dist(o,t)<g[5])return Math.abs(Math.abs(wrap(Math.atan2(t.y-o.y,t.x-o.x)-o.a))-Math.PI/2)<.45?'firing broadside at '+t.name:'turning to broadside';return'holding, out of range'}
