@@ -1414,10 +1414,10 @@ function animHuman(s, dt, aimOn) {
   const lw = one ? 0 : 1 - clamp((run - 0.5) * 2, 0, 1) * (1 - k) * (1 - q) * (rp < 0 ? 1 : 0);   // sprinting: the off hand lets go of the gun and pumps
   r.rU.rotation.set(ar[0], 0, ar[1]); r.rL.rotation.set(ar[2], 0, ar[3]);
   r.lU.rotation.set(lerp(one ? -0.12 + sw * 0.8 : -0.5 + sw * 1.4, al[0], lw), 0, lerp(one ? -0.34 : 0.1, al[1], lw)); r.lL.rotation.set(lerp(one ? -0.55 : -1.2, al[2], lw), 0, lerp(0, al[3], lw));
-  const c0 = (s.reg.posted || s.cov || s.reg.digging) ? 1 : 0, lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
+  const c0 = (s.reg.posted || s.cov || s.reg.digging || (s.reg.pin && !s.moving)) ? 1 : 0, lip = !!(s.reg.fort && s.reg.fort.dug && s.reg.posted);
   if (c0 && !s.pc0 && mf > 0.35) s.dive = 1; s.pc0 = c0;   // arrived at cover at a run: dive in
   s.cr += (c0 - s.cr) * Math.min(1, dt * (c0 ? 8 : 4.5));
-  const hide = s.reg.digging ? 0 : (s.rl > 0.5 || (s.reg.supp || 0) > 6 || s.crack > 0 || s.flinch > 0.3) ? 1 : 0, fire = (a > 0.6 && !hide && !s.reg.digging) ? 1 : 0;
+  const hide = s.reg.digging ? 0 : (s.rl > 0.5 || (s.reg.supp || 0) > 6 || s.reg.pin || s.crack > 0 || s.flinch > 0.3) ? 1 : 0, fire = (a > 0.6 && !hide && !s.reg.digging) ? 1 : 0;
   const dT = s.reg.digging ? 1 : hide ? 1.15 : fire ? (lip ? 0.62 : 0.5) : 0.85;   // pop up to shoot over the cover, drop down to reload or when pinned
   s.dep = (s.dep === undefined ? 1 : s.dep) + (dT - (s.dep === undefined ? 1 : s.dep)) * Math.min(1, dt * 9);
   if (s.cr > 0.01) {   // posted behind cover: kneel, rise to fire, duck to reload
@@ -2716,8 +2716,8 @@ const ISSUE = {
   ar:       { dmg: 0.5,  cd: 0.22, burst: 0, mag: 32, reload: 1.8, range: 0.95, spread: 1.2, kick: 0.15, snd: 'br' },
   br:       { dmg: 0.7,  cd: 0.3,  burst: 3, mag: 36, reload: 1.9, range: 1.15, spread: 0.6, kick: 0.3,  snd: 'br' },
   magnum:   { dmg: 1.3,  cd: 0.55, burst: 0, mag: 8,  reload: 1.4, range: 0.85, spread: 0.7, kick: 0.7,  snd: 'magnum' },
-  mg:       { dmg: 0.36, cd: 0.12, burst: 10, mag: 80, reload: 3.6, range: 1.0, spread: 1.8, kick: 0.1,  snd: '' },
-  repeater: { dmg: 0.45, cd: 0.13, burst: 8, mag: 60, reload: 2.6, range: 1.0,  spread: 1.6, kick: 0.1,  snd: '', pcol: 0xff5ad0 }
+  mg:       { dmg: 0.36, cd: 0.12, sw: 0.55, burst: 10, mag: 80, reload: 3.6, range: 1.0, spread: 1.8, kick: 0.1,  snd: '' },
+  repeater: { dmg: 0.45, cd: 0.13, sw: 0.55, burst: 8, mag: 60, reload: 2.6, range: 1.0,  spread: 1.6, kick: 0.1,  snd: '', pcol: 0xff5ad0 }
 };
 function repeaterKit(s) {   // a heavier, pink-hot gun so you can tell who is carrying one
   const wp = s.rig.wp, D = mat(0x3a2858), P = glow(0xff5ad0);
@@ -2732,7 +2732,7 @@ function issueGuns(reg) {
     else if (k === 'grunt') { if (gr++ === 0) g = 'repeater'; }
     else if (k === 'elite') { if (el++ === 1) g = 'repeater'; }
     if (!g) continue;
-    const w = ISSUE[g], d = Object.assign({}, B, { dmg: +(B.dmg * w.dmg).toFixed(2), cd: w.cd, burst: w.burst, mag: w.mag, reload: w.reload, range: Math.round(B.range * w.range), spread: B.spread * w.spread, kick: w.kick, snd: w.snd });
+    const w = ISSUE[g], d = Object.assign({}, B, { dmg: +(B.dmg * w.dmg).toFixed(2), cd: w.cd, burst: w.burst, mag: w.mag, reload: w.reload, range: Math.round(B.range * w.range), spread: B.spread * w.spread, kick: w.kick, snd: w.snd, sw: w.sw || 0.15 });
     if (w.pcol) d.pcol = w.pcol;
     s.gBase = B; s.iss = d; s.def = d; s.mag = d.mag; s.wk = g;
     if (!s.rig || !s.rig.wp) continue;
@@ -3704,6 +3704,25 @@ function regDown(reg) {
   sel = sel.filter(r => r !== reg);
   if (reg.key === 'elite') for (const r of regs) if (r.side === reg.side && r.key === 'grunt' && !r.gone) r.morale -= 30;
 }
+// ---- suppression: rounds landing close pile up pressure. At 8 a squad is pinned (crawls, fires less, keeps low) until it eases below 3
+function pinStep(reg) {
+  const can = !reg.struct && !reg.routing && !reg.cmdr && !reg.boss && !reg.aboard && !reg.def.veh && !reg.def.fly && !(reg.charge > simT);
+  if (!can) { reg.pin = false; return; }
+  if (!reg.pin && reg.supp >= 8 && !(simT < reg.pinFree)) {
+    reg.pin = true; reg.pinEnd = simT + 6;
+    if (simT > (reg.pinSay || 0) && (reg.side === 'U' || reg.spotU)) { reg.pinSay = simT + 20; say(reg.side === 'U' ? reg.def.name + ': pinned down!' : 'Enemy pinned down'); }
+  } else if (reg.pin && (reg.supp < 3 || simT > reg.pinEnd)) { reg.pin = false; reg.pinFree = simT + 9; }   // never stuck for long: a breather before it can happen again
+}
+function suppress(p, ox, oz, ex, ez, L2) {   // every squad this round passes close to feels it once
+  const w = p.from && p.from.def.sw || 0.15;
+  for (const e of enemiesOf(p.side, p.from && p.from.reg)) {
+    if (e.def.veh || e.def.struct || (p.sup && p.sup.includes(e.reg))) continue;
+    const t = L2 > 1e-6 ? clamp(((e.x - ox) * ex + (e.z - oz) * ez) / L2, 0, 1) : 0, dx = e.x - (ox + ex * t), dz = e.z - (oz + ez * t);
+    if (dx * dx + dz * dz > 9) continue;
+    (p.sup || (p.sup = [])).push(e.reg); e.reg.supp = Math.min(14, (e.reg.supp || 0) + w);
+    if (w >= 0.5 && !e.reg.cmdr && !(e.flinch > 0.2) && rnd() < 0.5) { e.flinch = 0.6; e.flinchBk = true; e.flinchDir = rnd() < 0.5 ? 1 : -1; e.flinchA = 0.7; e.flinchV = (rnd() * 3) | 0; e.aimT = Math.max(0, (e.aimT || 0) - 0.2); }   // heavy fire makes them jerk away
+  }
+}
 function updateReg(reg, dt) {
   if (reg.gone) return;
   if (reg.aboard) { const h = reg.inHog; if (h) { reg.x = h.x; reg.z = h.z; for (const q of reg.soldiers) { q.x = h.x; q.z = h.z; } } return; }   // riding in a Troop Hog
@@ -3729,7 +3748,8 @@ function updateReg(reg, dt) {
     }
   } else reg.wdT = 0;
   if (reg.patrol) patrolTick(reg, dt); if (reg.follow) followTick(reg, dt); roleTick(reg, dt); if (reg.boardCd > 0) reg.boardCd -= dt; if (reg.jam > 0) reg.jam -= dt; if (reg.board) boardTick(reg, dt);
-  reg.abCd = Math.max(0, reg.abCd - dt); if (reg.supp > 0) reg.supp = Math.max(0, reg.supp - 0.5 * dt);
+  reg.abCd = Math.max(0, reg.abCd - dt); if (reg.supp > 0) reg.supp = Math.max(0, reg.supp - 3 * dt);
+  pinStep(reg);
   if (reg.boost > 0) { reg.boost -= dt; if (reg.boost <= 0) { reg.boostMul = 1; reg.crush = false; } }
   if (!reg.routing) {
     if (reg.led) reg.morale = Math.min(100, reg.morale + 2 * dt);
@@ -3764,7 +3784,7 @@ function updateReg(reg, dt) {
       let mx = 0, mz = 0; for (const q of reg.alive) { mx += q.x; mz += q.z; } mx /= reg.alive.length; mz /= reg.alive.length;
       const slow = Math.hypot(reg.x - mx, reg.z - mz) > 8 ? 0.15 : 1;     // let stragglers (stuck behind cover) catch up
       if (dist > stop + 0.4) {
-        const st = Math.min(d.spd * reg.boostMul * (reg.wide ? 0.9 : 1) * slow * dt, dist - stop);
+        const st = Math.min(d.spd * reg.boostMul * (reg.wide ? 0.9 : 1) * slow * (reg.pin ? 0.3 : 1) * dt, dist - stop);
         reg.x += dx / dist * st; reg.z += dz / dist * st; moving = true; desired = Math.atan2(dx, dz);
       } else if (o && o.type === 'move' && !viaGap && !o.repo) reg.order = null;
     }
@@ -3934,7 +3954,7 @@ function updateSoldier(s, dt) {
   if ((reg.board && reg.board.st === 'hack') || reg.jam > 0) tg = s.tgt = null;
   if (raid && !raid.alarm) { tg = s.tgt = null; s.rushT = null; }
   if (d.melee) { const nr = s.near ? Math.hypot(s.near.x - s.x, s.near.z - s.z) : 99; s.swordOn = !reg.routing && !raidQuiet() && (reg.charge > simT || nr < 5.5); }
-  let tx = s.slotX, tz = s.slotZ, sp = d.spd * 1.3 * reg.boostMul, stopD = 0.25;
+  let tx = s.slotX, tz = s.slotZ, sp = d.spd * 1.3 * reg.boostMul * (reg.pin ? 0.35 : 1), stopD = 0.25;
   if (reg.jam > 0) sp = 0;
   if (reg.routing) sp = d.spd * 1.2;
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
@@ -4046,7 +4066,7 @@ function hurt(s, amt, fx, fz, by) {
   if (s.reg.rank && !s.reg.struct) amt *= 1 - 0.05 * s.reg.rank;   // ...and take less
   const reg = s.reg, dx = fx - reg.x, dz = fz - reg.z, l = Math.hypot(dx, dz) || 1;
   if (s.def.key === 'cvpad') { const gn = s.reg.gen || (base && base.tg && base.tg.gen); if (gn && !deadReg(gn)) { if (base && base.tg) base.tg.flash = 0.25; return; } }   // the shield holds until the generator is down
-  reg.supp = Math.min(14, (reg.supp || 0) + 1);               // under fire
+  reg.supp = Math.min(14, (reg.supp || 0) + 0.35);            // under fire
   const dot = dx / l * Math.sin(reg.facing) + dz / l * Math.cos(reg.facing);
   if (dot < -0.4 && !reg.struct) { amt *= 1.35; reg.morale -= 0.04; }       // flanked / hit from behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
@@ -4393,6 +4413,7 @@ function updateProjs(dt) {
     let done = false;
     if (PK[p.kind].hit) {  // swept hit test against every enemy along this step
       const ex = p.x - ox, ez = p.z - oz, L2 = ex * ex + ez * ez; let best = null, bt = 2, zone = null;
+      if (p.kind === 'bullet' || p.kind === 'plasma') suppress(p, ox, oz, ex, ez, L2);
       for (const e of enemiesOf(p.side, p.from && p.from.reg)) {
         if (e === p.dg) continue;
         const t = L2 > 1e-6 ? clamp(((e.x - ox) * ex + (e.z - oz) * ez) / L2, 0, 1) : 0;
@@ -4539,6 +4560,7 @@ function shoot(s, tg, dd) {
   } else s.cd = d.cd * (0.85 + rnd() * 0.3);
   const settle = d.aim ? Math.min(1, s.aimT / (d.aim * 3)) : 1, aimMul = 1.35 - 0.45 * settle, bl = 1 + (s.bloom || 0);
   s.bloom = Math.min(2, (s.bloom || 0) + (d.kick || 0));
+  if (s.reg.pin) s.cd *= 1.7;   // heads down: less fire back
   const sy = (d.veh ? 2.0 : 1.35 * (d.scale || 1)) + H(s.x, s.z) + (s.elv || 0) + (d.fly ? 9 : 0), lead = d.splash ? 0.85 : 1;
   let ax = tg.x, az = tg.z, h = dd;
   for (let i = 0; i < 2; i++) { const T = h / k.spd; ax = tg.x + tg.vx * T * lead; az = tg.z + tg.vz * T * lead; h = Math.hypot(ax - s.x, az - s.z) || 0.01; }
@@ -7205,7 +7227,7 @@ function visuals() {
   for (const p of projs) if (p.wait <= 0) p.mesh.visible = visAt(p.x, p.z) || visAt(p.ox, p.oz);
   for (const r of regs) {
     if (!r.pinM) { r.pinM = new THREE.Mesh(geo(1.3, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); battle.add(r.pinM); }
-    r.pinM.visible = !r.struct && !r.gone && !r.routing && r.supp > 6 && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;
+    r.pinM.visible = !r.struct && !r.gone && !r.routing && r.pin && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU)); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;
     r.banner.visible = !(r.cmdr && VW.vb > 0.3) && !r.struct && !r.bgun && !r.gone && !r.aboard && (r.side === 'U' || !!deploy || (visAt(r.x, r.z) && r.spotU)); r.banner.position.set(r.x, H(r.x, r.z), r.z); r.flagG.rotation.y = cam.yaw;
     if (r.cmdr) { if (!r.cmM) { r.cmM = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9 })); battle.add(r.cmM); } r.cmM.visible = !r.gone && VW.vb < 0.5; r.cmM.position.set(r.x, H(r.x, r.z) + 0.25, r.z); r.cmM.rotation.y = simT * 1.5; }
     const on = sel.includes(r); r.ring.visible = on && !r.gone; r.ring.position.x = r.x; r.ring.position.z = r.z; r.ring.position.y = H(r.x, r.z) + 0.15;
