@@ -20,6 +20,7 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | gs | gunsmith: every part on every gun, buying by controller, sight views |
 | ft | fitting room: every armor piece on all three suits, buying, bonuses, first-person arms |
 | veh | vehicle line-up from four sides: `node veh.js wraith,carap` |
+| dr | doorways: a squad clears a building through its door, both sides, on two maps |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 

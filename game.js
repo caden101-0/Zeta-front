@@ -2156,6 +2156,7 @@ function animHuman(s, dt, aimOn) {
     r.hips.position.y -= 0.26 * q * sc; a1.rotation.x = lerp(a1.rotation.x, -1.35, q); a2.rotation.x = lerp(a2.rotation.x, 0.35, q); b1.rotation.x = lerp(b1.rotation.x, -0.45, q); b2.rotation.x = lerp(b2.rotation.x, 2.1, q);
     r.torso.rotation.x -= 0.22 * q; r.hips.rotation.z += 0.16 * q * (L ? 1 : -1); r.lU.rotation.x = lerp(r.lU.rotation.x, 0.45, q * 0.8); r.lL.rotation.x = lerp(r.lL.rotation.x, -0.25, q * 0.8);
   }
+  s.dkL = (s.dkL || 0) + ((s.dkT ? 1 : 0) - (s.dkL || 0)) * Math.min(1, dt * 9); if (s.dkL > 0.01 && !mine) { const k = s.dkL * (c.legLen > 1 ? 1.5 : 1); r.torso.rotation.x += 0.3 * k; r.head.rotation.x -= 0.16 * k; r.hips.position.y -= 0.09 * k; r.lT.rotation.x -= 0.2 * k; r.rT.rotation.x -= 0.2 * k; r.lS.rotation.x += 0.36 * k; r.rS.rotation.x += 0.36 * k; r.torso.rotation.y += 0.22 * k; }   // head down and shoulder first through a doorway
   { const pk = s.cvp && !s.moving ? s.cvp.sd : 0, wl = atC && !pk && s.cvh > 1.7 && !mine ? (s.id % 2 ? 1 : -1) : 0; s.pkL = (s.pkL || 0) + (pk - (s.pkL || 0)) * Math.min(1, dt * 7); s.wlL = (s.wlL || 0) + (wl * s.cr - (s.wlL || 0)) * Math.min(1, dt * 5);
     if (Math.abs(s.pkL) > 0.01) { r.hips.rotation.z += 0.1 * s.pkL; r.torso.rotation.z = 0.16 * s.pkL; (s.pkL > 0 ? r.rT : r.lT).rotation.z -= 0.14 * s.pkL; }   // leaning out past the corner
     if (Math.abs(s.wlL) > 0.01) { r.torso.rotation.y += 0.75 * s.wlL; r.head.rotation.y -= 0.6 * s.wlL; r.torso.rotation.x += 0.06 * Math.abs(s.wlL); } }   // shoulder against the wall, looking back over it
@@ -4504,7 +4505,7 @@ function dirTick() {
   const foes = regs.filter(e => e.side === 'C' && !e.gone && !e.routing && !e.struct && !e.def.fly && e.alive.length);
   for (const q of regs) {
     if (!q.dir || q.gone || q.routing || q.aboard || q.mount || simT < q.dirT) continue; q.dirT = simT + 2 + rnd();
-    if (brainFit(q) && !(q.dir === 'hold' && !cpts.length)) { q.dirT = simT + 0.5 + rnd() * 0.4; if (foes.length || cpts.length) brain(q, foes.map(r => ({ reg: r, x: r.x, z: r.z })), 'U'); continue; }
+    if (q.brk) continue; if (brainFit(q) && !(q.dir === 'hold' && !cpts.length)) { q.dirT = simT + 0.5 + rnd() * 0.4; if (foes.length || cpts.length) brain(q, foes.map(r => ({ reg: r, x: r.x, z: r.z })), 'U'); continue; }
     if (!foes.length && !cpts.length) continue; const d = e => Math.hypot(e.x - q.x, e.z - q.z);
     let e = foes.length ? foes.reduce((b, c) => d(c) < d(b) ? c : b) : { x: 999, z: 999 };
     if (q.dir === 'hunt' && foes.length) e = foes.reduce((b, c) => (c.boss ? 1e4 : 0) + c.alive.length * 5 - d(c) > (b.boss ? 1e4 : 0) + b.alive.length * 5 - d(b) ? c : b);
@@ -4533,8 +4534,9 @@ const hbAt = (x, z, m) => hbs.find(b => Math.abs(x - b.x) < (m || 6) && Math.abs
 const hbIn = (x, z, m) => !!hbAt(x, z, m);
 function hbNear(x, z) { let best = null, bd = 1e9; for (const b of hbs) { const q = (b.x - x) ** 2 + (b.z - z) ** 2; if (q < bd) { bd = q; best = b; } } return best; }
 const hbFor = (s, reg) => (s.lv || s.hbS) && s.hbi ? s.hbi : reg.hbUp && reg.hbB ? reg.hbB : hbNear(s.x, s.z);
+const hbSnap = v => Math.round((v + HALF - NC / 2) / NC) * NC + NC / 2 - HALF;   // doors sit in the middle of a path square, so troops can find their way through a gap a man wide
 function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the point as possible
-  let best = null, bs = 1e9;
+  let best = null, bs = 1e9; cx = hbSnap(cx); cz = hbSnap(cz);
   for (let x = cx - 24; x <= cx + 24; x += 3) for (let z = cz - 24; z <= cz + 24; z += 3) {
     if (Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12) continue; let sc = Math.hypot(x - cx, z - cz);
     if (MAP.boxes) for (const q of MAP.boxes) if (q[0] < x + 7 && q[1] > x - 7 && q[2] < z + 7 && q[3] > z - 7) sc += 1e4;
@@ -4545,15 +4547,35 @@ function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the p
   }
   return bs < 1e4 ? best : null;
 }
-function hbFlat(x, z) { let lo = 1e9, hi = -1e9; for (const a of [-6, 0, 6]) for (const b of [-6, 0, 6]) { const h = H(x + a, z + b); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { x, z, lo, hi }; }   // city lots are exact, so a building never spills into a road
+function hbFlat(x, z) { x = hbSnap(x); z = hbSnap(z); let lo = 1e9, hi = -1e9; for (const a of [-6, 0, 6]) for (const b of [-6, 0, 6]) { const h = H(x + a, z + b); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { x, z, lo, hi }; }   // city lots are exact, so a building never spills into a road
 function hbBuild(spot) {
   const x = spot.x, z = spot.z, top = spot.hi + HBH, G = new THREE.Group(); G.position.set(x, 0, z);
-  rocksSplit(); hb = { x, z, top, obs: [], roof: [] }; hbs.push(hb);
+  rocksSplit(); hb = { x, z, top, obs: [], roof: [], doors: [[-6, 0, -1, 0], [6, 0, 1, 0], [0, 6, 0, 1]].map(d => ({ x: x + d[0], z: z + d[1], nx: d[2], nz: d[3], who: null, t: 0 })) }; for (const d of hb.doors) d.b = hb; hbs.push(hb);
   for (let i = OBS.length - 1; i >= 0; i--) { const o = OBS[i]; if (o.solid && !o.water && !o.cliff && !o.wall && Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6) { if (o.m) o.m.visible = false; OBS.splice(i, 1); } }
   const wm = mat(0x9b9484), trim = mat(0x6a655a), h = top - spot.lo, base_ = spot.lo;
   const wall = (lx, lz, w, d) => { part(G, w, h - 0.05, d, wm, lx, base_ + (h - 0.05) / 2, lz); const n = Math.max(1, Math.ceil(Math.max(w, d) / 1.1)); for (let i = 0; i < n; i++) { const o = { x: x + lx + (w > d ? -w / 2 + (i + 0.5) * w / n : 0), z: z + lz + (w > d ? 0 : -d / 2 + (i + 0.5) * d / n), r: 0.6, h: top - 0.2, solid: true, wall: true }; OBS.push(o); hb.obs.push(o); } };
   wall(0, -6, 12, 0.5); wall(-6, -4.3, 0.5, 3.4); wall(-6, 4.3, 0.5, 3.4); wall(6, -4.3, 0.5, 3.4); wall(6, 4.3, 0.5, 3.4); wall(-4.3, 6, 3.4, 0.5); wall(4.3, 6, 3.4, 0.5);   // doors west, east and south
-  for (const [lx, lz, w, d] of [[-6, 0, 0.5, 5.2], [6, 0, 0.5, 5.2], [0, 6, 5.2, 0.5]]) part(G, w, 0.7, d, trim, lx, top - 0.55, lz);   // lintels
+  for (const [lx, lz, w, d] of [[-6, 0, 0.5, 5.2], [6, 0, 0.5, 5.2], [0, 6, 5.2, 0.5]]) part(G, w, 0.75, d, wm, lx, top - 0.55, lz);   // lintels
+  for (const [lx, lz, a] of [[-6, 0, 0], [6, 0, 0], [0, 6, 1]]) {   // each side: a door 2.5 m wide, a window to shoot from on both sides of it
+    const put = (w, hh, d, m, u, y, out) => part(G, a ? w : d, hh, a ? d : w, m, lx + (a ? u : out || 0), y, lz + (a ? out || 0 : u)), sill = top - 2.4, io = lx ? -Math.sign(lx) : -1, dk = mat(0x3a4046), gl = mat(0x59636a);
+    for (const e of [-1, 1]) { const u = e * 1.93; put(1.36, sill - base_, 0.5, wm, u, (sill + base_) / 2); put(1.5, 0.12, 0.66, trim, u, sill + 0.03); put(0.24, top - 0.9 - base_, 0.6, trim, e * 1.25, (top - 0.9 + base_) / 2);
+      const m = grp(G, lx + (a ? e * 1.12 : io * 0.3), 0, lz + (a ? io * 0.3 : e * 1.12)); m.rotation.y = a ? (e > 0 ? 0.24 : -0.24) : (e > 0 ? -0.24 : 0.24); part(m, a ? 0.08 : 1.1, 2.3, a ? 1.1 : 0.08, dk, a ? 0 : io * 0.55, sill + 0.17, a ? io * 0.55 : 0); part(m, a ? 0.1 : 0.7, 0.5, a ? 0.7 : 0.1, gl, a ? 0 : io * 0.55, sill + 0.7, a ? io * 0.55 : 0);   // door leaves, pushed inwards
+      const ox = x + lx + (a ? u : 0), oz = z + lz + (a ? 0 : u); OBS.push({ x: ox, z: oz, r: 0.6, h: Math.min(sill, H(ox, oz) + 1), solid: true, dug: true, sill: true }); }
+    put(2.2, 0.2, 0.1, glow(0xffe0a0), 0, top - 0.72, io * -0.3);   // lit strip over the door
+  }
+  { const cx = 4.7, cz = 4.6, y = H(x + cx, z + cz); part(G, 1.2, 0.9, 1.1, mat(0x5d5a48), cx, y + 0.45, cz); part(G, 0.9, 0.6, 0.8, mat(0x6b6650), cx + 0.1, y + 1.2, cz + 0.1).rotation.y = 0.4; OBS.push({ x: x + cx, z: z + cz, r: 0.7, h: y + 1, solid: true, dug: true }); part(G, 2.4, 0.1, 0.9, mat(0x6a5a44), -3.9, y + 0.85, 4.9); for (const e of [-1, 1]) part(G, 0.1, 0.85, 0.8, mat(0x4a4036), -3.9 + e * 1.1, y + 0.42, 4.9); part(G, 0.5, 0.34, 0.06, glow(0x5fc8ff), -3.6, y + 1.1, 5.0); }   // crates, a desk and a screen
+  {   // the look of the place: floor, plinth, corner posts, panel joints, awnings, pipes, stencils, lamps
+    let fy = -1e9; for (let a = -5.5; a <= 5.5; a += 1.1) for (let b = -5.5; b <= 5.5; b += 1.1) fy = Math.max(fy, H(x + a, z + b)); const dk = mat(0x55524a), lt = mat(0xb3ac9b), mt = mat(0x6f767a), fl = mat(0x716d63), bot = Math.min(base_, fy) - 0.2, wn = n => ((Math.abs(Math.round(x * 3 + z * 7)) + n * 7) % 11);
+    part(G, 11.7, 0.08, 11.7, fl, 0, fy - 0.025, 0); for (let i = -2; i <= 2; i++) { part(G, 11.5, 0.012, 0.05, dk, 0, fy + 0.018, i * 2.3); part(G, 0.05, 0.012, 11.5, dk, i * 2.3, fy + 0.018, 0); }
+    for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { part(G, 0.85, top - bot + 0.1, 0.85, trim, a, (top + bot) / 2, b); part(G, 1.0, 0.22, 1.0, lt, a, top - 0.02, b); }
+    for (const e of [-1, 1]) { part(G, 0.64, 0.5, 3.4, dk, 6 * e, fy + 0.15, -4.3); part(G, 0.64, 0.5, 3.4, dk, 6 * e, fy + 0.15, 4.3); part(G, 3.4, 0.5, 0.64, dk, 4.3 * e, fy + 0.15, 6); part(G, 0.6, 0.14, 11.2, lt, 6 * e, top - 0.98, 0); } part(G, 12, 0.5, 0.64, dk, 0, fy + 0.15, -6); part(G, 11.2, 0.14, 0.6, lt, 0, top - 0.98, 6); part(G, 11.2, 0.14, 0.6, lt, 0, top - 0.98, -6);
+    for (const u of [-3.6, -4.9, 3.6, 4.9]) { for (const e of [-1, 1]) part(G, 0.56, 2.1, 0.06, dk, 6 * e, fy + 1.4, u); part(G, 0.06, 2.1, 0.56, dk, u, fy + 1.4, 6); } for (let u = -4.8; u <= 4.8; u += 1.6) part(G, 0.06, 2.1, 0.56, dk, u, fy + 1.4, -6);
+    for (const [ax, az, a] of [[-6, 0, 0], [6, 0, 0], [0, 6, 1]]) { const o = ax ? Math.sign(ax) : 1, q = part(G, a ? 3.2 : 1.1, 0.08, a ? 1.1 : 3.2, mt, ax + (a ? 0 : o * 0.72), top - 0.78, az + (a ? 0.72 : 0)); if (a) q.rotation.x = 0.2; else q.rotation.z = -o * 0.2; for (const e of [-1, 1]) { const r = part(G, a ? 0.06 : 0.9, 0.06, a ? 0.9 : 0.06, dk, ax + (a ? e * 1.5 : o * 0.62), top - 0.95, az + (a ? 0.62 : e * 1.5)); if (a) r.rotation.x = -0.35; else r.rotation.z = o * 0.35; } }   // awnings
+    rod(G, mt, 0.07, 0.07, top - bot, -5.2, (top + bot) / 2, -6.34, '', 8); rod(G, mt, 0.05, 0.05, top - bot, -4.95, (top + bot) / 2, -6.32, '', 8); part(G, 0.8, 0.9, 0.24, mt, -3.7, fy + 1.5, -6.36); part(G, 0.12, 0.08, 0.05, glow(0x6bff9a), -3.5, fy + 1.75, -6.5); part(G, 1.3, 0.8, 0.5, mt, 3.4, fy + 2.5, -6.45); for (let i = 0; i < 4; i++) part(G, 1.1, 0.05, 0.06, dk, 3.4, fy + 2.25 + i * 0.16, -6.71);   // pipes, fuse box, air unit
+    for (const lx of [-3, 3]) { part(G, 1.6, 0.08, 0.22, dk, lx, top - 0.3, 2.2); part(G, 1.4, 0.04, 0.14, glow(0xfff2cc), lx, top - 0.36, 2.2); } part(G, 0.08, 1.2, 1.9, mat(0x2f4a3a), -5.68, fy + 1.65, -4.3 + 0.0); part(G, 0.05, 0.9, 1.5, mat(0x7f9a86), -5.63, fy + 1.65, -4.3);
+    for (const e of [-1, 1]) for (let i = 0; i < 3; i++) for (let j = 0; j < 2 + (wn(i + e) > 5 ? 1 : 0); j++) { const q = part(G, 0.62, 0.24, 0.36, mat(i % 2 ? 0xa8956a : 0x9b8960), e * (3.15 + i * 0.6) + (j % 2 ? 0.2 : 0), fy + 0.16 + j * 0.23, 6.62); q.rotation.y = (wn(i + j) - 5) * 0.03; }   // sandbags against the front
+    try { const t = 'B-' + String(wn(3) + 1).padStart(2, '0'); vehDecal(G, t, [[4.3, fy + 1.85, 6.27, 0, 1.5, 0.7], [-4.3, fy + 1.85, -6.27, Math.PI, 1.5, 0.7], [6.27, fy + 1.85, -4.3, Math.PI / 2, 1.5, 0.7], [-6.27, fy + 1.85, 4.3, -Math.PI / 2, 1.5, 0.7]], '#e8e0c8'); } catch (e) { }
+  }
   const slab = (x0, x1, z0, z1) => { const m = part(G, x1 - x0, 0.25, z1 - z0, new THREE.MeshLambertMaterial({ color: 0x77736a, transparent: true }), (x0 + x1) / 2, top - 0.12, (z0 + z1) / 2); hb.roof.push(m.material); };
   slab(-6.2, 6.2, -2.8, 6.2); slab(-6.2, HBS.x0, -6.2, -2.8); slab(HBS.x1, 6.2, -6.2, -2.8); slab(HBS.x0, HBS.x1, -6.2, -5);   // the gap is the stairwell
   for (let lx = -5.4; lx <= 5.5; lx += 2.7) { part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, 6); part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, -6); part(G, 0.35, 0.8, 1.5, trim, 6, top + 0.4, lx); part(G, 0.35, 0.8, 1.5, trim, -6, top + 0.4, lx); }   // parapet
@@ -4565,10 +4587,71 @@ const hbUpFor = (s, reg) => !!reg.hbUp && !reg.routing && (reg.side === 'U' && !
 function hbRoute(s, tx, tz) {
   const reg = s.reg, up = hbUpFor(s, reg), lv = s.lv || 0, lx = s.x - hb.x, lz = s.z - hb.z, P = (a, b) => [hb.x + a, hb.z + b];
   if (s.hbS) return up ? P(HBS.x1 + 1.6, HBS.z) : P(HBS.x0 - 0.9, HBS.z);
-  if (!lv) { if (!up) return null; return Math.hypot(lx - (HBS.x0 - 0.5), lz - HBS.z) < 1 ? P(HBS.x1 + 0.9, HBS.z) : P(HBS.x0 - 0.6, HBS.z); }
+  if (!lv) { if (!up) return hbPost(s, reg); return Math.hypot(lx - (HBS.x0 - 0.5), lz - HBS.z) < 1 ? P(HBS.x1 + 0.9, HBS.z) : P(HBS.x0 - 0.6, HBS.z); }
   if (!up) return Math.hypot(lx - (HBS.x1 + 0.7), lz - HBS.z) < 1.1 ? P(HBS.x0 - 0.9, HBS.z) : P(HBS.x1 + 0.6, HBS.z);
   const k = (regs.indexOf(reg) * 7 + reg.soldiers.indexOf(s) * 3) % 16, side = k % 3, t = -4.2 + (k / 3 | 0) * 1.7;   // spread along the three open parapets
   return side === 0 ? P(t, 4.9) : side === 1 ? P(4.9, t * 0.6 + 1.6) : P(-4.9, t * 0.6 + 1.6);
+}
+function hbPost(s, reg) {   // holding the ground floor: a window or the edge of a doorway, on the side the enemy is
+  if (!reg.still || reg.brk || reg.def.melee || Math.abs(reg.x - hb.x) > 5.5 || Math.abs(reg.z - hb.z) > 5.5) return null; const b = hb;
+  if (!reg.hbP || reg.hbP.b !== b || simT > reg.hbP.t) {
+    const e = nearestReg(reg, 90), ex = e ? e.x - b.x : Math.sin(reg.facing), ez = e ? e.z - b.z : Math.cos(reg.facing), l = Math.hypot(ex, ez) || 1, P = [];
+    for (const D of b.doors) for (const u of [-1.93, 1.93, -1.0, 1.0]) { const w = Math.abs(u) > 1.5, q = w ? 1.08 : 0.9; P.push({ x: D.x - D.nx * q - D.nz * u, z: D.z - D.nz * q + D.nx * u, w, sc: (D.nx * ex + D.nz * ez) / l + (w ? 0.25 : 0) }); }
+    reg.hbP = { b, t: simT + 4, P: P.sort((a, c) => c.sc - a.sc) };
+  }
+  const down = reg.alive.filter(m => !hbUpFor(m, reg) && !m.lv), p = reg.hbP.P[down.indexOf(s)]; if (!p) return null;
+  if (Math.hypot(p.x - s.x, p.z - s.z) < 0.6) { s.cov = true; s.cvh = p.w ? 1 : 2; s.cvo = null; } return [p.x, p.z];
+}
+function doorFlow(s, reg, tx, tz) {   // through a doorway: line up with it, one at a time, ducking under the frame. Returns where to step next
+  s.dkT = 0; const b = hbAt(s.x, s.z, 9); if (!b || s.lv || s.hbS) return null;
+  for (const D of b.doors) {
+    const ax = (s.x - D.x) * D.nx + (s.z - D.z) * D.nz, bx = (tx - D.x) * D.nx + (tz - D.z) * D.nz; if (Math.abs(ax) > 3 || ax * bx > 0 && Math.abs(ax) > 0.5 || Math.abs(bx) < 0.3) continue;
+    const lt = -(s.x - D.x) * D.nz + (s.z - D.z) * D.nx, bl = -(tx - D.x) * D.nz + (tz - D.z) * D.nx; if (Math.abs(lt) > 4.5 && Math.abs(ax) > 1.4) continue; const cr = lt + (bl - lt) * Math.abs(ax) / (Math.abs(ax) + Math.abs(bx) || 1); if (Math.abs(cr) > 2.7) continue;
+    const sg = Math.abs(ax) < 0.5 ? -Math.sign(bx) : Math.sign(ax), at = (o, l) => [D.x + D.nx * o - D.nz * l, D.z + D.nz * o + D.nx * l];
+    if (Math.abs(lt) > 0.6 && Math.abs(ax) < 1.9 && Math.abs(ax) > 0.35) return at(sg * 1.25, 0);   // square up first
+    const w = D.who; if (w && w !== s && !w.dead && simT - D.t < 0.25 && simT - D.t0 < 2.5 && Math.abs(ax) > 0.8) return Math.abs(ax) < 1.9 ? at(sg * 1.7, (s.id % 2 ? 1 : -1) * 0.75) : null;   // someone is in the way: wait beside it
+    if (Math.abs(ax) < 1.2) { if (D.who !== s) { D.who = s; D.t0 = simT; } D.t = simT; s.dkT = 1; } return at(-sg * 1.35, 0);
+  }
+  return null;
+}
+// ---- taking a building: line up either side of the door, a grenade in, then through one after another and out to the corners
+const hbInside = (b, m) => !m.dead && Math.abs(m.x - b.x) < 5.6 && Math.abs(m.z - b.z) < 5.6;
+const brkAt = (D, o, l) => { const x = D.x + D.nx * o - D.nz * l, z = D.z + D.nz * o + D.nx * l; return [x, z]; };
+function brkFoes(b, side, reg) { const L = []; for (const r of regs) if (!r.gone && !r.def.veh && !r.def.fly && !r.struct && hostile(r, reg) && Math.abs(r.x - b.x) < 22 && Math.abs(r.z - b.z) < 22) for (const m of r.alive || r.soldiers) if (hbInside(b, m)) L.push(m); return L; }
+function brkCan(q) { return !q.gone && !q.routing && !q.brk && !q.cmdr && !q.def.veh && !q.def.fly && !q.struct && !q.def.melee && !q.aboard && !q.mount && !q.rf && !q.hbUp && !q.dig && !q.boardT && !q.pin && q.alive && q.alive.length >= 2 && simT > (q.brkCd || 0); }
+function brkStart(q, b) {
+  let D = null, bd = 1e9; for (const d of b.doors) { const [x, z] = brkAt(d, 1.6, 0), k = Math.hypot(x - q.x, z - q.z) + (footFree(x, z, 0.5) ? 0 : 40); if (k < bd) { bd = k; D = d; } } if (!D || bd > 40) return false;
+  q.brk = { b, D, ph: 'stack', t0: simT, t: simT, L: q.alive.slice().sort((a, c) => Math.hypot(a.x - D.x, a.z - D.z) - Math.hypot(c.x - D.x, c.z - D.z)) }; q.order = null; q.q = []; q.repo = null; q.path = null; return true;
+}
+function brkEnd(q, won) { const K = q.brk; q.brk = null; q.brkCd = simT + (won ? 12 : 30); if (won && !q.order) q.order = { type: 'move', x: K.b.x, z: K.b.z + 1 }; }
+function brkTick(q, dt) {
+  const K = q.brk, D = K.D, b = K.b; if (q.routing || !q.alive.length || simT - K.t0 > 28) { brkEnd(q); return; }
+  if (q.order) { const o = q.order, x = o.type === 'attack' ? o.target && o.target.x : o.x, z = o.type === 'attack' ? o.target && o.target.z : o.z; if (Math.abs(x - b.x) > 8 || Math.abs(z - b.z) > 8) { brkEnd(q); return; } q.order = null; }   // sent somewhere else
+  K.L = K.L.filter(m => !m.dead); const [cx, cz] = K.ph === 'in' ? brkAt(D, -2.5, 0) : brkAt(D, 1.8, 0), k = Math.min(1, dt * 1.6); q.x += (cx - q.x) * k; q.z += (cz - q.z) * k; q.still = false;
+  if (K.ph === 'stack') { let n = 0; for (const m of K.L) { const [x, z] = brkStack(K, m); if (Math.hypot(m.x - x, m.z - z) < 1.1) n++; } if (n >= Math.ceil(K.L.length * 0.7) || n >= 2 && simT - K.t > 7 || simT - K.t > 13) { K.ph = 'frag'; K.t = simT;
+    const F = brkFoes(b, q.side, q), t = F.length ? F[(rnd() * F.length) | 0] : null, src = K.L[0], own = regs.some(r => !r.gone && !hostile(r, q) && r !== q && (r.alive || []).some(m => hbInside(b, m)));
+    if (t && src && !own && !q.def.heal && simT > (q.nadeT || 0)) { q.nadeT = simT + 16; src.ang = Math.atan2(-D.nx, -D.nz); src.cd = Math.max(src.cd, 0.8); launch({ kind: 'grenade', from: src, sx: src.x, sz: src.z, sy: 1.5, tx: t.x + (rnd() - 0.5) * 1.6, tz: t.z + (rnd() - 0.5) * 1.6, ty: 0.3, tgt: null, dmg: 26, splash: 4.2, side: q.side, wait: 0.35 }); K.w = 2.2; } else K.w = 0.4; } }
+  else if (K.ph === 'frag') { if (simT - K.t > K.w) { K.ph = 'in'; K.t = simT; K.clr = 0; window.BRKN = (window.BRKN || 0) + 1; } }
+  else { K.clr = brkFoes(b, q.side, q).length ? 0 : K.clr + dt; if (simT - K.t > 3 && K.clr > 1.5) brkEnd(q, true); else if (simT - K.t > 14) brkEnd(q); }
+}
+function brkStack(K, m) { const i = K.L.indexOf(m), r = i >> 1; return brkAt(K.D, 1.15, (i % 2 ? 1 : -1) * [1.7, 3.05, 3.9, 4.75, 5.6][Math.min(4, r)]); }
+function brkSpot(s, reg) {
+  const K = reg.brk, i = K.L.indexOf(s); if (i < 0) return null;
+  if (K.ph !== 'in' || simT - K.t < i * 0.45) { const p = brkStack(K, s); s.brkIn = false; if (Math.hypot(p[0] - s.x, p[1] - s.z) < 0.7) { s.cov = true; s.cvh = 1.4; s.cvo = null; } return p; }
+  const C = [[-1.7, -3.4], [-1.7, 3.4], [-4.6, -3.2], [-4.6, 3.2], [-2.6, 0], [-6.5, 1.2], [-6.5, -1.2]][i % 7], p = brkAt(K.D, C[0], C[1]); p[0] = clamp(p[0], K.b.x - 5, K.b.x + 5); p[1] = clamp(p[1], K.b.z - 2.2, K.b.z + 5); s.cov = false; return p;
+}
+function brkStep() {   // who decides to take a building
+  if (!hbs.length || simT < (brkStep.next || 0) && simT > (brkStep.next || 0) - 5) return; brkStep.next = simT + 0.7;
+  for (const q of regs) {
+    if (!brkCan(q)) continue; const mine = q.side === 'U' && !q.ally, o = q.order, ox = o ? o.type === 'attack' ? o.target.x : o.x : null, oz = o ? o.type === 'attack' ? o.target.z : o.z : null;
+    for (const b of hbs) {
+      const d = Math.hypot(q.x - b.x, q.z - b.z); if (d > 24 || Math.abs(q.x - b.x) < 6 && Math.abs(q.z - b.z) < 6) continue;
+      if (mine && !(o && Math.abs(ox - b.x) < 7 && Math.abs(oz - b.z) < 7) || !mine && rnd() > 0.3) continue;
+      if (regs.some(r => r.brk && r.brk.b === b && r.side === q.side)) continue; const F = brkFoes(b, q.side, q); if (!F.length || F.every(m => m.lv)) continue;
+      if (q.side === 'C' && !F.some(m => CKNOW.has(m.reg)) || q.side === 'U' && !F.some(m => m.reg.spotU !== false && visAt(m.x, m.z))) continue;
+      if (brkStart(q, b)) break;
+    }
+  }
 }
 function hbMove(s) {   // stairs, roof edge and height
   let lx = s.x - hb.x, lz = s.z - hb.z; const lv = s.lv || 0;
@@ -4587,7 +4670,7 @@ function hbMove(s) {   // stairs, roof edge and height
   if (lv) { s.x = hb.x + clamp(lx, -5.5, 5.5); s.z = hb.z + clamp(lz, -5.5, 5.5); s.elv = hb.top - H(s.x, s.z); } else s.elv = 0;
 }
 function hbStep() {
-  if (!hbs.length) return; const under = new Set();
+  if (!hbs.length) return; brkStep(); const under = new Set();
   for (const q of regs) {
     if (q.gone || q.def.veh || q.def.fly || q.struct) continue;
     const o = q.order; if (o && o.type === 'move') { const b = hbAt(o.x, o.z); q.hbUp = !!b; if (b) q.hbB = b; } else if (o && o.type === 'attack' && o.target && q.hbB && Math.hypot(o.target.x - q.hbB.x, o.target.z - q.hbB.z) > q.def.range) q.hbUp = false;
@@ -4622,7 +4705,7 @@ function roofsInit() {
       .filter(f => !nblocked(navI, f.x, f.z) && !MAP.boxes.some(q => f.x > q[0] - 1 && f.x < q[1] + 1 && f.z > q[2] - 1 && f.z < q[3] + 1))
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
     if (!faces.length) continue;
-    const f = faces[0], R = { x0, x1, z0, z1, cx, cz, top: h + 0.4 + H(cx, cz), door: [f.x, f.z], who: null }; ROOFS.push(R);
+    const f = faces[0], R = { x0, x1, z0, z1, cx, cz, top: h + 0.4 + H(cx, cz), door: [f.x, f.z], sill: [cx + f.nx * (w / 2 + 0.62), cz + f.nz * (d / 2 + 0.62)], who: null }; ROOFS.push(R);
     for (const o of OBS) if (o.tall && inRoof(R, o.x, o.z)) o.rb = R;
     // the door, with a lit sign above it
     const px = cx + f.nx * (w / 2 + 0.16), pz = cz + f.nz * (d / 2 + 0.16), y = H(f.x, f.z), put = (bw, bh, bd, m, u, ly, out) => part(G, f.nx ? bd : bw, bh, f.nx ? bw : bd, m, px + (f.nx ? f.nx * out : u), y + ly, pz + (f.nz ? f.nz * out : u));
@@ -4687,7 +4770,8 @@ function roofSoldier(s, reg, man, tx, tz) {   // where this soldier should head:
   if (!s.rf) {
     if (man) return null;
     if (Math.hypot(R.door[0] - s.x, R.door[1] - s.z) > 2.6) return Math.hypot(R.door[0] - s.x, R.door[1] - s.z) < 14 ? [R.door[0], R.door[1]] : null;
-    roofPlace(s, R.cx + (reg.soldiers.indexOf(s) % 3 - 1) * 0.8, R.cz + ((reg.soldiers.indexOf(s) / 3 | 0) - 1) * 0.8, R);
+    if (!s.rfG) s.rfG = simT; if (simT - s.rfG < 4 && simT > s.rfG - 1) { const near = Math.hypot(R.sill[0] - s.x, R.sill[1] - s.z); s.dkT = near < 1.2 ? 1 : 0; if (near > 0.55) return !(R.dT > simT) || near < 1.4 ? R.sill : R.door; if (R.dT > simT) return R.sill; }   // up to the doorway, then in one by one
+    R.dT = simT + 0.4; s.rfG = 0; roofPlace(s, R.cx + (reg.soldiers.indexOf(s) % 3 - 1) * 0.8, R.cz + ((reg.soldiers.indexOf(s) / 3 | 0) - 1) * 0.8, R);
   }
   if (man) return null;
   if (!(simT < reg.rfFaceT)) { reg.rfFaceT = simT + 3; const e = nearestReg(reg, 150); if (e) reg.rfFace = Math.abs(e.x - R.cx) > Math.abs(e.z - R.cz) ? [Math.sign(e.x - R.cx), 0] : [0, Math.sign(e.z - R.cz) || 1]; }
@@ -5559,7 +5643,7 @@ function updateReg(reg, dt) {
   } else reg.wdT = 0;
   if (reg.patrol) patrolTick(reg, dt); if (reg.follow) followTick(reg, dt); roleTick(reg, dt); if (reg.boardCd > 0) reg.boardCd -= dt; if (reg.jam > 0) reg.jam -= dt; if (reg.board) boardTick(reg, dt);
   reg.abCd = Math.max(0, reg.abCd - dt); if (reg.supp > 0) reg.supp = Math.max(0, reg.supp - 3 * dt);
-  pinStep(reg);
+  pinStep(reg); if (reg.brk) brkTick(reg, dt);
   if (reg.boost > 0) { reg.boost -= dt; if (reg.boost <= 0) { reg.boostMul = 1; reg.crush = false; } }
   if (!reg.routing) {
     if (reg.led) reg.morale = Math.min(100, reg.morale + 2 * dt);
@@ -5601,7 +5685,7 @@ function updateReg(reg, dt) {
     if (!moving && !reg.struct) { const a = tgtReg || nearestReg(reg, d.range * 1.3) || (reg.side === 'U' || !reg.ai.alert ? sharedContact(reg) : null); if (a) desired = Math.atan2(a.x - reg.x, a.z - reg.z); else if (reg.fdir != null) desired = reg.fdir; }
     if (!moving && !tgtReg && reg.look != null && !reg.ai.alert) desired = reg.look;   // idle Covenant scan the area
   }
-  tactics(reg, dt);
+  if (!reg.brk) tactics(reg, dt);
   reg.x = clamp(reg.x, -HALF, HALF); reg.z = clamp(reg.z, -HALF, HALF);
   reg.facing = turnToward(reg.facing, desired, 2.6 * dt);
   reg.fort = (!d.veh && !reg.routing) ? (POSTS.find(q => !q.marker && (!q.bld || reg.side === 'U') && Math.hypot(reg.x - q.x, reg.z - q.z) < q.r) || null) : null;
@@ -5941,11 +6025,13 @@ function updateSoldier(s, dt) {
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
+  if (reg.brk && !man && !s.lv) { const w = brkSpot(s, reg); if (w) { tx = w[0]; tz = w[1]; stopD = 0.2; } }
   if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
-  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cvp && !s.lv && !s.hbS && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (s.cov || (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4)) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) || (!(s.vtCd > simT) && vaultLine(s.x, s.z, tx, tz)) ? null : navWaypoint(s.x, s.z, reg.rf ? reg.rf.door[0] : s.cov ? tx : reg.x, reg.rf ? reg.rf.door[1] : s.cov ? tz : reg.z, false) || (reg.rf ? reg.rf.door : [reg.x, reg.z]); } if (s.via) { tx = s.via[0]; tz = s.via[1]; } } else if (s.via) s.via = null;
+  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cvp && !s.lv && !s.hbS && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (s.cov || reg.brk || (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4)) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) || (!(s.vtCd > simT) && vaultLine(s.x, s.z, tx, tz)) ? null : navWaypoint(s.x, s.z, reg.rf ? reg.rf.door[0] : s.cov || reg.brk ? tx : reg.x, reg.rf ? reg.rf.door[1] : s.cov || reg.brk ? tz : reg.z, false) || (reg.rf ? reg.rf.door : [reg.x, reg.z]); } if (s.via) { tx = s.via[0]; tz = s.via[1]; } } else if (s.via) s.via = null;
   if (s.zerk && s.near && !(s.zT > 0) && !s.near.dead && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 25) {   // his own way round walls, straight for whoever he is after
     if (!navReady) buildNav(); if (!(simT < (s.zvT || 0))) { s.zvT = simT + 0.6; s.zv = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, tx, tz); } if (s.zv && (s.zv[0] - s.x) ** 2 + (s.zv[1] - s.z) ** 2 > 0.6) { tx = s.zv[0]; tz = s.zv[1]; stopD = 0.3; } else if (s.zv) s.zvT = 0;
   }
+  if (hbs.length && !d.veh && !d.fly && !reg.struct && !man && !s.rf && !s.hbS && !(d.melee && s.swordOn && !(s.near && Math.hypot(s.near.x - s.x, s.near.z - s.z) > 3))) { const w = doorFlow(s, reg, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.15; } } else s.dkT = 0;
   if (s.cvp) { if (!s.cov || reg.pin || simT > s.cvp.until || s.hp < s.cvp.hp - s.def.hp * 0.2 || s.reloadT > 0) { s.cvp = null; } else { tx = s.cvp.x; tz = s.cvp.z; stopD = 0.12; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
@@ -7218,7 +7304,7 @@ function aiTick(dt) {
   for (const reg of regs) {
     if (reg.side !== 'C' || reg.gone || reg.routing || reg.struct) continue;
     if ((tut && simT < 25) || (mis && mis.type === 'rescue' && simT < 18)) continue;                // tutorial: the Covenant wait until the player has had a moment
-    if (reg.ai.cmd) continue;   // an AI player commands this squad
+    if (reg.ai.cmd || reg.brk) continue;   // an AI player commands this squad, or it is taking a building
     if (adm.on && adm.frz) continue;   // admin: enemy AI off
     const a = reg.ai; a.t -= dt; if (a.t > 0) continue; a.t = 0.4 + rnd() * 0.3;
     if (brainFit(reg) && a.alert && !tut && !raid && !(mis && mis.type === 'rescue')) {
