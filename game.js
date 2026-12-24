@@ -1178,8 +1178,6 @@ function rocksJoin() {
 }
 function rocksSplit() { if (!ROCKS) return; if (ROCKS.T === terrainGroup) { for (const o of ROCKS.src) o.visible = true; for (const m of ROCKS.big) { ROCKS.T.remove(m); m.geometry.dispose(); } } ROCKS = null; }
 function part(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(geo(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
-const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 18); wheelGeo.rotateZ(Math.PI / 2);
-const wheelGeoS = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 14); wheelGeoS.rotateZ(Math.PI / 2);
 // shaped vehicle pieces, kept and shared between vehicles. hull: a side outline [forward, height, half width], listed bottom back to front, then top front to back
 const SHAPES = {}; let SUITLO = false;
 function shaped(k, make) { if (SUITLO) k += '~'; if (!SHAPES[k]) { const q = make(); if (q.userData) q.userData.k = k; SHAPES[k] = q; } return SHAPES[k]; }
@@ -1196,6 +1194,72 @@ function hull(g, m, pts, x, y, z) {
 function rod(g, m, r0, r1, len, x, y, z, ax, n) {   // round bar: r0 at the back or bottom, r1 at the far end; ax 'x', 'z' or upright
   const q = shaped(['r', r0, r1, len, ax, n].join(','), () => { const G = new THREE.CylinderGeometry(r1, r0, len, SUITLO ? Math.min(n || 12, 7) : n || 12); if (ax === 'z') G.rotateX(Math.PI / 2); else if (ax === 'x') G.rotateZ(Math.PI / 2); return G; });
   const o = new THREE.Mesh(q, m); o.position.set(x, y, z); g.add(o); return o;
+}
+// ---- turned parts, tyres, mudguards and running tracks
+function triMesh(g, m, key, make, x, y, z) {   // a shape written out triangle by triangle, shared by every copy
+  let q; try { q = shaped(key, () => { const P = [], N = [], C = [], tri = (a, b, c, na, nb, nc, k) => {   // [x, y, z] corners; turned the right way round to match the normal
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx; if (fx * fx + fy * fy + fz * fz < 1e-14) return;
+    const sw = fx * na[0] + fy * na[1] + fz * na[2] < 0; for (const [p, n] of sw ? [[a, na], [c, nc || na], [b, nb || na]] : [[a, na], [b, nb || na], [c, nc || na]]) { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); if (k) C.push(k[0], k[1], k[2]); } };
+    make(tri); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (C.length) G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return G; }); } catch (e) { q = geo(0.5, 0.5, 0.5); }
+  const o = new THREE.Mesh(q, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o;
+}
+function solidBox(tri, c, u, v, w, k) {   // centre and three half axes
+  const at = (a, b, d) => [0, 1, 2].map(i => c[i] + u[i] * a + v[i] * b + w[i] * d), un = (q, s) => { const l = Math.hypot(q[0], q[1], q[2]) || 1; return [q[0] / l * s, q[1] / l * s, q[2] / l * s]; };
+  for (const s of [-1, 1]) for (const [n, f] of [[u, (a, b) => at(s, a, b)], [v, (a, b) => at(a, s, b)], [w, (a, b) => at(a, b, s)]]) { const N = un(n, s); tri(f(-1, -1), f(1, -1), f(1, 1), N, N, N, k); tri(f(-1, -1), f(1, 1), f(-1, 1), N, N, N, k); }
+}
+function spinSolid(tri, prof, n, smooth, k) {   // [along the axle, radius] turned round the axle; walk it so the outside is on the left
+  const E = []; for (let i = 0; i < prof.length - 1; i++) { const dx = prof[i + 1][0] - prof[i][0], dr = prof[i + 1][1] - prof[i][1], l = Math.hypot(dx, dr) || 1; E.push([-dr / l, dx / l]); }
+  const nr = (i, e) => { if (!smooth) return E[e]; const a = E[Math.max(0, i - 1)], b = E[Math.min(E.length - 1, i)], x = a[0] + b[0], r = a[1] + b[1], l = Math.hypot(x, r) || 1; return [x / l, r / l]; };
+  for (let i = 0; i < E.length; i++) { const A = prof[i], B = prof[i + 1], na = nr(i, i), nb = nr(i + 1, i); for (let j = 0; j < n; j++) { const c0 = Math.cos(j / n * 6.28319), s0 = Math.sin(j / n * 6.28319), c1 = Math.cos((j + 1) / n * 6.28319), s1 = Math.sin((j + 1) / n * 6.28319), p = (q, c, s) => [q[0], q[1] * c, q[1] * s];
+    tri(p(A, c0, s0), p(B, c0, s0), p(B, c1, s1), p(na, c0, s0), p(nb, c0, s0), p(nb, c1, s1), k); tri(p(A, c0, s0), p(B, c1, s1), p(A, c1, s1), p(na, c0, s0), p(nb, c1, s1), p(na, c1, s1), k); } }
+}
+function turned(g, m, prof, x, y, z, n, smooth) { return triMesh(g, m, 'tn' + prof.join(';') + n + (smooth ? 's' : ''), tri => spinSolid(tri, prof, SUITLO ? 9 : n || 20, smooth), x, y, z); }
+function tyre(g, m, r, w) {   // round-shouldered tyre with staggered blocks, knobs on the shoulders
+  return triMesh(g, m, 'ty' + r + ',' + w, tri => {
+    const lh = r * 0.065, rc = r - lh, h = w / 2, n = SUITLO ? 10 : 26, L = SUITLO ? 9 : 15; spinSolid(tri, [[-h * 0.72, r * 0.56], [-h * 0.96, r * 0.66], [-h, r * 0.8], [-h * 0.9, rc * 0.94], [-h * 0.6, rc], [0, rc * 1.012], [h * 0.6, rc], [h * 0.9, rc * 0.94], [h, r * 0.8], [h * 0.96, r * 0.66], [h * 0.72, r * 0.56]], n, true);
+    for (let i = 0; i < L; i++) for (const s of [-1, 1]) {
+      const t = (i + (s > 0 ? 0.5 : 0)) / L * 6.28319, c = Math.cos(t), q = Math.sin(t), er = [0, c, q], et = [0, -q, c], yaw = s * 0.42, u = [Math.cos(yaw), et[1] * Math.sin(yaw), et[2] * Math.sin(yaw)], v = [-Math.sin(yaw), et[1] * Math.cos(yaw), et[2] * Math.cos(yaw)], sc = (a, k) => a.map(x => x * k), rr = rc + lh * 0.3;
+      solidBox(tri, [s * h * 0.3, er[1] * rr, er[2] * rr], sc(u, h * 0.32), sc(v, r * 0.075), sc(er, lh * 0.7));
+      const t2 = t + 3.14159 / L, c2 = Math.cos(t2), q2 = Math.sin(t2), a = [s * 0.55, c2 * 0.84, q2 * 0.84], b = [0.84, -s * 0.55 * c2, -s * 0.55 * q2]; solidBox(tri, [s * h * 0.84, c2 * (rc * 0.955), q2 * (rc * 0.955)], sc(b, h * 0.2), [0, -q2 * r * 0.085, c2 * r * 0.085], sc(a, lh * 0.85));
+    }
+  });
+}
+function wheelKit(sp, sd, r, w, o) {   // tyre, dished rim, spokes, hub and nuts; sd is the side the face looks out of
+  o = o || {}; const R = o.rim || mat(0x5b6152), D = mat(0x17181a), M = mat(0x8a9088), f = p => p.map(q => [q[0] * sd, q[1]]), F = p => sd > 0 ? f(p) : f(p).reverse(), h = w / 2; tyre(sp, D, r, w);
+  turned(sp, R, F([[h * 0.8, r * 0.64], [h * 0.92, r * 0.6], [h * 0.9, r * 0.565], [h * 0.34, r * 0.5], [h * 0.26, r * 0.22], [h * 0.72, r * 0.19], [h * 0.8, r * 0.13], [h * 0.8, 0.001]]), 0, 0, 0, 22);
+  rod(sp, mat(0x232527), r * 0.5, r * 0.5, h * 0.9, -sd * h * 0.3, 0, 0, 'x', 14);
+  const n = o.sp || 6; for (let i = 0; i < n; i++) { const a = i / n * 6.28319; const q = part(sp, h * 0.16, r * 0.34, r * 0.13, R, sd * h * 0.42, Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35); q.rotation.x = a; q.rotation.order = 'XYZ'; const b = a + 3.14159 / n; rod(sp, M, r * 0.026, r * 0.026, h * 0.1, sd * h * 0.8, Math.cos(b) * r * 0.155, Math.sin(b) * r * 0.155, 'x', 6); const d = part(sp, 0.012, r * 0.17, r * 0.15, D, sd * h * 0.33, Math.cos(b) * r * 0.36, Math.sin(b) * r * 0.36); d.rotation.x = b; }
+  rod(sp, M, r * 0.08, r * 0.06, h * 0.14, sd * h * 0.85, 0, 0, 'x', 10);
+}
+function mudArch(g, m, r, w, a0, a1, x, y, z, th) {   // curved mudguard over a wheel, from angle a0 (front) to a1 (back)
+  th = th || 0.035; return triMesh(g, m, ['gd', r, w, a0, a1, th].join(','), tri => {
+    const h = w / 2, S = [[-h, -0.05], [-h * 0.8, 0], [h * 0.8, 0], [h, -0.05], [h, -0.05 - th], [h * 0.78, -th], [-h * 0.78, -th], [-h, -0.05 - th]], n = SUITLO ? 5 : 12, at = (q, a) => [q[0], (r + q[1]) * Math.sin(a), (r + q[1]) * Math.cos(a)];
+    for (let e = 0; e < S.length; e++) { const A = S[e], B = S[(e + 1) % S.length], dx = B[0] - A[0], dr = B[1] - A[1], l = Math.hypot(dx, dr) || 1, nx = -dr / l, nr = dx / l, N = a => [nx, nr * Math.sin(a), nr * Math.cos(a)]; for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n; tri(at(A, p), at(B, p), at(B, q), N(p), N(p), N(q)); tri(at(A, p), at(B, q), at(A, q), N(p), N(q), N(q)); } }
+    for (const [a, k] of [[a0, a0 < a1 ? -1 : 1], [a1, a0 < a1 ? 1 : -1]]) { const N = [0, Math.cos(a) * k, -Math.sin(a) * k]; for (const [i, j, u, v] of [[0, 1, 6, 7], [1, 2, 5, 6], [2, 3, 4, 5]]) { tri(at(S[i], a), at(S[j], a), at(S[u], a), N); tri(at(S[i], a), at(S[u], a), at(S[v], a), N); } }
+  }, x, y, z);
+}
+function pipeRun(g, m, r, pts, n) {   // bent pipe through a list of points
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 0.01, o = rod(g, m, r, r, +(L + r * 0.7).toFixed(3), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 'z', n || 8); o.rotation.order = 'YXZ'; o.rotation.set(-Math.asin(clamp(dy / L, -1, 1)), Math.atan2(dx, dz), 0); }
+}
+function coilSpring(g, m, r, a, b, n) {   // coil spring round a damper
+  pipeRun(g, mat(0x8a9088), r * 0.34, [a, b], 7); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]) || 1; n = n || 6; for (let i = 0; i < n; i++) { const t = 0.2 + 0.68 * i / (n - 1), o = rod(g, m, r, r, 0.024, a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t, 'z', 9); o.rotation.order = 'YXZ'; o.rotation.set(-Math.asin(clamp(d[1] / L, -1, 1)) + 0.12, Math.atan2(d[0], d[2]), 0); }
+}
+const TRKG = {}; let trkM = null;
+function trackBelt(g, rig, key, circ, wd, x, z, sd) {   // links that really run round the wheels: six ready-made steps of one link, shown in turn
+  if (!THREE.Float32BufferAttribute || !THREE.BufferGeometry || !g.traverse) return null;
+  let T = TRKG[key + (SUITLO ? '~' : '')]; if (!T) try {
+    const pt = []; for (const [cz, cy, r] of circ) for (let i = 0; i < 72; i++) { const a = i / 72 * 6.28319; pt.push([cz + Math.cos(a) * r, cy + Math.sin(a) * r]); } pt.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = l => { const h = []; for (const p of l) { while (h.length > 1 && X(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    const H2 = half(pt).concat(half(pt.slice().reverse())).reverse(), cum = [0]; for (let i = 0; i < H2.length; i++) { const a = H2[i], b = H2[(i + 1) % H2.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }   // clockwise seen with the front to the right: over the top, down the front, back along the ground
+    const L = cum[H2.length], n = Math.round(L / 0.19), pitch = L / n, at = d => { d = ((d % L) + L) % L; let i = 0; while (i < H2.length - 1 && cum[i + 1] < d) i++; const a = H2[i], b = H2[(i + 1) % H2.length], t = (d - cum[i]) / (cum[i + 1] - cum[i] || 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    T = { pitch, F: [] }; const tmp = new THREE.Group(); for (let f = 0; f < 6; f++) { const o = triMesh(tmp, mat(0x222222), 'trk' + key + f, tri => { for (let i = 0; i < n; i++) { const d = (i + f / 6) * pitch, p = at(d), q0 = at(d - pitch * 0.42), q1 = at(d + pitch * 0.42), tz = q1[0] - q0[0], ty = q1[1] - q0[1], l = Math.hypot(tz, ty) || 1, t = [0, ty / l, tz / l], nn = [0, tz / l, -ty / l], h = wd / 2, k = 0.9 + 0.1 * ((i * 7) % 3), S = [0.17 * k, 0.15 * k, 0.12 * k], W = [0.36 * k, 0.33 * k, 0.28 * k], c = o => [0, p[1] + nn[1] * o, p[0] + nn[2] * o], v = (a, m) => a.map(q => q * m);
+      for (const s of [-1, 1]) solidBox(tri, [s * h * 0.53, c(0.018)[1], c(0.018)[2]], [h * 0.44, 0, 0], v(t, pitch * 0.44), v(nn, 0.024), S); solidBox(tri, [0, c(0.006)[1], c(0.006)[2]], [h * 0.12, 0, 0], v(t, pitch * 0.5), v(nn, 0.018), S); solidBox(tri, c(0.055), [h * 0.96, 0, 0], v(t, pitch * 0.09), v(nn, 0.024), W); if (!SUITLO) solidBox(tri, c(-0.045), [h * 0.07, 0, 0], v(t, pitch * 0.16), v(nn, 0.045), S); } }); T.F.push(o.geometry); }
+    TRKG[key + (SUITLO ? '~' : '')] = T; } catch (e) { return null; }
+  const q = grp(g, x, 0, z), m = new THREE.Mesh(T.F[0], trkM || (trkM = new THREE.MeshLambertMaterial({ vertexColors: true }))); m.name = 'trk'; q.add(m); (rig.tracks = rig.tracks || []).push({ m, sd, F: T.F, pitch: T.pitch, p: 0 }); return m;
+}
+function rollTracks(r, fwd, turn, dt) { if (r.tracks) for (const t of r.tracks) { t.p = (t.p + (fwd + (t.sd > 0 ? -1 : 1) * turn * 1.8) * dt) % t.pitch; if (t.p < 0) t.p += t.pitch; const q = t.F[Math.min(5, t.p / t.pitch * 6 | 0)]; if (t.m.geometry !== q) t.m.geometry = q; } }
+function reachTo(r, root, side, x, y, z) {   // put a crewman's hand (side 1 right, -1 left) on a point given in root's space
+  try { const c = r.c, v = new THREE.Vector3(x, y, z); let t = root; while (t.parent) t = t.parent; t.updateMatrixWorld(true); root.localToWorld(v); r.torso.worldToLocal(v); const A = arm2(side > 0 ? r.rU : r.lU, side > 0 ? r.rL : r.lL, side * (c.chestW / 2 + 0.07), c.torsoH - 0.08, 0, v.x, v.y, v.z, c.upArm, c.foreArm); (side > 0 ? r.rU : r.lU).rotation.set(A[0], 0, A[1]); (side > 0 ? r.rL : r.lL).rotation.set(A[2], 0, A[3]); if (r.lU.position) (side > 0 ? r.rU : r.lU).position.set(side * (c.chestW / 2 + 0.07), c.torsoH - 0.08, 0); } catch (e) { }
 }
 function seatMan(p, x, y, z, k) {   // a driver in his seat: a light model, since only the top half shows
   const man = grp(p, x, y, z), fat = mat(0x56623c), vest = mat(0x33392a), helm = mat(0x6c7a4a), skin = mat(0xc08a64); man.scale.setScalar(k || 1);
@@ -1265,8 +1329,8 @@ function joinVeh(b) {   // vehicles: one shape per moving part, edges bevelled
 // ---- worn paint for our vehicles: the Pelican's panels and scratches, plus mud thrown up from the ground. Glass, rubber and lamps stay clean
 const UVG = new WeakMap(), PMAT = {};
 function paintVeh(b) {
-  const tex = hullPaint(); if (!tex || !THREE.Matrix4 || !b.g.traverse) return; b.g.updateMatrixWorld(true); const crew = new Set([b.rig.gunner, b.rig.driver]), inv = new THREE.Matrix4().copy(b.g.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), fly = !!b.rig.fans, list = [];
-  const walk = o => { if (crew.has(o)) return; if (o.isMesh && o.visible && o.material && o.material.isMeshLambertMaterial && !o.material.transparent && !o.material.map) list.push(o); for (const c of o.children.slice()) walk(c); }; walk(b.g);
+  const tex = hullPaint(); if (!tex || !THREE.Matrix4 || !b.g.traverse) return; b.g.updateMatrixWorld(true); const crew = new Set([b.rig.gunner, b.rig.driver].concat(b.rig.crew || [])), inv = new THREE.Matrix4().copy(b.g.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), fly = !!b.rig.fans, list = [];
+  const walk = o => { if (crew.has(o)) return; if (o.isMesh && o.visible && o.material && o.material.isMeshLambertMaterial && !o.material.transparent && !o.material.map && o.name !== 'trk') list.push(o); for (const c of o.children.slice()) walk(c); }; walk(b.g);
   for (const o of list) {
     const m = o.material, own = o === b.body || m === b.body.material, vc = m.vertexColors, key = own ? 'o' : vc ? 'v' : 'c' + m.color.getHex(); let by = UVG.get(o.geometry); if (!by) UVG.set(o.geometry, by = {}); let G = by[key + (o.name || '')];
     if (!G) {
@@ -1288,6 +1352,10 @@ function vehDecal(g, txt, Q, col) {   // stencilled markings, all in one shape. 
   const P = [], N = [], U = [], E = new THREE.Euler(), a = new THREE.Vector3(), n = new THREE.Vector3(); for (const [x, y, z, ry, w, h, rx] of Q) { E.set(rx || 0, ry, 0, 'YXZ'); n.set(0, 0, 1).applyEuler(E); for (const [u, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { a.set((u - 0.5) * w, (t - 0.5) * h, 0).applyEuler(E); P.push(a.x + x, a.y + y, a.z + z); N.push(n.x, n.y, n.z); U.push(u, t); } }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const o = new THREE.Mesh(G, m); o.name = 'decal'; Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); g.add(o); return o;
 }
+function lodCrew(s, near) {   // drivers and gunners drop to their plain cut when the vehicle is far off
+  if (s.clod === near) return; s.clod = near; const r = s.rig; if (!r.crewM) { r.crewM = []; for (const g of [r.driver, r.gunner].concat(r.crew || [])) if (g && g.traverse) g.traverse(o => { if (o.isMesh && o.userData.hi && o.userData.lo && o.userData.hi !== o.userData.lo) r.crewM.push(o); }); }
+  for (const o of r.crewM) o.geometry = near ? o.userData.hi : o.userData.lo;
+}
 function lodSoldier(s, near) {
   if (s.lod === near || !s.rig || !s.rig.head || !s.g.traverse) return; s.lod = near; joinSoldier(s);
   s.g.traverse(o => { if (o.isMesh && o.userData.hi) { o.geometry = near ? o.userData.hi : o.userData.lo; return; }
@@ -1307,9 +1375,27 @@ function tube(g, r0, r1, len, m, y, z) {   // tapered round limb, r0 at the top,
   const key = r0.toFixed(3) + ',' + r1.toFixed(3) + ',' + len.toFixed(3), o = new THREE.Mesh(TUBES[key] || (TUBES[key] = new THREE.CylinderGeometry(r0, r1, len, 12, 1, true)), m);
   roundLo(o, 't' + key, () => new THREE.CylinderGeometry(r0, r1, len, 7, 1, true)); o.position.set(0, y - len / 2, z || 0); o.castShadow = true; g.add(o); return o;
 }
-function hand(wr, sd, w, m, D) {   // palm, curled fingers and thumb, closed around a grip
-  part(wr, w * 1.02, 0.1, w * 0.62, m, 0, -0.035, -w * 0.3); part(wr, w * 0.3, 0.045, w * 0.9, m, -w * 0.33, -0.065, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, 0, -0.07, w * 0.12); part(wr, w * 0.3, 0.045, w * 0.9, m, w * 0.33, -0.065, w * 0.12);
-  part(wr, w * 0.98, 0.075, w * 0.3, D, 0, -0.035, w * 0.48); part(wr, w * 0.34, 0.05, w * 0.7, m, -sd * w * 0.55, 0.01, w * 0.1); part(wr, w * 1.08, 0.05, w * 0.3, D, 0, -0.01, -w * 0.62);
+function bentTube(tri, pts, n, ref) {   // one smooth skin over a bent line of [x, y, z, radius]; closed at the far end
+  const R = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], un = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map(q => q / l); }, D = un(d), U = un(cr(D, ref)), V = cr(D, U), o = []; for (let k = 0; k <= n; k++) { const t = k / n * 6.28319, N = [0, 1, 2].map(q => U[q] * Math.cos(t) + V[q] * Math.sin(t)); o.push([[0, 1, 2].map(q => p[q] + N[q] * p[3]), N]); } o.D = D; return o; });
+  for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < n; k++) { const a = R[i][k], b = R[i][k + 1], c = R[i + 1][k + 1], d = R[i + 1][k]; tri(a[0], b[0], c[0], a[1], b[1], c[1]); tri(a[0], c[0], d[0], a[1], c[1], d[1]); }
+  const L = R[R.length - 1], e = pts[pts.length - 1], tip = [0, 1, 2].map(q => e[q] + L.D[q] * e[3] * 0.7); for (let k = 0; k < n; k++) tri(L[k][0], L[k + 1][0], tip, L[k][1], L[k + 1][1], L.D);
+}
+function hand(wr, sd, w, m, D) {   // a gloved hand closed round a grip: palm, four jointed fingers, thumb; a plain block when far away
+  const T = -sd, k = w.toFixed(3) + (sd > 0 ? 'r' : 'l'), far = (o, key, boxes) => roundLo(o, key, () => { const g = new THREE.Group(), q = triMesh(g, m, key + 'lo', tri => { for (const [x, y, z, a, b, c] of boxes) solidBox(tri, [x, y, z], [a / 2, 0, 0], [0, b / 2, 0], [0, 0, c / 2]); }); return q.geometry; });
+  const skin = triMesh(wr, m, 'hnd' + k, tri => {
+    const P = [[0.014, 0.3, 0.2, -0.2], [-0.018, 0.39, 0.235, -0.24], [-0.055, 0.47, 0.215, -0.27], [-0.088, 0.46, 0.15, -0.27]], n = 12, at = (r, j) => { const a = j / n * 6.28319, c = Math.cos(a), q = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.7) * r[1] * w, r[0], (r[3] + Math.sign(q) * Math.pow(Math.abs(q), 0.8) * r[2]) * w]; }, nm = (r, j) => { const a = j / n * 6.28319, x = Math.cos(a) / r[1], z = Math.sin(a) / r[2], l = Math.hypot(x, z); return [x / l, 0, z / l]; };
+    for (let i = 0; i < 3; i++) for (let j = 0; j < n; j++) { const A = P[i], B = P[i + 1]; tri(at(A, j), at(A, j + 1), at(B, j + 1), nm(A, j), nm(A, j + 1), nm(B, j + 1)); tri(at(A, j), at(B, j + 1), at(B, j), nm(A, j), nm(B, j + 1), nm(B, j)); }
+    for (const [r, y] of [[P[0], 1], [P[3], -1]]) for (let j = 0; j < n; j++) tri([0, r[0] + y * 0.004, r[3] * w], at(r, j), at(r, j + 1), [0, y, 0]);
+    [[0.36, 0.95, 0], [0.12, 1.05, -0.003], [-0.12, 1, 0], [-0.35, 0.86, 0.006]].forEach(([x, L, y]) => { const X = T * x * w, r = w * 0.136; bentTube(tri, [[X, -0.078 + y, -0.33 * w, r * 1.05], [X, -0.094 + y, -0.12 * w, r * 1.02], [X, -0.1 + y, (0.16 * L) * w, r * 0.9], [X, -0.095 + y, (0.34 * L) * w, r * 0.98], [X, -0.066 + y, (0.5 * L) * w, r * 0.84], [X, -0.044 + y, (0.47 * L) * w, r * 0.88], [X, -0.026 + y, (0.32 * L) * w, r * 0.72]], 7, [1, 0, 0]); });
+    bentTube(tri, [[T * 0.3 * w, -0.008, -0.2 * w, w * 0.17], [T * 0.5 * w, -0.022, -0.04 * w, w * 0.16], [T * 0.6 * w, -0.034, 0.16 * w, w * 0.13], [T * 0.52 * w, -0.042, 0.34 * w, w * 0.125], [T * 0.36 * w, -0.046, 0.46 * w, w * 0.09]], 8, [0, 1, 0]);
+  });
+  far(skin, 'hnl' + k, [[0, -0.035, -w * 0.3, w, 0.1, w * 0.5], [0, -0.08, w * 0.1, w * 0.95, 0.045, w * 0.8], [T * w * 0.52, -0.02, w * 0.1, w * 0.28, 0.05, w * 0.6]]);
+  const kit = triMesh(wr, D, 'hnk' + k, tri => {   // cuff, back-of-hand plate, knuckle guards, finger pads
+    bentTube(tri, [[0, 0.034, -0.12 * w, w * 0.43], [0, 0.012, -0.16 * w, w * 0.45], [0, 0.004, -0.17 * w, w * 0.38]], 12, [1, 0, 0]);
+    const bx = (x, y, z, a, b, c, t) => { const q = Math.cos(t || 0), u = Math.sin(t || 0); solidBox(tri, [x, y, z], [a / 2, 0, 0], [0, b / 2 * q, b / 2 * u], [0, -c / 2 * u, c / 2 * q]); };
+    bx(0, -0.036, -0.5 * w, w * 0.62, 0.05, w * 0.09, 0.04); bx(0, -0.036, -0.55 * w, w * 0.34, 0.03, w * 0.06, 0.04); for (const x of [0.36, 0.12, -0.12, -0.35]) { bx(T * x * w, -0.09, -0.4 * w, w * 0.2, 0.03, w * 0.14, 0.75); bx(T * x * w, -0.108, 0.08 * w, w * 0.16, 0.012, w * 0.2); } bx(T * 0.62 * w, -0.02, 0.02 * w, w * 0.1, 0.03, w * 0.2);
+  });
+  far(kit, 'hkl' + k, [[0, 0.008, -w * 0.16, w * 0.9, 0.045, w * 0.86], [0, -0.05, -w * 0.52, w * 0.8, 0.06, w * 0.08]]);
 }
 function zealotHelm(hd, bm, A2, L) {   // L.lv 0 Minor, 1 Major, 2 Ultra, 3 Zealot and up. Ornate officer's helmet: hooded brow, tall blade crest, two long swept-back wings, cheek plates, gold edging
   const G = mat(L.trim), lv = L.lv, bit = (w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(hd, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
@@ -1599,28 +1685,51 @@ const BUILD = {
       for (const x of [-0.6, 0.6]) { part(to, 0.07, 0.22, 0.07, A2, x, 0.9, 0); part(to, 0.1, 0.1, 0.1, glow(0x7fd0ff), x, 0.76, 0.17); }   // shoulder spikes and lights
       part(to, 0.44, 0.09, 0.36, mat(0x20284a), 0, 0.05, 0); part(to, 0.12, 0.1, 0.06, glow(0x7fd0ff), 0, 0.05, 0.19);                    // belt with shield emitter
       part(to, 0.1, 0.06, 0.06, glow(0x7fd0ff), 0, 0.66, 0.24); hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3);   eliteTrim(rig, to, hd, bm, A2, L); } }); },
-  mongoose() {   // UNSC Mongoose: light four-wheel ATV, driver up front, rider on a swivel mount behind
-    const g = new THREE.Group(), bm = bmat(0x5a6a3a), D = mat(0x222222), G2 = mat(0x4a5a2e), rig = { wheels: [] };
+  mongoose() {   // UNSC Mongoose: quad bike. The driver sits astride it, a gunner stands on a turntable over the back wheels
+    const g = new THREE.Group(), bm = bmat(0x5a6a3a), D = mat(0x222222), G2 = mat(0x4a5a2e), M = mat(0x858b80), K = mat(0x2c2f2a), T = mat(0x8c7d58), Y = mat(0xc9962e), rig = { wheels: [] };
     const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const body = part(ch, 1.25, 0.4, 2.5, bm, 0, 0.8, 0);
-    part(ch, 1.0, 0.3, 0.9, G2, 0, 1.05, 0.95); part(ch, 0.9, 0.12, 0.7, D, 0, 1.3, 0.9);              // hood and dash
-    part(ch, 1.1, 0.16, 0.9, G2, 0, 1.08, -0.55); part(ch, 0.5, 0.45, 0.14, D, 0, 1.3, -1.05);           // seats and backrest
-    part(ch, 1.4, 0.12, 0.2, D, 0, 0.62, 1.4); part(ch, 1.5, 0.14, 0.25, D, 0, 0.62, -1.3);                // bumpers
-    for (const x of [-0.45, 0.45]) { part(ch, 0.2, 0.14, 0.12, glow(0xfff2b0), x, 0.92, 1.28); part(ch, 0.1, 0.1, 0.05, glow(0xff4030), x, 0.9, -1.27); }
-    for (const x of [-0.62, 0.62]) { part(ch, 0.08, 0.7, 0.08, D, x, 1.35, 0.55); }                         // roll bars
-    part(ch, 1.3, 0.07, 0.07, D, 0, 1.72, 0.55); part(ch, 0.07, 0.07, 0.9, D, -0.62, 1.7, 0.1); part(ch, 0.07, 0.07, 0.9, D, 0.62, 1.7, 0.1);
-    part(ch, 0.4, 0.3, 0.55, mat(0x3a4a28), -0.4, 1.0, -1.0);                                            // cargo box
-    const dr = BUILD.marine(), dg = dr.rig; dr.g.scale.setScalar(0.8); dr.g.position.set(0, 0.55, 0.55); dg.wp.visible = false; ch.add(dr.g);
-    dg.rU.rotation.set(-0.9, 0, -0.1); dg.lU.rotation.set(-0.9, 0, 0.1); dg.rL.rotation.x = -0.3; dg.lL.rotation.x = -0.3; dg.lS.rotation.x = -1.2; dg.rS.rotation.x = -1.2; dg.lT.rotation.x = -1.0; dg.rT.rotation.x = -1.0; rig.driver = dr.g;
-    const tur = grp(ch, 0, 1.25, -0.85); rig.tur = tur; part(tur, 0.12, 0.5, 0.12, D, 0, 0.2, 0.3);
-    const brl = grp(tur, 0, 0.55, 0.3); rig.brl = brl; part(brl, 0.14, 0.14, 0.9, D, 0, 0, 0.5); part(brl, 0.5, 0.35, 0.06, bm, 0, 0, 0.1);
-    rig.muzzle = part(brl, 0.16, 0.16, 0.16, glow(0xffe08a), 0, 0, 1.05); rig.muzzle.visible = false;
-    const gn = BUILD.marine(), gr = gn.rig; gn.g.scale.setScalar(0.8); gn.g.position.set(0, -0.2, -0.15); tur.add(gn.g);
-    gr.wp.visible = false; gr.rU.rotation.set(-1.25, 0, -0.15); gr.rL.rotation.x = -0.2; gr.lU.rotation.set(-1.2, 0, 0.25); gr.lL.rotation.x = -0.4; gr.torso.rotation.x = 0.1; rig.gunner = gn.g;
-    for (const [x, z] of [[-0.8, 0.95], [0.8, 0.95], [-0.8, -0.95], [0.8, -0.95]]) {
-      const st = grp(g, x, 0.5, z), sp = grp(st, 0, 0, 0); const w = new THREE.Mesh(wheelGeo, mat(0x1b1b1b)); w.scale.setScalar(0.9); sp.add(w); part(sp, 0.34, 0.1, 0.1, mat(0xdddddd), 0, 0.45, 0);
-      rig.wheels.push({ spin: sp, steer: st, front: z > 0, r: 0.5 });
+    // frame, belly and engine
+    const body = hull(ch, bm, [[0.4, 0.78, 0.25], [1.12, 0.66, 0.24], [1.47, 0.76, 0.15], [1.42, 0.92, 0.18], [1.0, 1.12, 0.26], [0.5, 1.2, 0.2]]);
+    hull(ch, D, [[-1.0, 0.36, 0.22], [0.95, 0.36, 0.22], [1.22, 0.52, 0.18], [1.1, 0.66, 0.24], [-1.15, 0.66, 0.26], [-1.22, 0.5, 0.22]]); hull(ch, M, [[0.75, 0.34, 0.17], [1.0, 0.345, 0.17], [1.3, 0.56, 0.13], [1.26, 0.6, 0.13], [0.95, 0.4, 0.17], [0.75, 0.38, 0.17]]);   // skid plate
+    part(ch, 0.4, 0.26, 0.44, M, 0, 0.72, 0.1); for (let i = 0; i < 5; i++) part(ch, 0.47, 0.018, 0.36, K, 0, 0.63 + i * 0.045, 0.1); rod(ch, M, 0.12, 0.12, 0.5, 0, 0.56, -0.12, 'x', 14); rod(ch, K, 0.085, 0.085, 0.54, 0, 0.56, -0.12, 'x', 12);
+    pipeRun(ch, M, 0.03, [[0.2, 0.7, 0.24], [0.3, 0.6, 0.2], [0.32, 0.6, -0.4], [0.3, 0.74, -0.75]]); rod(ch, K, 0.07, 0.075, 0.5, 0.33, 0.77, -1.02, 'z', 12); rod(ch, D, 0.045, 0.045, 0.06, 0.33, 0.77, -1.29, 'z', 10);   // exhaust
+    // tank and seat
+    hull(ch, bm, [[0.12, 0.84, 0.17], [0.62, 0.86, 0.2], [0.6, 1.12, 0.14], [0.34, 1.16, 0.13], [0.1, 1.02, 0.15]]); rod(ch, D, 0.045, 0.045, 0.03, 0, 1.165, 0.42, '', 12);
+    hull(ch, D, [[-0.6, 0.84, 0.2], [0.14, 0.84, 0.14], [0.2, 0.98, 0.11], [0.0, 1.0, 0.16], [-0.42, 1.0, 0.2], [-0.62, 1.05, 0.19]]); hull(ch, K, [[-0.4, 1.0, 0.17], [-0.02, 1.0, 0.13], [-0.05, 1.02, 0.11], [-0.38, 1.02, 0.15]]);
+    // nose: hood vent, lamps, side fairings
+    hull(ch, D, [[0.78, 1.17, 0.12], [1.3, 0.975, 0.1], [1.32, 1.0, 0.09], [0.8, 1.2, 0.11]]); for (let i = 0; i < 4; i++) part(ch, 0.19, 0.02, 0.03, M, 0, 1.18 - i * 0.045, 0.88 + i * 0.12);
+    for (const sx of [-1, 1]) {
+      hull(ch, G2, [[0.42, 0.7, 0.025], [1.08, 0.6, 0.025], [1.3, 0.74, 0.02], [0.96, 1.06, 0.02], [0.5, 1.1, 0.02]], sx * 0.275, 0, 0); hull(ch, D, [[0.62, 0.78, 0.02], [0.96, 0.72, 0.02], [0.92, 0.9, 0.02], [0.66, 0.96, 0.02]], sx * 0.295, 0, 0); for (let i = 0; i < 3; i++) part(ch, 0.02, 0.02, 0.24, M, sx * 0.315, 0.79 + i * 0.05, 0.8);
+      { const l = grp(ch, sx * 0.105, 0.85, 1.455); l.rotation.set(-0.15, sx * 0.35, 0); part(l, 0.17, 0.12, 0.08, D, 0, 0, -0.01); part(l, 0.14, 0.055, 0.03, glow(0xfff2c8), 0, 0.02, 0.025); part(l, 0.05, 0.025, 0.03, glow(0xffb040), sx * 0.04, -0.035, 0.025); }
+      // mudguards, joined to the body
+      mudArch(ch, bm, 0.6, 0.4, 0.42, 2.55, sx * 0.79, 0.47, 0.95); mudArch(ch, bm, 0.6, 0.4, 0.55, 2.75, sx * 0.79, 0.47, -0.95); hull(ch, G2, [[-0.2, -0.03, 0.16], [0.24, -0.09, 0.16], [0.24, -0.05, 0.16], [-0.2, 0.02, 0.16]], sx * 0.44, 1.04, 0.95); part(ch, 0.06, 0.05, 0.36, D, sx * 0.79, 1.06, -0.95);
+      mudArch(ch, D, 0.57, 0.3, 2.5, 2.95, sx * 0.79, 0.47, -0.95, 0.02);   // rubber flap
+      // footboards
+      part(ch, 0.24, 0.035, 0.66, K, sx * 0.42, 0.41, 0.02); for (let i = 0; i < 5; i++) part(ch, 0.2, 0.02, 0.025, M, sx * 0.42, 0.435, -0.22 + i * 0.12); pipeRun(ch, D, 0.022, [[sx * 0.24, 0.44, 0.34], [sx * 0.56, 0.41, 0.36], [sx * 0.56, 0.41, -0.32], [sx * 0.24, 0.44, -0.34]]);
+      // suspension
+      for (const z of [0.95, -0.95]) { for (const [y, d] of [[0.42, 0.17], [0.6, 0.13]]) pipeRun(ch, D, 0.021, [[sx * 0.2, y, z + d], [sx * 0.6, y - 0.02 + (y > 0.5 ? -0.05 : 0.02), z], [sx * 0.2, y, z - d]], 7); coilSpring(ch, Y, 0.052, [sx * 0.52, 0.46, z + (z > 0 ? -0.02 : 0.02)], [sx * 0.28, 0.9, z + (z > 0 ? -0.1 : 0.1)], 7); rod(ch, K, 0.028, 0.028, 0.5, sx * 0.42, 0.48, z, 'x', 8); }
+      // bull bar, tow hooks, tail lamps
+      pipeRun(ch, D, 0.027, [[sx * 0.2, 0.5, 1.16], [sx * 0.27, 0.52, 1.6], [sx * 0.24, 0.82, 1.64], [sx * 0.12, 0.98, 1.5]]); part(ch, 0.05, 0.07, 0.08, mat(0xb8442e), sx * 0.12, 0.52, 1.6);
+      part(ch, 0.12, 0.06, 0.03, glow(0xff4030), sx * 0.36, 0.8, -1.33); part(ch, 0.05, 0.04, 0.03, glow(0xffb040), sx * 0.27, 0.8, -1.33);
+      // rear deck bins and rail
+      hull(ch, bm, [[-1.28, 0.7, 0.1], [-0.66, 0.68, 0.1], [-0.62, 0.86, 0.1], [-1.3, 0.86, 0.1]], sx * 0.36, 0, 0); part(ch, 0.03, 0.05, 0.08, M, sx * 0.47, 0.79, -0.95);
+      pipeRun(ch, D, 0.02, [[sx * 0.24, 0.86, -0.6], [sx * 0.24, 1.3, -0.56], [0, 1.34, -0.56]]);
     }
+    for (const y of [0.54, 0.72]) rod(ch, D, 0.024, 0.024, 0.52, 0, y, 1.62, 'x', 8); rod(ch, M, 0.05, 0.05, 0.2, 0, 0.62, 1.5, 'x', 10); part(ch, 0.12, 0.12, 0.14, K, 0.14, 0.62, 1.46);   // winch
+    part(ch, 0.86, 0.045, 0.74, K, 0, 0.88, -0.98); pipeRun(ch, M, 0.016, [[0.44, 0.92, -0.62], [0.44, 0.92, -1.36], [-0.44, 0.92, -1.36], [-0.44, 0.92, -0.62]]); { const c = part(ch, 0.12, 0.3, 0.22, T, -0.52, 1.07, -1.22); c.rotation.x = 0.05; part(ch, 0.05, 0.04, 0.12, D, -0.52, 1.24, -1.22); part(ch, 0.13, 0.03, 0.23, D, -0.52, 1.07, -1.22); } rod(ch, mat(0x6b5a3c), 0.075, 0.075, 0.34, 0.54, 0.98, -1.14, 'z', 12); for (const z of [-1.04, -1.24]) rod(ch, D, 0.079, 0.079, 0.025, 0.54, 0.98, z, 'z', 12);
+    { const a = part(ch, 0.014, 1.3, 0.014, D, -0.4, 1.5, -1.33); a.rotation.x = 0.16; part(ch, 0.05, 0.08, 0.05, D, -0.4, 0.9, -1.23); }
+    // handlebars turn with the front wheels
+    { const t = grp(ch, 0, 1.17, 0.55); t.rotation.x = -0.42; rod(ch, D, 0.04, 0.035, 0.24, 0, 1.1, 0.57, '', 10).rotation.x = -0.42; const h = grp(t, 0, 0, 0); rig.bars = h; pipeRun(h, M, 0.016, [[-0.1, 0.06, 0], [0.1, 0.06, 0]]); for (const sx of [-1, 1]) { pipeRun(h, M, 0.016, [[sx * 0.09, 0.06, 0], [sx * 0.2, 0.13, -0.01], [sx * 0.3, 0.13, -0.05]]); pipeRun(h, D, 0.024, [[sx * 0.29, 0.13, -0.045], [sx * 0.43, 0.125, -0.12]]); pipeRun(h, D, 0.009, [[sx * 0.29, 0.14, 0.02], [sx * 0.42, 0.13, -0.05]], 5); part(h, 0.12, 0.09, 0.02, K, sx * 0.37, 0.15, 0.03); } part(h, 0.2, 0.1, 0.05, D, 0, 0.13, 0.03); part(h, 0.15, 0.06, 0.012, glow(0x35d0e8), 0, 0.135, 0.0).rotation.x = 0.0; }
+    // driver, astride
+    { const dr = BUILD.marine(), k = 0.85, dg = dr.rig; dr.g.scale.setScalar(k); dr.g.position.set(0, 1.04 - (dg.baseY || 0.9) * k + 0.08, -0.07); dg.wp.visible = false; ch.add(dr.g); rig.driver = dr.g; rig.dRig = dg; try { driverPose(dg, 0, 1, 0, 1); } catch (e) { } }
+    // gun on a turntable, gunner behind it
+    const tur = grp(ch, 0, 0.92, -0.98); rig.tur = tur; rod(tur, D, 0.4, 0.4, 0.05, 0, 0.0, 0, '', 22); rod(tur, K, 0.35, 0.35, 0.02, 0, 0.03, 0, '', 20); pipeRun(tur, D, 0.036, [[0, 0.02, 0.34], [0, 0.6, 0.37], [0, 1.17, 0.36]], 10); rod(tur, M, 0.05, 0.05, 0.08, 0, 0.62, 0.37, '', 10); for (const sx of [-1, 1]) pipeRun(tur, D, 0.018, [[sx * 0.2, 0.02, 0.28], [0, 0.46, 0.36]], 6);
+    const brl = grp(tur, 0, 1.24, 0.36); rig.brl = brl; part(brl, 0.06, 0.1, 0.12, D, 0, -0.08, 0); part(brl, 0.1, 0.13, 0.46, D, 0, 0.0, 0.0); part(brl, 0.105, 0.03, 0.4, K, 0, 0.07, 0.0); rod(brl, K, 0.045, 0.042, 0.46, 0, 0.0, 0.45, 'z', 12); for (let i = 0; i < 5; i++) rod(brl, M, 0.049, 0.049, 0.018, 0, 0, 0.29 + i * 0.08, 'z', 12); rod(brl, D, 0.022, 0.022, 0.3, 0, 0, 0.8, 'z', 8); rod(brl, D, 0.034, 0.038, 0.1, 0, 0, 0.94, 'z', 10); part(brl, 0.012, 0.06, 0.012, D, 0, 0.07, 0.66); part(brl, 0.04, 0.05, 0.02, D, 0, 0.11, -0.1);
+    rod(brl, G2, 0.12, 0.12, 0.13, -0.13, -0.05, 0.04, 'x', 16); rod(brl, M, 0.05, 0.05, 0.15, -0.13, -0.05, 0.04, 'x', 10); for (const sx of [-1, 1]) { pipeRun(brl, D, 0.014, [[sx * 0.04, 0.04, -0.23], [sx * 0.1, 0.05, -0.27], [sx * 0.1, -0.09, -0.28]], 6); const p = hull(brl, bm, [[-0.02, -0.24, 0.13], [0.0, -0.24, 0.13], [0.0, 0.2, 0.11], [-0.02, 0.2, 0.11]], sx * 0.2, 0.0, 0.2); p.rotation.y = -sx * 0.3; const q = part(brl, 0.2, 0.03, 0.02, D, sx * 0.2, -0.1, 0.215); q.rotation.y = -sx * 0.3; }
+    rig.muzzle = part(brl, 0.16, 0.16, 0.16, glow(0xffe08a), 0, 0, 1.05); rig.muzzle.visible = false;
+    const gn = BUILD.marine(), gr = gn.rig; gn.g.scale.setScalar(0.85); gn.g.position.set(0, 0.03, -0.17); tur.add(gn.g); gr.wp.visible = false; rig.gunner = gn.g; rig.gRig = gr; gunnerStand(gr); reachTo(gr, brl, 1, 0.1, -0.03, -0.29); reachTo(gr, brl, -1, -0.1, -0.03, -0.29);
+    for (const [x, z] of [[-0.79, 0.95], [0.79, 0.95], [-0.79, -0.95], [0.79, -0.95]]) { const st = grp(g, x, 0.47, z), sp = grp(st, 0, 0, 0); wheelKit(sp, Math.sign(x), 0.47, 0.34, { sp: 5 }); rig.wheels.push({ spin: sp, steer: st, front: z > 0, r: 0.47 }); }
+    vehDecal(ch, 'M-07', [[0.79, 1.076, 0.95, Math.PI / 2, 0.36, 0.18, -1.57], [-0.79, 1.076, 0.95, -Math.PI / 2, 0.36, 0.18, -1.57]]);
     return { g, body, rig };
   },
   hog() {
@@ -1645,7 +1754,7 @@ const BUILD = {
     rod(ch, D, 0.05, 0.05, 1.84, 0, 2.28, -0.62, 'x', 8);
     for (const y of [0.66, 0.9]) rod(ch, D, 0.06, 0.06, 1.5, 0, y, 2.14, 'x', 8); part(ch, 0.7, 0.16, 0.06, D, 0, 1.0, 1.98); rod(ch, M, 0.12, 0.12, 0.4, 0, 0.74, 2.02, 'x', 10);   // brush guard, grille, winch
     part(ch, 1.8, 0.06, 1.2, D, 0, 1.2, -1.3); part(ch, 0.45, 0.28, 0.5, mat(0x3a4a28), 0.6, 1.36, -1.62); part(ch, 0.46, 0.05, 0.52, M, 0.6, 1.42, -1.62);
-    rod(ch, mat(0x1b1b1b), 0.42, 0.42, 0.26, -0.35, 1.1, -2.08, 'z', 16); rod(ch, M, 0.2, 0.2, 0.3, -0.35, 1.1, -2.08, 'z', 10); { const an = part(ch, 0.03, 1.5, 0.03, D, 0.92, 1.95, -1.75); an.rotation.x = 0.12; }   // spare wheel, whip aerial
+    { const q = grp(ch, -0.35, 1.1, -2.08); q.rotation.y = Math.PI / 2; wheelKit(q, 1, 0.44, 0.28); } { const an = part(ch, 0.03, 1.5, 0.03, D, 0.92, 1.95, -1.75); an.rotation.x = 0.12; }   // spare wheel, whip aerial
     const tur = grp(ch, 0, 1.5, -1.1); rig.tur = tur; rod(tur, D, 0.14, 0.09, 0.8, 0, 0.35, 0, '', 10); rod(tur, M, 0.42, 0.42, 0.08, 0, -0.24, 0, '', 16);
     const brl = grp(tur, 0, 0.8, 0); rig.brl = brl; part(brl, 0.2, 0.22, 0.6, D, 0, 0, 0.2); for (let i = 0; i < 3; i++) { const a = i * 2.094; rod(brl, M, 0.035, 0.035, 1.0, Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0.95, 'z', 6); } for (const z of [0.6, 1.35]) rod(brl, D, 0.12, 0.12, 0.08, 0, 0, z, 'z', 10);
     for (const sx of [-1, 1]) { const p = part(brl, 0.36, 0.56, 0.05, bm, sx * 0.3, 0.02, 0.34); p.rotation.y = sx * 0.3; } part(brl, 0.22, 0.24, 0.36, mat(0x3a4a28), 0.24, -0.08, 0.05);   // split shield, ammo box
@@ -1653,68 +1762,59 @@ const BUILD = {
     const gn = BUILD.marine(), gr = gn.rig;   // standing gunner, turns with the turret
     gn.g.scale.setScalar(0.85); gn.g.position.set(0, -0.3, -0.32); tur.add(gn.g);
     gr.wp.visible = false; gr.rU.rotation.set(-1.25, 0, -0.15); gr.rL.rotation.x = -0.2; gr.lU.rotation.set(-1.2, 0, 0.25); gr.lL.rotation.x = -0.4;
-    gr.lT.rotation.z = 0.12; gr.rT.rotation.z = -0.12; gr.lS.rotation.x = 0.12; gr.rS.rotation.x = 0.12; gr.torso.rotation.x = 0.12; rig.gunner = gn.g;
+    rig.gunner = gn.g; rig.gRig = gr; gunnerStand(gr); for (const sx of [-1, 1]) { pipeRun(brl, D, 0.018, [[sx * 0.07, 0.06, -0.08], [sx * 0.13, 0.07, -0.2], [sx * 0.13, -0.09, -0.22]], 6); reachTo(gr, brl, sx, sx * 0.13, -0.02, -0.23); }
     for (const [x, z] of [[-1.15, 1.2], [1.15, 1.2], [-1.15, -1.2], [1.15, -1.2]]) {
-      const st = grp(g, x, 0.55, z), sp = grp(st, 0, 0, 0); const w = new THREE.Mesh(wheelGeo, mat(0x1b1b1b)); sp.add(w); rod(sp, M, 0.31, 0.31, 0.43, 0, 0, 0, 'x', 14); rod(sp, D, 0.12, 0.12, 0.47, 0, 0, 0, 'x', 8); for (let k = 0; k < 3; k++) { const b = part(sp, 0.45, 0.07, 0.52, D, 0, 0, 0); b.rotation.x = k * 1.047; } for (let k = 0; k < 9; k++) { const t = part(sp, 0.42, 0.07, 0.1, mat(0x101010), 0, 0, 0), a = k * 0.698; t.position.set(0, Math.cos(a) * 0.55, Math.sin(a) * 0.55); t.rotation.x = a; }
+      const st = grp(g, x, 0.55, z), sp = grp(st, 0, 0, 0); wheelKit(sp, Math.sign(x), 0.55, 0.42);
       rig.wheels.push({ spin: sp, steer: st, front: z > 0, r: 0.55 });
     }
     return { g, body, rig };
   },
   falcon() {   // UNSC Falcon: open-sided light air transport, two big tilt rotors, a Gatling gunner in each door, no front gun
-    const g = new THREE.Group(), bm = bmat(0x5a6648), D = mat(0x202426), P2 = mat(0x414b36), T = mat(0x6d7a58), M = mat(0x8b9296), glass = mat(0x183a4e), rig = { wheels: [], fans: [], pods: [], doors: [] };
-    const ch = grp(g, 0, 0, 0); rig.ch = ch;
-    const wedge = (p, w, h, d, m, x, y, z, fw, fh, fy) => {   // a block that narrows toward +z
-      const G = new THREE.BoxGeometry(w, h, d), v = G.attributes && G.attributes.position;
-      if (v && v.getX) { for (let i = 0; i < v.count; i++) if (v.getZ(i) > 0) v.setXYZ(i, v.getX(i) * fw, v.getY(i) * fh + fy, v.getZ(i)); if (G.computeVertexNormals) G.computeVertexNormals(); } G.parameters = undefined; if (G.userData) G.userData.k = ['w', w, h, d, fw, fh, fy].join(',');
-      const o = new THREE.Mesh(G, m); o.position.set(x, y, z); p.add(o); return o;
-    };
-    const cyl = (p, r1, r2, len, m, x, y, z, n) => { const o = new THREE.Mesh(shaped(['c', r1, r2, len, n || 12].join(','), () => new THREE.CylinderGeometry(r1, r2, len, n || 12)), m); o.position.set(x, y, z); p.add(o); return o; };
-    // troop bay: floor, roof and bulkheads, both sides open
-    const body = part(ch, 2.7, 0.32, 3.4, bm, 0, -0.95, 0); wedge(ch, 2.2, 0.3, 3.4, D, 0, -1.25, 0, 0.9, 1, 0);
-    part(ch, 2.5, 0.45, 3.5, bm, 0, 1.15, 0); part(ch, 1.7, 0.25, 3.2, P2, 0, 1.48, -0.1);
-    part(ch, 2.5, 1.9, 0.3, P2, 0, 0.1, -1.75);
+    const g = new THREE.Group(), bm = bmat(0x5a6648), D = mat(0x202426), P2 = mat(0x414b36), T = mat(0x6d7a58), M = mat(0x8b9296), K = mat(0x2b302a), Y = mat(0xd8b640), rig = { wheels: [], fans: [], pods: [], doors: [], crew: [] };
+    const ch = grp(g, 0, 0, 0); rig.ch = ch; const glass = new THREE.MeshLambertMaterial({ color: 0x2f6f8c, emissive: 0x0a2430, transparent: true, opacity: 0.5, depthWrite: false });
+    const along = (p, m, prof, x, y, z, n, sm) => { const q = grp(p, x, y, z); q.rotation.y = -Math.PI / 2; turned(q, m, prof, 0, 0, 0, n, sm); return q; }, up = (p, m, prof, x, y, z, n, sm) => { const q = grp(p, x, y, z); q.rotation.z = Math.PI / 2; turned(q, m, prof, 0, 0, 0, n, sm); return q; };
+    // troop bay: floor, roof, both sides open
+    const body = hull(ch, bm, [[-1.95, -1.1, 1.05], [-1.6, -1.27, 0.9], [1.7, -1.27, 0.9], [2.05, -1.1, 1.05], [1.95, -0.79, 1.36], [-1.85, -0.79, 1.36]]); part(ch, 2.3, 0.02, 3.4, K, 0, -0.785, 0); for (let k = 0; k < 7; k++) part(ch, 2.2, 0.012, 0.03, M, 0, -0.77, -1.5 + k * 0.5);
+    hull(ch, bm, [[-2.0, 0.94, 1.18], [1.75, 0.92, 1.22], [2.0, 1.06, 1.06], [1.65, 1.42, 0.82], [-1.7, 1.52, 0.82], [-2.2, 1.26, 1.1]]); hull(ch, P2, [[-1.9, 1.46, 0.5], [1.2, 1.4, 0.52], [0.95, 1.58, 0.42], [-1.8, 1.7, 0.42]]);
+    // nose, canopy with two pilots, chin sensor
+    mkLoft(ch, bm, 'fa-nose', mkSect([[1.72, 1.2, 0.62, 0.62, -0.62], [2.3, 1.14, 0.58, 0.6, -0.6], [3.0, 0.94, 0.5, 0.52, -0.66], [3.7, 0.64, 0.4, 0.38, -0.76], [4.25, 0.34, 0.25, 0.22, -0.88], [4.52, 0.08, 0.06, 0.06, -0.94]], 18));
+    mkLoft(ch, P2, 'fa-chin', mkSect([[2.2, 0.5, 0.05, 0.12, -1.16], [2.9, 0.56, 0.1, 0.16, -1.14], [3.6, 0.4, 0.1, 0.13, -1.08], [4.0, 0.12, 0.05, 0.05, -1.02]], 12));
+    const C = [[1.72, 1.06, 0.52, 0.8, 0.62], [2.2, 1.02, 0.5, 0.8, 0.5], [2.8, 0.86, 0.42, 0.7, 0.24], [3.4, 0.6, 0.3, 0.5, -0.12], [3.85, 0.3, 0.14, 0.3, -0.42], [4.0, 0.1, 0.03, 0.1, -0.54]]; mkLoft(ch, glass, 'fa-canopy', mkSect(C, 20));
+    const hoop = (r, i) => { const pt = []; for (let k = 0; k <= 8; k++) { const a = (-0.12 + 1.24 * k / 8) * Math.PI, c = Math.cos(a), q = Math.sin(a); pt.push([Math.sign(c) * Math.pow(Math.abs(c), 0.8) * r[1] * 1.01, r[4] + q * (q > 0 ? r[2] : r[3]) * 1.015, r[0]]); } mkTube(ch, D, 'fa-h' + i, pt, 0.04); }; hoop(C[0], 0); hoop(C[2], 2); hoop(C[3], 3);
+    mkTube(ch, D, 'fa-sp', C.slice(0, 5).map(r => [0, r[4] + r[2] * 1.01, r[0]]), 0.035); for (const sx of [-1, 1]) mkTube(ch, D, 'fa-sl' + sx, C.slice(0, 5).map(r => [sx * r[1] * 1.0, r[4] - 0.02, r[0]]), 0.04);
+    hull(ch, D, [[2.7, -0.2, 0.75], [3.3, -0.3, 0.55], [3.2, 0.02, 0.5], [2.8, 0.22, 0.68]]); part(ch, 0.34, 0.16, 0.02, glow(0x39d6c0), -0.34, 0.06, 2.78).rotation.x = -0.4; part(ch, 0.34, 0.16, 0.02, glow(0x39d6c0), 0.34, 0.06, 2.78).rotation.x = -0.4; for (const sx of [-1, 1]) { seatMan(ch, sx * 0.44, -0.14, 2.2, 0.86); part(ch, 0.46, 0.86, 0.1, K, sx * 0.44, 0.2, 1.92); }
+    { const q = grp(ch, 0, -1.27, 3.35); up(q, D, [[-0.02, 0.17], [0.06, 0.2], [0.1, 0.16]], 0, 0, 0, 16); const b = new THREE.Mesh(shaped('fa-eye', () => new THREE.SphereGeometry(0.15, 14, 10)), D); b.position.y = -0.08; q.add(b); rod(q, glow(0x7fd0ff), 0.06, 0.06, 0.03, 0.03, -0.1, 0.145, 'z', 10); rod(q, mat(0x7a2a22), 0.035, 0.035, 0.03, -0.075, -0.1, 0.135, 'z', 8); }
+    for (const sx of [-1, 1]) { rod(ch, M, 0.022, 0.014, 0.9, sx * 0.3, -0.92, 4.6, 'z', 6); part(ch, 0.2, 0.09, 0.06, D, sx * 0.34, -0.72, 4.12).rotation.y = sx * 0.5; part(ch, 0.15, 0.05, 0.04, glow(0xfff2c8), sx * 0.355, -0.72, 4.16).rotation.y = sx * 0.5; }
+    // rear fuselage, tail boom, tailplane and canted fins
+    mkLoft(ch, bm, 'fa-rear', mkSect([[-6.0, 0.05, 0.05, 0.05, 1.0], [-5.7, 0.2, 0.15, 0.16, 0.98], [-4.8, 0.32, 0.24, 0.28, 0.92], [-3.9, 0.56, 0.4, 0.62, 0.72], [-3.1, 0.98, 0.72, 1.05, 0.42], [-2.4, 1.22, 0.98, 1.3, 0.26], [-1.72, 1.26, 1.05, 1.32, 0.22]], 20));
+    part(ch, 2.3, 1.6, 0.06, K, 0, 0.1, -1.7); for (const sx of [-1, 1]) { part(ch, 0.5, 0.7, 0.05, P2, sx * 0.62, 0.3, -1.65); part(ch, 0.3, 0.12, 0.02, glow(sx > 0 ? 0x39d6c0 : 0xff7a3a), sx * 0.62, 0.45, -1.615); } part(ch, 1.7, 0.03, 0.06, glow(0xff5a3a), 0, 0.9, -1.2); part(ch, 1.7, 0.03, 0.06, glow(0xff5a3a), 0, 0.9, 1.2);
     for (const sx of [-1, 1]) {
-      part(ch, 0.14, 1.85, 0.22, D, sx * 1.22, 0.1, 1.65); part(ch, 0.14, 1.85, 0.22, D, sx * 1.22, 0.1, -1.55);
-      part(ch, 0.2, 0.14, 4.4, D, sx * 1.34, 0.98, -0.6); part(ch, 0.2, 0.1, 4.4, D, sx * 1.34, -0.86, -0.6);   // door rails
-      const door = grp(ch, sx * 1.38, 0.06, -2.55); part(door, 0.1, 1.75, 1.75, bm, 0, 0, 0); part(door, 0.12, 0.55, 0.9, glass, 0, 0.35, 0.1); part(door, 0.13, 0.1, 1.5, T, 0, -0.45, 0); part(door, 0.18, 0.08, 0.3, D, 0, -0.05, 0.65);   // slid open
-      part(ch, 0.35, 0.1, 2.2, P2, sx * 1.42, -1.12, 0);   // step
+      mkLoft(ch, P2, 'fa-tp' + sx, mkBlade([[0.1, -4.35, -5.55, 1.0, 0.1], [1.75, -4.75, -5.55, 1.0, 0.06]], sx)); const f = grp(ch, sx * 1.74, 1.0, 0); f.rotation.z = -sx * 0.18;
+      hull(f, bm, [[-4.55, -0.5, 0.035], [-5.5, -0.6, 0.035], [-6.05, 1.05, 0.03], [-5.45, 1.2, 0.03], [-4.85, 0.35, 0.05]]); hull(f, T, [[-5.62, 0.55, 0.045], [-5.9, 0.62, 0.045], [-6.05, 1.05, 0.04], [-5.45, 1.2, 0.04]]); part(f, 0.05, 0.9, 0.04, D, 0, 0.1, -5.66).rotation.x = 0.28; part(f, 0.07, 0.07, 0.1, glow(sx < 0 ? 0xff3030 : 0x30ff60), 0, 1.2, -5.7); vehDecal(f, 'K-05', [[sx * 0.06, 0.12, -5.15, sx * Math.PI / 2, 0.75, 0.36]]);
+      // engines: a round nacelle each side of the spine, open intake, hot exhaust
+      const en = grp(ch, sx * 0.66, 1.56, 0); along(en, P2, [[-2.36, 0.24], [-2.4, 0.3], [-1.9, 0.38], [-1.1, 0.42], [-0.6, 0.4], [-0.48, 0.35], [-0.5, 0.29], [-0.8, 0.27]], 0, 0, 0, 22, true); along(en, D, [[-2.1, 0.001], [-2.1, 0.2], [-2.62, 0.24], [-2.62, 0.28], [-2.3, 0.3]], 0, 0, 0, 18); rod(en, glow(0xff8a3a), 0.17, 0.17, 0.04, 0, 0, -2.13, 'z', 14); rod(en, D, 0.27, 0.27, 0.04, 0, 0, -0.82, 'z', 18); along(en, M, [[-0.8, 0.1], [-0.72, 0.09], [-0.62, 0.001]], 0, 0, 0, 12, true); for (let k = 0; k < 9; k++) { const a = k * 0.698, b = part(en, 0.03, 0.2, 0.02, M, Math.cos(a) * 0.16, Math.sin(a) * 0.16, -0.78); b.rotation.z = a - 1.571; } for (const z of [-0.95, -1.75]) rod(en, D, 0.43, 0.425, 0.05, 0, 0, z, 'z', 22);
+      // door frames, rails, sliding door pushed back
+      part(ch, 0.12, 1.85, 0.2, D, sx * 1.24, 0.1, 1.7); part(ch, 0.12, 1.85, 0.2, D, sx * 1.24, 0.1, -1.62); part(ch, 0.14, 0.09, 4.4, D, sx * 1.36, 0.98, -0.6); part(ch, 0.14, 0.07, 4.4, D, sx * 1.4, -0.84, -0.6);
+      const door = grp(ch, sx * 1.39, 0.06, -2.55); hull(door, bm, [[-0.86, -0.84, 0.045], [0.86, -0.84, 0.045], [0.86, 0.84, 0.045], [-0.7, 0.84, 0.045], [-0.86, 0.66, 0.045]]); part(door, 0.11, 0.6, 0.94, D, 0, 0.34, 0.08); part(door, 0.12, 0.5, 0.84, mat(0x2a5a70), 0, 0.34, 0.08); hull(door, P2, [[-0.7, -0.66, 0.055], [0.7, -0.66, 0.055], [0.7, -0.14, 0.055], [-0.7, -0.14, 0.055]]); part(door, 0.15, 0.05, 0.26, M, 0, -0.04, 0.66); for (const y of [-0.7, 0.72]) for (const z of [-0.6, 0, 0.6]) rod(door, M, 0.025, 0.025, 0.12, 0, y, z, 'x', 6);
+      part(ch, 0.3, 0.05, 2.3, K, sx * 1.5, -1.12, 0); for (const z of [-0.95, 0, 0.95]) part(ch, 0.24, 0.05, 0.06, D, sx * 1.34, -1.1, z); for (let k = 0; k < 6; k++) part(ch, 0.26, 0.015, 0.03, M, sx * 1.5, -1.09, -0.95 + k * 0.38);   // step
       // skids
-      const sk = cyl(ch, 0.11, 0.11, 4.2, D, sx * 1.35, -2.0, 0.3, 8); sk.rotation.x = Math.PI / 2; const toe = cyl(ch, 0.11, 0.11, 0.6, D, sx * 1.35, -1.85, 2.6, 8); toe.rotation.x = 1.0;
-      for (const z of [-0.9, 1.4]) { const st = part(ch, 0.14, 1.0, 0.18, D, sx * 1.15, -1.55, z); st.rotation.z = sx * 0.4; }
+      mkTube(ch, D, 'fa-sk' + sx, [[sx * 1.4, -1.98, -2.1], [sx * 1.4, -2.02, -1.9], [sx * 1.4, -2.02, 0], [sx * 1.4, -2.02, 1.7], [sx * 1.4, -1.94, 2.3], [sx * 1.38, -1.7, 2.75]], 0.075); for (const z of [-1.1, 1.3]) { mkTube(ch, D, 'fa-st' + sx + z, [[sx * 0.75, -1.2, z], [sx * 1.15, -1.32, z], [sx * 1.36, -1.6, z], [sx * 1.4, -1.98, z]], 0.06); rod(ch, M, 0.09, 0.09, 0.16, sx * 1.4, -2.02, z, 'z', 10); }
+      // benches down the middle of the bay, back to back
+      part(ch, 0.4, 0.07, 1.3, K, sx * 0.32, -0.42, -0.95); part(ch, 0.06, 0.6, 1.3, P2, sx * 0.08, -0.08, -0.95); for (const z of [-1.5, -0.4]) part(ch, 0.34, 0.3, 0.05, D, sx * 0.32, -0.6, z); for (let k = 0; k < 3; k++) part(ch, 0.02, 0.5, 0.05, mat(0xb8442e), sx * 0.125, -0.08, -1.35 + k * 0.42); rod(ch, M, 0.018, 0.018, 3.2, sx * 0.6, 0.86, 0, 'z', 6);
+      // wing, slung rocket pod pylon, tilting rotor pod
+      mkLoft(ch, bm, 'fa-wg' + sx, mkBlade([[0.75, 0.62, -1.1, 1.36, 0.2], [1.6, 0.5, -0.98, 1.5, 0.17], [3.2, 0.4, -0.78, 1.76, 0.13]], sx)); mkLoft(ch, P2, 'fa-fl' + sx, mkBlade([[1.25, -0.88, -1.26, 1.42, 0.05], [3.0, -0.66, -1.02, 1.7, 0.04]], sx)); part(ch, 0.1, 0.24, 0.62, D, sx * 2.4, 1.44, 0.05); for (const x of [1.5, 2.2, 2.9]) part(ch, 0.02, 0.02, 1.1, D, sx * x, 1.6 + (x - 1.5) * 0.17 + 0.05, -0.2);
+      const pod = grp(ch, sx * 3.55, 2.15, -0.2); rig.pods.push(pod); part(ch, 0.5, 0.26, 0.5, D, sx * 3.2, 1.84, -0.2);
+      up(pod, P2, [[-1.05, 0.3], [-0.8, 0.4], [-0.2, 0.5], [0.35, 0.54], [0.72, 0.5], [0.95, 0.38], [1.05, 0.24]], 0, 0, 0, 24, true); up(pod, D, [[-0.95, 0.001], [-0.95, 0.24], [-1.3, 0.27], [-1.3, 0.31], [-1.0, 0.34]], 0, 0, 0, 20); rod(pod, glow(0x7fd0ff), 0.2, 0.2, 0.04, 0, -1.0, 0, '', 14); for (const y of [0.5, -0.45]) up(pod, D, [[y - 0.05, 0.5], [y - 0.05, y > 0 ? 0.555 : 0.49], [y + 0.05, y > 0 ? 0.55 : 0.5], [y + 0.05, 0.48]], 0, 0, 0, 24); { const sc = hull(pod, D, [[0.42, -0.1, 0.17], [0.66, -0.02, 0.17], [0.62, 0.32, 0.15], [0.42, 0.42, 0.15]]); sc.name = ''; part(pod, 0.26, 0.24, 0.02, mat(0x0c0d0e), 0, 0.14, 0.65).rotation.x = 0.12; }
+      const fan = grp(pod, 0, 1.2, 0); rig.fans.push(fan); up(fan, D, [[-0.16, 0.24], [-0.06, 0.28], [0.1, 0.27], [0.16, 0.2]], 0, 0, 0, 18, true); up(fan, M, [[0.12, 0.2], [0.28, 0.17], [0.42, 0.09], [0.48, 0.001]], 0, 0, 0, 16, true);
+      for (let k = 0; k < 4; k++) { const arm = grp(fan, 0, 0.05, 0); arm.rotation.y = k * Math.PI / 2 + (sx > 0 ? 0.5 : 0); rod(arm, M, 0.055, 0.05, 0.3, 0.33, 0, 0, 'x', 10); part(arm, 0.14, 0.1, 0.16, D, 0.46, 0, 0); const tw = grp(arm, 0, 0, 0); tw.rotation.x = 0.16; mkLoft(tw, D, 'fa-bl', mkBlade([[0.45, 0.09, -0.09, 0, 0.034], [0.85, 0.19, -0.17, 0.01, 0.03], [1.9, 0.16, -0.14, 0.03, 0.02], [2.42, 0.13, -0.13, 0.04, 0.015]], 1)); mkLoft(tw, Y, 'fa-bt', mkBlade([[2.42, 0.13, -0.13, 0.04, 0.016], [2.62, 0.08, -0.15, 0.045, 0.013], [2.72, -0.02, -0.15, 0.05, 0.008]], 1)); }
+      const disc = new THREE.Mesh(shaped('fa-disc', () => new THREE.CylinderGeometry(2.72, 2.72, 0.01, 32)), new THREE.MeshBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.12, depthWrite: false })); disc.position.y = 0.06; fan.add(disc);
+      part(ch, 0.12, 0.1, 0.14, glow(sx < 0 ? 0xff3030 : 0x30ff60), sx * 4.1, 2.15, -0.2);
+      // door gunner: a real marine on a swivel seat, hands on the grips
+      rod(ch, D, 0.055, 0.045, 0.8, sx * 1.36, -0.42, 0.35, '', 10); part(ch, 0.2, 0.06, 0.2, D, sx * 1.36, -0.8, 0.35);
+      const mnt = grp(ch, sx * 1.42, 0.0, 0.35); mnt.rotation.y = sx * Math.PI / 2; mnt.rotation.order = 'YXZ'; part(mnt, 0.26, 0.24, 0.42, D, 0, 0, 0.02); part(mnt, 0.2, 0.05, 0.3, M, 0, 0.14, 0.02); rod(mnt, mat(0x57654a), 0.17, 0.17, 0.2, -sx * 0.26, -0.08, -0.02, 'x', 16); rod(mnt, D, 0.06, 0.06, 0.24, -sx * 0.26, -0.08, -0.02, 'x', 10); part(mnt, 0.16, 0.06, 0.14, mat(0xb08a3a), -sx * 0.13, 0.06, 0.02); part(mnt, 0.03, 0.08, 0.03, D, 0, 0.2, 0.2); part(mnt, 0.05, 0.06, 0.02, D, 0, 0.2, -0.14);
+      const man = doorGunner(ch, rig, sx, sx * 1.36, 0.35, mnt); for (const k of [-1, 1]) { hull(mnt, P2, [[-0.02, -0.24, 0.12], [0.0, -0.24, 0.12], [0.0, 0.18, 0.1], [-0.02, 0.18, 0.1]], k * 0.25, 0, 0.26).rotation.y = -k * 0.25; }
+      const spin = grp(mnt, 0, 0, 0.3), flash = part(mnt, 0.22, 0.22, 0.3, glow(0xffe08a), 0, 0, 1.6); flash.visible = false; rig.doors.push({ side: sx, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null }); rod(spin, D, 0.11, 0.11, 0.14, 0, 0, -0.02, 'z', 14); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; rod(spin, M, 0.026, 0.026, 1.12, Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0.58, 'z', 7); } for (const z of [0.3, 0.72, 1.08]) rod(spin, D, 0.115, 0.115, 0.05, 0, 0, z, 'z', 14);
     }
-    // cockpit and nose
-    wedge(ch, 2.5, 1.35, 1.8, bm, 0, -0.45, 2.6, 0.72, 0.62, -0.18);
-    const cp = wedge(ch, 2.1, 1.0, 1.7, glass, 0, 0.7, 2.5, 0.62, 0.35, -0.42); cp.rotation.x = 0.06;
-    part(ch, 0.09, 0.09, 1.9, D, 0, 1.12, 2.45).rotation.x = 0.38; for (const sx of [-1, 1]) part(ch, 0.08, 1.05, 0.1, D, sx * 1.02, 0.66, 1.78);
-    wedge(ch, 1.75, 0.6, 1.0, P2, 0, -0.75, 3.95, 0.55, 0.5, -0.08); part(ch, 0.6, 0.18, 0.5, D, 0, -1.12, 3.7); cyl(ch, 0.17, 0.17, 0.2, glass, 0, -1.28, 3.8, 10);   // nose and sensor
-    for (const sx of [-1, 1]) { part(ch, 0.05, 0.05, 0.9, M, sx * 0.55, -0.7, 4.7); part(ch, 0.5, 0.1, 0.8, T, sx * 1.05, -0.05, 3.0).rotation.y = -sx * 0.14; }
-    // engine spine and twin tail
-    wedge(ch, 1.0, 1.1, 3.6, bm, 0, 0.6, -3.5, 1.7, 1.25, -0.05).rotation.y = 0;
-    for (const sx of [-1, 1]) { const ex = cyl(ch, 0.32, 0.42, 1.6, D, sx * 0.62, 1.55, -1.5, 10); ex.rotation.x = Math.PI / 2; const hot = cyl(ch, 0.24, 0.24, 0.08, glow(0xff8a3a), sx * 0.62, 1.55, -2.32, 10); hot.rotation.x = Math.PI / 2; }
-    part(ch, 3.4, 0.14, 0.9, P2, 0, 0.75, -5.0);
-    for (const sx of [-1, 1]) { const f = wedge(ch, 0.14, 1.7, 1.2, bm, sx * 1.75, 1.25, -5.05, 1, 0.55, 0.35); f.rotation.z = -sx * 0.18; part(ch, 0.16, 0.22, 0.7, T, sx * 1.9, 2.0, -5.05).rotation.z = -sx * 0.18; }
-    // wings and tilting rotor pods
-    for (const sx of [-1, 1]) {
-      const wg = part(ch, 2.3, 0.28, 1.3, bm, sx * 2.2, 1.6, -0.2); wg.rotation.z = sx * 0.1; part(ch, 2.2, 0.12, 0.3, D, sx * 2.2, 1.57, 0.55).rotation.z = sx * 0.1;
-      const pod = grp(ch, sx * 3.55, 2.15, -0.2); rig.pods.push(pod);
-      cyl(pod, 0.55, 0.45, 1.9, P2, 0, 0, 0, 14); cyl(pod, 0.58, 0.58, 0.22, D, 0, 0.55, 0, 14); cyl(pod, 0.47, 0.47, 0.16, T, 0, -0.3, 0, 14); cyl(pod, 0.3, 0.36, 0.35, D, 0, -1.1, 0, 12); cyl(pod, 0.2, 0.2, 0.08, glow(0x7fd0ff), 0, -1.3, 0, 10);
-      const fan = grp(pod, 0, 1.2, 0); rig.fans.push(fan); cyl(fan, 0.22, 0.26, 0.3, D, 0, 0, 0, 10); cyl(fan, 0.04, 0.16, 0.3, M, 0, 0.28, 0, 10);
-      for (let k = 0; k < 4; k++) { const arm = grp(fan, 0, 0.05, 0); arm.rotation.y = k * Math.PI / 2 + (sx > 0 ? 0.5 : 0); const bl = part(arm, 2.5, 0.05, 0.3, D, 1.45, 0, 0); bl.rotation.x = 0.12; part(arm, 0.3, 0.055, 0.31, mat(0xd8b640), 2.55, 0, 0).rotation.x = 0.12; }
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 0.01, 28), new THREE.MeshBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.13, depthWrite: false })); disc.position.y = 0.06; fan.add(disc);
-      // door gunner on a pintle Gatling
-      const man = grp(ch, sx * 0.86, -0.79, 0.35); man.rotation.y = sx * Math.PI / 2;   // gunner sits in the door facing out
-      { const fat = mat(0x56623c), vest = mat(0x33392a), helm = mat(0x6c7a4a), skin = mat(0xc08a64), boot = mat(0x1c1c1a), vis = mat(0x35d0e8);
-        part(man, 0.55, 0.42, 0.4, D, 0, 0.2, -0.18); part(man, 0.55, 0.62, 0.34, fat, 0, 0.78, -0.12).rotation.x = 0.12; part(man, 0.6, 0.42, 0.4, vest, 0, 0.86, -0.09).rotation.x = 0.12;
-        part(man, 0.34, 0.34, 0.34, skin, 0, 1.3, -0.02); part(man, 0.45, 0.24, 0.45, helm, 0, 1.46, -0.03); part(man, 0.47, 0.1, 0.2, helm, 0, 1.32, -0.18); part(man, 0.36, 0.09, 0.05, vis, 0, 1.34, 0.17);
-        for (const k of [-1, 1]) { part(man, 0.2, 0.2, 0.55, fat, k * 0.15, 0.46, 0.14); part(man, 0.18, 0.46, 0.2, fat, k * 0.15, 0.25, 0.42); part(man, 0.2, 0.14, 0.32, boot, k * 0.15, 0.07, 0.47);
-          part(man, 0.17, 0.17, 0.42, fat, k * 0.37, 0.86, 0.13).rotation.x = 0.35; part(man, 0.14, 0.14, 0.3, vest, k * 0.24, 0.78, 0.42).rotation.y = -k * 0.5; part(man, 0.2, 0.2, 0.22, helm, k * 0.4, 1.02, -0.06); } }
-      part(ch, 0.14, 0.75, 0.14, D, sx * 1.34, -0.45, 0.35);
-      const mnt = grp(ch, sx * 1.42, 0.0, 0.35); mnt.rotation.y = sx * Math.PI / 2; part(mnt, 0.34, 0.3, 0.55, D, 0, 0, 0); part(mnt, 0.3, 0.36, 0.3, mat(0x57654a), -sx * 0.3, -0.05, -0.05); part(mnt, 0.06, 0.3, 0.06, D, 0.14, -0.1, -0.34); part(mnt, 0.06, 0.3, 0.06, D, -0.14, -0.1, -0.34); part(mnt, 0.56, 0.2, 0.06, P2, 0, -0.24, 0.3);
-      mnt.rotation.order = 'YXZ'; const spin = grp(mnt, 0, 0, 0.3); const flash = part(mnt, 0.22, 0.22, 0.3, glow(0xffe08a), 0, 0, 1.6); flash.visible = false; rig.doors.push({ side: sx, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null }); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, br = cyl(spin, 0.033, 0.033, 1.15, M, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.58, 6); br.rotation.x = Math.PI / 2; }
-      for (const z of [0.35, 1.05]) { const rg = cyl(spin, 0.14, 0.14, 0.07, D, 0, 0, z, 10); rg.rotation.x = Math.PI / 2; }
-      part(ch, 0.14, 0.14, 0.14, glow(sx < 0 ? 0xff3030 : 0x30ff60), sx * 4.1, 2.15, -0.2);
-    }
-    for (const sx of [-1, 1]) { part(ch, 0.45, 0.4, 1.1, P2, sx * 0.55, -0.6, -1.0); }   // benches
     const tur = grp(ch, 0, 0, 0); rig.tur = tur; const brl = grp(tur, 0, 0, 0.35); rig.brl = brl;
     rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 2.75, 0, 0); rig.muzzle.visible = false;   // flash at the right-hand door gun
     return { g, body, rig };
@@ -1779,13 +1879,16 @@ const BUILD = {
     const body = hull(ch, bm, [[-2.5, 0.55, 1.3], [2.2, 0.5, 1.3], [3.05, 0.95, 1.2], [2.5, 1.26, 1.15], [1.0, 1.52, 1.25], [-2.5, 1.52, 1.25], [-2.8, 1.05, 1.3]]);
     hull(ch, P, [[1.15, 1.5, 0.5], [2.35, 1.3, 0.42], [2.25, 1.42, 0.38], [1.2, 1.66, 0.45]]); part(ch, 0.6, 0.08, 0.06, mat(0x35d0e8), 0, 1.5, 1.86).rotation.x = -0.2;   // driver's hatch and slit
     for (const sd of [-1, 1]) {
-      for (const [z, f] of [[1.5, 1], [-1.5, -1]]) {   // four track pods, as separate legs
-        const o = f > 0 ? [[-1.2, 0.04, 0.42], [0.9, 0.04, 0.42], [1.5, 0.5, 0.42], [1.35, 0.92, 0.42], [-1.05, 0.92, 0.42], [-1.32, 0.45, 0.42]] : [[-0.9, 0.04, 0.42], [1.2, 0.04, 0.42], [1.32, 0.45, 0.42], [1.05, 0.92, 0.42], [-1.35, 0.92, 0.42], [-1.5, 0.5, 0.42]];
-        hull(ch, D, o, sd * 1.85, 0, z);
-        hull(ch, P, f > 0 ? [[-1.1, 0.72, 0.5], [1.5, 0.66, 0.5], [1.35, 1.06, 0.46], [-1.0, 1.14, 0.46]] : [[-1.5, 0.66, 0.5], [1.1, 0.72, 0.5], [1.0, 1.14, 0.46], [-1.35, 1.06, 0.46]], sd * 1.87, 0, z);   // armoured cover
-        for (let i = 0; i < 6; i++) part(ch, 0.9, 0.07, 0.12, M, sd * 1.85, 0.05, z - 1 + i * 0.36);   // tread bars
-        part(ch, 0.7, 0.3, 0.5, P2, sd * 1.35, 0.9, z);
-        for (const dz of [-0.75, 0, 0.75]) { const sp = grp(g, sd * 2.24, 0.4, z + dz * 0.95), w = new THREE.Mesh(wheelGeoS, mat(0x2b2b2b)); sp.add(w); rod(sp, M, 0.17, 0.17, 0.34, 0, 0, 0, 'x', 10); for (let k = 0; k < 2; k++) part(sp, 0.32, 0.07, 0.5, K, 0, 0, 0).rotation.x = k * 1.57; rig.wheels.push({ spin: sp, r: 0.36 }); }
+      for (const [z, f] of [[1.5, 1], [-1.5, -1]]) {   // four track pods, as separate legs: road wheels, idler, sprocket and a belt that runs
+        const fl = (l) => f > 0 ? l : l.map(q => [-q[0], q[1], q[2]]).reverse(), R0 = 0.3;
+        hull(ch, P, fl([[-1.28, 0.97, 0.5], [1.2, 0.98, 0.5], [1.6, 0.8, 0.5], [1.66, 0.86, 0.5], [1.36, 1.13, 0.46], [-1.12, 1.2, 0.46], [-1.32, 1.08, 0.48]]), sd * 1.87, 0, z);   // armoured cover
+        hull(ch, K, fl([[-1.02, 0.42, 0.04], [1.0, 0.42, 0.04], [1.24, 0.66, 0.04], [1.1, 0.95, 0.04], [-1.1, 0.95, 0.04]]), sd * 1.42, 0, z); part(ch, 0.7, 0.3, 0.5, P2, sd * 1.35, 0.9, z);
+        trackBelt(g, rig, f > 0 ? 'spF' : 'spB', [[-0.72, 0.425, 0.345], [0, 0.425, 0.345], [0.72, 0.425, 0.345], [1.2 * f, 0.565, 0.265], [-1.1 * f, 0.545, 0.255]], 0.82, sd * 1.85, z, sd);
+        const wh = (dz, y, r, kind) => { const sp = grp(g, sd * 1.85, y, z + dz); rig.wheels.push({ spin: sp, r });
+          if (kind === 'road') { for (const e of [-1, 1]) turned(sp, D, [[-0.13, r * 0.78], [-0.13, r], [0.13, r], [0.13, r * 0.78]], e * 0.24, 0, 0, 20); const F = [[0.37, r * 0.8], [0.36, r * 0.72], [0.28, r * 0.62], [0.27, r * 0.36], [0.36, r * 0.3], [0.39, r * 0.2], [0.39, 0.001]].map(q => [q[0] * sd, q[1]]); turned(sp, P2, sd > 0 ? F : F.reverse(), 0, 0, 0, 20); for (let i = 0; i < 6; i++) { const a = i * 1.0472; rod(sp, M, 0.02, 0.02, 0.03, sd * 0.375, Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25, 'x', 6); const q = part(sp, 0.05, r * 0.34, 0.035, P2, sd * 0.3, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); q.rotation.x = a; } rod(sp, K, 0.07, 0.07, 0.6, 0, 0, 0, 'x', 8); }
+          else { for (const e of [-1, 1]) { rod(sp, K, r * 0.86, r * 0.86, 0.09, e * 0.24, 0, 0, 'x', 18); if (kind === 'sprocket') for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28319, q = part(sp, 0.08, 0.09, 0.06, M, e * 0.24, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9); q.rotation.x = a; } } rod(sp, M, r * 0.5, r * 0.42, 0.06, sd * 0.31, 0, 0, 'x', 12); for (let i = 0; i < 5; i++) { const a = i * 1.2566; rod(sp, D, r * 0.13, r * 0.13, 0.03, sd * 0.292, Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66, 'x', 8); } rod(sp, K, 0.08, 0.08, 0.62, 0, 0, 0, 'x', 10); } };
+        for (const dz of [-0.72, 0, 0.72]) wh(dz, 0.425, R0, 'road'); wh(1.2 * f, 0.565, 0.23, 'idler'); wh(-1.1 * f, 0.545, 0.23, 'sprocket');
+        for (const dz of [-0.36, 0.36]) rod(ch, K, 0.06, 0.06, 0.5, sd * 1.62, 0.83, z + dz, 'x', 8);
       }
       part(ch, 0.34, 0.1, 0.12, glow(0xfff2c0), sd * 0.85, 1.12, 2.86); part(ch, 0.5, 0.34, 0.8, K, sd * 0.85, 1.68, -2.2); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.95, 1.2, -2.76);
       for (let i = 0; i < 4; i++) part(ch, 0.7, 0.05, 0.08, D, sd * 0.45, 1.54, -1.75 - i * 0.16);   // engine grille
@@ -1809,7 +1912,7 @@ const BUILD = {
       const wn = part(ch, 0.05, 0.42, 0.7, gl, sd * 1.05, 2.2, 1.95); wn.rotation.z = sd * 0.26; part(ch, 0.07, 0.9, 0.05, D, sd * 1.15, 1.75, 1.35); part(ch, 0.09, 0.07, 0.26, M, sd * 1.19, 1.8, 1.55);
       part(ch, 0.36, 0.2, 0.1, glow(0xfff2c0), sd * 0.86, 1.2, 3.74); part(ch, 0.46, 0.3, 0.12, D, sd * 0.86, 1.2, 3.68); part(ch, 0.3, 0.12, 0.06, glow(0xff4030), sd * 0.9, 1.2, -3.84); part(ch, 0.14, 0.16, 0.26, Y, sd * 0.45, 0.98, 3.68);
       hull(ch, P, [[1.35, 1.28, 0.3], [1.65, 1.62, 0.3], [2.75, 1.62, 0.3], [3.1, 1.2, 0.3], [2.95, 1.2, 0.3], [2.65, 1.5, 0.3], [1.75, 1.5, 0.3], [1.5, 1.28, 0.3]], sd * 1.3, 0, 0); hull(ch, P, [[-3.45, 1.28, 0.3], [-3.2, 1.6, 0.3], [-0.35, 1.6, 0.3], [-0.05, 1.28, 0.3], [-0.22, 1.28, 0.3], [-0.45, 1.48, 0.3], [-3.1, 1.48, 0.3], [-3.3, 1.28, 0.3]], sd * 1.3, 0, 0);   // mudguards
-      for (const [z, f] of [[2.2, 1], [-1.0, 0], [-2.6, 0]]) { const st = grp(g, sd * 1.32, 0.68, z), sp = f ? grp(st, 0, 0, 0) : st, w = new THREE.Mesh(wheelGeo, mat(0x1c1d1f)); w.scale.setScalar(1.24); sp.add(w); rod(sp, P2, 0.36, 0.36, 0.52, 0, 0, 0, 'x', 14); rod(sp, M, 0.15, 0.15, 0.6, 0, 0, 0, 'x', 10); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; part(sp, 0.52, 0.2, 0.12, mat(0x101113), 0, Math.sin(a) * 0.64, Math.cos(a) * 0.64).rotation.x = -a; } rig.wheels.push({ spin: sp, r: 0.68, steer: f ? st : null, front: !!f }); }
+      for (const [z, f] of [[2.2, 1], [-1.0, 0], [-2.6, 0]]) { const st = grp(g, sd * 1.32, 0.68, z), sp = f ? grp(st, 0, 0, 0) : st; wheelKit(sp, sd, 0.68, 0.5, { rim: P2, sp: 8 }); rig.wheels.push({ spin: sp, r: 0.68, steer: f ? st : null, front: !!f }); }
       for (const z of [0.55, -3.75]) { const l = grp(ch, sd * 1.35, 0.95, z); part(ch, 0.5, 0.22, 0.3, Y, sd * 1.15, 1.0, z); rod(l, D, 0.12, 0.12, 0.7, 0, 0.15, 0, '', 10); const ft = grp(l, 0, 0, 0); rod(ft, M, 0.08, 0.08, 0.75, 0, -0.1, 0, '', 10); rod(ft, D, 0.32, 0.26, 0.1, 0, -0.5, 0, '', 14); rig.legs.push(ft); }   // stabiliser legs
       for (let i = 0; i < 4; i++) { rod(ch, T, 0.13, 0.13, 0.85, sd * 0.95, 1.62 + (i % 2) * 0.27, 0.35 - (i >> 1) * 0.28, 'x', 10); rod(ch, D, 0.135, 0.135, 0.08, sd * 0.7, 1.62 + (i % 2) * 0.27, 0.35 - (i >> 1) * 0.28, 'x', 10); }   // stacked bombs
       part(ch, 0.5, 0.42, 0.9, P2, sd * 0.82, 1.6, -3.25); part(ch, 0.42, 0.06, 0.3, D, sd * 0.82, 1.83, -3.25);
@@ -1828,7 +1931,7 @@ const BUILD = {
     part(ch, 1.15, 0.13, 0.08, glow(0x35d0e8), 0, 1.74, 2.12).rotation.x = -0.25; hull(ch, D, [[2.55, 0.8, 0.5], [3.2, 1.12, 0.46], [2.9, 1.25, 0.46], [2.5, 1.15, 0.5]]);
     for (const sd of [-1, 1]) {
       hull(ch, P, [[-2.8, 1.05, 0.12], [2.4, 0.98, 0.12], [2.1, 1.5, 0.1], [-2.6, 1.66, 0.1]], sd * 1.04, 0, 0); part(ch, 0.32, 0.16, 0.1, glow(0xfff2c0), sd * 0.62, 1.12, 3.16); part(ch, 0.26, 0.1, 0.06, glow(0xff4030), sd * 0.75, 1.35, -3.04);
-      for (const z of [2.0, 0, -1.95]) { const f = z === 2, st = grp(g, sd * 1.22, 0.6, z), sp = f ? grp(st, 0, 0, 0) : st, w = new THREE.Mesh(wheelGeo, mat(0x1c1d1f)); w.scale.setScalar(1.09); sp.add(w); rod(sp, P2, 0.32, 0.32, 0.47, 0, 0, 0, 'x', 14); rod(sp, M, 0.13, 0.13, 0.54, 0, 0, 0, 'x', 10); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; part(sp, 0.46, 0.17, 0.1, mat(0x101113), 0, Math.sin(a) * 0.56, Math.cos(a) * 0.56).rotation.x = -a; } rig.wheels.push({ spin: sp, r: 0.6, steer: f ? st : null, front: f }); }
+      for (const z of [2.0, 0, -1.95]) { const f = z === 2, st = grp(g, sd * 1.22, 0.6, z), sp = f ? grp(st, 0, 0, 0) : st; wheelKit(sp, sd, 0.6, 0.45, { rim: P2, sp: 8 }); rig.wheels.push({ spin: sp, r: 0.6, steer: f ? st : null, front: f }); }
       part(ch, 0.4, 0.34, 1.0, P2, sd * 0.78, 1.98, -2.25); for (let i = 0; i < 3; i++) part(ch, 0.42, 0.05, 0.08, D, sd * 0.78, 2.16, -1.9 - i * 0.3); for (let i = 0; i < 3; i++) { const t = rod(ch, D, 0.06, 0.06, 0.22, sd * 0.8, 1.92, 1.0 + i * 0.16, '', 8); t.rotation.z = -sd * 0.6; }
     }
     const tur = grp(ch, 0, 1.85, -0.55); rig.tur = tur; rod(tur, D, 0.95, 0.95, 0.12, 0, 0.02, 0, '', 22); rod(tur, P2, 0.82, 0.7, 0.22, 0, 0.18, 0, '', 20);
@@ -1857,9 +1960,9 @@ const BUILD = {
         const fan = grp(pod, 0, 0.12, 0); rig.fans.push(fan); rod(fan, M, 0.17, 0.05, 0.26, 0, 0.14, 0, '', 12); for (let k = 0; k < 6; k++) { const a = grp(fan, 0, 0, 0); a.rotation.y = k * Math.PI / 3; part(a, rr - 0.16, 0.04, 0.24, D, rr * 0.55, 0, 0).rotation.x = 0.5; }
         const disc = new THREE.Mesh(shaped('ddsc' + rr, () => new THREE.CylinderGeometry(rr, rr, 0.01, 24)), new THREE.MeshBasicMaterial({ color: 0xaab4bc, transparent: true, opacity: 0.16, depthWrite: false })); disc.position.y = 0.05; fan.add(disc); part(pod, 0.12, 0.12, 0.12, glow(sd < 0 ? 0xff3030 : 0x30ff60), sd * (rr + 0.28), 0.05, 0);
       }
-      const man = grp(ch, sd * 0.72, -0.79, 0.35); man.rotation.y = sd * Math.PI / 2; seatMan(man, 0, 0.35, 0, 1.0); part(ch, 0.12, 0.72, 0.12, D, sd * 1.24, -0.42, 0.35);
+      rod(ch, D, 0.055, 0.045, 0.8, sd * 1.32, -0.42, 0.35, '', 10);
       const mnt = grp(ch, sd * 1.32, 0, 0.35); mnt.rotation.y = sd * Math.PI / 2; mnt.rotation.order = 'YXZ'; part(mnt, 0.2, 0.26, 0.6, D, 0, 0, 0); part(mnt, 0.26, 0.28, 0.24, P, -0.22, -0.02, 0); const spin = grp(mnt, 0, 0, 0.3); rod(spin, M, 0.055, 0.045, 1.0, 0, 0, 0.5, 'z', 8); rod(spin, D, 0.08, 0.08, 0.5, 0, 0, 0.3, 'z', 8);
-      const flash = part(mnt, 0.2, 0.2, 0.3, glow(0xffe08a), 0, 0, 1.45); flash.visible = false; rig.doors.push({ side: sd, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null });
+      const man = doorGunner(ch, rig, sd, sd * 1.26, 0.35, mnt); const flash = part(mnt, 0.2, 0.2, 0.3, glow(0xffe08a), 0, 0, 1.45); flash.visible = false; rig.doors.push({ side: sd, mnt, man, spin, flash, w: 0, cd: 0, scan: 0, tg: null });
       part(ch, 0.5, 0.12, 1.7, W, sd * 0.7, -0.3, -1.4); part(ch, 0.46, 0.1, 0.36, R, sd * 0.7, -0.22, -0.75); part(ch, 0.4, 0.4, 0.4, W, sd * 0.7, -0.9 + 0.2, 1.1); part(ch, 0.42, 0.1, 0.25, R, sd * 0.7, -0.62, 1.1);   // stretchers, kit
     }
     part(ch, 0.8, 0.02, 0.8, W, 0, 1.9, -1.1); part(ch, 0.6, 0.03, 0.18, R, 0, 1.905, -1.1); part(ch, 0.18, 0.03, 0.6, R, 0, 1.905, -1.1); part(ch, 0.5, 0.16, 0.4, D, 0, -1.25, 3.0); rod(ch, gl, 0.16, 0.16, 0.18, 0, -1.4, 3.05, '', 10);
@@ -2331,6 +2434,10 @@ function animHuman(s, dt, aimOn) {
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 9);
   if (s.mz > 0) { s.mz -= dt; r.muzzle.visible = s.mz > 0; }
 }
+function wheelsFollow(s, r, v, dt) {   // each wheel rides its own bump while the body stays level
+  const a = Math.sin(s.ang), b = Math.cos(s.ang), h0 = H(s.x, s.z), tx = Math.tan(s.gX || 0), tz = Math.tan(s.gZ || 0), k = Math.min(1, dt * 16);
+  for (const w of r.wheels) { const o = w.steer || w.spin, p = o.position; if (w.y0 === undefined) { w.y0 = p.y; w.b = 0; } const h = H(s.x + b * p.x + a * p.z, s.z - a * p.x + b * p.z) - h0 + p.z * tx - p.x * tz + (v > 1.5 ? Math.sin(simT * 21 + p.x * 3 + p.z * 5 + s.id) * 0.018 * Math.min(1, v / 9) : 0); w.b += (clamp(h, -0.11, 0.13) - w.b) * k; p.y = w.y0 + w.b; }
+}
 function animVeh(s, dt, tg) {
   const r = s.rig, v = Math.hypot(s.vx, s.vz), key = s.def.key;
   let want = 0;
@@ -2339,6 +2446,7 @@ function animVeh(s, dt, tg) {
   s.turErr = Math.abs(angDiff(r.tur.rotation.y, want));
   const fwd = s.vx * Math.sin(s.ang) + s.vz * Math.cos(s.ang), k5 = Math.min(1, dt * 5), yaw = dt > 0 ? clamp(angDiff(s.vA === undefined ? s.ang : s.vA, s.ang) / dt, -2.5, 2.5) : 0, acc = dt > 0 ? clamp((fwd - (s.vF || 0)) / dt, -9, 9) : 0; s.vA = s.ang; s.vF = fwd;
   s.vY = (s.vY || 0) + (yaw - (s.vY || 0)) * k5; s.vP = (s.vP || 0) + (acc - (s.vP || 0)) * k5;
+  rollTracks(r, fwd, s.vY, dt); if (dt > 0 && r.wheels.length && (r.wheels[0].steer || key === 'anvil' || key === 'hail') && !s.def.fly && camera && Math.abs(s.x - camera.position.x) + Math.abs(s.z - camera.position.z) < 130) wheelsFollow(s, r, v, dt);
   for (const w of r.wheels) { w.spin.rotation.x += (w.steer ? fwd : fwd + (w.spin.position.x > 0 ? -1 : 1) * s.vY * 1.8) / w.r * dt; if (w.steer) w.steer.rotation.y = w.front ? clamp(s.vY * 0.5, -0.55, 0.55) : 0; }   // front wheels steer; tank tracks turn against each other
   if (!s.def.fly) {   // rock back when pulling away, dip when braking, lean in turns, and sit on the slope of the ground
     const hv = ISHOV(key) ? 0.6 : key === 'scorpion' || key === 'anvil' ? 0.5 : 1; r.ch.rotation.x = -s.vP * 0.012 * hv - (key === 'scorpion' ? s.rec * 0.035 : 0); r.ch.rotation.z = clamp(s.vY * Math.min(v, 7) * 0.012, -0.09, 0.09) * (ISHOV(key) ? -1.4 : 1);
@@ -2347,7 +2455,8 @@ function animVeh(s, dt, tg) {
   }
   if (r.brl) r.brl.position.z = (key === 'scorpion' ? 1.2 : key === 'hog' ? 0 : 0) - s.rec * (key === 'scorpion' ? 0.6 : 0.15);
   if (r.fans) { for (const f of r.fans) f.rotation.y += dt * 38; for (const p of r.pods) p.rotation.x = lerp(p.rotation.x, -clamp(v * 0.05, 0, 0.35), Math.min(1, dt * 4)); }
-  if (r.dRig && r.driver && r.driver.visible) driverPose(r.dRig, (s.vY || 0) * 0.55, dt, clamp((s.vP || 0) * -0.01, -0.15, 0.15));
+  if (r.gRig && r.gRig.torso && r.gunner.visible) { const q = r.gRig, b = Math.min(1, v / 8), k = Math.min(1, dt * 7); q.swX = (q.swX || 0) + (clamp((s.vP || 0) * -0.014, -0.12, 0.12) - (s.rec || 0) * 0.05 + Math.sin(simT * 11 + s.id) * 0.02 * b - (q.swX || 0)) * k; q.swZ = (q.swZ || 0) + (clamp((s.vY || 0) * v * 0.012, -0.14, 0.14) + Math.sin(simT * 7.3 + s.id * 2) * 0.015 * b - (q.swZ || 0)) * k; q.torso.rotation.x = 0.16 + q.swX; q.torso.rotation.z = q.swZ; q.head.rotation.x = -0.1 - q.swX * 0.8; q.head.rotation.z = -q.swZ * 0.8; q.hips.position.y = q.baseY - 0.05 - Math.abs(q.swX) * 0.12; }
+  if (r.dRig && r.driver && r.driver.visible) driverPose(r.dRig, (s.vY || 0) * 0.55, dt, clamp((s.vP || 0) * -0.01, -0.15, 0.15), r.bars); if (r.bars) r.bars.rotation.y = clamp((s.vY || 0) * 0.3, -0.5, 0.5);
   if (r.radar) r.radar.rotation.y += dt * 2.4;
   if (r.elev) { const dd = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) + 0.1 : 1, up = tg ? clamp(Math.atan2(H(tg.x, tg.z) + (tg.elv || 0) + (tg.def.aimY || 1) - H(s.x, s.z) - 2.7, dd), -0.12, 1.25) : 0.35; r.brl.rotation.x += (-up - r.brl.rotation.x) * Math.min(1, dt * 7); }
   if (r.legs) { s.depl = clamp((s.depl || 0) + (v < 0.25 && (tg || s.depl > 0.5) ? dt : -dt * 2.2) / (s.def.dep || 1), 0, 1); const e = s.depl * s.depl * (3 - 2 * s.depl); for (const l of r.legs) l.position.y = 0.12 - e * 0.52; r.brl.rotation.x = -0.35 - 0.6 * e; }   // legs down, tubes up; then it can fire
@@ -4322,7 +4431,7 @@ const KIT = {
     rod(t, O, 0.55, 0.55, 0.2, 0, -0.14, 0, '', 18); vehDecal(c, 'A-21', [[1.092, 0.88, -0.14, Math.PI / 2, 0.6, 0.3], [-1.092, 0.88, -0.14, -Math.PI / 2, 0.6, 0.3]]); vehDecal(c, '*', [[0, 1.485, 1.0, 0, 0.62, 0.31, -1.35]]); },
   scorpion(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x1e2022), P = mat(0x46562f), P2 = mat(0x38462a), M = mat(0x767c70), T = mat(0x8c7d58), G = mat(0x17333f);
     for (const s of [-1, 1]) {
-      for (const [z, d] of [[1.5, 1], [-1.5, -1]]) { for (let i = 0; i < 3; i++) hull(c, i % 2 ? P : P2, [[-0.36, 0.5, 0.05], [0.36, 0.5, 0.05], [0.36, 1.02, 0.04], [-0.36, 1.02, 0.04]], s * 2.37, 0, z - 0.76 + i * 0.76 + (d > 0 ? 0.1 : -0.1)); for (let i = 0; i < 3; i++) for (const y of [0.58, 0.92]) rod(c, M, 0.035, 0.035, 0.05, s * 2.43, y, z - 0.76 + i * 0.76 + d * 0.1, 'x', 6); part(c, 0.7, 0.05, 0.06, D, s * 1.87, 1.12, z); }
+      for (const [z, d] of [[1.5, 1], [-1.5, -1]]) { for (let i = 0; i < 3; i++) hull(c, i % 2 ? P : P2, [[-0.33, 0.7, 0.035], [0.33, 0.7, 0.035], [0.36, 0.78, 0.04], [0.36, 1.08, 0.035], [-0.36, 1.08, 0.035], [-0.36, 0.78, 0.04]], s * 2.37, 0, z - 0.76 + i * 0.76 + (d > 0 ? 0.1 : -0.1)); for (let i = 0; i < 3; i++) for (const y of [0.78, 0.97]) rod(c, M, 0.028, 0.028, 0.04, s * 2.41, y, z - 0.76 + i * 0.76 + d * 0.1, 'x', 6); part(c, 0.7, 0.05, 0.06, D, s * 1.87, 1.17, z); }
       for (let i = 0; i < 3; i++) { const q = part(c, 0.46, 0.14, 0.4, P2, s * (0.34 + (i > 0 ? 0.5 : 0)), 1.36 - (i > 1 ? 0.16 : 0), 2.1 + (i > 1 ? 0.52 : 0)); q.rotation.x = 0.42; }   // armour blocks
       rod(c, M, 0.03, 0.03, 3.4, s * 1.22, 1.56, -0.7, 'z', 6); for (const z of [-2.3, 0.9]) part(c, 0.1, 0.08, 0.16, D, s * 1.22, 1.57, z); rod(c, D, 0.14, 0.17, 0.5, s * 0.95, 1.66, -2.85, 'z', 12); rod(c, mat(0x050505), 0.1, 0.1, 0.04, s * 0.95, 1.66, -3.1, 'z', 10); part(c, 0.16, 0.14, 0.2, mat(0x8a3a2a), s * 0.6, 0.98, 3.02);
       for (let i = 0; i < 2; i++) { part(t, 0.12, 0.44, 0.3, i ? T : P2, s * 1.2, 0.44, -1.3 - i * 0.36); part(t, 0.13, 0.04, 0.31, D, s * 1.2, 0.5, -1.3 - i * 0.36); } for (const z of [0.5, 0.0]) { const q = part(t, 0.2, 0.1, 0.12, D, s * 0.5, 0.94, z); part(t, 0.16, 0.06, 0.02, G, s * 0.5, 0.95, z + 0.065); } }
@@ -4341,12 +4450,12 @@ const KIT = {
     for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { hull(c, i % 2 ? P : mat(0x55663c), [[-0.5, 1.02, 0.04], [0.5, 1.02, 0.04], [0.48, 1.5, 0.03], [-0.48, 1.5, 0.03]], s * 1.17, 0, -2.1 + i * 1.1); for (const z of [-0.36, 0.36]) rod(c, M, 0.03, 0.03, 0.05, s * 1.22, 1.4, -2.1 + i * 1.1 + z, 'x', 6); } part(c, 0.2, 0.42, 0.26, T, s * 0.95, 2.02, 0.35); part(c, 0.21, 0.04, 0.27, D, s * 0.95, 2.06, 0.35); rod(c, D, 0.1, 0.12, 0.7, s * 0.95, 1.55, -3.0, 'z', 10); part(c, 0.14, 0.12, 0.18, mat(0x8a3a2a), s * 0.34, 1.02, 3.16); part(c, 0.4, 0.3, 0.05, D, s * 1.2, 0.5, -2.75);
       for (let i = 0; i < 5; i++) { const q = part(t, 0.16, 0.07, 0.12, mat(0xb08a3a), s * (0.42 + i * 0.07), 0.62 - i * 0.06, 0.1); q.rotation.z = s * 0.7; } for (const y of [-0.15, 0.17]) for (const z of [1.55, 2.1]) rod(b.rig.brl, M, 0.1, 0.1, 0.05, s * 0.82, y, z, 'z', 10); }
     rod(c, D, 0.28, 0.28, 0.08, 0.35, 1.98, 1.35, '', 16); part(c, 0.09, 0.05, 0.2, M, 0.35, 2.03, 1.35); part(c, 0.2, 0.1, 0.12, D, -0.35, 1.98, 1.6); part(c, 0.16, 0.06, 0.02, mat(0x17333f), -0.35, 1.99, 1.67); rod(c, T, 0.15, 0.15, 1.4, 0, 1.95, -2.82, 'x', 10); for (const x of [-0.45, 0.45]) part(c, 0.05, 0.33, 0.33, D, x, 1.95, -2.82); rod(c, D, 0.02, 0.012, 1.8, 0.9, 2.7, -2.5, '', 6);
-    for (let i = 0; i < 3; i++) part(c, 0.5, 0.05, 0.05, M, 0, 1.0 + i * 0.22, -3.06); vehDecal(c, 'F-33', [[1.2, 1.27, 0.65, Math.PI / 2, 0.8, 0.36, -0.03], [-1.2, 1.27, 0.65, -Math.PI / 2, 0.8, 0.36, -0.03]]); vehDecal(c, '*', [[0, 1.95, 1.55, 0, 0.7, 0.35, -1.2]]); },
+    for (let i = 0; i < 3; i++) part(c, 0.5, 0.05, 0.05, M, 0, 1.0 + i * 0.22, -3.06); vehDecal(c, 'F-33', [[1.225, 1.27, 0.65, Math.PI / 2, 0.8, 0.36, -0.03], [-1.225, 1.27, 0.65, -Math.PI / 2, 0.8, 0.36, -0.03]]); vehDecal(c, '*', [[0, 1.95, 1.55, 0, 0.7, 0.35, -1.2]]); },
   falcon(b) { const c = b.rig.ch, D = mat(0x202426), P = mat(0x4b573c), M = mat(0x8b9296), Y = mat(0xd0a63a);
-    for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) part(c, 0.04, 0.05, 0.05, M, s * 1.27, 1.2, -1.5 + i * 0.6); for (let i = 0; i < 4; i++) part(c, 0.06, 0.06, 0.34, D, s * 0.88, 0.85, -2.4 - i * 0.24); part(c, 0.5, 0.5, 0.3, P, s * 0.62, 1.55, -0.62); part(c, 0.36, 0.34, 0.05, D, s * 0.62, 1.57, -0.46); { const st = rod(c, D, 0.05, 0.05, 1.6, s * 2.0, 1.15, -0.2, 'x', 8); st.rotation.z = s * 0.55 + Math.PI / 2; } part(c, 0.04, 0.55, 0.7, P, s * 1.3, -0.45, 1.95); part(c, 0.16, 0.1, 0.1, glow(0xfff2c8), s * 0.3, -0.86, 4.44); part(c, 0.05, 0.05, 0.6, Y, s * 1.45, -1.05, 0.5);
-      const rk = rod(c, P, 0.24, 0.24, 1.3, s * 2.4, 1.18, 0.1, 'z', 12); for (let i = 0; i < 4; i++) rod(c, mat(0x0c0c0c), 0.06, 0.06, 0.03, s * 2.4 + (i % 2 ? 0.09 : -0.09), 1.18 + (i > 1 ? 0.09 : -0.09), 0.76, 'z', 8); for (const pod of b.rig.pods) for (let i = 0; i < 4 && s > 0; i++) { const a = i * 1.571 + 0.4; part(pod, 0.1, 0.7, 0.1, D, Math.cos(a) * 0.5, -0.25, Math.sin(a) * 0.5).rotation.y = -a; } }
-    part(c, 0.7, 0.05, 1.6, D, 0, 1.63, -0.3); for (let i = 0; i < 5; i++) part(c, 0.6, 0.05, 0.08, M, 0, 1.67, -0.9 + i * 0.3); rod(c, D, 0.02, 0.012, 1.0, 0.3, 2.0, 0.6, '', 6); part(c, 0.12, 0.1, 0.12, glow(0xff3030), 0, 1.72, 0.7); part(c, 0.3, 0.18, 0.5, D, -0.4, 1.68, 0.9);
-    vehDecal(c, 'K-05', [[1.275, 0.02, -2.55 + 0, Math.PI / 2, 0.01, 0.01], [1.862, 1.35, -5.05, Math.PI / 2, 0.75, 0.36, 0.18], [-1.862, 1.35, -5.05, -Math.PI / 2, 0.75, 0.36, 0.18]]); vehDecal(c, '*', [[0, 1.385, 1.35, 0, 0.6, 0.3, -1.57]]); },
+    for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) part(c, 0.04, 0.05, 0.05, M, s * 1.27, 1.2, -1.5 + i * 0.6); for (let i = 0; i < 4; i++) part(c, 0.05, 0.06, 0.3, D, s * 0.9, 1.0, -2.5 - i * 0.2); { const st = rod(c, D, 0.05, 0.05, 1.6, s * 2.0, 1.15, -0.2, 'x', 8); st.rotation.z = s * 0.55 + Math.PI / 2; } part(c, 0.05, 0.05, 0.6, Y, s * 1.45, -1.05, 0.5);
+      const rk = rod(c, P, 0.24, 0.24, 1.3, s * 2.4, 1.18, 0.1, 'z', 12); for (let i = 0; i < 4; i++) rod(c, mat(0x0c0c0c), 0.06, 0.06, 0.03, s * 2.4 + (i % 2 ? 0.09 : -0.09), 1.18 + (i > 1 ? 0.09 : -0.09), 0.76, 'z', 8); }
+    part(c, 0.6, 0.05, 1.5, D, 0, 1.67, -0.45); for (let i = 0; i < 5; i++) part(c, 0.5, 0.05, 0.08, M, 0, 1.7, -1.05 + i * 0.3); rod(c, D, 0.02, 0.012, 1.0, 0.3, 2.0, 0.6, '', 6); part(c, 0.1, 0.09, 0.1, glow(0xff3030), 0, 1.66, 0.72);
+    vehDecal(c, 'K-05', [[1.275, 0.02, -2.55 + 0, Math.PI / 2, 0.01, 0.01], [1.45, -0.32, -2.55, Math.PI / 2, 0.8, 0.36], [-1.45, -0.32, -2.55, -Math.PI / 2, 0.8, 0.36]]); vehDecal(c, '*', [[0, 1.43, 1.42, 0, 0.6, 0.3, -1.57]]); },
   petrel(b) { const c = b.rig.ch, D = mat(0x1e2226), P = mat(0x56635a), M = mat(0x8b9296), R = mat(0xc8382e);
     for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) part(c, 0.05, 0.05, 0.05, M, s * 1.22, 1.2, -2.2 + i * 0.8); part(c, 0.16, 0.1, 0.1, glow(0xfff2c8), s * 0.3, -0.46, 4.56); part(c, 0.06, 0.1, 2.9, R, s * 1.16, -0.62, -0.3); for (let i = 0; i < 4; i++) part(c, 0.05, 0.4, 0.06, D, s * 0.8, 1.45, -2.3 + i * 0.16); part(c, 0.5, 0.18, 0.5, P, s * 1.75, 1.16, 1.75); part(c, 0.5, 0.18, 0.5, P, s * 1.75, 1.16, -2.7); }
     { rod(c, D, 0.09, 0.09, 0.5, 1.15, 1.35, 1.0, '', 10); const a = part(c, 0.9, 0.12, 0.16, D, 1.5, 1.6, 1.0); rod(c, M, 0.14, 0.14, 0.2, 1.75, 1.45, 1.0, 'z', 12); rod(c, M, 0.015, 0.015, 0.9, 1.9, 1.05, 1.0, '', 6); part(c, 0.12, 0.16, 0.08, mat(0xd8a62c), 1.9, 0.6, 1.0); }   // rescue hoist
@@ -5617,6 +5726,7 @@ function seatLegs(r, pose, k) {   // sit with legs hanging, kneel, or brace on a
   if (!r.lT) return; const m = (o, x, z) => { o.rotation.x = lerp(o.rotation.x, x, k); o.rotation.z = lerp(o.rotation.z, z || 0, k); };
   if (pose === 'kneel') { m(r.lT, -1.5, -0.06); m(r.lS, 1.5); m(r.rT, 0.05, 0.08); m(r.rS, 1.65); r.hips.position.y = lerp(r.hips.position.y, r.baseY - 0.42, k); if (r.rF) r.rF.rotation.x = lerp(r.rF.rotation.x, 0.6, k); if (r.lF) r.lF.rotation.x *= 1 - k; }
   else if (pose === 'stand') { m(r.lT, -0.32, -0.12); m(r.lS, 0.5); m(r.rT, -0.1, 0.12); m(r.rS, 0.4); r.hips.position.y = lerp(r.hips.position.y, r.baseY - 0.07, k); }
+  else if (pose === 'astride') { m(r.lT, -1.04, -0.5); m(r.lS, 1.02, 0.3); m(r.rT, -1.04, 0.5); m(r.rS, 1.02, -0.3); if (r.lF) r.lF.rotation.x = r.rF.rotation.x = 0.02 * k; }
   else if (pose === 'drive') { m(r.lT, -1.32, -0.1); m(r.lS, 0.85); m(r.rT, -1.28, 0.1); m(r.rS, 0.75); if (r.lF) r.lF.rotation.x = r.rF.rotation.x = 0.35 * k; }
   else { m(r.lT, -1.4, -0.16); m(r.lS, 1.3); m(r.rT, -1.33, 0.18); m(r.rS, 1.12); if (r.lF) { r.lF.rotation.x = 0.12 * k; r.rF.rotation.x = 0.2 * k; } }
   r.hips.rotation.y *= 1 - k; r.hips.rotation.z *= 1 - k;
@@ -5674,13 +5784,25 @@ function rampOut(list, G) {   // the men sitting in the bay stand up one after t
 const pelSeats = (G, n) => { const T = (G.userData.pel && G.userData.pel.troops) || []; T.forEach((f, i) => { f.visible = i < n; }); };
 const dropLow = (x, z, lo) => MAP.boxes && MAP.boxes.some(q => x > q[0] - 9 && x < q[1] + 9 && z > q[2] - 9 && z < q[3] + 9) ? 8 : lo;
 // ---- whoever is at the wheel: hands on it, turning with it
-function driverPose(r, st, dt, bump) {
+function doorGunner(ch, rig, sd, x, z, mnt) {   // a real marine on a swivel seat behind a door gun, hands on its grips; the seat turns round the gun
+  const D = mat(0x202426), K = mat(0x2b302a), man = grp(ch, x, -0.79, z); man.rotation.y = sd * Math.PI / 2; rod(man, D, 0.05, 0.05, 0.4, 0, 0.2, -0.7, '', 10); part(man, 0.4, 0.06, 0.36, K, 0, 0.4, -0.68); part(man, 0.38, 0.42, 0.05, K, 0, 0.62, -0.88);
+  const gn = BUILD.marine(), gr = gn.rig; gn.g.scale.setScalar(0.85); gn.g.position.set(0, 0.51 - (gr.baseY || 0.9) * 0.85, -0.68); man.add(gn.g); gr.wp.visible = false; if (gr.bk) gr.bk.visible = false; (rig.crew = rig.crew || []).push(gn.g); seatLegs(gr, 'sit', 1); if (gr.torso) { gr.torso.rotation.set(0.14, 0, 0); gr.head.rotation.set(-0.06, 0, 0); }
+  for (const k of [-1, 1]) { pipeRun(mnt, D, 0.018, [[k * 0.08, 0.05, -0.17], [k * 0.15, 0.06, -0.26], [k * 0.15, -0.1, -0.28]], 7); reachTo(gr, mnt, k, k * 0.15, -0.03, -0.29); } return man;
+}
+function gunnerStand(r) {   // braced behind a gun: knees soft, feet apart, leaning in
+  if (!r || !r.lT) return; r.lT.rotation.set(-0.3, 0, -0.16); r.rT.rotation.set(-0.12, 0, 0.16); r.lS.rotation.set(0.42, 0, 0); r.rS.rotation.set(0.36, 0, 0); if (r.lF) { r.lF.rotation.x = -0.1; r.rF.rotation.x = -0.2; } r.hips.position.y = r.baseY - 0.05; r.torso.rotation.set(0.16, 0, 0); r.head.rotation.set(-0.1, 0, 0);
+}
+function driverPose(r, st, dt, bump, bars) {
+  if (bars && r && r.c && r.lU) {   // astride a bike: knees out, leaning over the bars, into the turn
+    const c = r.c, a = r.stA = (r.stA || 0) + (clamp(st, -1.1, 1.1) - (r.stA || 0)) * Math.min(1, dt * 8); seatLegs(r, 'astride', 1); r.hips.position.y = r.baseY; r.torso.rotation.set(0.4 + bump * 1.6, -a * 0.2, -a * 0.22); r.head.rotation.set(-0.32, a * 0.3, a * 0.1);
+    const sx = c.chestW / 2 + 0.07, sy = c.torsoH - 0.08; for (const L of [1, -1]) { const q = a * 0.5, tx = L * 0.42 * Math.cos(q), tz = 0.47 - L * 0.42 * Math.sin(q), A = arm2(L > 0 ? r.rU : r.lU, L > 0 ? r.rL : r.lL, L * sx, sy, 0, tx, 0.3, tz, c.upArm, c.foreArm); (L > 0 ? r.rU : r.lU).rotation.set(A[0], 0, A[1]); (L > 0 ? r.rL : r.lL).rotation.set(A[2], 0, A[3]); if (r.lU.position) (L > 0 ? r.rU : r.lU).position.set(L * sx, sy, 0); } return;
+  }
   if (!r || !r.c || !r.lU) return; const c = r.c; seatLegs(r, 'drive', 1); r.stA = (r.stA || 0) + (clamp(st, -1.1, 1.1) - (r.stA || 0)) * Math.min(1, dt * 8); r.hips.position.y = r.baseY; r.torso.rotation.set(0.06 + bump, -r.stA * 0.12, -r.stA * 0.08); r.head.rotation.set(0.02, r.stA * 0.35, 0);
   const sx = c.chestW / 2 + 0.07, sy = c.torsoH - 0.08, a = r.stA, R = 0.2, cy = c.torsoH * 0.52, cz = 0.52; for (const L of [1, -1]) { const q = (L > 0 ? 0 : Math.PI) + a * 1.5, tx = Math.cos(q) * R, ty = cy + Math.sin(q) * R * 0.85, A = arm2(L > 0 ? r.rU : r.lU, L > 0 ? r.rL : r.lL, L * sx, sy, 0, tx, ty, cz, c.upArm, c.foreArm); (L > 0 ? r.rU : r.lU).rotation.set(A[0], 0, A[1]); (L > 0 ? r.rL : r.lL).rotation.set(A[2], 0, A[3]); } if (r.lU.position) r.lU.position.set(-sx, sy, 0);
 }
-const DSEAT = { hog: [-0.45, 1.3, -0.16], mongoose: [0, 1.1, 0.4] };
+const DSEAT = { hog: [-0.45, 1.3, -0.16], mongoose: [0, 1.04, -0.07] };
 function drivePlayer(s, w, dt) {   // you, in the driver's seat, or standing in the tank's hatch
-  const r = s.rig, k = w.def.key; let show = false; if (SQ0 && DSEAT[k]) { const q = DSEAT[k], P = seatAt(s, { v: w, p: [q[0], q[1], q[2], 0, 'sit'] }); s.g.position.copy(P); s.g.quaternion.copy(SQ0); driverPose(r, (w.vY || 0) * 0.55, dt, clamp((w.vP || 0) * -0.01, -0.15, 0.15)); show = true; if (w.rig.driver) w.rig.driver.visible = false; }
+  const r = s.rig, k = w.def.key; let show = false; if (SQ0 && DSEAT[k]) { const q = DSEAT[k], P = seatAt(s, { v: w, p: [q[0], q[1], q[2], 0, 'sit'] }); s.g.position.copy(P); s.g.quaternion.copy(SQ0); driverPose(r, (w.vY || 0) * 0.55, dt, clamp((w.vP || 0) * -0.01, -0.15, 0.15), w.rig.bars); show = true; if (w.rig.driver) w.rig.driver.visible = false; }
   else if (SQ0 && k === 'scorpion' && w.rig.tur) { w.g.updateMatrixWorld(true); SV0.set(0.42, -0.02, -0.35); w.rig.tur.localToWorld(SV0); w.rig.tur.getWorldQuaternion(SQ0); s.g.position.copy(SV0); s.g.quaternion.copy(SQ0); const vx = s.vx, vz = s.vz; s.vx = s.vz = 0; animHuman(s, dt, false); s.vx = vx; s.vz = vz; if (r.lT) { r.lT.rotation.x = r.rT.rotation.x = 0; r.lS.rotation.x = r.rS.rotation.x = 0; } r.lU.rotation.set(-0.75, 0, -0.5); r.rU.rotation.set(-0.75, 0, 0.5); r.lL.rotation.set(-0.9, 0, 0); r.rL.rotation.set(-0.9, 0, 0); show = true; }
   if (r.wp) r.wp.visible = !show; s.showR = show; s.g.visible = show;
 }
@@ -6139,6 +6261,7 @@ function reactStep(s, dt) {   // true while he is in the air, diving or getting 
 function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
   if (s.seat && !s.dead) { if (!s.lod && s.rig && s.rig.head) lodSoldier(s, true); seatStep(s, dt); return; }
+  if (s.def.veh && s.rig && (s.rig.driver || s.rig.gunner || s.rig.crew)) { const c = VW.man ? cmdrSoldier() : null; lodCrew(s, c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.clod ? 44 : 38) : cam.dist < (s.clod ? 34 : 28)); }
   if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? 34 : 30) : cam.dist < (s.lod ? 24 : 20); lodSoldier(s, near); }
   if (s.rig && s.rig.jet && !s.dead) { shrikeStep(s, dt); return; }
   if (s.dead && s.rag) { ragStep(s, dt); return; }
@@ -9889,6 +10012,13 @@ function updateContactMarks() {
   }
   for (let i = n; i < conMk.length; i++) conMk[i].visible = false;
 }
+function stickRiders() {   // vehicles move after their riders have been posed: put everyone back in the seat before the picture is drawn
+  if (!SQ0) return; for (const arr of [army.U, army.C]) for (const s of arr) {
+    if (s.dead || s.off) continue; const M = s.seat; if (M && !M.k && M.ph === 'sit' && M.v && !M.v.dead) { s.g.position.copy(seatAt(s, M)); s.g.quaternion.copy(SQ0); continue; }
+    const w = s.onVeh === 'ride' && s.showR && VW.ride; if (!w || w.dead) continue; const q = DSEAT[w.def.key];
+    if (q) { s.g.position.copy(seatAt(s, { v: w, p: [q[0], q[1], q[2], 0, 'sit'] })); s.g.quaternion.copy(SQ0); } else if (w.def.key === 'scorpion' && w.rig.tur) { w.g.updateMatrixWorld(true); SV0.set(0.42, -0.02, -0.35); w.rig.tur.localToWorld(SV0); w.rig.tur.getWorldQuaternion(SQ0); s.g.position.copy(SV0); s.g.quaternion.copy(SQ0); }
+  }
+}
 function visuals() {
   updateRange();
   {   // shadows cover a smaller area ahead of you in third person, so they come out sharper
@@ -9914,6 +10044,7 @@ function visuals() {
     s.off = !VF.intersectsSphere(VF_S);
     if (s.off) s.g.visible = false; else if (arr === army.U) s.g.visible = !(s.reg.aboard || s.reg.inHog || s.onVeh === 'ride' && !s.showR || s.seat && s.hideR);
   }
+  stickRiders();
   for (const s of army.C) if (!s.off && !s.dead) s.g.visible = !!deploy || (visAt(s.x, s.z) && s.reg.spotU);
   for (const p of projs) if (p.wait <= 0) p.mesh.visible = visAt(p.x, p.z) || visAt(p.ox, p.oz);
   for (const r of regs) {
@@ -13062,7 +13193,7 @@ function mapWalk(u, v, t, dt) {
 function mapDrive(u, v, turn, acc, t, dt, scale) {   // wheels that spin and steer, a body that rides its springs
   const r = u.rig; if (!r || !r.wheels) return;
   const S = u.sus || (u.sus = { y: 0, vy: 0, p: 0, vp: 0, q: 0, vq: 0, st: 0 });
-  const spin = Math.min(24, v / (0.55 * scale)); S.st += (clamp(turn * 1.4, -0.55, 0.55) - S.st) * Math.min(1, dt * 8);
+  rollTracks(r, v / scale, turn, dt); const spin = Math.min(24, v / (0.55 * scale)); S.st += (clamp(turn * 1.4, -0.55, 0.55) - S.st) * Math.min(1, dt * 8);
   for (const w of r.wheels) { w.spin.rotation.x += spin * dt; if (w.steer) { w.steer.rotation.y = w.front ? S.st : 0; if (w.y0 === undefined) w.y0 = w.steer.position.y; w.steer.position.y = w.y0 + (v > 1 ? Math.sin(t * 17 + w.steer.position.x * 3 + w.steer.position.z * 5 + u.k) * 0.06 * Math.min(1, v / 14) : 0); } }
   if (v > 2 && (S.bump = (S.bump || 0) - dt) <= 0) { S.bump = 0.12 + Math.random() * 0.35; S.vy += (Math.random() - 0.35) * 1.6 * Math.min(1, v / 14); S.vq += (Math.random() - 0.5) * 0.9 * Math.min(1, v / 14); }
   const h = Math.min(dt, 0.04);
