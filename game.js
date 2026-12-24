@@ -1751,12 +1751,54 @@ function lykoBuild(H_) {   // Lyko Six: one black rounded armour and red visor, 
       for (const [a, f] of [[rig.lL, 1], [rig.rL, 1]]) if (a) cyl(a, heavy ? 0.12 : 0.075, heavy ? 0.095 : 0.06, 0.2, Q, 0, -0.14, 0);
       for (const l of [rig.lS, rig.rS]) if (l) { orb(l, heavy ? 0.13 : 0.085, P, 0, 0, 0.06, 1, 1.1, 0.8); cyl(l, heavy ? 0.165 : 0.09, heavy ? 0.13 : 0.068, 0.27, Q, 0, -0.27, 0.015); }
       for (const t of [rig.lT, rig.rT]) if (t) cyl(t, heavy ? 0.17 : 0.1, heavy ? 0.145 : 0.085, 0.24, P, 0, -0.2, 0.01);
+      // detail pass: layered plates, trim lines, joints, kit and boots, to match the Marines
+      const M = mat(0x565b66), P2 = mat(0x2d3038); Q.side = THREE.DoubleSide; P2.side = THREE.DoubleSide;
+      const shell = (par, r, h, arc, m, y, z, mid) => add(par, new THREE.CylinderGeometry(r, r * 0.9, h, 14, 1, true, (mid || 0) - arc / 2, arc), m, 0, y, z || 0);
+      const ring = (par, r, t, m, y, sx, sz) => { const q = add(par, new THREE.TorusGeometry(r, t, 6, 28), m, 0, y, 0, sx || 1, sz || 1, 1); q.rotation.x = Math.PI / 2; return q; };
+      const cz = heavy ? 0.285 : 0.215;
+      const hp = rig.hips;   // the issue pelvis block is a flat square: swap it for a rounded one
+      if (hp && hp.children && hp.remove) { for (const q of hp.children.slice()) if (q.isMesh) hp.remove(q); orb(hp, 0.15, D, 0, -0.01, 0, cw * 1.08, 0.82, 0.86); }
+      // helmet: brow ridge, crown stripe, ear discs, cheek plates, mouth vents
+      add(hd, new THREE.TorusGeometry(0.19, 0.014, 6, 28, 2.3), Q, 0, 0.285, 0.0, 1.0, 1.12, 1).rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.15);
+      part(hd, 0.05, 0.02, 0.2, M, 0, 0.412, -0.01); part(hd, 0.012, 0.012, 0.2, R, 0, 0.424, -0.01);
+      for (const x of [-1, 1]) { cyl(hd, 0.058, 0.058, 0.03, Q, x * 0.175, 0.215, -0.02).rotation.z = Math.PI / 2; cyl(hd, 0.028, 0.028, 0.036, M, x * 0.18, 0.215, -0.02).rotation.z = Math.PI / 2; const c = part(hd, 0.035, 0.09, 0.1, Q, x * 0.13, 0.135, 0.085); c.rotation.y = x * 0.55; part(hd, 0.05, 0.012, 0.012, M, x * 0.055, 0.11, 0.185).rotation.y = x * 0.4; }
+      for (let i = 0; i < 3; i++) part(hd, 0.05, 0.008, 0.012, D, 0, 0.14 - i * 0.02, 0.19);
+      part(hd, 0.1, 0.05, 0.03, Q, 0, 0.19, -0.19); part(hd, 0.05, 0.012, 0.01, G, 0, 0.19, -0.208);
+      // neck seal and chest: collar, sternum plate, pec trim, clavicle straps, rib and stomach plates
+      ring(to, 0.1, 0.022, Q, 0.69, 1.15, 1); ring(to, 0.085, 0.012, M, 0.73, 1.1, 1);
+      part(to, 0.075, 0.15, 0.03, P2, 0, 0.43, cz - 0.004); part(to, 0.03, 0.03, 0.012, G, 0, 0.385, cz + 0.012);
+      for (const x of [-1, 1]) { part(to, 0.14, 0.012, 0.012, M, x * 0.11, 0.545, cz - 0.025).rotation.z = x * 0.16; part(to, 0.12, 0.01, 0.012, D, x * 0.105, 0.37, cz - 0.014).rotation.z = -x * 0.25;
+        part(to, 0.05, 0.2, 0.03, Q, x * 0.175 * cw, 0.56, cz - 0.075).rotation.z = x * 0.25; part(to, 0.03, 0.03, 0.02, M, x * 0.17 * cw, 0.555, cz - 0.05);
+        for (let i = 0; i < 3; i++) part(to, 0.025, 0.035, 0.13, i % 2 ? Q : P2, x * 0.165 * cw, 0.33 - i * 0.065, 0.02); }
+      for (let i = 0; i < 3; i++) shell(to, 0.16 - i * 0.006, 0.05, 1.7, i === 1 ? Q : P2, 0.27 - i * 0.063, heavy ? 0.04 : 0.0).scale.set(cw * 1.02, 1, 0.98);
+      // belt, buckle, pouches, hip plates
+      ring(to, 0.165, 0.022, D, 0.085, cw * 1.04, 0.82); part(to, 0.09, 0.055, 0.03, M, 0, 0.085, 0.142); part(to, 0.04, 0.022, 0.01, R, 0, 0.085, 0.162);
+      for (const x of [-1, 1]) { part(to, 0.075, 0.085, 0.06, Q, x * 0.12 * cw, 0.07, 0.125).rotation.y = x * 0.5; part(to, 0.08, 0.018, 0.064, M, x * 0.12 * cw, 0.115, 0.127).rotation.y = x * 0.5; const h = part(to, 0.04, 0.16, 0.14, P2, x * 0.19 * cw, -0.01, 0); h.rotation.z = x * 0.14; }
+      // back pack: housing, vents, power lights
+      part(to, 0.24, 0.3, 0.08, P2, 0, 0.45, -0.27); part(to, 0.16, 0.1, 0.03, Q, 0, 0.52, -0.315);
+      for (const x of [-1, 1]) { cyl(to, 0.042, 0.052, 0.13, Q, x * 0.13, 0.58, -0.28); cyl(to, 0.028, 0.028, 0.02, D, x * 0.13, 0.65, -0.28); part(to, 0.018, 0.09, 0.012, G, x * 0.06, 0.43, -0.315); }
+      for (let i = 0; i < 3; i++) part(to, 0.11, 0.012, 0.012, D, 0, 0.36 - i * 0.028, -0.312);
+      // arms: layered pauldrons, bicep band, elbow cup, forearm plate, wrist cuff
+      for (const x of [-1, 1]) {
+        orb(to, sr * 0.72, P2, x * (sx + 0.045), 0.565, 0, 0.9, 0.75, 1.2); part(to, 0.012, 0.03, sr * 1.3, M, x * (sx + sr * 1.02), 0.645, 0); part(to, 0.05, 0.012, 0.012, R, x * sx, 0.63 + sr * 0.3, sr * 1.12);
+        const U = x < 0 ? rig.lU : rig.rU, L = x < 0 ? rig.lL : rig.rL, ar = heavy ? 0.1 : slim ? 0.066 : 0.075;
+        if (U) { cyl(U, ar, ar * 0.92, 0.1, P2, 0, -0.15, 0); ring(U, ar * 0.97, 0.01, M, -0.2); orb(U, ar * 0.8, Q, 0, -0.31, -0.02, 1, 1, 1.05); }
+        if (L) { shell(L, ar * 1.24, 0.17, 2.2, Q, -0.13, 0, x * 1.1); part(L, 0.012, 0.11, 0.035, M, x * ar * 1.27, -0.13, 0.02); ring(L, heavy ? 0.092 : 0.062, 0.012, M, -0.245); part(L, 0.035, 0.02, 0.012, G, x * 0.02, -0.19, heavy ? 0.12 : 0.078); }
+      }
+      // legs: thigh plates, holster, knee caps, shin plates, boots
+      for (const x of [-1, 1]) {
+        const T = x < 0 ? rig.lT : rig.rT, S = x < 0 ? rig.lS : rig.rS, lr = heavy ? 0.17 : slim ? 0.098 : 0.112;
+        if (T) { shell(T, lr * 1.12, 0.22, 2.1, P2, -0.2, 0.01); part(T, 0.022, 0.16, 0.012, M, x * lr * 0.5, -0.2, lr * 1.1); ring(T, lr * 0.9, 0.012, D, -0.33); part(T, 0.035, 0.11, 0.09, Q, x * (lr + 0.012), -0.19, 0); }
+        if (S) { orb(S, heavy ? 0.095 : 0.062, Q, 0, 0.0, heavy ? 0.165 : 0.118, 1, 1.15, 0.45); part(S, 0.05, 0.012, 0.012, M, 0, 0.0, heavy ? 0.212 : 0.148); shell(S, heavy ? 0.175 : slim ? 0.098 : 0.108, 0.19, 1.8, P2, -0.26, 0.018); part(S, 0.018, 0.17, 0.012, R, 0, -0.26, heavy ? 0.192 : 0.124);
+          ring(S, heavy ? 0.13 : 0.074, 0.016, M, -0.385); part(S, heavy ? 0.2 : 0.15, 0.028, 0.08, Q, 0, -0.43, 0.13); part(S, heavy ? 0.21 : 0.16, 0.022, 0.22, D, 0, -0.462, 0.045); }
+      }
+      if (rig.rT) { part(rig.rT, 0.05, 0.14, 0.085, D, 0.155, -0.15, 0.02); part(rig.rT, 0.035, 0.06, 0.035, M, 0.158, -0.06, -0.005); ring(rig.rT, heavy ? 0.175 : 0.12, 0.012, D, -0.13); }
       // what makes each of them different
       if (lead) { const f = orb(hd, 0.1, Q, 0, 0.405, -0.04, 0.22, 0.55, 1.7); f.rotation.x = -0.18; part(to, 0.07, 0.018, 0.02, R, -0.11, 0.54, 0.2); const c = part(to, 0.24, 0.5, 0.025, D, -0.12, -0.18, -0.17); c.rotation.x = 0.12; part(c, 0.24, 0.025, 0.035, R, 0, -0.25, 0); }
       if (heavy) { add(to, new THREE.TorusGeometry(0.19, 0.075, 10, 24), Q, 0, 0.72, -0.02, 1.15, 1.05, 1).rotation.x = Math.PI / 2; for (const x of [-1, 1]) { orb(to, 0.13, Q, x * 0.14, 0.46, 0.17, 1.15, 0.95, 0.85); orb(to, 0.15, D, x * 0.47, 0.76, -0.01, 1.15, 0.55, 1.2); } for (let i = 0; i < 2; i++) orb(to, 0.14, Q, 0, 0.14 + i * 0.1, 0.13, 1.7, 0.42, 0.8); for (const t of [rig.lT, rig.rT]) if (t) orb(t, 0.13, Q, 0, -0.16, 0.08, 1, 1.35, 0.7); cyl(to, 0.13, 0.13, 0.46, D, 0, 0.32, -0.33).rotation.z = Math.PI / 2; }
       if (k === 'sniper') { add(hd, new THREE.SphereGeometry(0.225, 18, 10, 0, Math.PI * 2, 0, 1.25), D, 0, 0.235, -0.045, 1.02, 1.05, 1.1); cyl(hd, 0.045, 0.052, 0.09, Q, 0.085, 0.235, 0.2).rotation.x = Math.PI / 2; orb(hd, 0.028, G, 0.085, 0.235, 0.25, 1, 1, 0.5); const c = part(to, 0.52, 0.85, 0.02, D, 0.02, 0.04, -0.28); c.rotation.x = 0.14; c.rotation.z = -0.06; orb(to, 0.14, D, -0.33, 0.69, -0.03, 1.2, 0.7, 1.35); }
       if (k === 'comms') { for (const x of [-1, 1]) cyl(hd, 0.065, 0.065, 0.05, Q, x * 0.195, 0.23, -0.01).rotation.z = Math.PI / 2; cyl(hd, 0.008, 0.008, 0.34, D, -0.21, 0.42, -0.04); orb(hd, 0.022, G, -0.21, 0.6, -0.04); part(to, 0.3, 0.34, 0.14, Q, 0, 0.45, -0.31); cyl(to, 0.012, 0.012, 0.5, D, 0.12, 0.82, -0.33); if (rig.lL) { part(rig.lL, 0.1, 0.13, 0.04, Q, 0, -0.15, 0.085); part(rig.lL, 0.075, 0.095, 0.01, G, 0, -0.15, 0.11); } }
-      if (k === 'demo') { add(hd, new THREE.TorusGeometry(0.188, 0.028, 8, 28), Q, 0, 0.3, -0.005, 1.02, 1.1, 1).rotation.x = Math.PI / 2 - 0.12; for (let i = 0; i < 5; i++) { const q = cyl(to, 0.032, 0.032, 0.11, i % 2 ? Q : D, -0.17 + i * 0.085, 0.53 - i * 0.075, 0.23); q.rotation.z = -0.7; orb(to, 0.013, G, -0.14 + i * 0.085, 0.565 - i * 0.075, 0.235); } orb(to, 0.19, Q, 0.4, 0.68, 0, 1.15, 0.85, 1.2); cyl(to, 0.09, 0.09, 0.34, D, 0, 0.3, -0.32).rotation.z = Math.PI / 2; }
+      if (k === 'demo') { add(hd, new THREE.TorusGeometry(0.188, 0.028, 8, 28), Q, 0, 0.3, -0.005, 1.02, 1.1, 1).rotation.x = Math.PI / 2 - 0.12; for (let i = 0; i < 5; i++) { const q = cyl(to, 0.032, 0.032, 0.11, i % 2 ? Q : D, -0.17 + i * 0.085, 0.53 - i * 0.075, 0.23); q.rotation.z = -0.7; orb(to, 0.013, G, -0.14 + i * 0.085, 0.565 - i * 0.075, 0.235); } orb(to, 0.15, Q, 0.39, 0.66, 0, 1.1, 0.75, 1.15); cyl(to, 0.09, 0.09, 0.34, D, 0, 0.3, -0.32).rotation.z = Math.PI / 2; }
       if (k === 'scout') { for (const x of [-1, 1]) { const e = add(hd, new THREE.ConeGeometry(0.045, 0.16, 8), Q, x * 0.13, 0.4, -0.05); e.rotation.z = -x * 0.4; } const h = cyl(to, 0.022, 0.022, 0.12, D, 0.11, 0.58, 0.23); h.rotation.z = 0.5; const bl = add(to, new THREE.ConeGeometry(0.03, 0.22, 4), mat(0x9aa0a8), 0.19, 0.43, 0.23, 1, 1, 0.4); bl.rotation.z = Math.PI + 0.5; for (const t of [rig.lT, rig.rT]) if (t) part(t, 0.09, 0.14, 0.07, D, 0, -0.18, 0.11); }
     } });
   heroGun(o.rig, H_.gun, H_.acc);
