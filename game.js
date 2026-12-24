@@ -67,7 +67,7 @@ const PTHEME = { earth: 'grass', reach: 'grass', c0: 'grass', c5: 'forest', verd
 const forestTrail = (x, z) => Math.min(Math.abs(z - 7 * Math.sin(x / 27)), Math.abs(z - 46 - 9 * Math.sin(x / 33 + 2)), Math.abs(z + 46 - 9 * Math.sin(x / 31 + 4)));
 function genMap(node) {
   const id = 'gen_' + node, th = PTHEME[node] || 'city', T = THEMES[th];   // anywhere that is not a planet fights among city-like ruins
-  if (!MAPS[id]) MAPS[id] = { id, theme: th, name: T.n, amp: T.amp, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: T.sc, seed: [...String(node)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7), retry: 0 };
+  if (!MAPS[id]) MAPS[id] = { id, theme: th, half: 210, name: T.n, amp: T.amp, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: Object.fromEntries(Object.entries(T.sc).map(([k, v]) => [k, Math.round(v * 1.5)])), seed: [...String(node)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7), retry: 0 };
   return id;
 }
 function mapOpen() {   // can infantry and vehicles get from your side to every enemy start?
@@ -287,26 +287,26 @@ function cityStreets(T) {
   const strip = (b, x0, z0, x1, z1, lift, uv) => { const nx = Math.max(1, Math.ceil((x1 - x0) / 4)), nz = Math.max(1, Math.ceil((z1 - z0) / 4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) quad(b, x0 + (x1 - x0) * i / nx, z0 + (z1 - z0) * j / nz, x0 + (x1 - x0) * (i + 1) / nx, z0 + (z1 - z0) * (j + 1) / nz, lift, uv); };
   const emit = (b, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.userData.decal = true; o.userData.baked = true; o.receiveShadow = true; T.add(o); };
   const mt = (map, o) => new THREE.MeshLambertMaterial(Object.assign({ map, polygonOffset: true, polygonOffsetFactor: -3 }, o));
-  const ZS = [-96, -64, -32, 0, 32, 64, 96], XS = [-68, -34, 0, 36, 72, 108], road = bag(), cross = bag(), walk = bag(), mark = bag();
+  const ZS = [-160, -128, -96, -64, -32, 0, 32, 64, 96, 128, 160], XS = [-102, -68, -34, 0, 36, 72, 108, 142], road = bag(), cross = bag(), walk = bag(), mark = bag();
   const gaps = (list, a, b, half) => { const out = []; let p = a; for (const c of list) { if (c - half > p) out.push([p, c - half]); p = c + half; } if (b > p) out.push([p, b]); return out; };
   for (const z of ZS) {
-    for (const [a, b] of gaps(XS, -123, 127, 5.5)) strip(road, a, z - 5.5, b, z + 5.5, 0.07, (x, zz) => [x / 16, (zz - z + 5.5) / 11]);
-    for (const [a, b] of gaps(XS, -123, 127, 5.5)) { strip(walk, a, z - 7.7, b, z - 5.5, 0.12, (x, zz) => [x / 4.4, (z - 5.5 - zz) / -2.2 + 1]); strip(walk, a, z + 5.5, b, z + 7.7, 0.12, (x, zz) => [x / 4.4, 1 - (zz - z - 5.5) / 2.2]); }
+    for (const [a, b] of gaps(XS, -168, 178, 5.5)) strip(road, a, z - 5.5, b, z + 5.5, 0.07, (x, zz) => [x / 16, (zz - z + 5.5) / 11]);
+    for (const [a, b] of gaps(XS, -168, 178, 5.5)) { strip(walk, a, z - 7.7, b, z - 5.5, 0.12, (x, zz) => [x / 4.4, (z - 5.5 - zz) / -2.2 + 1]); strip(walk, a, z + 5.5, b, z + 7.7, 0.12, (x, zz) => [x / 4.4, 1 - (zz - z - 5.5) / 2.2]); }
     for (const x of XS) strip(cross, x - 5.5, z - 5.5, x + 5.5, z + 5.5, 0.09, (xx, zz) => [(xx - x + 5.5) / 11, (zz - z + 5.5) / 11]);
   }
-  for (const x of XS) for (const [a, b] of gaps(ZS, -116, 116, 5.5)) {
+  for (const x of XS) for (const [a, b] of gaps(ZS, -188, 188, 5.5)) {
     strip(road, x - 5.5, a, x + 5.5, b, 0.075, (xx, z) => [z / 16, (xx - x + 5.5) / 11]);
     const c = a + 2.2 > b ? b : a + 2.2, d = Math.max(c, b - 2.2);   // leave the corners to the cross street's pavement
     if (d > c) { strip(walk, x - 7.7, c, x - 5.5, d, 0.12, (xx, z) => [z / 4.4, (xx - x + 7.7) / 2.2]); strip(walk, x + 5.5, c, x + 7.7, d, 0.12, (xx, z) => [z / 4.4, 1 - (xx - x - 5.5) / 2.2]); }
   }
   for (let i = 0; i < 90; i++) {   // shell hits and burn marks, mostly out on the streets
-    const on = r(), x = on < 0.35 ? XS[r() * XS.length | 0] + (r() - 0.5) * 9 : -110 + r() * 225, z = on >= 0.35 && on < 0.75 ? ZS[r() * ZS.length | 0] + (r() - 0.5) * 9 : -105 + r() * 210, s = 1.2 + r() * r() * 4;
+    const on = r(), x = on < 0.35 ? XS[r() * XS.length | 0] + (r() - 0.5) * 9 : -160 + r() * 330, z = on >= 0.35 && on < 0.75 ? ZS[r() * ZS.length | 0] + (r() - 0.5) * 9 : -175 + r() * 350, s = 1.2 + r() * r() * 4;
     quad(mark, x - s, z - s, x + s, z + s, 0.14 + (i % 5) * 0.004, (xx, zz) => [(xx - x + s) / (2 * s), (zz - z + s) / (2 * s)]);
   }
   emit(road, mt(X.road)); emit(cross, mt(X.cross)); emit(walk, mt(X.walk, { polygonOffsetFactor: -4 })); emit(mark, mt(X.scorch, { transparent: true, depthWrite: false, polygonOffsetFactor: -6 }));
   const chips = [bag(), bag()];   // loose chunks of concrete and brick
   for (let i = 0; i < 1500; i++) {
-    const near = r() < 0.6, cx = near ? XS[r() * XS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4) : -115 + r() * 235, cz = near ? -108 + r() * 216 : ZS[r() * ZS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4), s = 0.07 + r() * r() * 0.34, y = H(cx, cz) + 0.1;
+    const near = r() < 0.6, cx = near ? XS[r() * XS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4) : -160 + r() * 330, cz = near ? -180 + r() * 360 : ZS[r() * ZS.length | 0] + (r() < 0.5 ? -1 : 1) * (4 + r() * 4), s = 0.07 + r() * r() * 0.34, y = H(cx, cz) + 0.1;
     const v = [0, 1, 2].map(k => { const a = k * 2.1 + r(); return [cx + Math.cos(a) * s, y, cz + Math.sin(a) * s]; }), top = [cx + (r() - 0.5) * s, y + s * (0.5 + r() * 0.6), cz + (r() - 0.5) * s], b = chips[r() < 0.75 ? 0 : 1];
     for (let k = 0; k < 3; k++) for (const q of [v[(k + 1) % 3], v[k], top]) { b.p.push(q[0], q[1], q[2]); b.u.push(0, 0); }
   }
@@ -797,22 +797,23 @@ function mergeStatic(root, keep) {
   const inKeep = o => { for (let q = o; q && q !== root; q = q.parent) if (keep.has(q)) return true; return false; };
   root.traverse(o => {
     if (o === root || !o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.visible || inKeep(o)) return;
-    const mt = o.material; if (mt.vertexColors || mt.map || mt.transparent || o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry' || (o.userData && (o.userData.water || o.userData.decal))) return;
+    const mt = o.material; if (mt.vertexColors || (mt.map && !o.geometry.attributes.uv) || mt.transparent || o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry' || (o.userData && (o.userData.water || o.userData.decal))) return;
     for (let q = o.parent; q && q !== root; q = q.parent) if (!q.visible) return;
     const g = o.geometry; if (!g.attributes.position || !g.attributes.normal) return;
     let L = by.get(o.material); if (!L) by.set(o.material, L = []); L.push(o); rm.push(o);
   });
   for (const [material, list] of by) {
     let nv = 0, ni = 0; for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni); let vo = 0, io = 0;
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni), U = material.map ? new Float32Array(nv * 2) : null; let vo = 0, io = 0;
     for (const o of list) {
       const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal; m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4);
       const v = new THREE.Vector3();
       for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m4); P[(vo + i) * 3] = v.x; P[(vo + i) * 3 + 1] = v.y; P[(vo + i) * 3 + 2] = v.z; v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N[(vo + i) * 3] = v.x; N[(vo + i) * 3 + 1] = v.y; N[(vo + i) * 3 + 2] = v.z; }
+      if (U) { const ua = g.attributes.uv; for (let i = 0; i < pa.count; i++) { U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); } }
       if (g.index) for (let i = 0; i < g.index.count; i++) I[io++] = g.index.getX(i) + vo; else for (let i = 0; i < pa.count; i++) I[io++] = vo + i;
       vo += pa.count;
     }
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); bg.setIndex(new THREE.BufferAttribute(I, 1));
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (U) bg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); bg.setIndex(new THREE.BufferAttribute(I, 1));
     const mm = new THREE.Mesh(bg, material); mm.userData.merged = true; root.add(mm);
   }
   for (const o of rm) if (o.parent) o.parent.remove(o);
@@ -2143,7 +2144,7 @@ function shotClear(sx, sz, tx, tz, hi, thi) {   // hi: the shooter stands on the
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t);
     if (ex * ex + ez * ez < o.r * o.r) return false;
   }
-  if (!hi && hb) for (const o of hb.obs) {   // the building's walls stop shots from the ground
+  if (!hi) for (const b of hbs) for (const o of b.obs) {   // the building's walls stop shots from the ground
     if (o.x < minx || o.x > maxx || o.z < minz || o.z > maxz || Math.hypot(sx - o.x, sz - o.z) < o.r + 0.2 || (thi && Math.hypot(tx - o.x, tz - o.z) < o.r + 3.5)) continue;
     const t = clamp(((o.x - sx) * dx + (o.z - sz) * dz) / L2, 0, 1), ex = o.x - (sx + dx * t), ez = o.z - (sz + dz * t); if (ex * ex + ez * ez < o.r * o.r) return false;
   }
@@ -2220,6 +2221,7 @@ function tactics(reg, dt) {
 }
 let terrainGroup = null;
 // ---- the detail pass: street furniture and building trim in the city, camps, fences and growth elsewhere. Its own random numbers, so old layouts stay put
+const LOTS = [[-51, -48], [18, -16], [-17, 48], [54, 16], [18, -112], [-51, 112]];
 function detailPass(T, addObs) {
   MAP.pits = [];
   let seed = ((MAP.seed || 5) * 7919 + 13) % 2147483646 + 1; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)];
@@ -2227,8 +2229,9 @@ function detailPass(T, addObs) {
   const B = (g, w, h, d, col, x, y, z, ry, rz) => { const m = part(g, w, h, d, mat(col), x, y, z); if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; return m; };
   const cyl = {}, C = (g, rad, h, col, x, y, z, rz, seg) => { const k = rad + ',' + h + ',' + (seg || 8), m = new THREE.Mesh(cyl[k] || (cyl[k] = new THREE.CylinderGeometry(rad, rad, h, seg || 8)), mat(col)); m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); return m; };
   const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+  const inLot = (x, z, p) => !!MAP.lots && MAP.lots.some(q => Math.abs(x - q[0]) < 7 + p && Math.abs(z - q[1]) < 7 + p);
   const inBox = (x, z, p) => !!MAP.boxes && MAP.boxes.some(q => x > q[0] - p && x < q[1] + p && z > q[2] - p && z < q[3] + p);
-  const clear = (x, z, rad) => Math.abs(x) < HALF - 7 && Math.abs(z) < HALF - 7 && !keep.some(p => Math.hypot(x - p[0], z - p[1]) < rad + 6) && !OBS.some(o => { const k = o.tall ? Math.min(rad, 0.3) : rad; return Math.abs(x - o.x) < o.r + k && Math.abs(z - o.z) < o.r + k; });
+  const clear = (x, z, rad) => !inLot(x, z, rad) && Math.abs(x) < HALF - 7 && Math.abs(z) < HALF - 7 && !keep.some(p => Math.hypot(x - p[0], z - p[1]) < rad + 6) && !OBS.some(o => { const k = o.tall ? Math.min(rad, 0.3) : rad; return Math.abs(x - o.x) < o.r + k && Math.abs(z - o.z) < o.r + k; });
   const n0 = OBS.length, cover = (x, z, rad, h) => { addObs(x, z, rad, h, true); OBS[OBS.length - 1].det = true; };
   const many = (n, rad, build, spot) => { for (let i = 0, made = 0; i < n * 8 && made < n; i++) { const p = spot ? spot() : [(r() - 0.5) * HALF * 1.9, (r() - 0.5) * HALF * 1.9, r() * 6.3]; if (!clear(p[0], p[1], rad < 0.9 ? rad : rad + 1)) continue; made++; build(p[0], p[1], p[2]); } };
   // shared pieces
@@ -2237,9 +2240,9 @@ function detailPass(T, addObs) {
   const sandbags = (x, z, a) => { const g = prop(x, z, a); for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - (row > 1 ? 1 : 0); i++) B(g, 0.8, 0.32, 0.5, row % 2 ? 0x9b8960 : 0xa8956a, (i - (row > 1 ? 1 : 1.5)) * 0.78 + (row % 2) * 0.2, 0.17 + row * 0.31, (r() - 0.5) * 0.08, (r() - 0.5) * 0.2); cover(x, z, 1.2, 1.1); };
   const crater = (x, z) => { const g = prop(x, z, r() * 6), R = 1.6 + r() * 1.8; C(g, R * 0.8, 0.04, 0x565047, 0, 0.09, 0, 0, 14); C(g, R * 0.42, 0.05, 0x39342d, 0, 0.11, 0, 0, 10); for (let i = 0; i < 11; i++) { const t = i / 11 * 6.283 + r() * 0.3, k = 0.2 + r() * 0.4; B(g, k * 1.5, k, k, pick([0x6c675f, 0x4a443a, 0x7a7266]), Math.cos(t) * R * 1.05, k * 0.4, Math.sin(t) * R * 1.05, r() * 3, (r() - 0.5) * 0.8); } };
   if (MAP.theme === 'city') {
-    const RZ = [-96, -64, -32, 0, 32, 64, 96], RX = [-68, -34, 0, 36, 72, 108];
-    const walk = () => { const side = r() < 0.5 ? -6.3 : 6.3; return r() < 0.6 ? [-64 + r() * 182, pick(RZ) + side, 0] : [pick(RX) + side, -100 + r() * 200, Math.PI / 2]; };
-    const street = () => r() < 0.6 ? [-64 + r() * 182, pick(RZ) + (r() - 0.5) * 8, r() * 6] : [pick(RX) + (r() - 0.5) * 8, -100 + r() * 200, r() * 6];
+    const RZ = [-128, -96, -64, -32, 0, 32, 64, 96, 128], RX = [-102, -68, -34, 0, 36, 72, 108, 142];
+    const walk = () => { const side = r() < 0.5 ? -6.3 : 6.3; return r() < 0.6 ? [-150 + r() * 310, pick(RZ) + side, 0] : [pick(RX) + side, -160 + r() * 320, Math.PI / 2]; };
+    const street = () => r() < 0.6 ? [-150 + r() * 310, pick(RZ) + (r() - 0.5) * 8, r() * 6] : [pick(RX) + (r() - 0.5) * 8, -160 + r() * 320, r() * 6];
     // cover you can use
     many(22, 1.4, sandbags, () => { const p = street(); p[2] = Math.PI / 2 + (r() - 0.5) * 0.5; return p; });
     many(34, 1.3, crates, walk);
@@ -2339,7 +2342,7 @@ function busModel(T, x, z, a, col) {
 function buildTerrain() {
   const TH = MAP.theme ? THEMES[MAP.theme] : null;
   let seed = TH ? MAP.seed + MAP.retry * 977 + 11 : 11; const tr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const T = new THREE.Group(); scene.add(T); terrainGroup = T; MAP.boxes = null;
+  const T = new THREE.Group(); scene.add(T); terrainGroup = T; MAP.boxes = null; MAP.lots = null;
   const addObs = (x, z, r, h, solid) => OBS.push({ x, z, r, h: h + H(x, z), solid });
   const free = (x, z, rad) => {
     for (const p of SPAWNS) if (Math.hypot(x - p[0], z - p[1]) < rad + 9) return false;
@@ -2593,7 +2596,8 @@ function buildTerrain() {
   }
   function cityBuild() {   // a street grid: tower blocks and shelled houses, with cars, barriers and rubble to fight behind
     MAP.boxes = [];
-    const keep = [...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
+    MAP.lots = LOTS;
+    const keep = [...LOTS, ...SPAWNS, [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30]];
     const block = (x, z, w, d, h, col, ry) => { const m = part(T, w, h, d, mat(col), x, h / 2, z); if (ry) m.rotation.y = ry; return m; };
     const solid = (x, z, r, h) => { addObs(x, z, r, h, true); };
     const road = (x, z, w, d, col, lift) => {
@@ -2602,8 +2606,8 @@ function buildTerrain() {
       const m = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ color: col, polygonOffset: true, polygonOffsetFactor: -3 })); m.position.set(x, 0, z); m.userData.decal = true; T.add(m);
     };
     if (!cityStreets(T)) {   // no canvas (tests): the plain roads
-    for (const z of [-96, -64, -32, 0, 32, 64, 96]) { road(2, z, 250, 11, 0x3b3c3f, 0.07); for (let x = -115; x < 122; x += 9) road(x, z, 3.5, 0.3, 0xc9b96a, 0.11); }
-    for (const x of [-68, -34, 0, 36, 72, 108]) road(x, 0, 11, 232, 0x404144, 0.085);
+    for (const z of [-160, -128, -96, -64, -32, 0, 32, 64, 96, 128, 160]) { road(5, z, 346, 11, 0x3b3c3f, 0.07); for (let x = -160; x < 170; x += 9) road(x, z, 3.5, 0.3, 0xc9b96a, 0.11); }
+    for (const x of [-102, -68, -34, 0, 36, 72, 108, 142]) road(x, 0, 11, 376, 0x404144, 0.085);
     }
     const tower = (x, z, w, d) => {
       const h = 5 + Math.floor(tr() * 4) * 2.4, col = [0x8f8a82, 0xa0937f, 0x77787e, 0x9c7a6a, 0x84887f][Math.floor(tr() * 5)];
@@ -2638,10 +2642,11 @@ function buildTerrain() {
     const rubble = (x, z) => { for (let i = 0; i < 9; i++) { const s = 0.5 + tr() * 1.3, m = block(x + (tr() - 0.5) * 3.6, z + (tr() - 0.5) * 3.6, s * 1.3, s, s * 0.8, tr() < 0.5 ? 0x8a857c : 0x6c675f, tr() * 3); m.rotation.z = (tr() - 0.5) * 0.6; m.position.y = s * 0.25; } solid(x, z, 1.9, 1.4); };
     const lamp = (x, z) => { block(x, z, 0.22, 0.22, 5.2, 0x33363a); block(x + 0.5, z, 1.2, 0.22, 0.16, 0x33363a).position.y = 5.2; solid(x, z, 0.35, 5); };
     let n = 0;
-    for (const [z0, z1] of [[-121, -103], [-89, -71], [-57, -39], [-25, -7], [7, 25], [39, 57], [71, 89], [103, 121]]) for (const [x0, x1] of [[-95, -75], [-61, -41], [-27, -7], [7, 29], [43, 65], [79, 101], [115, 135]]) {
+    for (const [z0, z1] of [[-185, -167], [-153, -135], [-121, -103], [-89, -71], [-57, -39], [-25, -7], [7, 25], [39, 57], [71, 89], [103, 121], [135, 153], [167, 185]]) for (const [x0, x1] of [[-163, -143], [-129, -109], [-95, -75], [-61, -41], [-27, -7], [7, 29], [43, 65], [79, 101], [115, 135], [149, 169]]) {
       const far = z0 < -60 || z1 > 60, x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
       if ((x0 < -70 || x0 > 110) && !far) continue;   // your start and the far end stay open
       if (keep.some(p => p[0] > x0 - 3 && p[0] < x1 + 3 && p[1] > z0 - 3 && p[1] < z1 + 3)) { rubble(x - 4, z); barrier(x + 5, z + 3, Math.PI / 2); continue; }   // left as an open square
+      if (LOTS.some(p => p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1)) continue;   // left open for a building with roof access
       const pick = tr();
       if (!far && pick < 0.34) house('Shell ' + (++n), x, z, tr() < 0.5 ? (x <= 0 ? 1 : -1) : 0);
       else if (pick < 0.7) { const aw = w * (0.4 + tr() * 0.15); tower(x0 + aw / 2, z, aw, d - 2); tower(x1 - (w - aw - 4) / 2, z, w - aw - 4, d - 2); }
@@ -2649,9 +2654,9 @@ function buildTerrain() {
     }
     // cover out in the streets
     const clear = (x, z, r) => !keep.some(p => Math.hypot(x - p[0], z - p[1]) < r + 4) && !OBS.some(o => Math.hypot(x - o.x, z - o.z) < o.r + r);
-    for (let i = 0, made = 0; i < 900 && made < 95; i++) {
+    for (let i = 0, made = 0; i < 2200 && made < 190; i++) {
       const along = tr() < 0.6, off = (tr() < 0.5 ? -1 : 1) * (1.5 + tr() * 2.5);
-      const x = along ? -62 + tr() * 178 : [-68, -34, 0, 36, 72, 108][Math.floor(tr() * 6)] + off, z = along ? [-64, -32, 0, 32, 64][Math.floor(tr() * 5)] + off : -76 + tr() * 152;
+      const x = along ? -150 + tr() * 310 : [-102, -68, -34, 0, 36, 72, 108, 142][Math.floor(tr() * 8)] + off, z = along ? [-128, -96, -64, -32, 0, 32, 64, 96, 128][Math.floor(tr() * 9)] + off : -150 + tr() * 300;
       const k = tr(), r = k < 0.06 ? 5.5 : 3.2; if (!clear(x, z, r)) continue; made++;
       const a = (along ? 0 : Math.PI / 2) + (tr() - 0.5) * 0.9;
       if (k < 0.06) bus(x, z, a); else if (k < 0.45) car(x, z, a); else if (k < 0.72) barrier(x, z, a + Math.PI / 2); else if (k < 0.82) dumpster(x, z, a); else rubble(x, z);
@@ -3111,7 +3116,7 @@ function initBattle() {
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
-  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
+  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; hb = null; hbs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
@@ -3183,8 +3188,11 @@ const CPT = [['A', 'Armory', 'grenades and healing'], ['B', 'Comms', 'faster rei
 const cptHas = (k, side) => cpts.some(p => p.k === k && p.own === side);
 const cptCount = side => cpts.reduce((n, p) => n + (p.own === side ? 1 : 0), 0);
 // ---- the High ground building: walk in through the doors, up the stairs and onto the roof
-let hb = null; const HBH = 3.4, HBS = { x0: -4.2, x1: 3.2, z: -3.9, w: 1.1 };
-const hbIn = (x, z, m) => !!hb && Math.abs(x - hb.x) < (m || 6) && Math.abs(z - hb.z) < (m || 6);
+let hb = null, hbs = []; const HBH = 3.4, HBS = { x0: -4.2, x1: 3.2, z: -3.9, w: 1.1 };
+const hbAt = (x, z, m) => hbs.find(b => Math.abs(x - b.x) < (m || 6) && Math.abs(z - b.z) < (m || 6)) || null;
+const hbIn = (x, z, m) => !!hbAt(x, z, m);
+function hbNear(x, z) { let best = null, bd = 1e9; for (const b of hbs) { const q = (b.x - x) ** 2 + (b.z - z) ** 2; if (q < bd) { bd = q; best = b; } } return best; }
+const hbFor = (s, reg) => (s.lv || s.hbS) && s.hbi ? s.hbi : reg.hbUp && reg.hbB ? reg.hbB : hbNear(s.x, s.z);
 function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the point as possible
   let best = null, bs = 1e9;
   for (let x = cx - 24; x <= cx + 24; x += 3) for (let z = cz - 24; z <= cz + 24; z += 3) {
@@ -3197,9 +3205,10 @@ function hbSpot(cx, cz) {   // open ground for a 12 m building as close to the p
   }
   return bs < 1e4 ? best : null;
 }
+function hbFlat(x, z) { let lo = 1e9, hi = -1e9; for (const a of [-6, 0, 6]) for (const b of [-6, 0, 6]) { const h = H(x + a, z + b); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { x, z, lo, hi }; }   // city lots are exact, so a building never spills into a road
 function hbBuild(spot) {
   const x = spot.x, z = spot.z, top = spot.hi + HBH, G = new THREE.Group(); G.position.set(x, 0, z);
-  hb = { x, z, top, obs: [], roof: [] };
+  hb = { x, z, top, obs: [], roof: [] }; hbs.push(hb);
   for (let i = OBS.length - 1; i >= 0; i--) { const o = OBS[i]; if (o.solid && !o.water && !o.cliff && !o.wall && Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6) { if (o.m) o.m.visible = false; OBS.splice(i, 1); } }
   const wm = mat(0x9b9484), trim = mat(0x6a655a), h = top - spot.lo, base_ = spot.lo;
   const wall = (lx, lz, w, d) => { part(G, w, h - 0.05, d, wm, lx, base_ + (h - 0.05) / 2, lz); const n = Math.max(1, Math.ceil(Math.max(w, d) / 1.1)); for (let i = 0; i < n; i++) { const o = { x: x + lx + (w > d ? -w / 2 + (i + 0.5) * w / n : 0), z: z + lz + (w > d ? 0 : -d / 2 + (i + 0.5) * d / n), r: 0.6, h: top - 0.2, solid: true, wall: true }; OBS.push(o); hb.obs.push(o); } };
@@ -3210,7 +3219,7 @@ function hbBuild(spot) {
   for (let lx = -5.4; lx <= 5.5; lx += 2.7) { part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, 6); part(G, 1.5, 0.8, 0.35, trim, lx, top + 0.4, -6); part(G, 0.35, 0.8, 1.5, trim, 6, top + 0.4, lx); part(G, 0.35, 0.8, 1.5, trim, -6, top + 0.4, lx); }   // parapet
   const n = 10, len = HBS.x1 - HBS.x0;
   for (let i = 0; i < n; i++) { const sh = (i + 1) / n * (top - H(x + HBS.x0, z + HBS.z)); part(G, len / n, sh, HBS.w * 2, mat(i % 2 ? 0xb0aa98 : 0x99927f), HBS.x0 + (i + 0.5) * len / n, H(x + HBS.x0, z + HBS.z) + sh / 2, HBS.z); }
-  battle.add(G); navReady = false;
+  mergeStatic(G, new Set(G.children.filter(o => o.material && hb.roof.includes(o.material)))); battle.add(G); navReady = false;
 }
 const hbUpFor = (s, reg) => !!reg.hbUp && !reg.routing && (reg.side === 'U' && !reg.ally || reg.soldiers.indexOf(s) % 2 === 0);   // your squads all go up; others leave half downstairs
 function hbRoute(s, tx, tz) {
@@ -3223,27 +3232,41 @@ function hbRoute(s, tx, tz) {
 }
 function hbMove(s) {   // stairs, roof edge and height
   let lx = s.x - hb.x, lz = s.z - hb.z; const lv = s.lv || 0;
-  if (!s.hbS && !lv && (Math.abs(lx) > 7 || Math.abs(lz) > 7)) { s.elv = 0; return; }
+  if (!s.hbS && !lv && (Math.abs(lx) > 7 || Math.abs(lz) > 7)) { s.elv = 0; s.hbi = null; return; }
+  if (lv && !s.hbi) return;   // up on a base wall, not one of these buildings
   const on = lx > HBS.x0 && lx < HBS.x1 && Math.abs(lz - HBS.z) <= HBS.w, t = clamp((lx - HBS.x0) / (HBS.x1 - HBS.x0), 0, 1);
   if (s.hbS) {
     if (lx <= HBS.x0) { s.hbS = false; s.lv = 0; s.elv = 0; return; }
     if (lx >= HBS.x1) { s.hbS = false; s.lv = 1; s.elv = hb.top - H(s.x, s.z); return; }
     s.z = hb.z + clamp(lz, HBS.z - HBS.w, HBS.z + HBS.w);
   } else if (on) {
-    if ((!lv && t < 0.3) || (lv && t > 0.7 && ((VW.man && s.reg.cmdr) || !hbUpFor(s, s.reg)))) s.hbS = true;
+    if ((!lv && t < 0.3) || (lv && t > 0.7 && ((VW.man && s.reg.cmdr) || !hbUpFor(s, s.reg)))) { s.hbS = true; s.hbi = hb; }
     else { s.z = hb.z + HBS.z + HBS.w + 0.05; lz = s.z - hb.z; }   // no climbing on from the side
   }
   if (s.hbS) { s.lv = t > 0.5 ? 1 : 0; s.elv = (hb.top - H(s.x, s.z)) * t; return; }
   if (lv) { s.x = hb.x + clamp(lx, -5.5, 5.5); s.z = hb.z + clamp(lz, -5.5, 5.5); s.elv = hb.top - H(s.x, s.z); } else s.elv = 0;
 }
 function hbStep() {
-  if (!hb) return; let under = false;
+  if (!hbs.length) return; const under = new Set();
   for (const q of regs) {
     if (q.gone || q.def.veh || q.def.fly || q.struct) continue;
-    const o = q.order; if (o && o.type === 'move') q.hbUp = hbIn(o.x, o.z); else if (o && o.type === 'attack' && o.target && Math.hypot(o.target.x - hb.x, o.target.z - hb.z) > q.def.range) q.hbUp = false;
-    for (const s of q.alive) if (!s.lv && hbIn(s.x, s.z)) under = true;
+    const o = q.order; if (o && o.type === 'move') { const b = hbAt(o.x, o.z); q.hbUp = !!b; if (b) q.hbB = b; } else if (o && o.type === 'attack' && o.target && q.hbB && Math.hypot(o.target.x - q.hbB.x, o.target.z - q.hbB.z) > q.def.range) q.hbUp = false;
+    if (q.roofT && simT > q.roofT) { q.roofT = 0; q.hbUp = false; }   // come back down after a spell
+    for (const s of q.alive) if (!s.lv) { const b = hbAt(s.x, s.z); if (b) under.add(b); }
   }
-  const op = under && !VW.man ? 0.22 : 1; for (const m of hb.roof) m.opacity = op;   // see inside from above
+  for (const b of hbs) { const op = under.has(b) && !VW.man ? 0.22 : 1; for (const m of b.roof) m.opacity = op; }   // see inside from above
+  if (simT < (hbStep.next || 0) && simT > (hbStep.next || 0) - 6) return; hbStep.next = simT + 5;
+  for (const b of hbs) {   // nearby allied squads that are not yours to command take an empty roof on their own
+    if (regs.some(q => !q.gone && q.hbUp && q.hbB === b)) continue;
+    const q = regs.find(q => q.side === 'U' && !q.gone && !q.routing && !q.aboard && !q.cmdr && !q.struct && !q.def.veh && !q.def.fly && !q.def.melee && !q.follow && !q.hold && !q.postTo && !q.boardT && !q.dig && !q.patrol && !q.hbUp && simT > (q.roofNext || 0) && Math.hypot(q.x - b.x, q.z - b.z) < 55);
+    if (q) { q.hbUp = true; q.hbB = b; q.roofT = simT + 50; q.roofNext = simT + 110; q.order = { type: 'move', x: b.x, z: b.z }; q._ro = q.order; }
+  }
+}
+function hbExtra() {   // more buildings with stairs, spread around the field
+  const n = hbs.length, keepHb = hb;
+  for (const [x, z] of MAP.lots || [[-55, -70], [45, 75], [-30, 100], [50, -105]]) { if (hbNear(x, z) && Math.hypot(hbNear(x, z).x - x, hbNear(x, z).z - z) < 22) continue; if (cpts.some(p => Math.hypot(p.x - x, p.z - z) < 16)) continue; const sp = MAP.lots ? hbFlat(x, z) : hbSpot(x, z); if (sp) hbBuild(sp); }
+  if (keepHb) hb = keepHb;
+  return hbs.length - n;
 }
 // ---- what stands on the other two points
 function cptDress(k, x, z) {
@@ -3266,14 +3289,14 @@ function cptDress(k, x, z) {
 let hb_dish = null;
 function cptSetup() {
   if (!navReady) buildNav();
-  const tz = [-48, 0, 48];
+  const tz = HALF >= 200 ? [-80, 0, 80] : [-48, 0, 48];
   CPT.forEach(([k, name, what], i) => {
     let x = i === 1 ? 4 : 14, z = tz[i];
     const g = MAP.ridge && RIDGE.gaps.find(q => Math.abs(q.z - z) < 30);
     if (g) { x = 0; z = g.z; }   // a pass through the ridge is the natural choke
     else { let bd = 26; for (const q of POSTS) { if (q.bld) continue; const d = Math.hypot(q.x - (i === 1 ? 4 : 14), q.z - tz[i]); if (d < bd) { bd = d; x = q.x; z = q.z; } } }
     if (nblocked(navI, x, z)) { const c = nearestFree(navI, x, z); if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } }
-    if (k === 'C') { const sp = hbSpot(x, z); if (sp) { x = sp.x; z = sp.z; hbBuild(sp); } } else cptDress(k, x, z);
+    if (k === 'C') { const lot = MAP.lots && MAP.lots.slice().sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0]; const sp = lot ? hbFlat(lot[0], lot[1]) : hbSpot(x, z); if (sp) { x = sp.x; z = sp.z; hbBuild(sp); } } else cptDress(k, x, z);
     const y = k === 'C' && hb ? hb.top : H(x, z), G = new THREE.Group(), mat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
     const rm = mat(), ring = new THREE.Mesh(new THREE.RingGeometry(9.8, 11.2, 40).rotateX(-Math.PI / 2), rm); ring.position.y = 0.6 - (y - H(x, z));
     const dm = mat(); dm.opacity = 0.16; dm.depthWrite = false; const disc = new THREE.Mesh(new THREE.RingGeometry(0.1, 9.8, 40).rotateX(-Math.PI / 2), dm); disc.position.y = 0.55 - (y - H(x, z)); G.add(disc);
@@ -3429,7 +3452,7 @@ function misSetup() {
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
-    cptSetup();
+    cptSetup(); hbExtra();
     const foeR = !adm.on && camp.site && camp.site.foe === 'R';
     const waves = !adm.on && camp.site && camp.site.kind === 'reach' && !foeR;
     if (foeR && camp.site.pat && camp.site.u > 0) for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'UNSC patrol', -38, z), 'hold');
@@ -3778,11 +3801,13 @@ function layout(reg) {
   }
   if (reg.still && !reg.routing) {   // standing in open ground: each rifleman takes the nearest cover, away from the threat
     if (!reg.cv || reg.cvN !== n || simT - reg.cvT > 3 || Math.abs(reg.cvF - f) > 0.5 || Math.hypot(reg.cvX - reg.x, reg.cvZ - reg.z) > 2.5) {
-      const sp2 = coverSpots(reg), used = new Set(); reg.cv = [];
+      const sp2 = coverSpots(reg, 24), used = new Set(), taken = []; reg.cv = [];
+      for (const q of regs) if (q !== reg && !q.gone && q.side === reg.side && q.cv) for (const c of q.cv) if (c) taken.push(c);   // cover another squad already holds
+      const crowded = p => taken.some(t => (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2 < 12);
       for (let i = 0; i < n; i++) {
-        let bj = -1, bd = 10 * 10;
-        for (let j = 0; j < sp2.length; j++) { if (used.has(j)) continue; const q = (sp2[j][0] - al[i].slotX) ** 2 + (sp2[j][1] - al[i].slotZ) ** 2; if (q < bd) { bd = q; bj = j; } }
-        if (bj >= 0) used.add(bj); reg.cv.push(bj >= 0 ? sp2[bj] : null);
+        let bj = -1, bd = 15 * 15;
+        for (let j = 0; j < sp2.length; j++) { if (used.has(j) || crowded(sp2[j])) continue; const q = (sp2[j][0] - al[i].slotX) ** 2 + (sp2[j][1] - al[i].slotZ) ** 2; if (q < bd) { bd = q; bj = j; } }
+        if (bj >= 0) { used.add(bj); taken.push(sp2[bj]); } reg.cv.push(bj >= 0 ? sp2[bj] : null);
       }
       reg.cvN = n; reg.cvT = simT; reg.cvF = f; reg.cvX = reg.x; reg.cvZ = reg.z;
     }
@@ -4157,7 +4182,8 @@ function updateSoldier(s, dt) {
   else if (d.melee && s.swordOn && s.near && !s.near.dead) { tx = s.near.x; tz = s.near.z; sp = d.spd * reg.boostMul * 1.1; stopD = 1.8; }
   else if (d.rush && s.rushT && !s.rushT.dead) { const ex = s.rushT.x - s.x, ez = s.rushT.z - s.z, el = Math.hypot(ex, ez); if (el > d.range * 0.7) { tx = s.rushT.x - ex / el * d.range * 0.6; tz = s.rushT.z - ez / el * d.range * 0.6; sp = d.spd * 1.15 * reg.boostMul; stopD = 0.6; } }
   if (base && base.wall && !d.veh && !d.fly && !reg.routing && !(d.melee && s.swordOn)) { const w = wallRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
-  if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || s.lv || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
+  if (hbs.length && !d.veh && !d.fly) hb = hbFor(s, reg);
+  if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (!d.veh && !d.fly && !reg.struct && !reg.posted && !s.cov && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 2.5)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, reg.x, reg.z, false) || [reg.x, reg.z]; } if (s.via) { tx = s.via[0]; tz = s.via[1]; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
@@ -4208,7 +4234,7 @@ function updateSoldier(s, dt) {
     for (const q of MAP.boxes) { const a = s.x - (q[0] - pad), b = q[1] + pad - s.x, c = s.z - (q[2] - pad), e = q[3] + pad - s.z; if (a <= 0 || b <= 0 || c <= 0 || e <= 0) continue; const m = Math.min(a, b, c, e);
       if (m === a) s.x = q[0] - pad; else if (m === b) s.x = q[1] + pad; else if (m === c) s.z = q[2] - pad; else s.z = q[3] + pad; hitSolid = true; } }
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
-  if (hb && !d.veh && !d.fly) hbMove(s);
+  if (hbs.length && !d.veh && !d.fly) { hb = hbFor(s, reg); hbMove(s); }
   if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
   s.moving = Math.hypot(s.vx, s.vz) > 0.8;
@@ -7993,7 +8019,7 @@ function roleTick(reg, dt) {
   reg.roleT = (reg.roleT || 0) - dt; if (reg.roleT > 0) return; reg.roleT = 0.4 + rnd() * 0.2;
   reg.led = !!cs && Math.hypot(reg.x - cs.x, reg.z - cs.z) < 24;
   if (reg.routing || reg.gone || reg.aboard || (mis.allies && mis.allies.includes(reg))) return;
-  if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
+  if (reg.dropping || reg.hold || reg.postTo || reg.hbUp || reg.roofT || reg.follow || reg.boardT || reg.board || reg.dig || reg.patrol) return;
   if (reg.order && reg.order !== reg._ro) { reg.ovT = simT + 4; return; }   // your own order comes first
   if (simT < (reg.ovT || 0)) return;
   const role = reg.role || (reg.role = 'follow'), d = reg.def, e = nearestReg(reg, 150), ed = e ? Math.hypot(e.x - reg.x, e.z - reg.z) : 1e9;
