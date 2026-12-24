@@ -42,6 +42,7 @@ body.hub #obj{display:none!important}
 #hint{position:fixed;left:50%;top:100px;transform:translateX(-50%);background:#0b1a22cc;border:1px solid #2b5666;border-radius:8px;padding:6px 12px;font-size:12px;text-align:center;pointer-events:none;max-width:90vw;transition:opacity .6s}
 #reticle{position:fixed;left:50%;top:50%;width:0;height:0;display:none;pointer-events:none;z-index:6;--g:12px;--c:#fff;--h:0}
 #reticle i{position:absolute;display:block;background:var(--c);box-shadow:0 0 2px #000a}
+#reticle>i{transition:opacity .08s}#reticle.sights>i{opacity:0}
 #reticle .d{width:4px;height:4px;left:-2px;top:-2px;border-radius:50%}
 #reticle .a1{width:10px;height:2px;top:-1px;left:calc(var(--g)*-1 - 10px)}#reticle .a2{width:10px;height:2px;top:-1px;left:var(--g)}
 #reticle .a3{width:2px;height:10px;left:-1px;top:calc(var(--g)*-1 - 10px)}#reticle .a4{width:2px;height:10px;left:-1px;top:var(--g)}

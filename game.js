@@ -638,23 +638,24 @@ function fpHand(g, K, x, y, z, left) {   // gloved hand with jointed fingers rou
   fpRod(arm, 0.044, 0.05, 0.3, K.sl, 0, -0.004, 0.41);
   h.userData.arm = arm; return h;
 }
-const FPS_ = 0.42, FPO = [0, -0.022, 0.1];   // the shared model shrunk to arm's length, and where its origin sits
+const FPO = [0, -0.022, 0.1], fpsOf = q => q.small ? 0.5 : 0.62;   // the shared model shrunk to arm's length, and where its origin sits
 function fpGun(id) {
-  const q = FPG[id] || FPG.ar, K = fpArmCols(), g = new THREE.Group(), fit = GUNFIT[id] || GUNFIT.ar, at = v => new THREE.Vector3(v[0] * FPS_, v[1] * FPS_ + FPO[1], FPO[2] - v[2] * FPS_);
+  const q = FPG[id] || FPG.ar, FPS_ = fpsOf(q), gk = FPS_ / 0.42, K = fpArmCols(), g = new THREE.Group(), fit = GUNFIT[id] || GUNFIT.ar, at = v => new THREE.Vector3(v[0] * FPS_, v[1] * FPS_ + FPO[1], FPO[2] - v[2] * FPS_);
   const lay = (o, p) => { const w = new THREE.Group(); w.scale.set(FPS_, FPS_, -FPS_); w.position.copy(p); w.add(o); return w; };   // models point along +z, your view looks along -z
   const art = gunArt(FPG[id] ? id : 'ar'), A = art.userData, mag = new THREE.Group(), mv = A.cyl || A.mag; g.add(lay(art, new THREE.Vector3(0, FPO[1], FPO[2])));
   if (mv) { const p = mv.position.clone(); mag.position.copy(at([p.x, p.y, p.z])); art.remove(mv); mv.position.set(0, 0, 0); mergeStatic(mv, null, 1e5); const turn = new THREE.Group(); turn.add(lay(mv, new THREE.Vector3())); mag.add(turn); mag.userData.rotor = turn; } else mag.position.copy(at([0, -0.05, 0.2]));
   g.add(mag);
   if (A.pane) { const pm = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.13, depthWrite: false }); A.pane.material = pm; const p = A.pane.position, dot = part(art, 0.012, 0.012, 0.004, glow(0xff4a3a), p.x, fit.sy, p.z + 0.004); dot.castShadow = false; }
-  const vents = []; if (id === 'plasma') { for (const x of [-0.04, 0.04]) { const v = new THREE.Group(); v.position.set(x, 0.0, 0.05); g.add(v); part(v, 0.007, 0.05, 0.16, mat(0x43291f), 0, 0, 0); part(v, 0.009, 0.01, 0.12, glow(0x5ab8ff), 0, 0.006, 0); vents.push(v); } vents.core = A.core; }
+  if (q.sight === 'iron') { const z = fit.tip * (q.tube ? 0.9 : 0.82), top = fit.sy - 0.006, lo = id === 'mg' ? 0.19 : top - 0.03; part(art, 0.007, top - lo, 0.012, mat(0x15181b), 0, (top + lo) / 2, z); const bd = part(art, 0.013, 0.013, 0.008, glow(id === 'plasma' ? 0x7ad8ff : 0xffa030), 0, fit.sy, z); bd.castShadow = false; }   // front post with a bright bead, dead on the line of fire
+  const vents = []; if (id === 'plasma') { for (const x of [-0.04, 0.04]) { const v = new THREE.Group(); v.position.set(x * gk, FPO[1] * (1 - gk), 0.1 - 0.05 * gk); v.scale.setScalar(gk); g.add(v); part(v, 0.007, 0.05, 0.16, mat(0x43291f), 0, 0, 0); part(v, 0.009, 0.01, 0.12, glow(0x5ab8ff), 0, 0.006, 0); vents.push(v); } vents.core = A.core; }
   mergeStatic(art, new Set([A.pane, A.core, A.fore].filter(Boolean)), 1e5); if (A.fore) mergeStatic(A.fore, null, 1e5);
-  const sy = fit.sy * FPS_ + FPO[1], bolt = fpBox(g, 0.014, 0.012, 0.024, 0x969ca0, q.tube ? 0.09 : 0.03, 0.0, 0.03); if (q.tube || q.small) bolt.visible = false;
-  const rh = fpHand(g, K, 0.006, -0.085, 0.112, false);
+  const sy = fit.sy * FPS_ + FPO[1], bolt = fpBox(g, 0.014 * gk, 0.012 * gk, 0.024 * gk, 0x969ca0, (q.tube ? 0.09 : 0.03) * gk, FPO[1] + 0.022 * gk, 0.1 - 0.07 * gk); if (q.tube || q.small) bolt.visible = false;
+  const rh = fpHand(g, K, 0.006, FPO[1] - 0.063 * gk, 0.1 + 0.012 * gk, false);
   const hp = at(fit.hold), lh = fpHand(g, K, hp.x - 0.012, hp.y - 0.02, hp.z, true); if (!q.small) lh.rotation.z = -0.25;
   const fl = new THREE.Group(); fl.position.copy(at([0, q.tube ? 0.13 : 0.03, fit.tip + 0.06])); const fm = new THREE.MeshBasicMaterial({ color: id === 'plasma' ? 0x7ac8ff : id === 'smg' ? 0xb8ff9a : id === 'rail' ? 0x9af0ff : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
   for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); if (glowTex) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: fm.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); fl.add(sp); }
   fl.visible = false; g.add(fl);
-  g.userData = { q, sy, vents, side: fit.side, fore: A.fore, rh, mag, magP: mag.position.clone(), lh, lhP: lh.position.clone(), bolt, boltP: bolt.position.clone(), fl };
+  g.userData = { q, k: FPS_, gk, sy, vents, side: fit.side, fore: A.fore, rh, mag, magP: mag.position.clone(), lh, lhP: lh.position.clone(), bolt, boltP: bolt.position.clone(), fl };
   return g;
 }
 function fpInit() {
@@ -727,7 +728,7 @@ function fpTick(dt) {
   const sk = Math.min(1, dt * 9); FPV.sx += (clamp(dh / Math.max(dt, 0.001) * 0.012, -0.05, 0.05) - FPV.sx) * sk; FPV.sy += (clamp(-dp / Math.max(dt, 0.001) * 0.012, -0.04, 0.04) - FPV.sy) * sk;
   const calm = 1 - 0.85 * a, bx = Math.cos(FPV.bob) * 0.012 * mf * calm * (1 + FPV.spr), by = -Math.abs(Math.sin(FPV.bob)) * 0.015 * mf * calm * (1 + FPV.spr) + Math.sin(FPV.t * 1.7) * 0.003 * calm;
   // where it sits: at the hip, or with the sights brought up to your eye
-  const hx = 0.13, hy = -0.135, hz = -0.53, px = hx * (1 - a), py = hy * (1 - a) + (-u.sy * FPK) * a, pz = hz * (1 - a) + (q.small ? -0.52 : -0.46) * a;
+  const hx = q.small ? 0.12 : 0.125, hy = q.small ? -0.115 : -0.128, hz = q.small ? -0.42 : -0.34, px = hx * (1 - a), py = hy * (1 - a) + (-u.sy * FPK) * a, pz = hz * (1 - a) + (q.small ? -0.4 : -0.27) * a;   // long guns sit in the shoulder, so the stock runs back past you
   let x = px + bx + FPV.sx * calm, y = py + by + FPV.sy * calm - FPV.draw * 0.25, z = pz + FPV.kz * 0.09, rx = FPV.kr * 0.11 + FPV.sy * calm - FPV.draw * 0.6, ry = 0.045 * (1 - a) + FPV.sx * 1.4 * calm, rz = -FPV.sx * calm;
   x -= 0.05 * FPV.spr; y -= 0.05 * FPV.spr; rx -= 0.2 * FPV.spr; ry += 0.75 * FPV.spr; rz += 0.3 * FPV.spr;
   // reload: tip the gun, drop the old magazine, bring a fresh one up, rack it
@@ -744,8 +745,8 @@ function fpTick(dt) {
   const open = K >= 0 ? fpS(0.1, 0.25, K) - fpS(0.72, 0.88, K) : 0;
   if (q.mag === 'cyl') { u.mag.visible = true; u.mag.position.set(u.magP.x - open * 0.065, u.magP.y - open * 0.02, u.magP.z); u.mag.rotation.z = K > 0.55 && K < 0.8 ? fpS(0.55, 0.8, K) * 9 : 0; rz -= 0.3 * open; rx += 0.45 * (fpS(0.2, 0.3, K) - fpS(0.38, 0.48, K)); }   // cylinder swings out, gun tips up to dump the brass, spins shut
   if (q.mag === 'rotor') { u.mag.visible = true; u.mag.position.set(u.magP.x - open * 0.09, u.magP.y - open * 0.035, u.magP.z); if (u.mag.userData.rotor) u.mag.userData.rotor.rotation.z = K >= 0 ? Math.floor(fpS(0.25, 0.75, K) * 6) * 1.047 : 0; }   // drum swings out and ratchets round, one grenade at a time
-  if (q.mag === 'vent') { u.mag.visible = true; u.mag.position.copy(u.magP); u.vents.forEach((v, i) => { const sg = i ? 1 : -1; v.position.x = sg * (0.036 + open * 0.035); v.rotation.z = -sg * open * 0.7; }); if (u.vents.core) u.vents.core.scale.set(1 + open * (0.5 + 0.3 * Math.sin(FPV.t * 30)), 1 + open * 0.5, 1); if (open > 0.5) FPV.hot = 2; u.lh.position.copy(u.lhP); }   // the casing splits open and steams
-  FPV.pump += dt; const slide = q.pump ? fpS(0.14, 0.26, FPV.pump) - fpS(0.3, 0.44, FPV.pump) : 0; if (slide) u.lh.position.z += slide * 0.09; if (u.fore) u.fore.position.z = -slide * 0.09 / FPS_;
+  if (q.mag === 'vent') { u.mag.visible = true; u.mag.position.copy(u.magP); u.vents.forEach((v, i) => { const sg = i ? 1 : -1; v.position.x = sg * (0.036 + open * 0.035) * u.gk; v.rotation.z = -sg * open * 0.7; }); if (u.vents.core) u.vents.core.scale.set(1 + open * (0.5 + 0.3 * Math.sin(FPV.t * 30)), 1 + open * 0.5, 1); if (open > 0.5) FPV.hot = 2; u.lh.position.copy(u.lhP); }   // the casing splits open and steams
+  FPV.pump += dt; const slide = q.pump ? fpS(0.14, 0.26, FPV.pump) - fpS(0.3, 0.44, FPV.pump) : 0; if (slide) u.lh.position.z += slide * 0.09; if (u.fore) u.fore.position.z = -slide * 0.09 / u.k;
   u.bolt.position.z = u.boltP.z + (FPV.flash > 0 ? 0.04 : 0) + rack * 0.06 + slide * 0.07; z += rack * 0.015;
   if (s.meleeT > 0) { const m = 1 - clamp(s.meleeT / 0.4, 0, 1), wind = fpS(0, 0.3, m), hit = fpS(0.3, 0.55, m), back = fpS(0.65, 1, m), sw = wind * (1 - hit); x += 0.1 * sw - 0.2 * (hit - back); z += 0.1 * sw - 0.22 * (hit - back); ry += -0.4 * sw + 1.1 * (hit - back); rz += -0.7 * (hit - back); }
   { const f = VW.hd, side = -(s.vx || 0) * Math.cos(f) + (s.vz || 0) * Math.sin(f), fwd = (s.vx || 0) * Math.sin(f) + (s.vz || 0) * Math.cos(f), kk = Math.min(1, dt * 7); FPV.stf = (FPV.stf || 0) + (clamp(side / 5, -1, 1) - (FPV.stf || 0)) * kk; FPV.fwd = (FPV.fwd || 0) + (clamp(fwd / 5, -1, 1) - (FPV.fwd || 0)) * kk;
@@ -7170,7 +7171,7 @@ function gunArt(k) {
 }
 const GUNFIT = {
   ar: { tip: 1.09, hold: [0, -0.08, 0.6], sy: 0.198, side: 1 }, br: { tip: 1.33, hold: [0, -0.085, 0.66], sy: 0.19, side: 1 }, dmr: { tip: 1.52, hold: [0, -0.1, 0.48], sy: 0.2, side: 1 }, smg: { tip: 0.69, hold: [0, -0.13, 0.31], sy: 0.163, side: 1 },
-  shotgun: { tip: 0.99, hold: [0, -0.1, 0.56], sy: 0.128 }, pistol: { tip: 0.48, hold: [-0.05, -0.2, 0.03], sy: 0.108 }, magnum: { tip: 0.72, hold: [-0.05, -0.2, 0.02], sy: 0.128 }, mg: { tip: 1.44, hold: [0, -0.08, 0.6], sy: 0.186 },
+  shotgun: { tip: 0.99, hold: [0, -0.1, 0.56], sy: 0.128 }, pistol: { tip: 0.48, hold: [-0.05, -0.2, 0.03], sy: 0.108 }, magnum: { tip: 0.72, hold: [-0.05, -0.2, 0.02], sy: 0.128 }, mg: { tip: 1.44, hold: [0, -0.08, 0.6], sy: 0.272 },
   gl: { tip: 0.79, hold: [0, -0.16, 0.52], sy: 0.292 }, rl: { tip: 0.88, hold: [0, -0.1, 0.32], sy: 0.375 }, rail: { tip: 1.57, hold: [0, -0.1, 0.52], sy: 0.225, side: 1 },
   plasma: { tip: 0.93, hold: [0, -0.09, 0.34], sy: 0.185 }, gpistol: { tip: 0.48 }, repeater: { tip: 0.94 }, longbeak: { tip: 1.38 }, scrapper: { tip: 0.8 }
 };
@@ -8918,7 +8919,7 @@ function drawMini() {
   for (const n of NODES) { const p = mmPos(n.x, n.z); g.fillStyle = n.owner === 'U' ? '#39e08a' : n.owner === 'C' ? '#b04cff' : '#d8d8d8'; g.beginPath(); g.moveTo(p[0], p[1] - 5); g.lineTo(p[0] + 5, p[1]); g.lineTo(p[0], p[1] + 5); g.lineTo(p[0] - 5, p[1]); g.closePath(); g.fill(); }
   for (const q of cpts) { const p = mmPos(q.x, q.z); g.fillStyle = q.own === 'U' ? '#6bff9a' : q.own === 'C' ? '#c070ff' : '#fff'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(q.k, p[0], p[1] + 4); }
   for (const r of regs) {
-    if (r.gone) continue; if (r.side === 'C' && !(visAt(r.x, r.z) && r.spotU)) continue;
+    if (r.gone) continue; if (r.side === 'C' && !(visAt(r.x, r.z) && r.spotU) && !lastL.includes(r)) continue;
     const p = mmPos(r.x, r.z), sz = r.struct ? (WALLT[r.def.key] ? 3 : 9) : r.def.veh ? 8 : 6; g.fillStyle = r.struct ? '#e6ff8a' : r.allied ? '#4aa8ff' : r.side === 'U' ? '#35e08a' : '#c070ff'; g.fillRect(p[0] - sz / 2, p[1] - sz / 2, sz, sz);
     if (sel.includes(r)) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(p[0] - sz / 2 - 2, p[1] - sz / 2 - 2, sz + 4, sz + 4); }
   }
@@ -9614,7 +9615,7 @@ function aimTick(dt) {
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en; if (!VW.mort) VW.at = { x: h.x, z: h.z, y: h.y, en: h.en, elv: h.y - H(h.x, h.z), def: { aimY: 0 }, vx: 0, vz: 0 };
   aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
-  el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
+  el.classList && el.classList.toggle('sights', fpOn && !!FPV.show && VW.ads > 0.35); el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
   { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8) * (0.7 + 0.6 * (VW.hitD || 0.6))) + ')'; }
 }
 function xhBuild() {
@@ -10447,7 +10448,7 @@ function warSiteBattle(n) {   // fight for a world the war has put in play
 }
 // ---- defeat: taken prisoner, then a slow, unarmed transport back to a UNSC port
 const ESC_SPD = 0.6;
-const fleeing = () => !!camp.escape, galSpd = () => GSPD * (fleeing() ? ESC_SPD : 1);
+const fleeing = () => !!camp.escape, galSpd = () => GSPD * (fleeing() ? ESC_SPD : smallFleet() ? 1.2 : 1);
 const ESC_DAYS = 4;   // how long you can stay uncatchable in the transport
 const escLeft = () => fleeing() && camp.escape.until ? Math.max(0, (camp.escape.until - (camp.t || 0)) / DAY) : 0;
 function escCheck() {   // too slow: a patrol picks you up again
@@ -10600,8 +10601,8 @@ function m3Aim(s, dt, clock) {   // turrets watch the nearest enemy ship, otherw
   }
 }
 function m3Pelican() {   // the map marker while a Pelican is all you fly: the real Pelican model on a small ship's mount
-  const g = m3Ship('U', 60), b = g.userData.b; for (const o of b.children) if (o.isMesh) o.visible = false;
-  const p = buildPelican(); if (p.userData.pel) { p.userData.pel.fly = true; p.userData.pel.k = 1; } if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(75 / len); } b.add(p); return g;
+  const PL = 24, g = m3Ship('U', PL), b = g.userData.b; for (const o of b.children) if (o.isMesh) o.visible = false;
+  const p = buildPelican(); if (p.userData.pel) { p.userData.pel.fly = true; p.userData.pel.k = 1; } if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(p), len = bx.max.z - bx.min.z; if (len > 0) p.scale.multiplyScalar(PL / len); } b.add(p); return g;
 }
 function m3Ship(f, L, kind) {   // our own ship shapes; nose points +z; the inner group banks
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.userData.b = b; g.userData.f = f; g.userData.tail = -L * (f === 'C' ? 0.52 : 0.4); g.userData.wid = L * (f === 'C' ? 0.11 : 0.13); g.userData.trailCol = new THREE.Color(f === 'C' ? 0xb04cff : f === 'R' ? 0xff8020 : 0x3a90ff); const mt = c => M3.tex['m' + c] || (M3.tex['m' + c] = m3Mat({ color: c, emissive: c, emissiveIntensity: 0.16 })), lit = c => M3.tex['l' + c] || (M3.tex['l' + c] = new THREE.MeshBasicMaterial({ color: c }));
@@ -10991,11 +10992,11 @@ function sDraw(dt, k) {
     if (!G || Math.hypot(G.x - o.x, G.y - o.y) > 400) G = SG[o.key] = { x: o.x, y: o.y, hd: o.a || 0, m: [], lift: 0, tr: [], tt: 0 }; const q = 1 - Math.exp(-dt * 4); G.x += (o.x - G.x) * q; G.y += (o.y - G.y) * q; G.hd += Math.atan2(Math.sin((o.a || 0) - G.hd), Math.cos((o.a || 0) - G.hd)) * Math.min(1, dt * 2.5);
     let lift = 0; for (const w of hts) { const R = w.r * M3.gsc * 1.2, d2 = (G.x - w.x) ** 2 + (G.y - w.y) ** 2; if (d2 < R * R) lift = Math.max(lift, Math.sqrt(R * R - d2)); } G.lift += (lift - G.lift) * Math.min(1, dt * 3);
     const cap = sCap(o), haul = o.k === 'convoy' || o.k === 'liner', cnt = Math.min(7, sN(o)), first = e ? o.key < e.key : true, rest = cap && o.st === 'rest' && !e;
-    for (let i = 0; i < cnt; i++) { const kd = o.f + (haul && (i < cnt - 1 || cnt < 3) ? 'f' : i ? 'e' : 'l'), L = haul && kd[1] === 'f' ? (o.k === 'liner' ? 0.62 : 0.46) : i ? 0.36 : cap ? 0.62 + o.lv * 0.02 : 0.5; let tx, ty, th = G.hd;
-      if (e) { const w = (first ? 1 : -1) * (0.5 - i * 0.03), a = k * w + i * 1.35 + (first ? 0 : 3.14), r = 62 + (i % 3) * 20; tx = mx + Math.cos(a) * r; ty = my + Math.sin(a) * r * 0.8; th = a + Math.sign(w) * 1.57; }
-      else if (haul) { tx = G.x - Math.cos(G.hd) * i * 54; ty = G.y - Math.sin(G.hd) * i * 54; }
-      else if (rest) { const a = k * 0.12 + i * 6.283 / cnt + o.key.length, r = cnt > 1 ? 34 : 0; tx = G.x + Math.cos(a) * r; ty = G.y + Math.sin(a) * r; th = cnt > 1 ? a + 1.57 : G.hd; }
-      else { const row = (i + 1) >> 1, sd = i % 2 ? 1 : -1; tx = G.x - Math.cos(G.hd) * row * 34 - Math.sin(G.hd) * row * 25 * sd; ty = G.y - Math.sin(G.hd) * row * 34 + Math.cos(G.hd) * row * 25 * sd; }
+    for (let i = 0; i < cnt; i++) { const kd = o.f + (haul && (i < cnt - 1 || cnt < 3) ? 'f' : i ? 'e' : 'l'), L = haul && kd[1] === 'f' ? (o.k === 'liner' ? 0.95 : 0.7) : i ? 0.62 : cap ? 1 + o.lv * 0.03 : 0.85; let tx, ty, th = G.hd;
+      if (e) { const w = (first ? 1 : -1) * (0.5 - i * 0.03), a = k * w + i * 1.35 + (first ? 0 : 3.14), r = 92 + (i % 3) * 32; tx = mx + Math.cos(a) * r; ty = my + Math.sin(a) * r * 0.8; th = a + Math.sign(w) * 1.57; }
+      else if (haul) { tx = G.x - Math.cos(G.hd) * i * 80; ty = G.y - Math.sin(G.hd) * i * 80; }
+      else if (rest) { const a = k * 0.12 + i * 6.283 / cnt + o.key.length, r = cnt > 1 ? 52 : 0; tx = G.x + Math.cos(a) * r; ty = G.y + Math.sin(a) * r; th = cnt > 1 ? a + 1.57 : G.hd; }
+      else { const row = (i + 1) >> 1, sd = i % 2 ? 1 : -1; tx = G.x - Math.cos(G.hd) * row * 58 - Math.sin(G.hd) * row * 42 * sd; ty = G.y - Math.sin(G.hd) * row * 58 + Math.cos(G.hd) * row * 42 * sd; }
       let m = G.m[i]; if (!m) m = G.m[i] = { x: tx, y: ty, h: th, b: 0 }; const f = 1 - Math.exp(-dt * (e ? 2.5 : 5)); m.x += (tx - m.x) * f; m.y += (ty - m.y) * f; const dh = Math.atan2(Math.sin(th - m.h), Math.cos(th - m.h)), tn = clamp(dh, -2.2 * dt, 2.2 * dt); m.h += tn; m.b += ((dt > 0 ? clamp(tn / dt * 0.5, -0.6, 0.6) : 0) - m.b) * Math.min(1, dt * 4);
       const y = 30 + G.lift + Math.sin(k * 1.1 + i * 2 + o.key.length) * 3 + (e ? (i % 3 - 1) * 9 : 0), M = sMesh(kd); m.z = y; if (!M) continue; const u = used[kd] || 0; if (u >= SCAPN) continue; used[kd] = u + 1; O.position.set(m.x, y, m.y); O.rotation.set(0, Math.PI / 2 - m.h, m.b); O.scale.setScalar(L); O.updateMatrix(); M.setMatrixAt(u, O.matrix);
       const mv = e || !rest, js = L * (mv ? 11 + Math.random() * 3 : 7); put('jet', m.x - Math.cos(m.h) * L * 52, y, m.y - Math.sin(m.h) * L * 52, Math.PI / 2 - m.h, js * 0.55, js * 0.5, js * (mv ? 1.7 : 0.8), jc[o.f], 0.85); }
@@ -11679,7 +11680,7 @@ function hubTick(dt) {
   const panel = $('hpan').style.display !== 'none' || rBusy(); HUB.t += dt;
   let ix = 0, iz = 0; const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); ix = dz(gp.axes[0]); iz = dz(gp.axes[1]); if (!panel) HUB.yaw -= dz(gp.axes[2]) * 2.4 * dt;
-    const a = dn(0), b = dn(1); if (a && !HUB.padA && !panel) hubUse(HUB.near); if (b && !HUB.padB && !rBusy() && HUB.on) $('hpan').style.display = 'none'; HUB.padA = a; HUB.padB = b; if (!HUB.on) return; }
+    const a = dn(0), b = dn(1); const go = a && !HUB.padA && !panel; if (b && !HUB.padB && !rBusy()) $('hpan').style.display = 'none'; HUB.padA = a; HUB.padB = b; if (go) hubUse(HUB.near); if (!HUB.on || HUB.room) return; }   // A can take you inside a shop: the street stops here for this frame
   if (HUB.stick) { const dx = (HUB.stick.x - HUB.stick.sx) / 50, dy = (HUB.stick.y - HUB.stick.sy) / 50; if (Math.hypot(dx, dy) > 0.2) { ix = dx; iz = dy; } }
   let mx = 0, mz = 0; const cs = Math.cos(HUB.yaw), sn = Math.sin(HUB.yaw);
   if (ix || iz) { HUB.goal = null; const l = Math.max(1, Math.hypot(ix, iz)); ix /= l; iz /= l; mx = ix * cs + iz * sn; mz = iz * cs - ix * sn; }
@@ -12669,9 +12670,15 @@ function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   if ((R3.saveT = (R3.saveT || 0) + dt) > 8) { R3.saveT = 0; campSave(); }
   return !reachCheck();
 }
+let oopsN = 0;
+function oops(e) {   // something broke this frame: keep the game running and show a short note that can be screenshotted
+  if (typeof console !== 'undefined') console.error(e); if (++oopsN > 200 || !document.body.appendChild) return; let el = $('oops');
+  if (!el) { el = document.createElement('div'); el.id = 'oops'; el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9900;max-width:70vw;background:#2a0f14ee;color:#ffd0d0;border:1px solid #ff5a7a;border-radius:8px;padding:6px 10px;font:12px system-ui,sans-serif;pointer-events:none'; document.body.appendChild(el); }
+  el.textContent = 'Glitch caught, game still running: ' + String(e && e.message || e).slice(0, 110) + ' ' + ((String(e && e.stack || '').match(/at (\w+)/) || [])[1] || ''); el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 9000);
+}
 function rLoop(now) {
   R3.raf = 0; if (!R3.on) return; const dt = clamp((now - R3.last) / 1000, 0, 0.1); R3.last = now;
-  if (HUB.on) { hubTick(dt); if (R3.on) R3.raf = requestAnimationFrame(rLoop); return; }   // in a city the war waits
+  if (HUB.on) { try { hubTick(dt); } catch (e) { oops(e); } if (R3.on) R3.raf = requestAnimationFrame(rLoop); return; }   // in a city the war waits
   rTick(dt); if (!R3.on) return;
   R3.hud -= dt; if (R3.hud <= 0) { R3.hud = 0.35; rHud(); }
   if (R3.msgT > 0) R3.msgT -= dt; { const t = $('rtip'); t.style.display = R3.msgT > 0 ? 'block' : 'none'; t.textContent = R3.msg; }
@@ -12821,7 +12828,7 @@ function galTick(dt) {
   if (tg && tg.cap) { const o = sA(tg.cap); if (!o || !sSeen(o)) { camp.tg = null; galTip('You have lost sight of them.'); return; } tg.x = o.x; tg.y = o.y; if (sDist(o) < 130) { camp.tg = null; camp.mv = 0; gal.pause = true; gal.sel = { cap: tg.cap }; galHud(); gSelCard(); return; } }
   if (tg && tg.npc) { const p = NPCB[tg.npc], s = warInit().npc[tg.npc]; if (s.down > 0) { camp.tg = null; galTip(p.ship + ' has left the area.'); return; } tg.x = s.x; tg.y = s.y; if (npcDist(p) < 160) { camp.tg = null; camp.mv = 0; if (fleeing()) { galTip('You keep your distance in this transport.'); return; } talkShow(p); return; } }
   if (tg) {
-    const dx = tg.x - camp.gx, dz = tg.y - camp.gy, d = Math.hypot(dx, dz), V = galSpd(), want = Math.min(V, Math.max(V * 0.3, d * 0.8)); gal.v = want < (gal.v || 0) ? want : Math.min(want, (gal.v || 0) + V * 0.7 * dt); const st = gal.v * dt; camp.hd = Math.atan2(dz, dx); camp.mv = 1;
+    const dx = tg.x - camp.gx, dz = tg.y - camp.gy, d = Math.hypot(dx, dz), V = galSpd(), want = Math.min(V, Math.max(V * 0.3, d * 0.8)); gal.v = want < (gal.v || 0) ? want : Math.min(want, (gal.v || 0) + V * (smallFleet() ? 1.8 : 0.7) * dt); const st = gal.v * dt; camp.hd = Math.atan2(dz, dx); camp.mv = 1;
     const stopD = tg.node ? gRad(tg.node) + 34 : 0;
     if (d <= stopD + st) { if (!tg.node) { camp.gx = tg.x; camp.gy = tg.y; } camp.tg = null; camp.mv = 0; campSave(); if (tg.node) galArrive(tg.node); }
     else { camp.gx += dx / d * st; camp.gy += dz / d * st; if (Math.random() < 0.7) gal.wake.push([camp.gx - Math.cos(camp.hd) * 40, camp.gy - Math.sin(camp.hd) * 40, 1]); }
@@ -12831,7 +12838,7 @@ function galTick(dt) {
 }
 function galLoop(now) {
   gal.raf = 0; if (!gal.on) return; const dt = Math.min(0.1, (now - gal.last) / 1000); gal.last = now;
-  gPad(dt); if (!gal.on) return; galTick(dt); if (!gal.on) return; if (gal.follow) { const k = Math.min(1, dt * 5); gal.cx += (camp.gx - gal.cx) * k; gal.cy += (camp.gy - gal.cy) * k; }
+  try { gPad(dt); if (!gal.on) return; galTick(dt); if (!gal.on) return; } catch (e) { oops(e); } if (gal.follow) { const k = Math.min(1, dt * 5); gal.cx += (camp.gx - gal.cx) * k; gal.cy += (camp.gy - gal.cy) * k; }
   if (gal.tipT > 0) { gal.tipT -= dt; const t = $('galtip'); t.style.opacity = gal.tipT > 0 ? 1 : 0; t.firstChild.textContent = gal.tip; }
   gal.hudT = (gal.hudT || 0) - dt; if (gal.hudT <= 0) { gal.hudT = 0.5; galHud(); if (!gal.sel || gal.sel.auto) { const o = fleeing() ? null : sNear(); if (!o) gal.hush = null; if (o && o.key !== gal.hush) gal.sel = { cap: o.key, auto: 1 }; else if (gal.sel) { gal.sel = null; gCard(''); } } if (gal.sel) gSelCard(); }
   for (const w of gal.wake) w[2] -= dt * 0.9; gal.wake = gal.wake.filter(w => w[2] > 0);
@@ -13375,6 +13382,29 @@ function pollPad(dt) {
 let last = performance.now();
 const PERF = { acc: 0, n: 0, max: Math.min(window.devicePixelRatio || 1, 2), pr: Math.min(window.devicePixelRatio || 1, 2) };
 function setPR(v) { PERF.pr = Math.max(0.75, Math.min(PERF.max, v)); renderer.setPixelRatio(PERF.pr); renderer.setSize(window.innerWidth, window.innerHeight, false); }
+// ---------------------------------------------------------------- the last few enemies: once nobody else is coming, whoever is left gets a marker and a distance
+const LASTN = 8; let lastL = [], lastT = 0, lastOn = false;
+function lastFind() {   // the squads still standing, or nothing while there are plenty of them or more on the way
+  if (over || !started || raid || (typeof tut !== 'undefined' && tut) || (rw && (rw.c > 0 || rw.pend.C > 0)) || (base && !base.wavesDone && !mis)) return [];
+  let n = 0; const L = []; for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.routing || r.struct || !r.alive.length) continue; n += r.alive.length; if (n > LASTN) return []; L.push(r); }
+  L.n = n; return L;
+}
+function lastTick(dt) {
+  if (!document.body || !document.body.appendChild) return; let box = $('lastE');
+  if ((lastT -= dt) <= 0) { lastT = 0.4; lastL = lastFind(); }
+  if (!lastL.length) { if (box) box.style.display = 'none'; lastOn = false; return; }
+  if (!box) { box = document.createElement('div'); box.id = 'lastE'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden'; document.body.appendChild(box); }
+  box.style.display = 'block'; if (!lastOn) { lastOn = true; say(lastL.n + (lastL.n === 1 ? ' enemy left, marked in red' : ' enemies left, marked in red')); }
+  const me = VW.man ? cmdrSoldier() : null, W = window.innerWidth, Hh = window.innerHeight, v = lastTick.v || (lastTick.v = new THREE.Vector3()); let k = 0;
+  for (const r of lastL) {
+    if (r.gone || !r.alive.length || k > 7) continue; const e = me ? r.alive.reduce((b, q) => (q.x - me.x) ** 2 + (q.z - me.z) ** 2 < (b.x - me.x) ** 2 + (b.z - me.z) ** 2 ? q : b) : r.alive[0];
+    let m = box.children[k]; if (!m) { m = document.createElement('div'); m.style.cssText = 'position:absolute;transform:translate(-50%,-100%);color:#ff5a5a;font:700 12px system-ui,sans-serif;text-align:center;text-shadow:0 1px 3px #000;line-height:1.1'; box.appendChild(m); }
+    k++; v.set(e.x, H(e.x, e.z) + (e.elv || 0) + (e.def.fly ? 11 : e.def.veh ? 4.5 : 2.9), e.z).project(camera); let x = v.x, y = v.y, off = v.z > 1; if (off) { x = -x; y = -1; } if (Math.abs(x) > 0.94 || Math.abs(y) > 0.84 || off) { off = true; const q = Math.max(Math.abs(x) / 0.94, Math.abs(y) / 0.84, 0.001); x /= q; y /= q; }
+    m.style.display = 'block'; m.style.left = (x + 1) / 2 * W + 'px'; m.style.top = (1 - y) / 2 * Hh + 'px'; m.style.opacity = me && Math.hypot(e.x - me.x, e.z - me.z) < 9 ? 0.35 : 0.95;
+    const t = (r.alive.length > 1 ? 'x' + r.alive.length + ' ' : '') + (me ? Math.round(Math.hypot(e.x - me.x, e.z - me.z) * 0.85) + 'm' : ''), a = off ? Math.round(Math.atan2(x * W, y * Hh) * 57.3) : 180, key = t + a; if (m._k !== key) { m._k = key; m.innerHTML = '<div>' + t + '</div><div style="font-size:17px;transform:rotate(' + a + 'deg)">\u25b2</div>'; }
+  }
+  for (; k < box.children.length; k++) box.children[k].style.display = 'none';
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -13385,7 +13415,7 @@ function frame(now) {
     const dt = rdt * speed * (cine && cine.k === 'end' ? 0.25 : 1), n = Math.max(1, Math.ceil(dt / 0.034));
     for (let i = 0; i < n; i++) step(dt / n);
   }
-  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
+  roofHud(); vehTip(); viewStep(rdt); visuals(); updateCam(); fpTick(rdt); lastTick(rdt); hudTick(rdt); atmoTick(paused && started && !deploy ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw();
   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
