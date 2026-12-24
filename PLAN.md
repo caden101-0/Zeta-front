@@ -13,6 +13,7 @@
 
 ## Then: the world
 7. **Ground to space.** Swap between Warthog and Pelican, climb through the atmosphere into orbit with no hard cut.
+   - Done (Dec 24): Warthog and Pelican swap on Reach, once you have the Pelican (button or X). Still to do: the climb into space.
 8. **Arcadia.** Jungle planet under attack, working the way Reach does.
 9. **Freeport.** Rebel-run desert planet.
 10. **All planets at once.** The war goes on everywhere, with news and calls for help. A planet can fall while you are away.

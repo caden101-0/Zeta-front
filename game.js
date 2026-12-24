@@ -2809,7 +2809,7 @@ function buildPelican() {
   g.userData.pel = rig; const main = g.children.find(o => o.isMesh), w = new THREE.Vector3(), sc = new THREE.Vector3(); pelPose(rig, 0, 0);
   if (main) main.onBeforeRender = () => {   // hover: engines down, wheels out, ramp open. Flying: everything tucks in
     const now = performance.now() / 1000, dt = now - rig.t; if (dt < 0.008) return; rig.t = now; main.getWorldPosition(w); main.getWorldScale(sc); if (!rig.last) { rig.last = w.clone(); return; } if (dt > 0.5) { rig.last.copy(w); return; }
-    const v = w.distanceTo(rig.last) / dt / (sc.x || 1); rig.last.copy(w); const want = rig.fly ? 1 : clamp((v - 4) / 16, 0, 1); rig.k += (want - rig.k) * Math.min(1, dt * 2.2); pelPose(rig, rig.k, now);
+    const v = w.distanceTo(rig.last) / dt / (sc.x || 1); rig.last.copy(w); const want = rig.hold != null ? rig.hold : rig.fly ? 1 : clamp((v - 4) / 16, 0, 1); rig.k += (want - rig.k) * Math.min(1, dt * 2.2); pelPose(rig, rig.k, now);
   }; return g;
 }
 function pelPose(r, k, t) {
@@ -6191,7 +6191,7 @@ function engTick(dt) {
   if (!SND.muted) {
     if (started && !paused && !over && !(document.body.classList && document.body.classList.contains('hub'))) { const me = VW.man ? cmdrSoldier() : null, X = me ? me.x : cam.x, Z = me ? me.z : cam.z, L = []; for (const r of regs) if (r.def.veh && !r.gone && !r.struct && ENGK[r.def.key]) for (const s of r.alive) { const d = s === VW.ride ? 0 : Math.hypot(s.x - X, s.z - Z) + (me ? 0 : cam.dist * 0.4); if (d < 85) L.push([d, s, r]); }
       L.sort((a, b) => a[0] - b[0]); for (const [d, s, r] of L.slice(0, 4)) { const v = Math.hypot(s.vx || 0, s.vz || 0) || Math.abs(s.vs || 0); want['v' + s.id] = [ENGK[r.def.key], 0.3 * Math.pow(1 - d / 85, 2) * (s === VW.ride ? 0.8 : 1), 0.8 + Math.min(1, v / Math.max(4, r.def.spd || 8)) * 0.7]; } }
-    else if (R3.on && !HUB.on && !rBusy() && camp.reach) { const v = Math.hypot(R3.vx || 0, R3.vz || 0), p = camp.reach.pel !== false; want.me = [p ? 'jet' : 'car', p ? 0.07 + Math.min(0.1, v * 0.003) : 0.05 + Math.min(0.12, v * 0.005), 0.8 + Math.min(0.7, v / 45)]; }
+    else if (R3.on && !HUB.on && !rBusy() && camp.reach) { const v = Math.hypot(R3.vx || 0, R3.vz || 0), p = rFlying() || !!R3.swap; want.me = [p ? 'jet' : 'car', p ? 0.07 + Math.min(0.1, v * 0.003) : 0.05 + Math.min(0.12, v * 0.005), 0.8 + Math.min(0.7, v / 45)]; }
     else if (gal.on && !gal.pause) want.me = smallFleet() ? ['jet', camp.mv ? 0.1 : 0.04, camp.mv ? 1.1 : 0.75] : ['ship', camp.mv ? 0.2 : 0.11, camp.mv ? 1.2 : 0.9];
     if (SND.space && document.querySelector('iframe')) want.sp = ['ship', 0.16, 1];
   }
@@ -12920,11 +12920,66 @@ const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
 const RROADS = [['aszod', 'sword'], ['sword', 'ridge'], ['ridge', 'city'], ['ridge', 'relay'], ['relay', 'spire'], ['ridge', 'spire'], ['aszod', 'docks'], ['aszod', 'harmony'], ['harmony', 'city'], ['city', 'dam'], ['dam', 'spire'], ['sword', 'highpoint'], ['highpoint', 'relay'], ['relay', 'flats'], ['flats', 'lz'], ['lz', 'spire']];
 const rOnRoad = (x, z) => RROADS.some(([p, q]) => { const a = RAB[p], b = RAB[q], dx = b.x - a.x, dz = b.z - a.z, k = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a.x - dx * k, z - a.z - dz * k) < 6; });
-const rFlying = () => fleeing() || !!reachState().pel;   // you drive until the Covenant have overrun most of Reach
+const rFlying = () => fleeing() || (!!reachState().pel && !reachState().drive);   // you drive until the Covenant have overrun most of Reach; after that you can swap either way
+// ---- swapping rides: the Pelican lands, the squad changes over on foot, and only then do you move off (looks only until the end)
+const rGround = (x, z) => Math.max(0, rHt(x, z));
+const PELGY = 2.2;   // how high the Pelican's middle sits with its wheels down
+function rSwap(to, quiet) {   // to: 'air' or 'hog'
+  const s = reachState(); if (R3.swap || fleeing() || !s.pel || !R3.R || (to === 'air') === !s.drive) return false;
+  const fx = Math.sin(s.hd), fz = Math.cos(s.hd), dry = (x, z) => Math.abs(x) < 265 && Math.abs(z) < 195 && rHt(x, z) > -0.2;
+  let pel = null, end = null;
+  if (to === 'air') { for (const sd of [1, -1]) { const x = s.x + fz * 13 * sd, z = s.z - fx * 13 * sd; if (dry(x, z) && dry(x - fx * 5, z - fz * 5)) { pel = [x, z]; break; } } end = pel; }
+  else { pel = [s.x, s.z]; for (const d of [14, -14]) { const x = s.x - fx * d, z = s.z - fz * d; if (dry(x, z)) { end = [x, z]; break; } } }
+  if (!pel || !end || !dry(s.x, s.z)) { if (!quiet) rSay('No dry ground to land on. Move and try again.'); return false; }
+  R3.swap = { to, t: 0, len: to === 'air' ? 4.6 : 5, pel, end, from: [s.x, s.z], alt: to === 'air' ? rGround(pel[0], pel[1]) + 34 : R3.alt || rGround(s.x, s.z) + 9, hd: s.hd };
+  R3.swap.park = to === 'hog' && R3.parked ? R3.parked.map(q => q && { x: q.x, z: q.z }) : [];
+  R3.tg = null; R3.free = false; R3.vx = R3.vz = R3.bank = R3.pitch = 0;
+  return true;
+}
+function rSwapClear() { R3.swap = null; if (R3.pel && R3.pel.userData.pel) R3.pel.userData.pel.hold = null; (R3.boarders || []).forEach(b => b.o.visible = false); }
+function rBoarders() {
+  if (!R3.boarders) R3.boarders = [0, 1, 2, 3].map(i => { const b = BUILD.marine(), o = b.g || b; o.scale.setScalar(1.6); o.visible = false; R3.S.add(o); return { o, rig: b.rig, k: i, ph: i * 2.1 }; });
+  return R3.boarders;
+}
+function rSwapDraw(t, dt, s) {
+  const w = R3.swap, air = w.to === 'air'; w.t = Math.min(w.len, w.t + dt);
+  const ease = (a, b) => { const k = clamp((w.t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const fx = Math.sin(w.hd), fz = Math.cos(w.hd), [px, pz] = w.pel, pg = rGround(px, pz) + PELGY;
+  const down = ease(0, 1.6), up = air ? 0 : ease(3.5, 5), P = R3.pel, rig = P.userData.pel;
+  // the Pelican comes down to its spot; if it is dropping you off it then leaves again
+  let y = w.alt + (pg - w.alt) * down, x = px, z = pz;
+  y += up * 46; x += fx * up * up * 120; z += fz * up * up * 120;
+  P.visible = up < 0.999; P.scale.setScalar(0.85); P.position.set(x, y, z); P.rotation.order = 'YXZ'; P.rotation.set(up * 0.12, w.hd, 0);
+  if (rig) rig.hold = up > 0.05 || down < 0.6 ? (down < 0.6 && !air ? 0.6 : up) : 0;
+  const rx = px - fx * 6, rz = pz - fz * 6;   // foot of the ramp
+  // Warthogs: parked while you board, or driving in to meet you
+  const n = clamp(Math.ceil(myTroops() / 5), 1, 3), F = R3.fol || (R3.fol = []);
+  if (!air) {
+    const come = ease(0.7, 2.7);
+    R3.hogs.forEach((g, i) => { const q = w.park[i]; g.visible = i < n && (!!q || w.t > 0.7); if (i >= n) return; const [side, back] = RSLOT[i], tx = w.end[0] - fx * back + fz * side, tz = w.end[1] - fz * back - fx * side, ox = q ? q.x : tx - fx * 110, oz = q ? q.z : tz - fz * 110, hx = ox + (tx - ox) * come, hz = oz + (tz - oz) * come, hd = come < 0.98 && Math.hypot(tx - ox, tz - oz) > 4 ? Math.atan2(tx - ox, tz - oz) : w.hd;
+      const moved = F[i] ? Math.hypot(hx - F[i].x, hz - F[i].z) : 0, u = F[i] && F[i].u || { rig: g.userData.rig, k: i, ph: i };
+      F[i] = { x: hx, z: hz, vx: 0, vz: 0, hd, v: 0, u }; mapDrive(u, Math.min(40, moved / Math.max(dt, 1e-3)), 0, 0, t, dt || 0.016, 1.5);
+      g.position.set(hx, rGround(hx, hz) + 0.2, hz); g.rotation.order = 'YXZ'; g.rotation.set(0, hd, 0); });
+  }
+  // the squad on foot: Warthog to ramp, or ramp to Warthog
+  const a = air ? [w.from[0], w.from[1]] : [rx, rz], b = air ? [rx, rz] : [w.end[0], w.end[1]];
+  rBoarders().forEach((m, i) => {
+    const t0 = (air ? 1.3 : 2) + i * 0.28, k = clamp((w.t - t0) / 1.4, 0, 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = (i % 2 ? 1 : -1) * (1 + (i >> 1) * 0.6) * (1 - Math.abs(k * 2 - 1) * 0.3);
+    const mx = a[0] + (b[0] - a[0]) * k - (b[1] - a[1]) / L * side, mz = a[1] + (b[1] - a[1]) * k + (b[0] - a[0]) / L * side;
+    m.o.visible = w.t >= t0 && k < 1; if (!m.o.visible) return;
+    m.o.position.set(mx, rGround(mx, mz), mz); m.o.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); mapWalk(m, Math.min(9, L / 1.4), t + i, dt);
+  });
+  // you stay with the action: the view slides over to where you end up
+  const go = air ? ease(1.3, 3.6) : ease(2.6, 4.6); s.x = w.from[0] + (w.end[0] - w.from[0]) * go; s.z = w.from[1] + (w.end[1] - w.from[1]) * go;
+  if (w.t >= w.len) {
+    s.drive = !air; if (air) { R3.alt = pg; R3.hogs.forEach(g => g.visible = false); R3.parked = R3.hogs.map(g => g.position.clone()); F.length = 0; }
+    rSwapClear(); R3.hud = 0; campSave();
+  }
+}
 const RGIFT = 0.7;
 function rPelCheck() {
   const s = reachState(); if (s.pel || fleeing() || 1 - rTotals().share < RGIFT) return;
-  s.pel = true; R3.alt = 0; R3.msg = 'Reach is falling: the Covenant hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; campSave();
+  s.pel = true; s.drive = true; R3.msg = 'Reach is falling: the Covenant hold ' + Math.round(RGIFT * 100) + '% of it. Command gives you a Pelican for you and your squad.'; R3.msgT = 12; if (!rSwap('air', true)) { s.drive = false; R3.alt = 0; } campSave();
 }
 const RSLOT = [[0, 0], [-8, 7], [8.5, 11]];   // off to the sides of you, not nose to tail
 function rDrive(t, s, dt) {   // your Warthogs: one for every five troops, three on screen at most
@@ -13121,9 +13176,9 @@ function reachShow() {
   let el = $('reach');
   if (!el) {
     el = document.createElement('div'); el.id = 'reach'; el.style.cssText = 'position:fixed;inset:0;z-index:8900;background:#0a1220;touch-action:none;font:14px system-ui,sans-serif;color:#e6f4ff;user-select:none;-webkit-user-select:none;overflow:hidden';
-    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><canvas id="rmini" width="304" height="224" style="position:absolute;right:8px;z-index:2;border:1px solid #4a5a7a;border-radius:8px;background:#0a1220"></canvas><div id="rtop" style="position:absolute;left:0;right:0;top:0;z-index:3;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rctr" style="display:none">Center</button><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
+    el.innerHTML = '<canvas id="reachc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="rlabs" style="position:absolute;inset:0;pointer-events:none"></div><canvas id="rmini" width="304" height="224" style="position:absolute;right:8px;z-index:2;border:1px solid #4a5a7a;border-radius:8px;background:#0a1220"></canvas><div id="rtop" style="position:absolute;left:0;right:0;top:0;z-index:3;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#0a1220d9"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b id="rinfo" style="flex:1"></b><button class="rb" id="rctr" style="display:none">Center</button><button class="rb" id="rswap" style="display:none;border-color:#6bff9a"></button><button class="rb" id="rpz">Pause</button><button class="rb" id="rspd">1x</button><button class="rb" id="rmenu">Menu</button></div><div id="rbar" style="margin-top:6px"></div></div><div id="rtip" style="position:absolute;left:12px;right:12px;bottom:128px;margin:auto;max-width:520px;text-align:center;background:#0a1220e0;border:1px solid #4a5a7a;border-radius:8px;padding:8px;display:none"></div><div id="rcard" style="position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));margin:auto;max-width:520px"></div>';
     document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#reach .rb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 14px;min-height:42px}#reach .rb.go{background:#7a2234;border-color:#ff6a86}#reach .lab{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;line-height:1.3;pointer-events:auto;padding:4px}#reach .tag{display:inline-block;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:7px;padding:2px 8px}#reach .tag.U{border-color:#4fa8e0}#reach .tag.C{border-color:#a866d6}#reach .tag.F{border-color:#ff5a6a;background:#3a101cee}#reach .u{color:#8fd0ff;font-weight:600}#reach .c{color:#d9a0ff;font-weight:600}#reach .edge{position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:auto;font:12px system-ui,sans-serif;color:#fff;background:#7a2234ee;border:1px solid #ff6a86;border-radius:20px;padding:8px 11px;white-space:nowrap;min-height:36px}'; document.head.appendChild(st);
-    $('rctr').onclick = rCentre; $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
+    $('rctr').onclick = rCentre; $('rswap').onclick = () => { rSwap(reachState().drive ? 'air' : 'hog'); rHud(); }; $('rpz').onclick = () => { pmOpen('gal'); }; $('rspd').onclick = () => { R3.spd = R3.spd === 1 ? 2 : R3.spd === 2 ? 4 : 1; $('rspd').textContent = R3.spd + 'x'; }; $('rmenu').onclick = () => { reachHide(); menuShow(); };
     $('rmini').addEventListener('pointerdown', e => { const b = $('rmini').getBoundingClientRect(); rFlyTo((e.clientX - b.left) / b.width * 540 - 270, (e.clientY - b.top) / b.height * 400 - 200); });
     const cv = $('reachc');
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); R3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: R3.ptr.size > 0 }); R3.pd = 0; R3.pa = null; });
@@ -13134,7 +13189,7 @@ function reachShow() {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => R3.ptr.delete(e.pointerId));
     cv.addEventListener('wheel', e => { e.preventDefault(); R3.zoom = clamp(R3.zoom * (e.deltaY > 0 ? 1.12 : 1 / 1.12), 0.55, 2.4); }, { passive: false });
   }
-  reachState(); el.style.display = 'block'; R3.on = true; R3.tg = null; R3.vx = R3.vz = R3.bank = R3.pitch = 0; R3.fx = null; R3.free = false; R3.ct = 0; R3.ptr.clear(); camp.site = null; document.body.classList.add('hub');
+  reachState(); rSwapClear(); R3.parked = null; el.style.display = 'block'; R3.on = true; R3.tg = null; R3.vx = R3.vz = R3.bank = R3.pitch = 0; R3.fx = null; R3.free = false; R3.ct = 0; R3.ptr.clear(); camp.site = null; document.body.classList.add('hub');
   { const g = $('gal'); if (g) g.style.display = 'none'; gal.on = false; }
   if (camp.msg) { rSay(camp.msg.replace(/<br>/g, ' - ').replace(/<[^>]+>/g, '')); camp.msg = ''; }
   else if (!camp.intro) { camp.intro = 1; rSay('Reach is under invasion. Tap the ground to drive your Warthog, drag to look around. Red rings are fights: drive in and join them.'); }
@@ -13175,17 +13230,19 @@ function rHud() {
   if (camp.quests && camp.quests.length) camp.quests = camp.quests.filter(q => rForce(q.area, 'C') >= 1);   // someone else got there first
   $('rinfo').innerHTML = 'Reach &middot; Day ' + clockDay() + ' &middot; ' + clockText() + ' &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span>' + (camp.quests || []).map(q => '<br><span style="color:#d9b8ff">Quest: clear ' + RAB[q.area].n + '</span>').join('') + (fleeing() && !camp.escape.held ? '<br><span style="color:#ff8a8a">Old transport: patrols catch you in ' + escLeft().toFixed(1) + ' days. Reach a UNSC base.</span>' : '');
   $('rbar').innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:#8fd0ff">UNSC ' + pc + '% (' + t.U + ' troops)</span><span style="color:#d9a0ff">Covenant ' + (100 - pc) + '% (' + t.C + ')</span></div><div style="height:6px;background:#8a4ab8;border-radius:3px;margin-top:3px"><div style="height:6px;width:' + pc + '%;background:#4fb8ff;border-radius:3px"></div></div>';
+  { const b = $('rswap'), sw = reachState(); if (b) { const v = sw.pel && !fleeing() && !R3.swap ? '' : 'none', tx = (sw.drive ? 'Take Pelican' : 'Take Warthog') + (navigator.getGamepads && [...navigator.getGamepads()].find(Boolean) ? ' (X)' : ''); if (b.style.display !== v) b.style.display = v; if (b.textContent !== tx) b.textContent = tx; } }
   rCard(); rFeed();
 }
 function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   const s = reachState(); if (rBusy()) { kAskPad(navigator.getGamepads && [...navigator.getGamepads()].find(Boolean)); return false; }
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0, rx = 0, ry = 0;
   if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
-    const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; if (!R3.on) return false; }
+    const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; const sw = dn(2); if (sw && !R3.padX) { rSwap(s.drive ? 'air' : 'hog'); R3.hud = 0; } R3.padX = sw; if (!R3.on) return false; }
   R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
   const V = fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1)); let mx = 0, mz = 0;
   if (px || pz) { R3.tg = null; R3.free = false; const c = Math.cos(R3.yaw), n = Math.sin(R3.yaw); mx = px * c + pz * n; mz = pz * c - px * n; }   // the stick follows the way you're looking
   else if (R3.tg) { const dx = R3.tg.x - s.x, dz = R3.tg.z - s.z, d = Math.hypot(dx, dz); if (d < 1.5) R3.tg = null; else { const k = Math.min(1, d / 14 + 0.12); mx = dx / d * k; mz = dz / d * k; } }
+  if (R3.swap) { mx = mz = 0; px = pz = 0; R3.tg = null; R3.vx = R3.vz = 0; }   // you hold still while you change rides
   { const k = 1 - Math.exp(-dt * (mx || mz ? 3 : 4)); R3.vx += (mx * V - R3.vx) * k; R3.vz += (mz * V - R3.vz) * k; }   // the Pelican builds up speed and coasts to a stop
   s.x = clamp(s.x + R3.vx * dt, -265, 265); s.z = clamp(s.z + R3.vz * dt, -195, 195);
   const sp = Math.hypot(R3.vx, R3.vz); let turn = 0; if (sp > 1.5) { const to = Math.atan2(R3.vx, R3.vz); turn = Math.atan2(Math.sin(to - s.hd), Math.cos(to - s.hd)); s.hd += turn * (1 - Math.exp(-dt * 6)); }
@@ -13218,9 +13275,11 @@ function rDraw(t) {
   { const b = $('rctr'), v = R3.free || Math.abs(R3.yaw) > 0.05 ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
   const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1); R3.sun.intensity = 0.3 + 0.65 * day; R3.hemi.intensity = 0.5 + 0.3 * day; R3.sun.color.setHex(day < 0.3 ? 0x8aa6e8 : day < 0.95 ? 0xffa060 : 0xffe0b0); R3.S.background.setHex(0x16203a).lerp(new THREE.Color(0x87a6c4), day); R3.S.fog.color.copy(R3.S.background);
   R3.pel.position.set(s.x, R3.alt + Math.sin(t * 1.7) * 0.5, s.z); R3.pel.rotation.order = 'YXZ'; R3.pel.rotation.set(R3.pitch, s.hd, R3.bank); R3.pel.scale.setScalar(fleeing() ? 0.55 : 0.85);
-  const air = rFlying(); R3.pel.visible = air; if (air) R3.hogs.forEach(g => g.visible = false); else rDrive(t, s, dt);
+  const air = rFlying(); if (R3.swap) rSwapDraw(t, dt, s); else {
+  R3.pel.visible = air; if (air) R3.hogs.forEach((g, i) => { const q = R3.parked && R3.parked[i]; g.visible = !!q && i < clamp(Math.ceil(myTroops() / 5), 1, 3) && Math.hypot(s.x - q.x, s.z - q.z) < 150; if (!g.visible && R3.parked) R3.parked[i] = null; }); else { R3.parked = null; rDrive(t, s, dt); }
   let want = Math.max(11, rHt(s.x, s.z) + 9); for (const a of RA) if (Math.hypot(s.x - a[2], s.z - a[3]) < 32) want = Math.max(want, rHt(a[2], a[3]) + RTALL[a[0]] - 4);
   R3.alt = R3.alt ? R3.alt + (want - R3.alt) * 0.06 : want; R3.pel.position.y = air ? R3.alt : Math.max(0, rHt(s.x, s.z));
+  }
   const fights = rFights(), labs = [];
   for (const a of RA) { const m = R3.marks[a[0]], own = rArea(a[0]).own, on = fights.includes(a[0]); m.cloth.material.color.setHex(own === 'U' ? 0x4fd0ff : own === 'C' ? 0xd07cff : own === 'X' ? 0x111111 : 0x999999); if (m.body) m.body.visible = own !== 'X'; if (m.glass) m.glass.visible = own === 'X'; m.ring.visible = on; m.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 5));
     m.flashes.forEach((f, i) => { const k = (t * 2.3 + i * 0.37) % 1; f.visible = on && k < 0.35; if (f.visible) { const q = Math.floor(t * 2.3 + i * 0.37) * 7 + i * 13; f.position.set((q % 41) - 20, 2 + (q % 5), (q * 3 % 37) - 18); f.scale.setScalar(0.6 + k * 4); } });
@@ -13971,4 +14030,4 @@ initBattle();
 if (window.addEventListener) menuShow();
 requestAnimationFrame(frame);
 window.__snd = (k, pan, vol) => { const c = SND.ctx; if (!c || SND.muted || c.state !== 'running') return; const n = c.currentTime, g = { lance: 1.2, bigboom: 0.25, warn: 0.9, boom: 0.09, shell: 0.12 }[k] || 0.07; if (SND.last['sp' + k] && n - SND.last['sp' + k] < g) return; SND.last['sp' + k] = n; if (!smpPlay(k, vol || 0.5, 0, clamp(pan || 0, -0.8, 0.8), false)) snd(k, undefined, undefined, vol); }; if (window.addEventListener) window.addEventListener('message', e => { const z = e.data && e.data.zsnd; if (!Array.isArray(z) || ![...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return; if (z[0] === 'space') SND.space = true; else if (SMP[z[0]]) window.__snd(z[0], +z[1] || 0, clamp(+z[2] || 0, 0, 1)); });   // the space battle page plays its sounds through here
-window.__game = { meleeStrike, boardPress, boardTarget, vw: VW, setView, cmdrSoldier, killC: () => { const s = cmdrSoldier(); if (s) { s.hp = 0; kill(s); } }, gal: { show: galShow, tick: galTick, draw: galDraw, st: () => gal, nodes: () => WN, tap: galClick }, ord: { move: (p, fv, am) => issueMove(p, fv, am), hold: ordHold, ret: ordRetreat, stop: ordStop, box: boxSelect, grp: cgrpTap, save: cgrpSave, q: v => { oq = v; }, fm: v => { ofm = v; }, mode: v => { omode = v; boxMode = v === 'box'; } }, sel: () => sel, camp: () => camp, setP: v => { campP = v; }, fleet: v => { fleetSkip = v === 'skip'; fleetRes = v === 'skip' ? null : v; }, SND: () => SND, barrier: (a, b, c, d) => makeBarrier(a, b, c, d), proj: (x, z) => { const v = new THREE.Vector3(x, H(x, z), z).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, lineFree, findPath, get navI() { return navI; }, get navV() { return navV; }, buildNav, ghostAt: (x, z) => setGhost(x, z, true), placeP: () => placePreset(), saveLay: () => saveLayout(), wallCheck, nodes: () => NODES, aip: () => AIP, conMk: () => conMk, con: () => CON, ren: renderer, scn: scene, boardHog, unloadHog: h => unloadHog(h), credit: (r, v) => creditKill(r, v), projs: () => projs, hurt: (s, a) => hurt(s, a, 0, 0), abil: (r, pt) => useAbility(r, pt), projN: () => projs.length, tree: (sq, id) => buyTree(save.squads.find(q => q.id === sq), id), saveO: () => save, roster: () => renderRoster(), patrolBtn: () => patrolBtn(), patrolAdd: p => patrolAdd(p), pat: () => patrolMode, train: k => startTrain(k), panel: m => openPanel(m), pm: () => pmode, bupg: t => buyBupg(t), bpanel: b => openBldPanel(b), pbld: () => pbld, armb: t => { setArm(t); }, ghost: () => base.gp, hitw: (i, d) => hitWall(base.wall.secs[i], d), H: (x, z) => H(x, z), water: () => MAP.water, wall: () => base && base.wall, wmove: wallMove, LO: LO, board: (a, b) => startBoard(a, b), kill: s => kill(s), obs: () => OBS, cam, select: select, ship: () => ship, call: (n, p) => shipCall(n, p), step: dt => step(dt), regs: () => regs, army: () => army, start: () => { started = true; paused = false; }, over: () => over, sel: () => sel, tap: tapWorld, tut: () => tut, mis: () => mis, map: id => loadMap(id), cur: () => curMap, shroud: () => shroudMesh, bars: () => hbM, intro: () => intro, skip: () => { if (intro) introEnd(); }, nav: (a, b, c, d, v) => findPath(a, b, c, d, v), los: (a, b, c, d) => shotClear(a, b, c, d), pelican: () => buildPelican(), dig: (a, b) => startDig(a, b), posts: () => POSTS, tg: () => base && base.tg, wave: n => launchWave(n), phantom: () => buildPhantom(), air: () => covAir, base: () => base, mix: (x, z, g, e, n) => mixCov(x, z, g, e, n), mk: (k, x, z) => makeReg(k, x, z), simT: () => simT, build: (t, x, z, inst) => inst ? spawnBld(t, x, z, true) : placeBld(t, x, z), cantBuild: (t, x, z) => canBuild(t, x, z), mission: m => { LO.mission = m; }, launch: () => startMission() };
+window.__game = { rSwap, R3: () => R3, meleeStrike, boardPress, boardTarget, vw: VW, setView, cmdrSoldier, killC: () => { const s = cmdrSoldier(); if (s) { s.hp = 0; kill(s); } }, gal: { show: galShow, tick: galTick, draw: galDraw, st: () => gal, nodes: () => WN, tap: galClick }, ord: { move: (p, fv, am) => issueMove(p, fv, am), hold: ordHold, ret: ordRetreat, stop: ordStop, box: boxSelect, grp: cgrpTap, save: cgrpSave, q: v => { oq = v; }, fm: v => { ofm = v; }, mode: v => { omode = v; boxMode = v === 'box'; } }, sel: () => sel, camp: () => camp, setP: v => { campP = v; }, fleet: v => { fleetSkip = v === 'skip'; fleetRes = v === 'skip' ? null : v; }, SND: () => SND, barrier: (a, b, c, d) => makeBarrier(a, b, c, d), proj: (x, z) => { const v = new THREE.Vector3(x, H(x, z), z).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, lineFree, findPath, get navI() { return navI; }, get navV() { return navV; }, buildNav, ghostAt: (x, z) => setGhost(x, z, true), placeP: () => placePreset(), saveLay: () => saveLayout(), wallCheck, nodes: () => NODES, aip: () => AIP, conMk: () => conMk, con: () => CON, ren: renderer, scn: scene, boardHog, unloadHog: h => unloadHog(h), credit: (r, v) => creditKill(r, v), projs: () => projs, hurt: (s, a) => hurt(s, a, 0, 0), abil: (r, pt) => useAbility(r, pt), projN: () => projs.length, tree: (sq, id) => buyTree(save.squads.find(q => q.id === sq), id), saveO: () => save, roster: () => renderRoster(), patrolBtn: () => patrolBtn(), patrolAdd: p => patrolAdd(p), pat: () => patrolMode, train: k => startTrain(k), panel: m => openPanel(m), pm: () => pmode, bupg: t => buyBupg(t), bpanel: b => openBldPanel(b), pbld: () => pbld, armb: t => { setArm(t); }, ghost: () => base.gp, hitw: (i, d) => hitWall(base.wall.secs[i], d), H: (x, z) => H(x, z), water: () => MAP.water, wall: () => base && base.wall, wmove: wallMove, LO: LO, board: (a, b) => startBoard(a, b), kill: s => kill(s), obs: () => OBS, cam, select: select, ship: () => ship, call: (n, p) => shipCall(n, p), step: dt => step(dt), regs: () => regs, army: () => army, start: () => { started = true; paused = false; }, over: () => over, sel: () => sel, tap: tapWorld, tut: () => tut, mis: () => mis, map: id => loadMap(id), cur: () => curMap, shroud: () => shroudMesh, bars: () => hbM, intro: () => intro, skip: () => { if (intro) introEnd(); }, nav: (a, b, c, d, v) => findPath(a, b, c, d, v), los: (a, b, c, d) => shotClear(a, b, c, d), pelican: () => buildPelican(), dig: (a, b) => startDig(a, b), posts: () => POSTS, tg: () => base && base.tg, wave: n => launchWave(n), phantom: () => buildPhantom(), air: () => covAir, base: () => base, mix: (x, z, g, e, n) => mixCov(x, z, g, e, n), mk: (k, x, z) => makeReg(k, x, z), simT: () => simT, build: (t, x, z, inst) => inst ? spawnBld(t, x, z, true) : placeBld(t, x, z), cantBuild: (t, x, z) => canBuild(t, x, z), mission: m => { LO.mission = m; }, launch: () => startMission() };
