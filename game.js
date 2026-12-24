@@ -1242,11 +1242,67 @@ const ELOOKS = {
   tel:    { lv: 3, armor: 0x17807a, armor2: 0x0e504c, trim: 0xe8eef2, cape: 0x1c2b4a, crest: 'crown' }    // Shipmaster Tel
 };
 function eliteRank() { const r = Math.random(); return r < 0.55 ? 'minor' : r < 0.82 ? 'major' : r < 0.95 ? 'ultra' : 'zealot'; }
+let eliteN = 0;
+function eliteBody(rig, to, hd, L) {   // lean muscle in a ribbed suit under lapped, swept plates. Three cuts of shoulder and chest so a squad is not four copies
+  const lv = L.lv, n = L.v === undefined ? eliteN++ % 3 : L.v, c = rig.c, A = mat(L.armor), B = mat(L.armor2), G = mat(L.trim), SK = mat(0x4a4f66), S2 = mat(0x34384c), UN = mat(0x1d2238), UR = mat(0x2b3252), DK = mat(0x12141c), GL = glow(0x7fd0ff), TO = mat(0xe8e2d0), body = to.children[0];
+  for (const k of ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'lF', 'rF']) for (const o of rig[k].children.slice()) { if (o === body || o === rig.wp) continue; if (o.isMesh) rig[k].remove(o); else if (k === 'lF' || k === 'rF') rig[k].remove(o); }
+  const T = suitKit(to), H = suitKit(hd), HP = suitKit(rig.hips);
+  // ---- trunk: the coloured breast is the old body, slimmed down to sit under the plates
+  body.scale.set(0.8, 0.92, 0.5); body.position.y = 0.5;
+  T.O(UN, 0.225, 0, 0.2, 0, 0.9, 1.25, 0.74); T.O(UN, 0.3, 0, 0.55, -0.02, 1.1, 0.78, 0.72); HP.O(UN, 0.2, 0, 0.02, 0, 1.12, 0.85, 0.86);
+  for (let i = 0; i < 4; i++) T.W(i % 2 ? UR : B, 0.232 + i * 0.013, 0.022, 1.7 - i * 0.12, 0.05, 0, 0.155 + i * 0.058, 0.0, 0, 1.05, 0.8);                      // belly plates
+  for (const e of [-1, 1]) {
+    T.W(A, 0.335, 0.045, 1.0, 0.24, e * 0.035, 0.55, -0.015, e * 0.56, n === 1 ? 0.92 : 1.02, 0.74); T.W(B, 0.33, 0.04, 0.9, 0.075, e * 0.025, 0.4, -0.01, e * 0.52, 1.1, 0.74); T.W(G, 0.343, 0.02, 0.96, 0.018, e * 0.035, 0.432, -0.015, e * 0.56, 1, 0.74);   // breast plates
+    T.O(UN, 0.13, e * 0.2, 0.72, -0.05, 1.5, 0.72, 0.9); T.W(B, 0.3, 0.035, 0.95, 0.3, e * 0.02, 0.46, -0.01, e * 2.45, 1.06, 0.78);                             // shoulder muscle, back plates
+    const cl = T.F(A, [[-0.13, -0.03], [0.1, -0.045], [0.14, 0.01], [0.05, 0.05], [-0.13, 0.04]], 0.05, e * 0.2, 0.735, 0.13); cl.rotation.set(-0.9, e > 0 ? 0 : Math.PI, 0);                                            // collar plates
+    for (const y of [0.52, 0.62]) T.P(GL, 0.012, 0.055, 0.02, e * 0.1, y, -0.295);
+  }
+  T.F(B, [[-0.05, 0.13], [0.05, 0.13], [0.065, 0.04], [0.022, -0.17], [-0.022, -0.17], [-0.065, 0.04]], 0.05, 0, 0.545, 0.245); T.F(GL, [[0, 0.045], [0.022, 0], [0, -0.045], [-0.022, 0]], 0.016, 0, 0.585, 0.277);     // breastbone and lamp
+  T.T(B, 0.13, 0.034, 0, 0.765, -0.01).rotation.x = Math.PI / 2 + 0.2;
+  T.O(A, 0.17, 0, 0.6, -0.2, 0.95, 1.05, 0.62); for (let i = 0; i < 4; i++) { const q = T.F(i % 2 ? B : A, [[-0.055 + i * 0.005, 0.045], [0.055 - i * 0.005, 0.045], [0.03, -0.045], [-0.03, -0.045]], 0.035, 0, 0.46 - i * 0.085, -0.255 + i * 0.018); q.rotation.x = 0.2; }     // pack and spine
+  // ---- belt, skirt plates
+  T.W(DK, 0.25, 0.035, 6.2, 0.085, 0, 0.055, 0, 0, 1.02, 0.8); T.F(B, [[-0.085, 0.045], [0.085, 0.045], [0.06, -0.05], [-0.06, -0.05]], 0.04, 0, 0.055, 0.205); T.F(GL, [[-0.03, 0.018], [0.03, 0.018], [0.018, -0.02], [-0.018, -0.02]], 0.014, 0, 0.055, 0.23);
+  { const q = HP.F(A, [[-0.085, 0.03], [0.085, 0.03], [0.07, -0.17], [0, -0.27], [-0.07, -0.17]], 0.03, 0, 0.02, 0.215); q.rotation.x = -0.1; const t = HP.F(G, [[-0.009, 0], [0.009, 0], [0.009, -0.2], [-0.009, -0.2]], 0.012, 0, 0.01, 0.238); t.rotation.x = -0.1; HP.F(B, [[-0.1, 0.04], [0.1, 0.04], [0.08, -0.2], [-0.08, -0.2]], 0.03, 0, 0.02, -0.2).rotation.x = 0.14; }
+  for (const e of [-1, 1]) { const q = HP.W(A, 0.315, 0.03, 0.85, 0.2, 0, -0.05, 0, e * 1.55, 0.9, 0.82); HP.W(G, 0.336, 0.016, 0.82, 0.016, 0, -0.142, 0, e * 1.55, 1, 0.82); }
+  mir(rig, (e, U, F, Th, S, Ft) => {
+    const u = suitKit(U), f = suitKit(F), t = suitKit(Th), h = suitKit(S), k = suitKit(Ft), q0 = u;
+    // ---- shoulders: a deep cap, a lapped plate under it, and one of three crests
+    u.O(UN, 0.125, 0, 0, 0); u.O(UN, 0.088, 0, -0.15, 0.01, 1, 1.7, 1.05); u.O(UN, 0.075, 0, -c.upArm, 0);
+    const D = u.D(A, 0.205, 1.75, e * 0.03, 0.015, 0, 1.02, 0.78, 1.08); D.rotation.z = -e * 0.42; const E = u.W(B, 0.168, 0.03, 2.9, 0.11, e * 0.035, -0.07, 0, e * 1.57, 1.16, 1.08); E.rotation.z = -e * 0.1; const R = u.W(G, 0.2, 0.018, 2.9, 0.016, e * 0.05, -0.02, 0, e * 1.57, 1, 1.06); R.rotation.z = -e * 0.14;
+    if (lv >= 3) { const w = u.F(A, [[-0.1, 0], [0.09, 0], [0.03, 0.2], [-0.1, 0.33], [-0.13, 0.3]], 0.036, e * 0.105, 0.12, -0.02), z = u.F(G, [[0.1, 0], [0.118, 0], [0.048, 0.21], [-0.1, 0.36], [-0.1, 0.33], [0.03, 0.2]], 0.042, e * 0.105, 0.12, -0.02); for (const q of [w, z]) { q.rotation.order = 'ZYX'; q.rotation.set(0, -Math.PI / 2, -e * 0.38); } }   // tall fins for the zealots
+    else if (n === 0) { const w = u.F(B, [[-0.12, 0], [0.09, 0], [0.02, 0.1], [-0.15, 0.15]], 0.032, e * 0.1, 0.15, -0.02); w.rotation.set(0, -Math.PI / 2, 0); } else if (n === 1) for (const z of [-0.085, 0, 0.085]) { const w = u.F(B, [[-0.03, 0], [0.03, 0], [0, 0.075]], 0.03, e * 0.1, 0.145 - Math.abs(z) * 0.35, z); w.rotation.set(0, -Math.PI / 2, 0); } else { const w = u.D(B, 0.14, 1.2, e * 0.075, 0.075, 0, 1, 0.9, 1.05); w.rotation.z = -e * 0.42; }
+    u.F(GL, [[0, 0.03], [0.02, 0], [0, -0.03], [-0.02, 0]], 0.014, e * 0.075, 0.055, 0.205).rotation.y = e * 0.3; u.W(UR, 0.094, 0.018, 6.2, 0.03, 0, -0.24, 0.005); u.W(B, 0.1, 0.022, 2.6, 0.12, 0, -0.27, 0, e * 1.5, 0.92);
+    // ---- forearms: a long fluted bracer with a rib and a lamp
+    f.O(UN, 0.072, 0, -0.09, 0, 1, 1.5, 1); f.R(UN, 0.05, 0.064, 0.34, 0, -0.19, 0, '', 12); f.W(A, 0.102, 0.022, 4.3, 0.21, 0, -0.205, 0, e * 1.1, 1.2); f.W(B, 0.108, 0.02, 4.3, 0.035, 0, -0.1, 0, e * 1.1, 1.05); f.W(G, 0.09, 0.016, 4.3, 0.018, 0, -0.305, 0, e * 1.1, 1);
+    const rb = f.F(B, [[-0.14, 0], [0.13, 0], [0.09, 0.045], [-0.08, 0.06]], 0.024, e * 0.1, -0.2, 0.02); rb.rotation.set(0, e > 0 ? 0 : Math.PI, Math.PI / 2); f.P(GL, 0.012, 0.1, 0.012, e * 0.075, -0.21, 0.075); f.D(A, 0.066, 1.5, 0, -0.0, -0.045, 1, 1, 0.8).rotation.x = -1.5;
+    if (lv >= 2) { const w = f.F(A, [[-0.1, 0], [0.1, 0], [-0.06, 0.12]], 0.02, e * 0.1, -0.13, -0.02); w.rotation.set(0, e > 0 ? 0 : Math.PI, Math.PI / 2 * (e > 0 ? 1 : 1)); }
+    // ---- legs: heavy thigh, plate over the front and side, knee blade, swept shin
+    t.O(UN, 0.15, 0, -0.1, 0, 0.98, 1.35, 1.06); t.O(UN, 0.112, 0, -0.27, 0.01, 0.95, 1.85, 1.02); t.O(UR, 0.092, 0, -c.thigh, 0.005, 1, 1.05, 1.05);
+    t.W(A, 0.158, 0.028, 2.0, 0.2, e * 0.004, -0.155, 0.01, e * 0.8, 1.12, 1.1); t.W(B, 0.146, 0.024, 1.8, 0.1, 0, -0.29, 0.012, e * 0.62, 1.1, 1.08); t.W(A, 0.132, 0.022, 1.5, 0.085, 0, -0.375, 0.014, e * 0.45, 1.12, 1.1); t.W(G, 0.17, 0.014, 1.95, 0.014, e * 0.004, -0.058, 0.01, e * 0.8, 1, 1.1);
+    { const w = t.F(B, [[-0.05, 0.1], [0.04, 0.11], [0.055, 0.0], [0.0, -0.12], [-0.05, -0.02]], 0.03, e * 0.165, -0.17, 0.03); w.rotation.y = e * 1.45; }
+    h.O(UN, 0.1, 0, -0.1, -0.022, 0.92, 1.5, 1.05); h.R(UN, 0.055, 0.082, 0.34, 0, -0.2, -0.005, '', 12);
+    h.D(A, 0.092, 1.45, 0, 0.0, 0.045, 0.95, 1, 0.75).rotation.x = 1.35; { const w = h.F(B, [[-0.05, -0.03], [0.05, -0.03], [0.026, 0.09], [0, 0.13], [-0.026, 0.09]], 0.032, 0, 0.03, 0.115); w.rotation.x = -0.18; }
+    h.W(A, 0.106, 0.024, 2.3, 0.2, 0, -0.165, 0.008, 0, 1.18, 1.12); h.W(B, 0.088, 0.02, 2.3, 0.09, 0, -0.3, 0.008, 0, 1.16, 1.12); h.F(G, [[-0.012, 0.12], [0.012, 0.12], [0.007, -0.13], [-0.007, -0.13]], 0.016, 0, -0.17, 0.128).rotation.x = -0.11; h.W(B, 0.112, 0.02, 1.7, 0.13, 0, -0.13, -0.014, Math.PI, 1.14, 1.1);
+    // ---- the long raised heel and two splayed toes
+    const an = c.hock, dz = 0.12, dy = an - 0.05, m = grp(Ft, 0, 0, 0), M = suitKit(m), ln = Math.hypot(dz, dy); m.rotation.x = -Math.atan2(dz, dy);
+    k.O(UR, 0.078, 0, 0, -0.012, 0.9, 1, 1.15); M.R(UN, 0.054, 0.066, ln, 0, -ln / 2, 0, '', 12); M.W(B, 0.082, 0.02, 2.6, dy * 0.62, 0, -dy * 0.42, 0.004, 0, 1.12); M.W(G, 0.086, 0.014, 2.5, 0.014, 0, -dy * 0.75, 0.004, 0, 1);
+    k.F(A, [[-0.03, 0], [0.03, 0], [0, 0.1]], 0.05, 0, -0.03, -0.085).rotation.x = -0.35; k.O(UN, 0.07, 0, -dy, dz + 0.01, 1.05, 0.8, 1.15);
+    for (const x of [-1, 1]) { const g0 = grp(Ft, x * 0.048, -an + 0.035, dz + 0.02); g0.rotation.y = x * 0.2; const K = suitKit(g0); K.O(UN, 0.05, 0, 0.0, 0.09, 1.0, 0.72, 2.3); K.F(B, [[-0.05, -0.08], [0.05, -0.08], [0.04, 0.08], [-0.04, 0.08]], 0.03, 0, 0.034, 0.085).rotation.x = -1.42; const cw = K.C(DK, 0.006, 0.03, 0.1, 0, -0.012, 0.24, 0); cw.rotation.x = -Math.PI / 2 - 0.15; }
+  });
+  // ---- neck, long skull and jaws, then the helmet each rank wears
+  H.R(SK, 0.07, 0.085, 0.2, 0, 0.07, -0.02, '', 14).rotation.x = 0.25; for (let i = 0; i < 3; i++) H.T(S2, 0.076 - i * 0.003, 0.012, 0, 0.02 + i * 0.05, -0.028 + i * 0.012).rotation.x = Math.PI / 2 + 0.25;
+  H.O(SK, 0.125, 0, 0.26, 0.05, 0.98, 0.82, 1.5); H.O(SK, 0.085, 0, 0.215, 0.2, 1.02, 0.72, 1.15); H.O(S2, 0.05, 0, 0.175, 0.235, 1.1, 0.6, 1.0);
+  for (const x of [-1, 1]) { H.O(S2, 0.032, x * 0.085, 0.262, 0.19, 0.7, 0.55, 1.2); H.O(glow(0xffd070), 0.013, x * 0.088, 0.268, 0.222, 0.7, 0.7, 1); for (const [y, z, l, a, w] of [[0.195, 0.3, 0.17, 0.35, 0.085], [0.135, 0.285, 0.13, 0.6, 0.055]]) { const j = grp(hd, x * w, y, z); j.rotation.set(a, x * (w > 0.07 ? 0.35 : 0.2), 0); const J = suitKit(j); J.O(SK, 0.027, 0, 0, 0, 0.85, 0.9, l * 21); for (const z2 of [-0.03, 0.015, 0.055]) J.C(TO, 0.003, 0.009, 0.045, 0, -0.03, z2, 0).rotation.x = Math.PI; } }
+  zealotHelm(hd, body.material, B, L);
+  hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3);
+  rig.blade = part(rig.rL, 0.05, 1.0, 0.09, glow(0x9ff6ff), 0, -0.9, 0); rig.blade.visible = false; rig.hilt = part(rig.rL, 0.09, 0.2, 0.09, B, 0, -0.34, 0); rig.hilt.visible = false;
+  eliteTrim(rig, to, hd, body.material, B, Object.assign({}, L, { lv: L.lv >= 3 ? 3.5 : 0 })); return true;
+}
 function eliteTrim(rig, to, hd, bm, A2, L) {   // the armour each rank adds
   const G = mat(L.trim), add = (g, w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(g, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
-  if (L.lv >= 1) for (const sd of [-1, 1]) add(to, 0.31, 0.035, 0.35, G, sd * 0.47, 0.635, 0);                                   // shoulder edging
-  if (L.lv >= 2) for (const [lo, th] of [[rig.lL, rig.lT], [rig.rL, rig.rT]]) { add(lo, 0.19, 0.2, 0.19, bm, 0, -0.17, 0); add(lo, 0.2, 0.03, 0.2, G, 0, -0.07, 0); add(th, 0.2, 0.26, 0.07, bm, 0, -0.2, 0.19); }   // forearm and thigh guards
-  if (L.lv >= 3) for (const sd of [-1, 1]) { add(to, 0.06, 0.34, 0.2, bm, sd * 0.64, 0.95, -0.05, 0, 0, -sd * 0.45); add(to, 0.065, 0.05, 0.21, G, sd * 0.72, 1.11, -0.05, 0, 0, -sd * 0.45); }   // pauldron fins
+  if (L.lv >= 1 && L.lv !== 3.5) for (const sd of [-1, 1]) add(to, 0.31, 0.035, 0.35, G, sd * 0.47, 0.635, 0);                                   // shoulder edging
+  if (L.lv >= 2 && L.lv !== 3.5) for (const [lo, th] of [[rig.lL, rig.lT], [rig.rL, rig.rT]]) { add(lo, 0.19, 0.2, 0.19, bm, 0, -0.17, 0); add(lo, 0.2, 0.03, 0.2, G, 0, -0.07, 0); add(th, 0.2, 0.26, 0.07, bm, 0, -0.2, 0.19); }   // forearm and thigh guards
+  if (L.lv === 3) for (const sd of [-1, 1]) { add(to, 0.06, 0.34, 0.2, bm, sd * 0.64, 0.95, -0.05, 0, 0, -sd * 0.45); add(to, 0.065, 0.05, 0.21, G, sd * 0.72, 1.11, -0.05, 0, 0, -sd * 0.45); }   // pauldron fins
   if (L.cape) { const C = mat(L.cape); add(to, 0.66, 0.5, 0.035, C, 0, 0.52, -0.31, 0.1); add(to, 0.56, 0.62, 0.035, C, 0, -0.01, -0.4, 0.17); add(to, 0.58, 0.04, 0.045, G, 0, -0.3, -0.455, 0.17); add(to, 0.72, 0.07, 0.09, G, 0, 0.78, -0.27); }
   if (L.crest === 'fan') for (let i = -2; i <= 2; i++) add(hd, 0.03, 0.3 - Math.abs(i) * 0.04, 0.07, i % 2 ? A2 : G, i * 0.065, 0.62 - Math.abs(i) * 0.03, -0.08, -0.35, 0, -i * 0.22);
   if (L.crest === 'blade') { add(hd, 0.035, 0.36, 0.2, bm, 0, 0.66, -0.06, -0.55); add(hd, 0.04, 0.38, 0.03, G, 0, 0.71, 0.04, -0.55); }
@@ -1410,7 +1466,7 @@ const BUILD = {
   elite(L = ELOOKS.minor) { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
     armor: L.armor, armor2: L.armor2, under: 0x1e2a4a, pants: 0x2a3050, boot: L.armor2, skin: 0x4a4f66, glove: L.armor2,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.12, 0.12, 0.12, glow(0xbfeaff), 0, 0, 0.55); giveGun(rig, 'plasma', 0.72, [0, -0.11, 0.0], [0, -0.08, 0.3]); },
-    extra(rig, to, hd, bm, A2, SK) { part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2, L); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
+    extra(rig, to, hd, bm, A2, SK) { if (!L.exarch && TROOPOK() && eliteBody(rig, to, hd, L)) return; part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2, L); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
       for (const x of [-1, 1]) { const u = part(hd, 0.045, 0.045, 0.17, SK, x * 0.085, 0.19, 0.31); u.rotation.set(0.35, x * 0.35, 0); const l = part(hd, 0.035, 0.035, 0.13, SK, x * 0.05, 0.13, 0.29); l.rotation.set(0.6, x * 0.2, 0); for (const t of [u, l]) part(t, 0.02, 0.06, 0.02, mat(0xe8e2d0), 0, -0.035, 0.05); }
       part(to, 0.3, 0.17, 0.34, A2, -0.47, 0.72, 0); part(to, 0.3, 0.17, 0.34, A2, 0.47, 0.72, 0); part(to, 0.44, 0.44, 0.1, A2, 0, 0.42, -0.23); for (const x of [-0.15, 0.15]) { const p = part(to, 0.27, 0.19, 0.08, bm, x, 0.57, 0.22); p.rotation.y = x * 1.6; }
       rig.blade = part(rig.rL, 0.05, 1.0, 0.09, glow(0x9ff6ff), 0, -0.9, 0); rig.blade.visible = false; rig.hilt = part(rig.rL, 0.09, 0.2, 0.09, A2, 0, -0.34, 0); rig.hilt.visible = false;
