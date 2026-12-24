@@ -624,7 +624,7 @@ const FPG = {
 };
 function fpBox(p, w, h, d, c, x, y, z, rx) { return part(p, w, h, d, mat(c), x, y, z, rx); }
 function fpCyl(p, r, len, c, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat(c)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); p.add(m); return m; }
-function fpArmCols() { const m = STAGE[stageIx()].model; const hx = ARM.col[1][armorPick().col] && ARM.col[1][armorPick().col][2]; return m === 'spartan' ? { sl: 0x23272c, pl: hx || 0x64748a, gl: 0x1a1d20 } : m === 'odst' ? { sl: 0x3a4148, pl: hx || 0x6a716c, gl: 0x1a1d20 } : { sl: 0x35462a, pl: 0x46583a, gl: 0x2c261e }; }
+function fpArmCols() { const m = STAGE[stageIx()].model; const hx = ARM.col[1][armorPick().col] && ARM.col[1][armorPick().col][2]; return m === 'spartan' ? { sl: 0x23272c, pl: hx || 0x64748a, gl: 0x1a1d20 } : m === 'odst' ? { sl: 0x3a4148, pl: hx || 0x6a716c, gl: 0x1a1d20 } : { sl: 0x35462a, pl: hx || 0x46583a, gl: 0x2c261e }; }
 function fpRod(p, r0, r1, len, c, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 12), mat(c)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); p.add(m); return m; }   // r0 at the near end toward the hand, r1 further back
 function fpBall(p, r, c, x, y, z, sx, sy, sz) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(c)); m.position.set(x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); p.add(m); return m; }
 function fpHand(g, K, x, y, z, left) {   // gloved hand with jointed fingers round the grip, and a rounded sleeve running back out of view
@@ -636,7 +636,14 @@ function fpHand(g, K, x, y, z, left) {   // gloved hand with jointed fingers rou
   fpRod(arm, 0.027, 0.031, 0.05, K.gl, 0, 0, 0.022); fpRod(arm, 0.033, 0.033, 0.012, K.pl, 0, 0, 0.05);   // glove cuff and strap
   fpRod(arm, 0.031, 0.044, 0.19, K.sl, 0, 0, 0.15); fpBall(arm, 0.034, K.pl, 0, 0.02, 0.15, 0.95, 0.55, 2); fpRod(arm, 0.047, 0.047, 0.018, K.pl, 0, 0, 0.245); fpBall(arm, 0.046, K.sl, 0, 0, 0.26);
   fpRod(arm, 0.044, 0.05, 0.3, K.sl, 0, -0.004, 0.41);
-  h.userData.arm = arm; return h;
+  fpWear(arm, K, left, armorPick().f); h.userData.arm = arm; return h;
+}
+function fpWear(arm, K, left, f) {   // the forearm piece you bought, as you see it. The arm runs back along +z, its top is +y
+  const box = (w, h, d, c, x, y, z) => fpBox(arm, w, h, d, c, x, y, z), dk = 0x15181b, mt = 0x868d90, lit = (w, h, d, c, x, y, z) => { const o = part(arm, w, h, d, glow(c), x, y, z); o.castShadow = false; return o; }, sd = left ? 1 : -1;
+  if (f === 1) { if (left) { fpRod(arm, 0.04, 0.043, 0.014, dk, 0, 0, 0.09); fpRod(arm, 0.046, 0.047, 0.014, dk, 0, 0, 0.2); box(0.074, 0.018, 0.132, dk, 0, 0.046, 0.145); box(0.064, 0.02, 0.09, mt, 0, 0.047, 0.152); lit(0.054, 0.004, 0.074, 0x35c9a0, 0, 0.0575, 0.153); for (let i = 0; i < 4; i++) lit(0.018 + (i * 7 % 3) * 0.009, 0.002, 0.004, 0xc9fff0, -0.012, 0.0602, 0.128 + i * 0.015); lit(0.014, 0.002, 0.024, 0xffd98a, 0.017, 0.0602, 0.168); for (let i = -1; i <= 1; i++) box(0.012, 0.008, 0.01, i ? mt : 0xd98a2a, i * 0.019, 0.056, 0.093); } else { fpRod(arm, 0.039, 0.041, 0.034, dk, 0, 0, 0.1); box(0.03, 0.012, 0.028, mt, 0, 0.04, 0.1); } }
+  else if (f === 2) { for (const z of [0.08, 0.14, 0.205]) fpRod(arm, 0.036 + z * 0.045, 0.037 + z * 0.045, 0.018, 0x6a5638, 0, 0, z); if (left) { box(0.03, 0.02, 0.15, dk, sd * 0.034, 0.03, 0.125).rotation.z = -sd * 0.8; box(0.018, 0.024, 0.12, K.pl, sd * 0.035, 0.031, 0.12).rotation.z = -sd * 0.8; box(0.046, 0.024, 0.01, mt, sd * 0.036, 0.032, 0.205).rotation.z = -sd * 0.8; fpRod(arm, 0.0105, 0.0105, 0.075, 0x6a5638, sd * 0.037, 0.033, 0.247); } }
+  else if (f === 3) { for (const [z, r, l] of [[0.085, 0.039, 0.05], [0.14, 0.0435, 0.07], [0.205, 0.049, 0.07]]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.004, r, l, 14, 1, false, -1.45, 2.9), mat(K.pl)); o.rotation.x = Math.PI / 2; o.rotation.y = Math.PI; o.position.z = z; o.scale.set(1.08, 1, 1.12); o.material.side = THREE.DoubleSide; arm.add(o); } box(0.018, 0.016, 0.17, 0x2c3238, 0, 0.052, 0.145).rotation.x = -0.06; for (const z of [0.09, 0.15, 0.21]) for (const x of [-1, 1]) box(0.008, 0.006, 0.008, mt, x * 0.027, 0.04 + z * 0.045, z); box(0.05, 0.006, 0.008, 0xc07a3a, 0, 0.053, 0.063); }
+  else if (f === 4) { for (const z of [0.1, 0.17]) fpRod(arm, 0.037 + z * 0.035, 0.038 + z * 0.035, 0.016, dk, 0, 0, z); if (!left) for (let i = -1; i <= 1; i++) { const a = -0.3 * sd + i * 0.72, x = Math.sin(a) * 0.056, y = Math.cos(a) * 0.056; fpRod(arm, 0.02, 0.02, 0.056, 0x46523a, x, y, 0.135); fpBall(arm, 0.02, 0x46523a, x, y, 0.107); fpRod(arm, 0.021, 0.021, 0.008, 0xc07a3a, x, y, 0.14); fpRod(arm, 0.009, 0.011, 0.016, mt, x, y, 0.086); } }
 }
 const FPO = [0, -0.022, 0.1], fpsOf = q => q.small ? 0.5 : 0.62;   // the shared model shrunk to arm's length, and where its origin sits
 function fpGun(id, cf) {
@@ -703,7 +710,7 @@ function fpTick(dt) {
   const s = VW.man && fpOn && !VW.ride && VW.vb > 0.75 && !over ? cmdrSoldier() : null; FPV.show = !!s;
   let ov = $('fpScope'); if (!s) { if (ov) ov.style.display = 'none'; FPV.id = null; return; }
   if (!FPV.S) fpInit();
-  const id = FPG[s.wpn] ? s.wpn : 'ar', gc = gunCfg(id), key = id + cfKey(gc) + STAGE[stageIx()].model + (armorPick().col || 0);
+  const id = FPG[s.wpn] ? s.wpn : 'ar', gc = gunCfg(id), key = id + cfKey(gc) + STAGE[stageIx()].model + (armorPick().col || 0) + 'f' + armorPick().f;
   if (FPV.id !== key) { for (const k in FPV.guns) FPV.guns[k].visible = false; const g = FPV.guns[key] || (FPV.guns[key] = fpGun(id, gc), FPV.guns[key].scale.setScalar(FPK), FPV.root.add(FPV.guns[key]), FPV.guns[key]); g.visible = true; FPV.id = key; FPV.draw = 1; FPV.hd = VW.hd; FPV.pit = VW.fpPit; FPV.shots = VW.shots || 0; }
   const g = FPV.guns[key], u = g.userData, q = u.q, a = VW.ads;
   FPV.t += dt; FPV.draw = Math.max(0, FPV.draw - dt * 3.2);
@@ -2734,15 +2741,17 @@ function dropSuit(o) {   // drop trooper: quilted cloth under lapped plates, reb
   H.O(CL2, 0.15, 0, 0.17, -0.01, 0.95, 1.12, 1.05); H.D(PL, 0.166, 1.62, 0, 0.2, -0.012, 0.98, 1.0, 1.08); H.W(PL2, 0.172, 0.022, 6.2, 0.035, 0, 0.2, -0.012, 0, 1, 1.08); for (const x of [-0.05, 0, 0.05]) { const t = H.T(PL2, 0.166, 0.011, x, 0.2, -0.012, Math.PI); t.rotation.y = Math.PI / 2; t.scale.set(1.08, 1 - Math.abs(x) * 1.1, 1); }
   H.F(RB, [[-0.12, 0.0], [-0.06, -0.085], [0.06, -0.085], [0.12, 0.0], [0.115, 0.07], [-0.115, 0.07]], 0.06, 0, 0.14, 0.135);
   if (o.v === 1 || o.v === 3) {   // wide one-piece visor over a closed jaw
-    H.W(DK, 0.156, 0.03, 2.5, 0.105, 0, 0.178, 0.004, 0, 1.0, 1.1); H.W(LN, 0.163, 0.014, 2.0, 0.05, 0, 0.186, 0.004, 0, 1.0, 1.1); H.W(PL2, 0.16, 0.03, 2.1, 0.075, 0, 0.098, 0.006, 0, 1.12, 1.08); H.F(PL, [[-0.045, -0.035], [0.045, -0.035], [0.06, 0.03], [-0.06, 0.03]], 0.04, 0, 0.095, 0.175); for (const x of [-0.022, 0, 0.022]) H.P(DK, 0.01, 0.034, 0.012, x, 0.093, 0.198); H.W(PL, 0.182, 0.022, 1.9, 0.035, 0, 0.24, 0.0, 0, 0.96, 1.08);
+    H.W(DK, 0.156, 0.03, 2.5, 0.105, 0, 0.178, 0.004, 0, 1.0, 1.1); if (o.vz) visorGlass(H, o.vz, 0.164, 2.1, 0.066, 0.184, 0.004, 0, 1.0, 1.1); else H.W(LN, 0.163, 0.014, 2.0, 0.05, 0, 0.186, 0.004, 0, 1.0, 1.1); H.W(PL2, 0.16, 0.03, 2.1, 0.075, 0, 0.098, 0.006, 0, 1.12, 1.08); H.F(PL, [[-0.045, -0.035], [0.045, -0.035], [0.06, 0.03], [-0.06, 0.03]], 0.04, 0, 0.095, 0.175); for (const x of [-0.022, 0, 0.022]) H.P(DK, 0.01, 0.034, 0.012, x, 0.093, 0.198); H.W(PL, 0.182, 0.022, 1.9, 0.035, 0, 0.24, 0.0, 0, 0.96, 1.08);
     for (const s of [-1, 1]) { H.B(PL2, 0.036, 0.1, 0.1, s * 0.158, 0.16, -0.01, 0.012); H.R(DK, 0.03, 0.03, 0.02, s * 0.18, 0.16, -0.01, 'x', 14); } if (o.v === 3) { H.B(DK, 0.034, 0.05, 0.1, 0.176, 0.25, 0.04, 0.01); H.R(LN, 0.014, 0.014, 0.008, 0.176, 0.256, 0.094, 'z', 10); H.S(OR, [[-0.15, 0.3], [-0.04, 0.402], [0.07, 0.392], [0.03, 0.372], [-0.05, 0.374], [-0.14, 0.285]], 0.045, 0, null, 0.006); }
-  } else for (const s of [-1, 1]) { const a = H.R(DK, 0.05, 0.046, 0.05, s * 0.056, 0.17, 0.17, 'z', 18); a.rotation.y = s * 0.2; const l = H.R(LN, 0.034, 0.034, 0.006, s * 0.061, 0.17, 0.197, 'z', 18); l.rotation.y = s * 0.2; const m = H.T(MT, 0.043, 0.007, s * 0.061, 0.17, 0.194); m.rotation.y = s * 0.2;
+  } else for (const s of [-1, 1]) { const a = H.R(DK, 0.05, 0.046, 0.05, s * 0.056, 0.17, 0.17, 'z', 18); a.rotation.y = s * 0.2; const l = H.R(o.vz ? mat(VZC[o.vz][0]) : LN, 0.034, 0.034, 0.006, s * 0.061, 0.17, 0.197, 'z', 18); l.rotation.y = s * 0.2; if (o.vz) { const g = H.B(glow(VZC[o.vz][1]), 0.026, 0.009, 0.003, s * 0.061 - 0.004, 0.183, 0.2005, 0.003); g.rotation.set(0, s * 0.2, 0.35); const g2 = H.B(mat(VZC[o.vz][2]), 0.04, 0.012, 0.003, s * 0.061, 0.156, 0.1995, 0.003); g2.rotation.y = s * 0.2; } const m = H.T(MT, 0.043, 0.007, s * 0.061, 0.17, 0.194); m.rotation.y = s * 0.2;
     const c = H.R(MT, 0.036, 0.036, 0.07, s * 0.1, 0.06, 0.15, 'z', 16); c.rotation.y = s * 0.75; const d = H.R(DK, 0.038, 0.038, 0.02, s * 0.124, 0.06, 0.172, 'z', 16); d.rotation.y = s * 0.75; H.B(PL2, 0.04, 0.1, 0.1, s * 0.158, 0.16, -0.01, 0.012); H.R(DK, 0.03, 0.03, 0.02, s * 0.18, 0.16, -0.01, 'x', 14); }
   if (!(o.v % 2)) { H.F(PL2, [[-0.05, -0.04], [0.05, -0.04], [0.065, 0.03], [-0.065, 0.03]], 0.06, 0, 0.075, 0.175); for (let i = 0; i < 3; i++) H.P(DK, 0.06, 0.008, 0.01, 0, 0.056 + i * 0.016, 0.205); } H.P(OR, 0.05, 0.03, 0.01, 0, 0.292, 0.133).rotation.x = -0.75;
   { const c = new THREE.CatmullRomCurve3([[0.05, 0.62, 0.19], [0.16, 0.56, 0.27], [0.14, 0.47, 0.3], [-0.02, 0.47, 0.31], [-0.13, 0.47, 0.28]].map(p => new THREE.Vector3(...p))), h = new THREE.Mesh(shaped('dhose', () => new THREE.TubeGeometry(c, 20, 0.016, 7)), RB); h.userData.hi = h.geometry; h.userData.lo = shaped('dhose~', () => new THREE.TubeGeometry(c, 7, 0.016, 4)); r.torso.add(h); }
   if (o.v === 2) { const q = H.H(mat(0x4a4f48), 0.212, 2.6, 0, 0.2, -0.012); q.userData.keep = 1; T.W(mat(0x4a4f48), 0.4, 0.02, 6.2, 0.2, 0, 0.58, -0.02, 0, 0.72, 0.78); T.W(OR, 0.404, 0.012, 6.2, 0.02, 0, 0.485, -0.02, 0, 0.98, 0.78); }   // scout: hood and half cape
   if (o.v === 3) for (const x of [-0.17, 0.17]) { T.R(MT, 0.04, 0.04, 0.3, x, 0.5, -0.36, '', 12); T.R(OR, 0.042, 0.042, 0.03, x, 0.6, -0.36, '', 12); T.R(DK, 0.02, 0.03, 0.06, x, 0.68, -0.36, '', 10); }   // demolition: rocket tubes
   if (o.v === 1) { T.R(DK, 0.009, 0.004, 0.6, 0.15, 0.86, -0.3, '', 6); T.B(DK, 0.1, 0.16, 0.05, -0.12, 0.42, -0.39, 0.01); T.P(LN, 0.05, 0.012, 0.01, -0.12, 0.46, -0.417); }   // signals: radio and whip aerial
+  if (o.vz) visorKit(H, o.vz, 0.172, 0.235, o.v % 2 ? 0.182 : 0.2);
+  if (o.f || o.kn) wearBits(r, { f: o.f, k: o.kn }, { C: PL, C2: PL2, AC: OR, fr: 0.094, fl: 0.29, kr: 0.112, sl: 0.46, tl: 0.46 });
   // cloth skirts front and back
   for (const a of [0, Math.PI]) HP.W(CL, 0.26, 0.022, 0.75, 0.26, 0, -0.1, 0, a, 0.86, 0.78);
   mir(r, (s, U, L, Th, S, F) => {
@@ -2779,7 +2788,7 @@ function plateSuit(o) {   // the Spartan's suit: smooth shells that slide over e
   T.W(DK, 0.3, 0.045, 6.2, 0.05, 0, 0.03, 0, 0, 1, 0.68); T.F(C2, [[-0.05, -0.03], [0.05, -0.03], [0.035, 0.035], [-0.035, 0.035]], 0.04, 0, 0.03, 0.215);
   // helmet: an egg-smooth shell, a brow that slides over it, a low chevron of light
   H.O(UN, 0.15, 0, 0.17, 0, 0.95, 1.08, 1.02); H.O(C, 0.168, 0, 0.215, -0.012, 0.95, 0.98, 1.1); H.W(C2, 0.184, 0.03, 3.5, 0.075, 0, 0.245, -0.01, 0, 0.86, 1.06).rotation.x = -0.16;
-  H.W(DK, 0.158, 0.03, 2.3, 0.11, 0, 0.178, 0.008, 0, 1.02, 1.08); for (const s of [-1, 1]) { const v = H.W(LN, 0.163, 0.012, 0.86, 0.02, 0, 0.178, 0.008, s * 0.47, 1, 1.08); v.rotation.z = s * 0.2; }   // one low chevron of light, bent round the face
+  H.W(DK, 0.158, 0.03, 2.3, 0.11, 0, 0.178, 0.008, 0, 1.02, 1.08); for (const s of [-1, 1]) { const v = H.W(LN, 0.163, 0.012, 0.86, 0.02, 0, 0.178, 0.008, s * 0.47, 1, 1.08); v.rotation.z = s * 0.2; v.userData.vz = 1; }   // one low chevron of light, bent round the face
   for (const s of [-1, 1]) { H.W(C, 0.166, 0.03, 0.85, 0.14, 0, 0.125, 0.004, s * 1.12, 1.12, 1.02); H.R(MT, 0.032, 0.032, 0.025, s * 0.165, 0.2, -0.02, 'x', 16); }
   H.S(C2, [[0.09, 0.04], [0.165, 0.055], [0.19, 0.1], [0.165, 0.145], [0.1, 0.12]], 0.13); for (const x of [-0.03, 0, 0.03]) H.P(DK, 0.012, 0.035, 0.012, x, 0.085, 0.182); H.S(C2, [[-0.19, 0.2], [-0.17, 0.33], [-0.06, 0.392], [0.07, 0.385], [0.16, 0.32], [0.14, 0.3], [0.0, 0.34], [-0.13, 0.28]], 0.05);
   for (const a of [0, Math.PI]) HP.W(C2, 0.27, 0.03, 0.8, 0.15, 0, -0.06, 0, a, 1.12, 0.8);
@@ -2810,10 +2819,10 @@ function plateSuit(o) {   // the Spartan's suit: smooth shells that slide over e
     for (let i = 0; i < 9; i++) { const u = i / 8; T.R(AC, 0.016, 0.012, 0.1, 0.2 + Math.sin(u * 3.14) * 0.13, 0.36 - u * 0.2, -0.4 + u * 0.52, 'x', 8); }
     mir(r, (s, U, L, Th, S) => { const k = suitKit(S), t = suitKit(Th); k.W(C, 0.136, 0.03, 1.5, 0.14, 0, -0.24, 0.008, 0, 1.08); t.W(C, 0.18, 0.03, 1.8, 0.12, 0, -0.2, 0.004, s * 0.7, 1.02); });
   } else { T.B(C2, 0.11, 0.1, 0.06, -0.17, 0.11, 0.225, 0.014).rotation.y = -0.4; T.B(C2, 0.11, 0.1, 0.06, 0.17, 0.11, 0.225, 0.014).rotation.y = 0.4; const t = suitKit(r.rT); t.B(DK, 0.05, 0.19, 0.11, 0.18, -0.2, 0.0, 0.014); }
-  r.sp = 'spartan'; r.suit = { C, C2 }; r.big = hv; ownBody(b, r.torso, C); return b;
+  r.sp = 'spartan'; r.suit = { C, C2 }; r.big = hv; r.wide = ex; ownBody(b, r.torso, C); return b;
 }
-const OSUIT = [{ v: 0, c: 0x6a716c, c2: 0x4c5350, acc: 0xd9722a, lens: 0xffb347 }, { v: 1, c: 0x596068, c2: 0x3b4149, acc: 0x4fa6d8, lens: 0x7fd4ff }, { v: 2, c: 0x70705e, c2: 0x504f42, acc: 0xc9b04a, lens: 0xffc46a }, { v: 3, c: 0x5c5754, c2: 0x3e3a38, acc: 0xc2382c, lens: 0xff8a5a }]; let odstN = 0;
-BUILD.odst = o => THREE.Shape && THREE.ExtrudeGeometry ? dropSuit(Object.assign({}, OSUIT[(o && o.n !== undefined ? o.n : TRC && TRC.i !== undefined ? TRC.i + TRC.r : TRC && TRC.me ? armorPick().h || 0 : odstN++) % 4], TRC && TRC.me && TRC.me.col ? { c: TRC.me.col.pl, c2: TRC.me.col.pl2 } : null, TRC && TRC.ally ? { c: 0x44689c, c2: 0x2d4a78 } : null, o && o.c ? o : null)) : BUILD.marine();   // (the plain body stands in where shapes cannot be cut, as in tests)
+const OSUIT = [{ v: 0, c: 0x6a716c, c2: 0x4c5350, acc: 0xd9722a, lens: 0xffb347, kn: 1 }, { v: 1, c: 0x596068, c2: 0x3b4149, acc: 0x4fa6d8, lens: 0x7fd4ff, f: 1 }, { v: 2, c: 0x70705e, c2: 0x504f42, acc: 0xc9b04a, lens: 0xffc46a, f: 2, kn: 3 }, { v: 3, f: 4, kn: 4, c: 0x5c5754, c2: 0x3e3a38, acc: 0xc2382c, lens: 0xff8a5a }]; let odstN = 0;
+BUILD.odst = o => THREE.Shape && THREE.ExtrudeGeometry ? dropSuit(Object.assign({}, OSUIT[(o && o.n !== undefined ? o.n : TRC && TRC.i !== undefined ? TRC.i + TRC.r : TRC && TRC.me ? TRC.me.kit.h : odstN++) % 4], TRC && TRC.me ? Object.assign({ f: 0, kn: 0, vz: TRC.me.vz, }, TRC.me.bits, TRC.me.col ? { c: TRC.me.col.pl, c2: TRC.me.col.pl2 } : null) : null, TRC && TRC.ally ? { c: 0x44689c, c2: 0x2d4a78 } : null, o && o.c ? o : null)) : BUILD.marine();   // (the plain body stands in where shapes cannot be cut, as in tests)
 BUILD.spartan = o => !THREE.Shape || !THREE.ExtrudeGeometry ? BUILD.marine() : plateSuit(typeof o === 'string' ? { spec: o || 'all' } : {});
 BUILD.rebel = function () {   // a Marine body recoloured to dusty tan and brown rags
   const b = BUILD.marine(), tone = new Map();
@@ -3984,7 +3993,7 @@ function clothGeo(r0, r1, len, f) {   // a sleeve or trouser leg with folds bunc
 }
 const TSKIN = [0xc99670, 0xb07c54, 0x8a5a3a, 0x5f3d28, 0xd8a884, 0x9c6b48], THAIR = [0x2a1d14, 0x15110e, 0x5a3a20, 0x8a6a3c, 0x6c6660];
 const TKIT = [   // helmet, vest, shoulders, pack, legs
-  { h: 0, v: 0, s: 1, b: 0, l: 0 }, { h: 1, v: 1, s: 2, b: 1, l: 1 }, { h: 2, v: 2, s: 3, b: 3, l: 2 }, { h: 3, v: 0, s: 0, b: 2, l: 0 }, { h: 4, v: 1, s: 1, b: 0, l: 1 }, { h: 5, v: 2, s: 0, b: 1, l: 0 }, { h: 1, v: 0, s: 3, b: 2, l: 2 }, { h: 0, v: 2, s: 2, b: 3, l: 1 }
+  { h: 0, v: 0, s: 1, b: 0, l: 0 }, { h: 1, v: 1, s: 2, b: 1, l: 1, f: 1 }, { h: 2, v: 2, s: 3, b: 3, l: 2, vz: 3 }, { h: 3, v: 0, s: 0, b: 2, l: 0, f: 2 }, { h: 4, v: 1, s: 1, b: 0, l: 3, kn: 1 }, { h: 5, v: 2, s: 0, b: 1, l: 0, f: 1 }, { h: 1, v: 0, s: 3, b: 2, l: 3, kn: 2 }, { h: 0, v: 2, s: 2, b: 3, l: 1, f: 4 }
 ];
 let TRC = null, troopN = 0;   // who is being built: set for allies, for your own soldier, and for each place in a squad
 function troopSuit(o) {
@@ -4030,12 +4039,13 @@ function troopSuit(o) {
   // ---- helmet
   if (k.h === 0) {   // brimmed steel pot, cloth cover, goggles pushed up
     H.D(HV, 0.158, 1.72, 0, 0.215, -0.008, 1.0, 1.0, 1.12); H.W(PL2, 0.17, 0.02, 6.2, 0.022, 0, 0.2, -0.008, 0, 1, 1.12); H.S(PL2, [[0.12, 0.205], [0.225, 0.19], [0.225, 0.2], [0.13, 0.228]], 0.2, 0, null, 0.006); H.W(DK, 0.164, 0.014, 6.2, 0.03, 0, 0.262, -0.008, 0, 0.95, 1.12);
-    for (const s of [-1, 1]) { const g = H.R(DK, 0.036, 0.038, 0.035, s * 0.046, 0.275, 0.16, 'z', 14); g.rotation.x = -0.35; const l = H.R(glow(0x86c8d6), 0.027, 0.027, 0.006, s * 0.046, 0.281, 0.178, 'z', 14); l.rotation.x = -0.35; H.B(WB, 0.012, 0.13, 0.02, s * 0.098, 0.12, 0.035, 0.004); }
+    if (k.vz) { H.W(DK, 0.122, 0.024, 1.75, 0.07, 0, 0.187, 0.004, 0, 1.03, 1.04); H.W(WB, 0.114, 0.012, 6.2, 0.026, 0, 0.19, -0.002, 0, 1.03, 1.06); visorGlass(H, k.vz, 0.127, 1.42, 0.048, 0.188, 0.004, 0, 1.03, 1.04); }   // goggles pulled down
+    for (const s of [-1, 1]) { if (!k.vz) { const g = H.R(DK, 0.036, 0.038, 0.035, s * 0.046, 0.275, 0.16, 'z', 14); g.rotation.x = -0.35; const l = H.R(glow(0x86c8d6), 0.027, 0.027, 0.006, s * 0.046, 0.281, 0.178, 'z', 14); l.rotation.x = -0.35; } H.B(WB, 0.012, 0.13, 0.02, s * 0.098, 0.12, 0.035, 0.004); }
   } else if (k.h === 1) {   // hard shell with ear cups, dark glasses and a boom mic
     H.D(PL, 0.162, 1.6, 0, 0.21, -0.008, 0.98, 1.05, 1.1); H.W(PL, 0.166, 0.028, 4.4, 0.08, 0, 0.185, -0.012, Math.PI, 1.02, 1.1); H.W(PL2, 0.172, 0.02, 1.9, 0.045, 0, 0.243, -0.002, 0, 0.96, 1.12); H.S(PL2, [[-0.12, 0.36], [0.06, 0.372], [0.12, 0.345], [0.11, 0.335], [0.04, 0.35], [-0.12, 0.34]], 0.06, 0, null, 0.006); H.B(DK, 0.05, 0.03, 0.02, 0, 0.262, 0.178, 0.006);
-    for (const s of [-1, 1]) { H.B(PL2, 0.036, 0.1, 0.1, s * 0.148, 0.165, -0.01, 0.018); H.R(DK, 0.032, 0.032, 0.014, s * 0.17, 0.165, -0.01, 'x', 14); H.B(WB, 0.012, 0.11, 0.018, s * 0.1, 0.1, 0.045, 0.004); } H.W(DK, 0.114, 0.012, 2.2, 0.036, 0, 0.19, 0.003); H.B(WB, 0.08, 0.026, 0.05, 0, 0.055, 0.07, 0.01); H.R(DK, 0.007, 0.007, 0.13, -0.13, 0.115, 0.075, 'z', 6).rotation.y = 0.35; H.B(DK, 0.03, 0.022, 0.024, -0.065, 0.108, 0.128, 0.006);
+    for (const s of [-1, 1]) { H.B(PL2, 0.036, 0.1, 0.1, s * 0.148, 0.165, -0.01, 0.018); H.R(DK, 0.032, 0.032, 0.014, s * 0.17, 0.165, -0.01, 'x', 14); H.B(WB, 0.012, 0.11, 0.018, s * 0.1, 0.1, 0.045, 0.004); } H.W(DK, 0.114, 0.012, 2.2, 0.036, 0, 0.19, 0.003); if (k.vz) visorGlass(H, k.vz, 0.118, 1.95, 0.04, 0.188, 0.003, 0, 1.0, 1.02); H.B(WB, 0.08, 0.026, 0.05, 0, 0.055, 0.07, 0.01); H.R(DK, 0.007, 0.007, 0.13, -0.13, 0.115, 0.075, 'z', 6).rotation.y = 0.35; H.B(DK, 0.03, 0.022, 0.024, -0.065, 0.108, 0.128, 0.006);
   } else if (k.h === 2) {   // closed-in shell, wide tinted visor, scarf over the face
-    H.D(PL, 0.168, 1.75, 0, 0.215, -0.012, 0.98, 1.0, 1.12); H.W(PL2, 0.174, 0.026, 3.8, 0.11, 0, 0.16, -0.014, Math.PI, 1.03, 1.08); H.W(DK, 0.128, 0.016, 2.5, 0.078, 0, 0.186, 0.006, 0, 1.05, 1.05); H.W(mat(0xe09a2c), 0.133, 0.01, 2.2, 0.052, 0, 0.187, 0.007, 0, 1.05, 1.05); H.W(PL, 0.178, 0.024, 1.8, 0.04, 0, 0.25, -0.004, 0, 0.97, 1.1); H.B(DK, 0.034, 0.05, 0.07, 0.172, 0.24, 0.03, 0.01); H.R(glow(0xbfeaff), 0.012, 0.012, 0.008, 0.172, 0.248, 0.068, 'z', 10); H.S(PL2, [[-0.15, 0.3], [-0.05, 0.385], [0.06, 0.38], [0.02, 0.36], [-0.06, 0.362], [-0.15, 0.285]], 0.05, 0, null, 0.006);
+    H.D(PL, 0.168, 1.75, 0, 0.215, -0.012, 0.98, 1.0, 1.12); H.W(PL2, 0.174, 0.026, 3.8, 0.11, 0, 0.16, -0.014, Math.PI, 1.03, 1.08); H.W(DK, 0.128, 0.016, 2.5, 0.078, 0, 0.186, 0.006, 0, 1.05, 1.05); if (k.vz) visorGlass(H, k.vz, 0.134, 2.2, 0.058, 0.187, 0.007, 0, 1.05, 1.05); else H.W(mat(0xe09a2c), 0.133, 0.01, 2.2, 0.052, 0, 0.187, 0.007, 0, 1.05, 1.05); H.W(PL, 0.178, 0.024, 1.8, 0.04, 0, 0.25, -0.004, 0, 0.97, 1.1); H.B(DK, 0.034, 0.05, 0.07, 0.172, 0.24, 0.03, 0.01); H.R(glow(0xbfeaff), 0.012, 0.012, 0.008, 0.172, 0.248, 0.068, 'z', 10); H.S(PL2, [[-0.15, 0.3], [-0.05, 0.385], [0.06, 0.38], [0.02, 0.36], [-0.06, 0.362], [-0.15, 0.285]], 0.05, 0, null, 0.006);
   } else if (k.h === 3) {   // field cap and headset
     H.D(CL, 0.128, 1.6, 0, 0.215, -0.004, 0.98, 0.98, 1.08); H.W(CL, 0.131, 0.016, 6.2, 0.045, 0, 0.222, -0.004, 0, 1, 1.07); H.S(PL2, [[0.115, 0.215], [0.215, 0.192], [0.215, 0.201], [0.12, 0.23]], 0.15, 0, null, 0.006); H.T(DK, 0.138, 0.01, 0, 0.19, -0.02, Math.PI); for (const s of [-1, 1]) { H.R(DK, 0.036, 0.036, 0.03, s * 0.118, 0.17, -0.01, 'x', 14); H.B(HR, 0.014, 0.07, 0.08, s * 0.096, 0.18, -0.035, 0.004); } H.R(DK, 0.006, 0.006, 0.11, 0.105, 0.125, 0.06, 'z', 6).rotation.y = -0.3; H.O(DK, 0.013, 0.07, 0.115, 0.12); H.O(HR, 0.1, 0, 0.17, -0.03, 0.98, 0.9, 0.9);
   } else if (k.h === 4) {   // netted pot with scraps of cloth and a match box in the band
@@ -4057,11 +4067,13 @@ function troopSuit(o) {
     t.C(CL, 0.082, 0.116, 0.45, 0, -0.215, 0, 0.045); t.O(CL, 0.1, 0, -0.01, 0); t.B(CL, 0.03, 0.15, 0.13, s * 0.098, -0.24, 0.0, 0.012); t.B(WB2, 0.036, 0.03, 0.135, s * 0.1, -0.17, 0.0, 0.006); q.O(CL, 0.078, 0, 0, 0); q.C(CL, 0.062, 0.079, 0.3, 0, -0.14, -0.004, 0.06);
     if (k.l === 1) { q.D(PL, 0.088, 1.45, 0, 0.0, 0.022, 0.95, 1.1, 0.75).rotation.x = 1.45; q.W(PL2, 0.09, 0.018, 1.7, 0.05, 0, -0.075, 0.006, 0, 1.08); q.W(PL, 0.088, 0.022, 2.0, 0.18, 0, -0.19, 0.004, 0, 1.1); q.W(WB, 0.08, 0.012, 6.2, 0.02, 0, -0.16, 0); }
     else if (k.l === 0) { q.B(DK, 0.12, 0.14, 0.05, 0, -0.005, 0.074, 0.03); for (const x of [-0.03, 0.03]) for (const y of [-0.035, 0.03]) q.O(RB, 0.015, x, y, 0.1); q.W(WB, 0.086, 0.012, 6.2, 0.022, 0, 0.03, 0); q.W(WB, 0.084, 0.012, 6.2, 0.022, 0, -0.05, 0); }
-    else { if (s < 0) { q.D(PL2, 0.084, 1.4, 0, 0, 0.02, 0.95, 1.05, 0.7).rotation.x = 1.45; } q.W(WB2, 0.074, 0.012, 6.2, 0.09, 0, -0.27, 0, 0, 1.05); }
+    else { if (s < 0 && k.l === 2) { q.D(PL2, 0.084, 1.4, 0, 0, 0.02, 0.95, 1.05, 0.7).rotation.x = 1.45; } q.W(WB2, 0.074, 0.012, 6.2, 0.09, 0, -0.27, 0, 0, 1.05); }
     if (s > 0) { t.B(DK, 0.045, 0.17, 0.09, s * 0.128, -0.2, 0.01, 0.012); t.B(RB, 0.03, 0.07, 0.045, s * 0.13, -0.1, -0.015, 0.008); t.W(WB, 0.108, 0.012, 6.2, 0.024, 0, -0.15, 0); t.W(WB, 0.104, 0.012, 6.2, 0.024, 0, -0.25, 0); } else if (k.v !== 2) { t.B(WB, 0.045, 0.13, 0.1, s * 0.122, -0.2, 0, 0.014); t.W(WB, 0.106, 0.012, 6.2, 0.022, 0, -0.2, 0); }
     const BT = k.l === 0 ? mat(0x2a241d) : k.l === 1 ? RB : mat(0x5a4a34); q.C(BT, 0.058, 0.066, 0.14, 0, -0.32, 0, 0.02); q.T(CL, 0.062, 0.016, 0, -0.255, 0).rotation.x = Math.PI / 2; for (let i = 0; i < 3; i++) q.P(DK, 0.05, 0.008, 0.012, 0, -0.29 - i * 0.03, 0.062);
     f.S(BT, [[-0.075, -0.09], [0.17, -0.09], [0.185, -0.065], [0.165, -0.03], [0.06, 0.02], [-0.06, 0.035], [-0.085, 0.0]], 0.125, 0, null, 0.02); f.S(DK, [[-0.085, -0.11], [0.18, -0.11], [0.19, -0.085], [-0.085, -0.082]], 0.135, 0, null, 0.006);
   });
+  if (k.vz && k.h < 3) visorKit(H, k.vz, k.h === 0 ? 0.158 : 0.162, k.h === 0 ? 0.245 : 0.24, 0.135);
+  if (k.f || k.kn) wearBits(r, { f: k.f, k: k.kn }, { C: PL, C2: PL2, AC: mat(o.col && o.col.ac || 0xb5652a), fr: k.v === 2 && k.h !== 2 ? 0.056 : 0.062, fl: 0.28, kr: 0.09, sl: 0.45, tl: 0.45, sx: 1.04 });
   // ---- what his job adds
   const RD = mat(0xc22a22), WH = mat(0xe9ebe6);
   if (o.role === 'medic') { T.B(WH, 0.3, 0.3, 0.05, 0, 0.36, -0.35, 0.02); T.P(RD, 0.17, 0.05, 0.012, 0, 0.36, -0.378); T.P(RD, 0.05, 0.17, 0.012, 0, 0.36, -0.378); H.W(WH, 0.178, 0.012, 6.2, 0.026, 0, 0.268, -0.008, 0, 0.94, 1.12); H.P(RD, 0.035, 0.012, 0.012, 0, 0.268, 0.198); H.P(RD, 0.012, 0.035, 0.012, 0, 0.268, 0.198); T.B(WH, 0.12, 0.1, 0.07, -0.2, 0.1, 0.16, 0.014).rotation.y = -0.8; }
@@ -4072,7 +4084,7 @@ function troopSuit(o) {
 }
 // who stands where in a squad: everyone gets a different kit, and the fourth man carries the machine gun
 BUILD.marine0 = BUILD.marine;
-const trMine = () => { const a = armorPick(), L = ARM.col[1][a.col], hx = L && L[2]; return { n: 4242, skin: 0, kit: { h: [0, 1, 2][a.h] || 0, v: [0, 2, 1][a.c] || 0, s: [1, 2, 3][a.s] || 0, b: 0, l: a.c === 2 ? 1 : 0 }, col: hx ? { pl: hx, pl2: new THREE.Color(hx).multiplyScalar(0.7).getHex() } : null }; };   // your own soldier wears what you picked in the armory
+const trMine = a0 => { const a = a0 || armorPick(), L = ARM.col[1][a.col], hx = L && L[2]; return { n: 4242, skin: 0, kit: { h: [0, 1, 2][a.h] || 0, v: [0, 2, 1][a.c] || 0, s: [1, 2, 3][a.s] || 0, b: 0, l: a.k ? 3 : a.c === 2 ? 1 : 0, f: a.f, kn: a.k, vz: a.v }, vz: a.v, bits: { f: a.f, kn: a.k }, col: hx ? { pl: hx, pl2: new THREE.Color(hx).multiplyScalar(0.7).getHex() } : null }; };   // your own soldier wears what you picked in the armory
 let TOK = null; const TROOPOK = () => { if (TOK === null) try { TOK = !!(THREE.Shape && THREE.ExtrudeGeometry && THREE.Matrix3 && typeof new THREE.Color().setHex(0x102030).multiplyScalar(1).getHex() === 'number'); } catch (e) { TOK = false; } return TOK; };   // the plain bodies stand in where shapes cannot be cut, as in tests
 BUILD.marine = o => heroPal || !TROOPOK() ? BUILD.marine0() : troopSuit(Object.assign({}, TRC && TRC.i !== undefined ? { n: TRC.i + TRC.r, role: TRC.i === 3 ? 'gunner' : '' } : null, typeof o === 'object' && o ? o : null, TRC && TRC.me ? TRC.me : null));
 { const old = BUILD.rebel, RK = [{ h: 3, v: 2, s: 0, b: 2, l: 0 }, { h: 5, v: 0, s: 3, b: 0, l: 2 }, { h: 4, v: 2, s: 1, b: 2, l: 0 }, { h: 5, v: 2, s: 0, b: 1, l: 1 }, { h: 3, v: 1, s: 3, b: 3, l: 2 }]; let rn = 0;
@@ -7498,10 +7510,67 @@ const ARM = {
   c: ['Chest', [['Standard', 0], ['Ammo rig', 3], ['Heavy plate', 5]]],
   s: ['Shoulders', [['Standard', 0], ['Rounded', 3], ['Tall guard', 3]]],
   col: ['Color', [['Slate', 0, null], ['Steel', 0, 0x8a949c], ['Desert', 0, 0xa58a5c], ['Navy', 0, 0x34507a], ['Olive', 0, 0x66744c]]],
-  gold: ['Trim', [['Plain', 0], ['Gold', 9]]]
+  gold: ['Trim', [['Plain', 0], ['Gold', 9]]],
+  v: ['Visor', [['Standard', 0], ['Gold', 0], ['Silver', 0], ['Cobalt', 1], ['Crimson', 2], ['Blackout', 3], ['Tracker', 2], ['Rangefinder', 4]]],
+  f: ['Forearms', [['Standard', 0], ['Wrist computer', 0], ['Knife sheath', 1], ['Long guards', 2], ['Grenade cuffs', 3]]],
+  k: ['Knees', [['Standard', 0], ['Round caps', 0], ['Shin guards', 1], ['Sprint braces', 2], ['Blast greaves', 4]]]
 };
+const ARMFX = { v6: { radar: 6 }, v7: { rng: 0.05 }, f1: { cap: 0.1 }, f2: { mel: 0.1 }, f3: { inj: 0.12 }, f4: { nade: 2 }, k1: { mspr: 0.1 }, k2: { inj: 0.12 }, k3: { stam: 12 }, k4: { expR: 0.1 } };   // small bonuses, added on top of skills by pk()
+const armFx = (k, i) => ARMFX[k + i] ? Object.keys(ARMFX[k + i]).map(q => STX[q](ARMFX[k + i][q])).join(', ') : '';
+// visor glass: [middle, sky in the reflection, ground in the reflection]
+const VZC = [null, [0xe3a024, 0xffe9ae, 0x7d4a0e], [0xa9b5bf, 0xffffff, 0x4f5a64], [0x2f74cf, 0xaedcff, 0x12356e], [0xbd2a20, 0xffa890, 0x560e0c], [0x191d22, 0x66717c, 0x07080a], [0x3c9552, 0xc0ffca, 0x143f1e], [0x55636e, 0xc6dfee, 0x1e272f]];
+function visorGlass(H, i, r, arc, h, y, z, ry, tp, sz, tilt) {   // curved mirror: ground below, sky above, one bright glint
+  const c = VZC[i], L = [H.W(mat(c[0]), r, 0.014, arc, h, 0, y, z, ry, tp, sz), H.W(mat(c[1]), r + 0.0022, 0.01, arc * 0.93, h * 0.24, 0, y + h * 0.27, z, ry, tp, sz), H.W(mat(c[2]), r + 0.0018, 0.01, arc * 0.93, h * 0.26, 0, y - h * 0.33, z, ry, tp, sz)];
+  if (arc > 1.2) L.push(H.W(glow(c[1]), r + 0.0045, 0.006, 0.17, h * 0.5, 0, y + h * 0.08, z, (ry || 0) - arc * 0.27, tp, sz)); if (tilt) for (const o of L) o.rotation.x = tilt; return L;
+}
+function visorKit(H, i, w, y, fz) {   // the two visors that carry a sensor. w: half the helmet's width, fz: how far forward its face is
+  const DK = mat(0x15181b), MT = mat(0x868d90), G = glow(0x7dff9a), B = glow(0x7fe3ff);
+  if (i === 6) {   // tracker: a sensor block on the left temple with a dish and two whips
+    H.B(DK, 0.036, 0.062, 0.12, -w - 0.012, y, -0.01, 0.01); H.B(MT, 0.012, 0.04, 0.075, -w - 0.034, y, -0.005, 0.006); H.P(G, 0.006, 0.008, 0.06, -w - 0.042, y + 0.004, -0.005); H.R(G, 0.011, 0.011, 0.008, -w - 0.014, y + 0.008, 0.054, 'z', 10);
+    for (const z of [-0.05, -0.028]) H.R(DK, 0.0045, 0.0025, z < -0.04 ? 0.2 : 0.13, -w - 0.014, y + (z < -0.04 ? 0.13 : 0.095), z, '', 6); const d = H.D(MT, 0.03, 1.1, -w - 0.014, y + 0.034, 0.03); d.rotation.x = -2.2;
+  } else if (i === 7) {   // rangefinder: a swing-down glass in front of the right eye
+    const x = w * 0.36, e = y - 0.045, a = H.B(DK, 0.022, 0.026, 0.17, w + 0.004, y + 0.012, 0.055, 0.006); a.rotation.y = -0.16; const q = H.B(DK, w * 0.82, 0.018, 0.018, w * 0.7, y + 0.006, fz + 0.026, 0.005); q.rotation.y = 0.42; H.R(MT, 0.029, 0.034, 0.052, x, e, fz + 0.045, 'z', 16); H.R(DK, 0.036, 0.036, 0.013, x, e, fz + 0.066, 'z', 16); H.R(B, 0.025, 0.025, 0.005, x, e, fz + 0.0735, 'z', 16); H.R(DK, 0.012, 0.012, 0.05, x, y + 0.002, fz + 0.04, '', 10); H.B(MT, 0.03, 0.05, 0.05, w + 0.012, y + 0.005, -0.03, 0.008);
+  }
+}
+function wearBits(r, a, q) {   // forearm and knee pieces, cut to fit any of our suits. q: forearm radius and length, knee radius, shin length, plates, cloth, accent
+  const { C, C2, AC, fr, fl, kr, sl } = q, DK = mat(0x15181b), MT = mat(0x868d90), ST = mat(0x6a5638), sx = q.sx || 1.1;
+  mir(r, (s, U, L, Th, S) => {
+    const l = suitKit(L), k = suitKit(S), t = suitKit(Th), out = s * 1.25, on = (g, o, ry, d, y) => { o.position.set(Math.sin(ry) * d, y, Math.cos(ry) * d * sx); o.rotation.y = ry; return o; };
+    if (a.f === 1) {
+      if (s < 0) {   // a screen strapped to the left forearm
+        l.W(C2, fr + 0.012, 0.014, 2.3, fl * 0.6, 0, -fl * 0.5, 0, s * 0.95, 1.06, sx); for (const y of [0.24, 0.76]) l.W(DK, fr + 0.009, 0.01, 6.2, 0.024, 0, -fl * y, 0, 0, 1, sx);
+        const e = s * 0.95, d = fr + 0.014; on(l, l.B(DK, 0.092, fl * 0.5, 0.03, 0, 0, 0, 0.012), e, d, -fl * 0.5); on(l, l.B(MT, 0.074, fl * 0.33, 0.034, 0, 0, 0, 0.008), e, d + 0.001, -fl * 0.46); on(l, l.P(glow(0x35c9a0), 0.06, fl * 0.27, 0.006), e, d + 0.018, -fl * 0.46); for (let i = 0; i < 3; i++) on(l, l.P(glow(0xc9fff0), 0.026 + i * 0.01, 0.005, 0.004), e, d + 0.0225, -fl * (0.39 + i * 0.06));
+        for (const i of [-1, 0, 1]) { const o = l.P(i ? MT : glow(0xffb040), 0.014, 0.012, 0.01); on(l, o, e, d + 0.016, -fl * 0.68); o.position.x += Math.cos(e) * i * 0.022; o.position.z -= Math.sin(e) * i * 0.022; } const w = l.R(DK, 0.005, 0.0025, 0.13); on(l, w, e + s * 0.5, d + 0.004, -fl * 0.12);
+      } else { l.W(DK, fr + 0.008, 0.012, 6.2, 0.05, 0, -fl * 0.72, 0, 0, 1, sx); on(l, l.B(MT, 0.05, 0.04, 0.018, 0, 0, 0, 0.008), out, fr + 0.012, -fl * 0.72); }
+    } else if (a.f === 2) {
+      for (const y of [0.22, 0.48, 0.74]) l.W(s < 0 || y > 0.3 ? ST : DK, fr + 0.007, 0.012, 6.2, 0.028, 0, -fl * y, 0, 0, 1, sx);
+      if (s < 0) { const e = s * 1.5, d = fr + 0.022; on(l, l.B(DK, 0.046, fl * 0.62, 0.022, 0, 0, 0, 0.008), e, d, -fl * 0.52); on(l, l.B(C2, 0.03, fl * 0.5, 0.027, 0, 0, 0, 0.006), e, d, -fl * 0.54); on(l, l.B(MT, 0.066, 0.014, 0.028, 0, 0, 0, 0.004), e, d, -fl * 0.19); const h = l.R(ST, 0.0135, 0.0115, 0.1); on(l, h, e, d, -fl * 0.19 + 0.055); for (let i = 0; i < 3; i++) on(l, l.R(DK, 0.0145, 0.0145, 0.008), e, d, -fl * 0.19 + 0.03 + i * 0.024); on(l, l.O(MT, 0.016, 0, 0, 0), e, d, -fl * 0.19 + 0.108); on(l, l.P(AC, 0.032, 0.014, 0.029), e, d, -fl * 0.78); }   // the knife rides on the left arm, handle toward the elbow
+    } else if (a.f === 3) {   // one long flared plate with a raised spine
+      l.W(C, fr + 0.02, 0.024, 2.7, fl * 0.84, 0, -fl * 0.46, 0, out, 1.2, sx); l.W(C2, fr + 0.032, 0.02, 0.62, fl * 0.7, 0, -fl * 0.46, 0, out, 1.2, sx); l.W(AC, fr + 0.0285, 0.01, 2.5, 0.014, 0, -fl * 0.13, 0, out, 1, sx); l.W(C2, fr + 0.014, 0.016, 2.4, 0.03, 0, -fl * 0.83, 0, out, 1, sx);
+      for (const y of [0.24, 0.66]) for (const e of [-0.85, 0.85]) on(l, l.R(MT, 0.009, 0.009, 0.012, 0, 0, 0, 'z', 8), out + e, fr + 0.022 - (y - 0.4) * 0.012, -fl * y); const cup = l.D(C, fr * 1.12, 1.35, 0, -0.005, -0.012, 1, 1, 0.9); cup.rotation.x = -1.45;
+    } else if (a.f === 4) {   // three grenades banded to the outside of the right arm
+      l.W(C2, fr + 0.01, 0.014, 2.5, fl * 0.5, 0, -fl * 0.5, 0, out, 1.04, sx); for (const y of [0.32, 0.68]) l.W(DK, fr + 0.014, 0.012, 6.2, 0.026, 0, -fl * y, 0, 0, 1, sx);
+      if (s > 0) for (let i = -1; i <= 1; i++) { const e = out + i * 0.72, d = fr + 0.036; on(l, l.R(mat(0x46523a), 0.024, 0.024, 0.066, 0, 0, 0, '', 14), e, d, -fl * 0.5); on(l, l.D(mat(0x46523a), 0.024, 1.57), e, d, -fl * 0.5 + 0.033); on(l, l.R(MT, 0.011, 0.013, 0.02, 0, 0, 0, '', 10), e, d, -fl * 0.5 + 0.062); on(l, l.R(AC, 0.0255, 0.0255, 0.01, 0, 0, 0, '', 14), e, d, -fl * 0.5 - 0.004); const p = l.T(MT, 0.011, 0.0025); on(l, p, e, d + 0.016, -fl * 0.5 + 0.064); on(l, l.B(DK, 0.052, 0.016, 0.03, 0, 0, 0, 0.004), e, d - 0.004, -fl * 0.5 - 0.024); }
+      else on(l, l.B(DK, 0.05, fl * 0.34, 0.026, 0, 0, 0, 0.008), out, fr + 0.018, -fl * 0.5);
+    }
+    if (a.k === 1) {   // a round cap with a bolted rim, strapped behind
+      const z0 = kr * 0.6, o = k.D(C, kr * 1.12, 1.45, 0, 0.0, z0, 1, 0.56, 1.06); o.rotation.x = 1.5; const e = k.T(C2, kr * 1.08, 0.014, 0, 0.0, z0 + kr * 0.06); e.scale.set(1, 1.06, 1); k.R(C2, kr * 0.44, kr * 0.5, 0.022, 0, 0.0, z0 + kr * 0.59, 'z', 18); k.R(AC, kr * 0.3, kr * 0.33, 0.026, 0, 0.0, z0 + kr * 0.62, 'z', 18); k.R(MT, kr * 0.13, kr * 0.13, 0.032, 0, 0.0, z0 + kr * 0.63, 'z', 6); for (let i = 0; i < 6; i++) k.R(MT, 0.007, 0.007, 0.014, Math.cos(i * 1.047 + 0.52) * kr * 0.82, Math.sin(i * 1.047 + 0.52) * kr * 0.86, z0 + kr * 0.4, 'z', 8);
+      for (const y of [-0.05, 0.045]) k.W(DK, kr * 0.9, 0.012, 4.0, 0.026, 0, y, 0, Math.PI, 1, 1.05); k.W(C2, kr * 0.98, 0.018, 1.7, 0.07, 0, -kr * 1.22, 0.006, 0, 1.08, 1.05);
+    } else if (a.k === 2) {   // three lapped plates from above the knee down to the boot
+      const H3 = sl * 0.3; for (let i = 0; i < 3; i++) { k.W(i === 1 ? C2 : C, kr * (1.14 - i * 0.045), 0.026, 2.5 - i * 0.12, H3, 0, 0.03 - i * H3 * 0.84, 0.008, 0, i ? 1.07 : 1.13, 1.12); if (i < 2) for (const e of [-0.95, 0.95]) { const b = k.R(MT, 0.011, 0.011, 0.014, 0, 0, 0, 'z', 10); on(k, b, e, kr * 1.16, 0.03 - i * H3 * 0.84 - H3 * 0.2); } }
+      k.S(C2, [[kr * 1.24, 0.03 + H3 * 0.3], [kr * 1.42, 0.03 + H3 * 0.42], [kr * 1.34, -H3 * 0.9], [kr * 1.18, -H3 * 1.75], [kr * 1.05, -H3 * 1.75], [kr * 1.1, -H3 * 0.6]], kr * 0.34, 0, null, 0.008); k.W(AC, kr * 1.21, 0.01, 2.3, 0.014, 0, 0.03 + H3 * 0.46, 0.008, 0, 1, 1.12); for (const y of [0.2, 0.5]) k.W(DK, kr * 0.86, 0.012, 3.6, 0.026, 0, -sl * y, 0, Math.PI, 1, 1.05);
+    } else if (a.k === 3) {   // a hinged running brace: rods either side, a sprung strut behind
+      const x0 = kr * 1.03; for (const x of [-1, 1]) { k.R(MT, 0.032, 0.032, 0.022, x * x0, 0, 0.004, 'x', 16); k.R(DK, 0.02, 0.02, 0.03, x * x0, 0, 0.004, 'x', 14); k.R(glow(0x7fe3ff), 0.009, 0.009, 0.034, x * x0, 0, 0.004, 'x', 10); const q1 = k.R(MT, 0.0105, 0.0105, sl * 0.52, x * x0 * 0.98, -sl * 0.3, 0.004, '', 10); q1.rotation.z = -x * 0.03; k.R(DK, 0.015, 0.015, sl * 0.2, x * x0 * 0.985, -sl * 0.2, 0.004, '', 10); t.R(MT, 0.0105, 0.0105, 0.15, x * x0 * 1.02, -q.tl + 0.085, 0.004, '', 10); }
+      t.W(C2, kr * 1.12, 0.018, 6.2, 0.045, 0, -q.tl + 0.155, 0.002, 0, 1.03, 1.02); t.W(AC, kr * 1.13, 0.012, 1.4, 0.012, 0, -q.tl + 0.155, 0.002, 0, 1.03, 1.04); k.W(C2, kr * 0.95, 0.018, 6.2, 0.045, 0, -sl * 0.58, 0.0, 0, 1.03, 1.05); k.W(C, kr * 1.06, 0.022, 1.5, 0.11, 0, 0.0, 0.012, 0, 1.0, 1.12); k.W(DK, kr * 1.08, 0.016, 0.8, 0.03, 0, 0.0, 0.014, 0, 1, 1.14);
+      k.R(DK, 0.02, 0.02, sl * 0.24, 0, -sl * 0.4, -kr * 0.92, '', 12); k.R(MT, 0.011, 0.011, sl * 0.3, 0, -sl * 0.22, -kr * 0.94, '', 10); for (let i = 0; i < 5; i++) k.T(AC, 0.017, 0.0035, 0, -sl * 0.15 - i * 0.017, -kr * 0.94).rotation.x = Math.PI / 2;
+    } else if (a.k === 4) {   // slab greaves faced with blocks that burst outward
+      k.W(C, kr * 1.12, 0.03, 2.3, sl * 0.62, 0, -sl * 0.33, 0.006, 0, 1.06, 1.12); for (let j = 0; j < 3; j++) for (const e of [-0.42, 0.42]) { const b = k.B(j % 2 ? C2 : C, kr * 0.74, sl * 0.155, 0.034, 0, 0, 0, 0.008); on(k, b, e, kr * 1.15, -sl * (0.15 + j * 0.18)); const g = k.P(AC, kr * 0.4, 0.007, 0.038); on(k, g, e, kr * 1.151, -sl * (0.15 + j * 0.18) + sl * 0.045); }
+      k.F(C2, [[-kr * 0.8, -0.06], [kr * 0.8, -0.06], [kr * 0.92, 0.03], [kr * 0.55, 0.1], [-kr * 0.55, 0.1], [-kr * 0.92, 0.03]], 0.05, 0, 0.0, kr * 1.1); k.P(DK, kr * 0.9, 0.012, 0.056, 0, 0.02, kr * 1.1); for (const x of [-1, 1]) k.R(MT, 0.012, 0.012, 0.056, x * kr * 0.62, 0.045, kr * 1.1, 'z', 10); for (const y of [0.16, 0.5]) k.W(DK, kr * 0.9, 0.014, 3.8, 0.03, 0, -sl * y, 0, Math.PI, 1, 1.05);
+    }
+  });
+}
 const suitSpec = () => stageIx() >= 4 ? clsNow() || 'all' : undefined;   // your specialization decides what your suit carries
-const armorPick = () => Object.assign({ h: 0, c: 0, s: 0, col: 0, gold: 0 }, camp.armor);
+const armorPick = () => Object.assign({ h: 0, c: 0, s: 0, col: 0, gold: 0, v: 0, f: 0, k: 0 }, camp.armor);
 function applyArmor(sol, a) {   // your locker choices on top of the suit. Returns what has to cast shadows
   if (sol.rig.suit) return suitArmor(sol, a); if (sol.rig.troop) return [sol.g];   // troopers are already dressed from your choices
   const hex = ARM.col[1][a.col] && ARM.col[1][a.col][2];
@@ -7517,7 +7586,7 @@ function applyArmor(sol, a) {   // your locker choices on top of the suit. Retur
   return [sol.g];
 }
 function suitArmor(sol, a) {
-  const rig = sol.rig, { C, C2 } = rig.suit, H = suitKit(rig.head), T = suitKit(rig.torso), UN = mat(0x1a1d20), DK = mat(0x121416), MT = mat(0x878f94), AC = mat(0xc07a3a), ST = mat(0x7a6a4c), LN = glow(0xffb868), GD = mat(0xd8a930), cloak = !!rig.cape;
+  const rig = sol.rig, { C, C2 } = rig.suit, H = suitKit(rig.head), T = suitKit(rig.torso), UN = mat(0x1a1d20), DK = mat(0x121416), MT = mat(0x878f94), AC = mat(0xc07a3a), ST = mat(0x7a6a4c), LN = a.v ? mat(VZC[a.v][0]) : glow(0xffb868), GD = mat(0xd8a930), cloak = !!rig.cape;
   if (a.h) { for (const o of rig.head.children.slice()) if (!(o.userData && o.userData.keep)) rig.head.remove(o); H.R(UN, 0.075, 0.068, 0.12, 0, 0.02, 0, '', 14); H.O(UN, 0.15, 0, 0.17, 0, 0.95, 1.08, 1.02); }
   if (a.h === 1) {   // Recon: long smooth shell, one slit from ear to ear, a sensor on the side
     H.O(C, 0.166, 0, 0.215, -0.03, 0.92, 1.0, 1.22); H.W(DK, 0.164, 0.03, 2.5, 0.06, 0, 0.2, 0.006, 0, 1, 1.08); H.W(LN, 0.167, 0.012, 2.2, 0.014, 0, 0.2, 0.007, 0, 1, 1.08); H.W(C2, 0.176, 0.028, 2.9, 0.05, 0, 0.255, 0.0, 0, 0.92, 1.08); H.W(C, 0.158, 0.03, 2.4, 0.11, 0, 0.11, 0.01, 0, 1.12, 1.1); H.S(C2, [[0.15, 0.055], [0.2, 0.08], [0.2, 0.15], [0.16, 0.165]], 0.05);
@@ -7526,6 +7595,12 @@ function suitArmor(sol, a) {
     H.R(C, 0.178, 0.17, 0.26, 0, 0.21, -0.008, '', 20); H.D(C2, 0.172, 1.57, 0, 0.335, -0.008, 1, 0.42, 1); H.W(C2, 0.198, 0.04, 2.7, 0.08, 0, 0.3, -0.004, 0, 1, 1.02); H.W(C2, 0.196, 0.035, 2.4, 0.12, 0, 0.115, -0.002, 0, 1.03, 1.02); for (const y of [0.195, 0.232]) { H.W(DK, 0.184, 0.012, 1.7, 0.026, 0, y, -0.004); H.W(LN, 0.187, 0.01, 1.5, 0.01, 0, y, -0.004); }
     for (const s of [-1, 1]) { const f = H.R(MT, 0.04, 0.04, 0.07, s * 0.13, 0.085, 0.13, 'z', 16); f.rotation.y = s * 0.7; const e = H.R(DK, 0.044, 0.044, 0.018, s * 0.154, 0.085, 0.158, 'z', 16); e.rotation.y = s * 0.7; for (const y of [0.29, 0.13]) H.R(MT, 0.012, 0.012, 0.02, s * 0.14, y, 0.142, 'z', 8); }
   }
+  if (a.v) {   // your visor: a full mirrored faceplate on the standard helmet, tinted slits on the others
+    if (!a.h) { for (const o of rig.head.children.slice()) if (o.userData && o.userData.vz) rig.head.remove(o); H.W(DK, 0.1665, 0.014, 2.1, 0.098, 0, 0.184, 0.01, 0, 1.02, 1.08); visorGlass(H, a.v, 0.17, 1.92, 0.078, 0.185, 0.01, 0, 1.03, 1.08); }
+    else if (a.h === 1) visorGlass(H, a.v, 0.168, 2.2, 0.034, 0.2, 0.007, 0, 1, 1.08); else for (const y of [0.195, 0.232]) H.W(glow(VZC[a.v][1]), 0.1885, 0.006, 0.16, 0.012, 0, y, -0.004, -0.5);
+    visorKit(H, a.v, a.h === 2 ? 0.182 : 0.166, a.h === 2 ? 0.225 : 0.21, a.h === 2 ? 0.19 : 0.186);
+  }
+  if (a.f || a.k) wearBits(rig, a, { C, C2, AC, fr: rig.big || rig.wide ? 0.118 : 0.104, fl: 0.31, kr: rig.big ? 0.142 : 0.128, sl: 0.48, tl: 0.49 });
   if (a.c === 1) {   // Ammo rig: crossed straps and a row of pouches
     for (const s of [-1, 1]) { const q = T.F(ST, [[-0.028, -0.27], [0.028, -0.27], [0.028, 0.27], [-0.028, 0.27]], 0.02, 0, 0.42, 0.278); q.rotation.z = s * 0.72; } for (let i = -1; i <= 1; i++) { T.B(C2, 0.12, 0.14, 0.075, i * 0.15, 0.19, 0.268 - Math.abs(i) * 0.03, 0.016).rotation.y = i * 0.4; T.B(ST, 0.125, 0.04, 0.08, i * 0.15, 0.24, 0.27 - Math.abs(i) * 0.03, 0.01).rotation.y = i * 0.4; } T.R(MT, 0.045, 0.045, 0.03, 0, 0.42, 0.295, 'z', 16);
   } else if (a.c === 2) {   // Heavy plate: a second shell bolted over the first
@@ -7815,7 +7890,7 @@ function applyGear(reg) {   // swap the guns (model and numbers) of every soldie
 let pm = null;
 // ---------------------------------------------------------------- the controller drives every full-screen menu: D-pad or left stick moves, A picks, B goes back, LB and RB change tab
 const UIN = { root: null, key: null, was: {}, hold: {} };
-const uiRoot = () => { for (const id of ['gsmith', 'skills', 'ranks', 'armor', 'loadout', 'camp', 'pmenu', 'hpan']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
+const uiRoot = () => { for (const id of ['gsmith', 'fitter', 'skills', 'ranks', 'loadout', 'camp', 'pmenu', 'hpan']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
 const uiKey = b => b.id ? '#' + b.id : Object.keys(b.dataset).filter(k => k !== 't').map(k => k + '=' + b.dataset[k]).join('|') || b.textContent.slice(0, 24);
 function uiList(root) { return [...root.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.nopad') && b.offsetParent !== null); }
 function uiFocus(root, b, quiet) {
@@ -7864,13 +7939,18 @@ function gunNums(k, c) {   // the real numbers this gun would have in your hands
   return [['Damage', (k === 'br' ? R.dmg : R.dmg * w.dmg) * STAGE[stageIx()].dmg * (w.pellets || 1) * (1 + pk(GCD[cl])) * (1 + f('dmg')), 90, 1], ['Shots a second', rate, 15, 1], ['Range', R.range * w.range * (1 + pk('rng')) * (1 + f('rng')), 95, 1, ' m'], ['Accuracy', 100 / (1 + w.spread * (1 - f('spr')) * (1 - pk('spr')) * 0.55), 100, 1], ['Recoil', (w.recoil || 0.004) * 1000 * (1 - f('rec')) * (1 - pk('rec')), 72, -1], ['Reload', (w.reload || R.reload) * (1 - pk('rel')) * (1 - f('rel')), 4, -1, ' s'], ['Magazine', (w.mag || R.mag) * (1 + pk('mag')) * (1 + f('mag')), 120, 1], ['Aim speed', (ADST[k] || 0.24) * (1 - f('ads')) * 1000, 420, -1, ' ms'], ['Zoom', 66 / (40 - zm), 4.8, 1, 'x']];
 }
 const GSM = { on: false, k: 'br', sl: 'mz', hov: null, ang: 1.15, raf: 0 };
-function gsOpen(k, shop) {
-  if (!GFIT[k]) { say('Alien guns can\'t be modified'); return; } Object.assign(GSM, { on: true, k, shop: !!shop, sl: Object.keys(GFIT[k])[0], hov: null, ang: 1.15, z: 0 }); GSM.sl = GSL.find(q => GFIT[k][q[0]])[0]; let el = $('gsmith');
-  if (!el) { el = document.createElement('div'); el.id = 'gsmith'; document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#gsmith{position:fixed;inset:0;z-index:9300;display:none;flex-direction:column;font:500 18px ZF,system-ui,sans-serif;color:#e9f5ff;background:radial-gradient(90% 80% at 46% 40%,#2a3f4c 0,#121e28 55%,#080d12 100%);padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}' +
+function benchStyle() {   // the look shared by the gunsmith and the fitting room
+  if ($('benchCss')) return; const st = document.createElement('style'), T = '#gsmith{position:fixed;inset:0;z-index:9300;display:none;flex-direction:column;font:500 18px ZF,system-ui,sans-serif;color:#e9f5ff;background:radial-gradient(90% 80% at 46% 40%,#2a3f4c 0,#121e28 55%,#080d12 100%);padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}' +
     '#gsmith button{font:inherit;color:inherit;background:#0d1a23d9;border:0;border-left:4px solid #45606f;padding:8px 13px;text-align:left;min-height:44px}#gsmith .tabs{display:flex;gap:2px;align-items:center;border-bottom:1px solid #7fd4ff33;overflow-x:auto;flex:none}#gsmith .tabs button{background:none;border:0;font-size:19px;font-weight:600;color:#8fabbb;white-space:nowrap}#gsmith .tabs button.on{color:#fff;box-shadow:inset 0 -3px #ffb347}#gsmith .tabs em{font-style:normal;margin-left:auto;color:#ffd24a;font-weight:700;padding:0 14px;white-space:nowrap}#gsmith #gsX{border:1px solid #7fd4ff66;padding:6px 18px}' +
     '#gsmith .mn{flex:1;min-height:0;display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) minmax(230px,300px);gap:14px;padding-top:12px}#gsmith .sl{display:flex;flex-direction:column;gap:6px;overflow:auto}#gsmith .sl small,#gsmith .op small{display:block;font-size:15px;font-weight:400;color:#9db9c8;line-height:1.25}#gsmith .sl b,#gsmith .op b{font-weight:600;font-size:19px}#gsmith .sl button.on{border-color:#ffb347;background:#3a2f1c}#gsmith .mid{display:flex;flex-direction:column;min-width:0}#gsmith .mn{grid-template-rows:minmax(0,1fr)}#gsmith .mid{min-height:0}#gsV{flex:1;min-height:0;position:relative;overflow:hidden}#gsV canvas{position:absolute;inset:0}#gsN{flex:none}#gsmith h2{margin:0;font-size:34px;font-weight:700;line-height:1}#gsmith h2+small{color:#9db9c8;font-size:17px}' +
     '#gsmith .op{display:flex;flex-direction:column;gap:6px;overflow:auto}#gsmith .op button{position:relative;padding-right:62px}#gsmith .op button.eq{border-color:#8dffb0;background:#123626}#gsmith .op button[disabled]{opacity:.55}#gsmith .op i{position:absolute;right:9px;top:8px;font-style:normal;font-weight:700;color:#ffd24a;font-size:16px}#gsmith .op button.eq i{color:#8dffb0}#gsmith .op button.rt{padding-right:70px;min-height:76px}#gsmith .op button.rt i{right:9px;top:auto;bottom:4px;width:48px;text-align:center;font-size:15px}#gsmith .op svg{position:absolute;right:10px;top:7px;width:46px;height:46px;background:#b9d3de;border-radius:50%}#gsmith .up{color:#8dffb0;margin-right:9px;display:inline-block}#gsmith .dn{color:#ff9d8a;margin-right:9px;display:inline-block}#gsmith .sw{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-3px;border:1px solid #fff5}' +
-    '#gsN{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 22px;padding:8px 4px 2px;font-size:16px}#gsN div{display:grid;grid-template-columns:1fr auto;align-items:baseline}#gsN b{font-weight:700;font-size:18px}#gsN b.g{color:#8dffb0}#gsN b.r{color:#ff9d8a}#gsN u{grid-column:1/3;height:5px;background:#ffffff1c;position:relative;text-decoration:none;margin-top:2px}#gsN u i{position:absolute;left:0;top:0;bottom:0;background:#cfe6f2}#gsN u s{position:absolute;top:0;bottom:0;background:#8dffb0}#gsN u s.r{background:#ff7a66}@media(max-width:760px){#gsmith .mn{grid-template-columns:1fr 1fr;overflow:auto}#gsmith .mid{grid-column:1/3;order:-1;min-height:46vh}}'; document.head.appendChild(st); }
+    '#gsN{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 22px;padding:8px 4px 2px;font-size:16px}#gsN div{display:grid;grid-template-columns:1fr auto;align-items:baseline}#gsN b{font-weight:700;font-size:18px}#gsN b.g{color:#8dffb0}#gsN b.r{color:#ff9d8a}#gsN u{grid-column:1/3;height:5px;background:#ffffff1c;position:relative;text-decoration:none;margin-top:2px}#gsN u i{position:absolute;left:0;top:0;bottom:0;background:#cfe6f2}#gsN u s{position:absolute;top:0;bottom:0;background:#8dffb0}#gsN u s.r{background:#ff7a66}@media(max-width:760px){#gsmith .mn{grid-template-columns:1fr 1fr;overflow:auto}#gsmith .mid{grid-column:1/3;order:-1;min-height:46vh}}';
+  const A = '#gsmith .op button.ask{border-color:#ffd24a;background:#3a3212;padding-right:96px}#gsmith .op button.ask i{color:#fff;background:#8a6a12;padding:2px 8px;right:6px;top:6px;width:auto}#gsmith .op button.rt.ask i{top:auto;bottom:4px}';
+  st.id = 'benchCss'; st.textContent = T + A + (A + T).replace(/#gsmith/g, '#fitter').replace(/#gsX/g, '#ftX').replace(/#gsV/g, '#ftV').split('#gsN{display')[0] + '#ftN{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 2px 2px;min-height:44px;align-content:flex-end}#ftN span{background:#12362699;color:#8dffb0;padding:5px 12px;font-size:17px;font-weight:600}#ftN .no{background:none;color:#8fabbb;font-weight:400;padding-left:0}@media(max-width:760px){#fitter .mn{grid-template-columns:1fr 1fr;overflow:auto}#fitter .mid{grid-column:1/3;order:-1;min-height:50vh}}'; document.head.appendChild(st);
+}
+function gsOpen(k, shop) {
+  if (!GFIT[k]) { say('Alien guns can\'t be modified'); return; } Object.assign(GSM, { on: true, k, shop: !!shop, sl: Object.keys(GFIT[k])[0], hov: null, ang: 1.15, z: 0 }); GSM.sl = GSL.find(q => GFIT[k][q[0]])[0]; let el = $('gsmith');
+  benchStyle(); if (!el) { el = document.createElement('div'); el.id = 'gsmith'; document.body.appendChild(el); }
   el.style.display = 'flex'; gsDraw(); if (!GSM.raf) GSM.raf = requestAnimationFrame(gsLoop);
 }
 function gsClose() { GSM.on = false; const el = $('gsmith'); if (el) el.style.display = 'none'; if (LK.cv && LK.cv.parentNode && LK.cv.parentNode.id === 'gsV') LK.cv.remove(); LK.sz = ''; if (GSM.m) { GSM.S.remove(GSM.m); GSM.m = null; GSM.mk = ''; } const pe = $('pmenu'); if (pe && pe.style.display && pe.style.display !== 'none') pmDraw(); else if (HUB.on && HUB.ins) insDraw(); }
@@ -7882,10 +7962,10 @@ function gsDraw() {
   el.querySelector('.op').scrollTop = y; if (THREE.Box3) try { lkInit(); $('gsV').appendChild(LK.cv); LK.sz = ''; } catch (e) { }
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { GSM.k = b.dataset.tab; if (!GFIT[GSM.k][GSM.sl]) GSM.sl = GSL.find(q => GFIT[GSM.k][q[0]])[0]; GSM.hov = null; gsDraw(); });
   el.querySelectorAll('[data-gsl]').forEach(b => b.onclick = () => { GSM.sl = b.dataset.gsl; GSM.hov = null; gsDraw(); }); $('gsX').onclick = gsClose;
-  el.querySelectorAll('[data-gsp]').forEach(b => { b.onmouseenter = () => { GSM.hov = b.dataset.gsp; gsNums(); }; b.onmouseleave = () => { GSM.hov = null; gsNums(); }; b.onclick = () => gsPick(b.dataset.gsp); }); gsNums();
+  el.querySelectorAll('[data-gsp]').forEach(b => { b.onpointerenter = e => { if (e.pointerType === 'mouse') { GSM.hov = b.dataset.gsp; gsNums(); } }; b.onpointerleave = e => { if (e.pointerType === 'mouse') { GSM.hov = null; gsNums(); } }; b.onclick = () => gsPick(b.dataset.gsp, b); }); gsNums();
 }
-function gsPick(o) {
-  const P = GPART[o], k = GSM.k; camp.gp = camp.gp || {}; camp.gs = camp.gs || {}; if (o && !camp.gp[o]) { const c = Math.round(P.c * (1 - pk('price'))); if (!GSM.shop || P.k && sxLv(P.k[0]) < P.k[1]) return; if (camp.cr < c) { snd('click'); return; } camp.cr -= c; camp.gp[o] = 1; sxAdd('engi', c * 0.5); sxAdd('trade', c * 0.3); }
+function gsPick(o, b) {
+  const P = GPART[o], k = GSM.k; camp.gp = camp.gp || {}; camp.gs = camp.gs || {}; if (o && !camp.gp[o]) { if (b && GSM.shop && GSM.hov !== o) { GSM.hov = o; gsNums(); benchAsk(b); return; } const c = Math.round(P.c * (1 - pk('price'))); if (!GSM.shop || P.k && sxLv(P.k[0]) < P.k[1]) return; if (camp.cr < c) { snd('click'); return; } camp.cr -= c; camp.gp[o] = 1; sxAdd('engi', c * 0.5); sxAdd('trade', c * 0.3); }
   const g = camp.gs[k] = Object.assign({}, camp.gs[k]); if (o && g[GSM.sl] !== o) g[GSM.sl] = o; else delete g[GSM.sl]; if (!adm.on) campSave(); snd('clack'); GSM.hov = null;
   const c = cmdrSoldier(); if (c && c.wBase) { if (c.wMod[k]) { c.rig.wp.remove(c.wMod[k]); delete c.wMod[k]; } if (c.wpn === k) { equip(c, k); c.mag = Math.min(c.mag, c.def.mag); } } gsDraw();
 }
@@ -7938,7 +8018,7 @@ function pmClose(resume) {
   if (pm.from !== 'gal') refreshButtons();
 }
 function pmDraw() { const el = $('pmenu'), o = el.querySelector('.bd'), y = o && pm.tab === pm.last ? o.scrollTop : 0; pmBody(); pm.last = pm.tab; const n = el.querySelector('.bd'); if (n && y) n.scrollTop = y; if (pm.tab === 'armory') lkShow(); }
-const LKARM = ['h', 'c', 's', 'col', 'gold'], LKGUN = [['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
+const LKARM = ['h', 'v', 'c', 's', 'f', 'k', 'col', 'gold'], LKGUN = [['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
 function gunStats(k) { const w = WPN[k]; return w && w.bar ? '<b style="font-size:24px">' + w.n + '</b><small style="margin-bottom:8px">' + w.d + '</small>' + ['Power', 'Range', 'Speed'].map((n, i) => '<div class="mt"><span>' + n + '</span><i><u style="width:' + w.bar[i] * 20 + '%"></u></i></div>').join('') + '<div class="mt"><span>Magazine</span><b>' + (w.mag || 32) + '</b></div>' : ''; }
 function pmLoadout(box) {   // only what you own and can use. A on a gun carries it, A again puts it away
   const cur = pm.gun && WPN[pm.gun] ? pm.gun : loadPick().p;
@@ -7947,7 +8027,7 @@ function pmLoadout(box) {   // only what you own and can use. A on a gun carries
 }
 function pmArmory() {
   if (!LKARM.includes(LK.sl)) LK.sl = 'h'; const own = id => lkOpts(id).filter(o => o[3]), nm = id => { const o = own(id).find(q => q[4]); return o ? o[1] : 'Standard'; }, i = rankIx(), nx = CRANK[i + 1], t = LKSLOT.find(q => q[0] === LK.sl)[1];
-  return '<div class="ar wd"><div class="col sl" style="gap:0">' + LKARM.map(id => '<button data-lks="' + id + '" data-auto="1"' + (LK.sl === id ? ' class="on"' : '') + '>' + LKSLOT.find(q => q[0] === id)[1] + '<small>' + nm(id) + '</small></button>').join('') + '</div><div id="lkv"></div><div class="col"><div class="hd">' + t + '</div>' + own(LK.sl).map(o => '<button data-main="1" data-lkv="' + o[0] + '" class="' + (o[4] ? 'eq' : '') + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Wearing it' : o[2] || 'Owned') + '</small></button>').join('') + '<small style="margin-top:8px">Only gear you own shows here. Buy more in a hub armory.</small></div>' +
+  return '<div class="ar wd"><div class="col sl" style="gap:0">' + LKARM.map(id => '<button data-lks="' + id + '" data-auto="1"' + (LK.sl === id ? ' class="on"' : '') + '>' + LKSLOT.find(q => q[0] === id)[1] + '<small>' + nm(id) + '</small></button>').join('') + '</div><div id="lkv"></div><div class="col"><div class="hd">' + t + '</div>' + own(LK.sl).map(o => '<button data-main="1" data-lkv="' + o[0] + '" class="' + (o[4] ? 'eq' : '') + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Wearing it' + (o[2] ? '. ' + o[2] : '') : o[2] || 'Owned') + '</small></button>').join('') + '<small style="margin-top:8px">Only gear you own shows here. Buy more in a hub armory.</small></div>' +
     '<div class="plate">' + STAGE[stageIx()].n + '<i><u style="width:' + (nx ? clamp((camp.xp - CRANK[i][1]) / (nx[1] - CRANK[i][1]), 0, 1) * 100 : 100) + '%"></u></i><small>' + (nx ? 'next: ' + nx[0] : 'top rank') + '</small></div></div>';
 }
 function pmBody() {
@@ -8001,23 +8081,24 @@ function pmBody() {
 }
 // ---- the Locker: your soldier in 3D with everything you're wearing and carrying
 const LK = { sl: 'h', ang: 0.3, drag: null };
-const LKSLOT = [['h', 'Helmet'], ['c', 'Chest'], ['s', 'Shoulders'], ['col', 'Color'], ['gold', 'Trim'], ['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
+const LKSLOT = [['h', 'Helmet'], ['v', 'Visor'], ['c', 'Chest'], ['s', 'Shoulders'], ['f', 'Forearms'], ['k', 'Knees'], ['col', 'Color'], ['gold', 'Trim'], ['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
 const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : null;
 function lkOpts(id) {   // [value, name, note, open, picked] for one slot
   const ws = lkWs(id), rk = rankIx();
   if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : gunWhy(k), open, loadPick()[ws] === k]; });
-  return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id === 'gold' || STAGE[stageIx()].model === 'odst' && (id === 'c' || id === 's') ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
+  return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id === 'gold' || STAGE[stageIx()].model === 'odst' && (id === 'c' || id === 's') ? 'Shows once you are a Spartan' : armFx(id, i)) : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
 }
 function lkPick(id, v) {
   const o = lkOpts(id).find(q => String(q[0]) === String(v)); if (!o || !o[3]) return;
   const ws = lkWs(id); if (ws) { camp.load = loadPick(); camp.load[ws] = o[0]; } else { camp.armor = armorPick(); camp.armor[id] = o[0]; }
   if (!adm.on) campSave(); pmDraw();
 }
-function lkModel() {
-  TRC = stageIx() < 4 ? { me: trMine() } : null; const st = stageIx(), b = BUILD[STAGE[st].model](suitSpec()), a = armorPick(); TRC = null;
-  if (st >= 4 || !TROOPOK()) applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0 } : a); else { const u = { g: b.g, rig: b.rig, body: b.body }; b.g.updateMatrixWorld(true); joinSoldier(u); b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); }
+function lkModel(tr) {   // tr: pieces being tried on
+  const a = tr || armorPick(); TRC = stageIx() < 4 ? { me: trMine(a) } : null; const st = stageIx(), b = BUILD[STAGE[st].model](suitSpec()); TRC = null;
+  if (st >= 4 || !TROOPOK()) applyArmor({ g: b.g, rig: b.rig }, st < 4 ? { h: 0, c: 0, s: 0, col: a.col, gold: 0, v: 0, f: 0, k: 0 } : a); else { const u = { g: b.g, rig: b.rig, body: b.body }; b.g.updateMatrixWorld(true); joinSoldier(u); b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); }
   const ws = lkWs(LK.sl) || 'p', k = loadPick()[ws] === 'none' ? loadPick().p : loadPick()[ws];
-  if (b.rig.wp) { for (const o of b.rig.wp.children) o.visible = false; b.rig.wp.add(gunTemplate(k, gunCfg(k))); }
+  const r = b.rig; if (r.wp) { r.wp.visible = false; const sl = new THREE.Group(), w = new THREE.Group(), g = gunTemplate(k, gunCfg(k)), sp = STAGE[st].model === 'spartan'; g.rotation.z = Math.PI / 2; g.position.z = -0.2; w.add(g); w.rotation.x = -Math.PI / 2; w.scale.setScalar(0.76); sl.add(w); sl.position.set(0.02, 0.4, sp ? r.big ? -0.66 : clsNow() === 'exp' ? -0.54 : -0.4 : STAGE[st].model === 'odst' ? -0.5 : -0.41); sl.rotation.z = 2.55; r.torso.add(sl); }
+  if (r.lU) { r.lU.rotation.z = -0.16; r.rU.rotation.z = 0.16; r.lU.rotation.x = r.rU.rotation.x = 0.06; r.lL.rotation.x = r.rL.rotation.x = -0.34; r.lT.rotation.z = -0.05; r.rT.rotation.z = 0.05; r.lS.rotation.z = 0.05; r.rS.rotation.z = -0.05; r.head.rotation.y = 0.08; }
   return b.g;
 }
 function lkShow() {   // the 3D view is made once and moved into the page each time it redraws
@@ -8040,30 +8121,45 @@ function loadShow() {
   el.style.display = 'block'; $('ldX').onclick = () => { el.style.display = 'none'; };
   el.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { camp.load = loadPick(); camp.load[b.dataset.ws] = b.dataset.wk; campSave(); loadShow(); });
 }
-let armPv = null;
-function armShow() {
-  let el = $('armor');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'armor'; el.style.cssText = 'position:fixed;inset:0;z-index:9100;background:#0a0f18;color:#e6f4ff;overflow:auto;font:14px system-ui,sans-serif;padding:14px';
-    el.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:860px;margin:0 auto"><canvas id="armC" style="width:340px;height:460px;max-width:100%;border-radius:12px;background:#121c30;touch-action:none"></canvas><div style="flex:1;min-width:280px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Armor</b><button id="armX" style="background:#16233c;color:#e6f4ff;border:1px solid #2b3a5a;border-radius:8px;padding:10px 18px;font:14px system-ui">Close</button></div><div id="armL"></div></div></div>';
-    document.body.appendChild(el);
-    const R = new THREE.WebGLRenderer({ canvas: $('armC'), antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(340, 460, false);
-    const sc = new THREE.Scene(), cm = new THREE.PerspectiveCamera(32, 340 / 460, 0.1, 30); cm.position.set(0, 1.45, 5); cm.lookAt(0, 1.12, 0);
-    sc.add(new THREE.HemisphereLight(0xdde8ff, 0x26303a, 0.85)); const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 3, 4); sc.add(dl);
-    armPv = { R, sc, cm, man: null, ang: 0.5, drag: null };
-    const cv = $('armC'); cv.onpointerdown = e => { armPv.drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (armPv.drag !== null) { armPv.ang += (e.clientX - armPv.drag) * 0.012; armPv.drag = e.clientX; } }; cv.onpointerup = cv.onpointercancel = () => { armPv.drag = null; };
-    $('armX').onclick = () => { el.style.display = 'none'; };
-  }
-  el.style.display = 'block'; armDraw();
-  const loop = () => { if (el.style.display === 'none' || !armPv.man) { armPv.on = false; return; } if (armPv.drag === null) armPv.ang += 0.006; armPv.man.rotation.y = armPv.ang; armPv.R.render(armPv.sc, armPv.cm); requestAnimationFrame(loop); };
-  if (!armPv.on) { armPv.on = true; loop(); }
+// ---- the fitting room: every armor piece on your own soldier, tried on before you pay
+const FT = { on: false, sl: 'h', hov: null, ang: 0.35, raf: 0 };
+const FTSAY = { h: 'The shape of your helmet', v: 'The glass you look through, or a sensor to go with it', c: 'What sits over your chest', s: 'Shoulder plates', f: 'What you wear from elbow to wrist', k: 'From the knee down', col: 'Your main armor color', gold: 'For officers of note' };
+const ftCost = (k, i) => Math.round((ARM_C[k][i] || 0) * shopK());
+function ftOpen(shop, back) {
+  benchStyle(); Object.assign(FT, { on: true, shop: !!shop, back, hov: null, mk: '' }); let el = $('fitter');
+  if (!el) { el = document.createElement('div'); el.id = 'fitter'; document.body.appendChild(el); }
+  el.style.display = 'flex'; ftDraw(); if (!FT.raf) FT.raf = requestAnimationFrame(ftLoop);
 }
-function armDraw() {
-  const a = armorPick(), rk = rankIx();
-  if (armPv.man) armPv.sc.remove(armPv.man);
-  const b = BUILD.spartan(suitSpec()); applyArmor({ g: b.g, rig: b.rig }, a); if (b.rig.muzzle) b.rig.muzzle.parent.visible = false; armPv.man = b.g; b.g.rotation.y = armPv.ang; armPv.sc.add(b.g);
-  $('armL').innerHTML = Object.keys(ARM).map(k => '<div style="opacity:.7;margin:12px 0 6px">' + ARM[k][0] + '</div><div style="display:flex;flex-wrap:wrap;gap:8px">' + ARM[k][1].map((o, i) => { const open = rk >= o[1] && armHas(k, i); return '<button data-ak="' + k + '" data-ai="' + i + '"' + (open ? '' : ' disabled') + ' style="padding:10px 14px;border-radius:8px;font:14px system-ui;color:#e6f4ff;background:#16233c;opacity:' + (open ? 1 : 0.45) + ';border:' + (a[k] === i ? '2px solid #4aa8ff' : '1px solid #2b3a5a') + '">' + o[0] + (open ? '' : rk >= o[1] ? ' &#128274; Buy at a port' : ' &#128274; ' + CRANK[o[1]][0]) + '</button>'; }).join('') + '</div>').join('');
-  $('armL').querySelectorAll('[data-ak]').forEach(x => x.onclick = () => { camp.armor = armorPick(); camp.armor[x.dataset.ak] = +x.dataset.ai; campSave(); armDraw(); });
+function ftClose() { FT.on = false; const el = $('fitter'); if (el) el.style.display = 'none'; if (LK.cv && LK.cv.parentNode && LK.cv.parentNode.id === 'ftV') LK.cv.remove(); LK.sz = ''; if (FT.m) { FT.S.remove(FT.m); FT.m = null; } const pe = $('pmenu'); if (pe && pe.style.display && pe.style.display !== 'none') pmDraw(); else if (FT.back) FT.back(); }
+const ftSee = () => { const a = armorPick(); if (FT.hov !== null) a[FT.sl] = FT.hov; return a; };
+function ftNote(k, i) {   // what stands between you and this piece, or what it does
+  const o = ARM[k][1][i], st = STAGE[stageIx()].model, late = i && (k === 'gold' && st !== 'spartan' || st === 'odst' && (k === 'c' || k === 's')); return (late ? 'Shows once you are a Spartan' : i ? armFx(k, i) || (k === 'col' ? '' : 'Looks only') : k === 'col' ? 'Factory color' : 'As issued') + (rankIx() < o[1] ? '<span class="dn">Unlocks at ' + CRANK[o[1]][0] + '</span>' : '');
+}
+function ftDraw() {
+  const el = $('fitter'), a = armorPick(), k = FT.sl, op = el.querySelector('.op'), y = op ? op.scrollTop : 0;
+  el.innerHTML = '<div class="tabs"><button class="nopad on">Fitting room</button><em>' + camp.cr + ' cr</em><button id="ftX">Close</button></div><div class="mn"><div class="sl">' + LKARM.map(id => '<button data-auto="1" data-ftl="' + id + '" class="' + (k === id ? 'on' : '') + '"><b>' + ARM[id][0] + '</b><small>' + ARM[id][1][a[id]][0] + '</small></button>').join('') + '</div>' +
+    '<div class="mid"><div><h2>' + STAGE[stageIx()].n + '</h2><small>' + FTSAY[k] + '</small></div><div id="ftV"></div><div id="ftN"></div></div><div class="op">' + ARM[k][1].map((o, i) => { const on = a[k] === i, has = armHas(k, i), lock = rankIx() < o[1], hx = k === 'col' ? o[2] || 0x64748a : k === 'v' && i ? VZC[i][0] : 0; return '<button data-main="1" data-ftp="' + i + '" class="' + (on ? 'eq' : '') + '"' + (lock || !has && !FT.shop ? ' disabled' : '') + '><b>' + (hx ? '<span class="sw" style="background:#' + hx.toString(16).padStart(6, '0') + '"></span>' : '') + o[0] + '</b><small>' + ftNote(k, i) + '</small><i>' + (on ? 'ON' : has ? '' : ftCost(k, i) + ' cr') + '</i></button>'; }).join('') + (FT.shop ? '' : '<small style="margin-top:6px;color:#9db9c8">New pieces are sold at ports and in hub armories.</small>') + '</div></div>';
+  el.querySelector('.op').scrollTop = y; if (THREE.Box3) try { lkInit(); $('ftV').appendChild(LK.cv); LK.sz = ''; } catch (e) { }
+  el.querySelectorAll('[data-ftl]').forEach(b => b.onclick = () => { if (FT.sl === b.dataset.ftl) return; FT.sl = b.dataset.ftl; FT.hov = null; ftDraw(); }); $('ftX').onclick = ftClose;
+  el.querySelectorAll('[data-ftp]').forEach(b => { const i = +b.dataset.ftp; b.onpointerenter = e => { if (e.pointerType === 'mouse') { FT.hov = i; ftNums(); } }; b.onpointerleave = e => { if (e.pointerType === 'mouse') { FT.hov = null; ftNums(); } }; b.onclick = () => ftPick(i, b); }); ftNums();
+}
+function ftPick(i, b) {   // wear it, take it off, or try it on and then buy it
+  const k = FT.sl, a = armorPick(); if (rankIx() < ARM[k][1][i][1]) return;
+  if (!armHas(k, i)) { if (!FT.shop) return; const c = ftCost(k, i); if (FT.hov !== i) { FT.hov = i; ftNums(); benchAsk(b); return; } if (camp.cr < c) { snd('click'); say('You need ' + (c - camp.cr) + ' more credits'); return; } camp.cr -= c; gearOwn()['a_' + k + i] = 1; sxAdd('trade', c * 0.4); a[k] = i; } else a[k] = a[k] === i ? 0 : i;
+  camp.armor = a; FT.hov = null; if (!adm.on) campSave(); snd('clack'); ftDraw();
+}
+function benchAsk(b) { b.parentNode.querySelectorAll('.ask').forEach(q => { q.classList.remove('ask'); q.querySelector('i').textContent = q.dataset.was; }); const i = b.querySelector('i'); b.dataset.was = i.textContent; b.classList.add('ask'); i.textContent = 'Buy ' + i.textContent; }   // a tap shows it first; the second tap pays
+function ftNums() { const e = $('ftN'); if (!e) return; const a = ftSee(), L = ['v', 'f', 'k'].map(q => armFx(q, a[q])).filter(Boolean); e.innerHTML = L.length ? L.map(t => '<span>' + t + '</span>').join('') : '<span class="no">No armor bonuses yet. Some visors, forearms and knees give one</span>'; }
+function ftLoop() {   // your soldier on the stand. Drag or right stick turns him, and the view moves in on the part you are choosing
+  if (!FT.on) { FT.raf = 0; return; } FT.raf = requestAnimationFrame(ftLoop); const v = $('ftV'); if (!LK.R || !v) return; const now = performance.now(), dt = Math.min(0.05, (now - (FT.t || now)) / 1000); FT.t = now;
+  if (!FT.S) { const S = FT.S = new THREE.Scene(); S.add(new THREE.HemisphereLight(0xe4f1ff, 0x3a3026, 0.72)); const a = new THREE.DirectionalLight(0xfff0dc, 0.95); a.position.set(2.5, 3.5, 4); const b = new THREE.DirectionalLight(0x6ac0ff, 0.75); b.position.set(-3, 2, -3); S.add(a, b); FT.C = new THREE.PerspectiveCamera(26, 1, 0.05, 40);
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.07, 40), mat(0x1b2730)), rg = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.008, 6, 60), glow(0x7fd4ff)); d.position.y = -0.04; rg.rotation.x = Math.PI / 2; S.add(d, rg); }
+  const root = uiRoot(), pf = root && root.id === 'fitter' && root.querySelector('.pf'), pad = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean), hv = pad && pf && pf.dataset.ftp !== undefined ? +pf.dataset.ftp : undefined; if (hv !== undefined && FT.hov !== hv) { FT.hov = hv; ftNums(); }
+  const a = ftSee(), key = stageIx() + (clsNow() || '') + JSON.stringify(a); if (FT.mk !== key) { FT.mk = key; if (FT.m) FT.S.remove(FT.m); try { FT.m = lkModel(a); } catch (e) { console.warn(e); return; } FT.S.add(FT.m); }
+  const w = v.clientWidth, h = v.clientHeight, sz = w + 'x' + h; if (w < 10 || h < 10) return; if (LK.sz !== sz) { LK.sz = sz; LK.R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); LK.R.setSize(w, h, false); FT.C.aspect = w / h; FT.C.updateProjectionMatrix(); }
+  if (pad && Math.abs(pad.axes[2] || 0) > 0.15) FT.ang += pad.axes[2] * dt * 2.6; if (FT.la !== LK.ang) FT.ang += LK.ang - (FT.la === undefined ? LK.ang : FT.la); FT.la = LK.ang;
+  const st = STAGE[stageIx()].model === 'spartan' ? 1.09 : 1, [ty, tz] = { h: [1.66, 0.42], v: [1.7, 0.32], c: [1.32, 0.56], s: [1.42, 0.56], f: [1.12, 0.6], k: [0.46, 0.56] }[FT.sl] || [0.98, 1]; FT.y = lerp(FT.y || ty * st, ty * st, Math.min(1, dt * 7)); FT.z = lerp(FT.z || tz, tz, Math.min(1, dt * 7));
+  const dist = 5.3 * FT.z * Math.max(1, 0.62 / FT.C.aspect); FT.m.rotation.y = FT.ang; FT.C.position.set(0, FT.y + 0.12 * dist * 0.5, dist); FT.C.lookAt(0, FT.y, 0); LK.R.render(FT.S, FT.C);
 }
 BUILD.barracks = () => {
   const { g, ch, rig, body } = strucBase(6, 0x5d6150);
@@ -9883,7 +9979,7 @@ function recStock(key) {   // each world keeps its own troop reserve and prices;
 // ---- the armory: rank puts gear on sale, credits buy it
 const GEAR_W = [['ar', 200], ['magnum', 350], ['plasma', 600], ['gl', 650], ['smg', 250], ['dmr', 300], ['shotgun', 400], ['rl', 500], ['mg', 700], ['rail', 900]];
 const MODS = [['mag', 'Extended mags', 'Half again more rounds', 250, 1], ['brl', 'Match barrel', '+10% weapon damage', 350, 3], ['grip', 'Quick grips', 'Reload 20% faster', 250, 1], ['shb', 'Shield booster', '+25 shield', 300, 3], ['plt', 'Armor plating', '+20 health', 250, 3]];
-const ARM_C = { h: [0, 200, 450], c: [0, 300, 500], s: [0, 250, 250], col: [0, 0, 0, 0], gold: [0, 600] };
+const ARM_C = { h: [0, 200, 450], c: [0, 300, 500], s: [0, 250, 250], col: [0, 0, 0, 0, 0], gold: [0, 600], v: [0, 120, 120, 180, 220, 280, 380, 450], f: [0, 180, 220, 320, 400], k: [0, 140, 260, 340, 420] };
 const modLv = k => (camp.mods && camp.mods[k]) || 0;
 function gearOwn() {   // anything already equipped before the shop existed stays yours
   if (!camp.own) { camp.own = {}; const l = loadPick(), a = armorPick(); camp.own['w_' + l.p] = 1; camp.own['w_' + l.h] = 1; for (const k in a) camp.own['a_' + k + a[k]] = 1; }
@@ -9928,7 +10024,7 @@ function shopHtml(tab, pr) {
   if (tab === 'armory') { const l = loadPick(); return head('Weapons') + row('Gunsmith', 'Suppressors, sights, barrels, grips, stocks, magazines and paint', '<button data-gsm="1">Open</button>') + GEAR_W.map(([k, c]) => { const w = WPN[k]; return row(w.n, w.d, wpnHas(k) ? (l.p === k || l.h === k || l.s === k ? done('Equipped') : '<button data-equip="' + k + '">Equip</button>') : rk < w.rank ? lock(w.rank) : buy('w:' + k, pr(c))); }).join('') +
     head('Weapon upgrades') + MODS.slice(0, 3).map(([k, n, d, c, mx]) => row(n, d + (mx > 1 ? ' &middot; level ' + modLv(k) + ' of ' + mx : ''), modLv(k) >= mx ? done('Owned') : buy('m:' + k, pr(c * (1 + modLv(k)))))).join(''); }
   const a = armorPick(); return head('Upgrades') + MODS.slice(3).map(([k, n, d, c, mx]) => row(n, d + ' &middot; level ' + modLv(k) + ' of ' + mx, modLv(k) >= mx ? done('Max') : buy('m:' + k, pr(c * (1 + modLv(k)))))).join('') +
-    head('Armor pieces') + ['h', 'c', 's', 'gold'].map(k => ARM[k][1].map((o, i) => !ARM_C[k][i] ? '' : row(o[0] + ' ' + ARM[k][0].toLowerCase(), 'Looks only', armHas(k, i) ? (a[k] === i ? done('Wearing') : '<button data-wear="' + k + i + '">Wear</button>') : rk < o[1] ? lock(o[1]) : buy('a:' + k + i, pr(ARM_C[k][i])))).join('')).join('');
+    head('Armor pieces') + row('Fitting room', 'See every piece on you before you buy it', '<button data-ftm="1">Open</button>') + ['h', 'v', 'c', 's', 'f', 'k', 'gold'].map(k => ARM[k][1].map((o, i) => !ARM_C[k][i] ? '' : row(o[0] + (k === 'f' || k === 'k' ? '' : ' ' + ARM[k][0].toLowerCase()), armFx(k, i) || 'Looks only', armHas(k, i) ? (a[k] === i ? done('Wearing') : '<button data-wear="' + k + i + '">Wear</button>') : rk < o[1] ? lock(o[1]) : buy('a:' + k + i, pr(ARM_C[k][i])))).join('')).join('');
 }
 function shopWire(el, pr, again) {
   const equip2 = k => { camp.load = loadPick(); camp.load[Object.keys(WSLOT).find(q => WSLOT[q][1].includes(k))] = k; }, wear = id => { camp.armor = armorPick(); camp.armor[id.replace(/\d+$/, '')] = +id.match(/\d+$/)[0]; };
@@ -9941,7 +10037,7 @@ function shopWire(el, pr, again) {
   });
   el.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const [k, q] = b.dataset.tr.split(':'); trade(k, +q); again(); });
   el.querySelectorAll('[data-hold]').forEach(b => b.onclick = () => { const c = HOLD_C[modLv('hold')]; if (c && camp.cr >= c) { camp.cr -= c; camp.mods = camp.mods || {}; camp.mods.hold = modLv('hold') + 1; campSave(); again(); } });
-  el.querySelectorAll('[data-gsm]').forEach(b => b.onclick = () => gsOpen(loadPick().p, true));
+  el.querySelectorAll('[data-gsm]').forEach(b => b.onclick = () => gsOpen(loadPick().p, true)); el.querySelectorAll('[data-ftm]').forEach(b => b.onclick = () => ftOpen(true, again));
   el.querySelectorAll('[data-equip]').forEach(b => b.onclick = () => { equip2(b.dataset.equip); campSave(); again(); });
   el.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { wear(b.dataset.wear); campSave(); again(); });
 }
@@ -10013,7 +10109,7 @@ function spaceEnd(win) {
 }
 function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) you don't own, plus salvage for the hold
   const got = [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
-  if (stageIx() === 4) for (const k of ['h', 'c', 's']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + ' ' + ARM[k][0].toLowerCase(), take: () => { own['a_' + k + i] = 1; } }); });
+  for (const k of stageIx() === 4 ? ['h', 'c', 's', 'v', 'f', 'k'] : ['v', 'f', 'k']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + (k === 'f' || k === 'k' ? '' : ' ' + ARM[k][0].toLowerCase()), take: () => { own['a_' + k + i] = 1; } }); });
   if (pool.length && Math.random() < 0.6) { const x = pool[Math.floor(Math.random() * pool.length)]; x.take(); got.push(x.n); }
   const room = holdMax() - holdUsed(), n = Math.min(room, 1 + Math.floor(Math.random() * 3));
   if (n > 0) { const k = stats.C > 0 && camp.site && camp.site.foe === 'R' ? 'ore' : 'tech', gd = GOODS.find(x => x[0] === k); (camp.cargo || (camp.cargo = {}))[k] = (camp.cargo[k] || 0) + n; (camp.paid || (camp.paid = {}))[k] = camp.paid[k] || 0; got.push(gd[1] + ' \u00d7 ' + n); }
@@ -10517,7 +10613,7 @@ function sxGet() {   // older saves start further along, and keep every gun they
 }
 let sxC = null;
 function pk(k) {   // the total of one bonus, from skill levels and chosen perks
-  const X = sxGet(); if (!sxC || sxC.X !== X || sxC.r !== X.r) { const t = {}, add = (o, m) => { for (const q in o) t[q] = (t[q] || 0) + o[q] * m; }; for (const q of SXL) { add(q.s, X.l[q.id] || 0); PKT.forEach((_, i) => { const c = X.p[q.id + i]; if (c === 0 || c === 1) add(q.p[i][c][1], 1); }); } sxC = { X, r: X.r, t }; }
+  const X = sxGet(); if (!sxC || sxC.X !== X || sxC.r !== X.r || sxC.A !== camp.armor) { const t = {}, add = (o, m) => { for (const q in o) t[q] = (t[q] || 0) + o[q] * m; }; for (const q of SXL) { add(q.s, X.l[q.id] || 0); PKT.forEach((_, i) => { const c = X.p[q.id + i]; if (c === 0 || c === 1) add(q.p[i][c][1], 1); }); } const w = armorPick(); for (const q of ['v', 'f', 'k']) add(ARMFX[q + w[q]] || {}, 1); sxC = { X, r: X.r, A: camp.armor, t }; }
   return sxC.t[k] || 0;
 }
 const sxLv = id => Math.floor(sxGet().l[id] || 0), sxNeed = L => 40 + L * 9, sxCap = id => { const X = sxGet(); return Math.min(100, 20 + 8 * X.a[SXI[id].a] + 10 * (X.f[id] || 0)); }, sxRate = id => { const X = sxGet(); return 0.6 + 0.15 * X.a[SXI[id].a] + 0.35 * (X.f[id] || 0); };
@@ -12458,7 +12554,7 @@ function fireTick(dt, gp) {
 function roomUse(k) {
   if (!k) return; HUB.goal = null; const r = HUB.room.k; if (k.startsWith('p:')) { talkOpen(k.slice(2), RAB[HUB.id].n); return; }
   if (k === 'door') { roomExit(); return; } if (/^[gvm]_/.test(k)) { insOpen(k); return; }
-  if (r === 'armory') { if (k === 'range') fireOpen(loadPick().p); else hubShop(k === 'suit' ? 'armor' : 'armory'); return; }
+  if (r === 'armory') { if (k === 'range') fireOpen(loadPick().p); else if (k === 'suit') ftOpen(true); else hubShop('armory'); return; }
   if (r === 'motor') { if (k === 'counter') hubShop('ship'); else hubShop('armory'); return; }
   if (r === 'barracks') { if (k === 'board') { const v = vets().slice(0, 6); hubPanel('Notice board', '<div style="margin-bottom:8px">' + camp.roster.length + ' of ' + campSlots() + ' squads in your army.</div>' + (v.length ? v.map(q => hubRow(mindName(q.key), q.fallen ? 'Killed in action' : 'Serving with you', '')).join('') : '<div>No names on the wall yet.</div>')); } else hubShop('troops'); return; }
   if (k === 'juke') { snd('ui'); const t = rTotals(); hubPanel('Radio', '<div>&ldquo;This is Reach Command. We hold ' + Math.round(t.share * 100) + ' percent of the line. ' + (rFights().length ? 'Fighting reported at ' + RAB[rFights()[0]].n + '.' : 'No contact in the last hour.') + ' Stay by your sets.&rdquo;</div>'); return; }
@@ -13509,7 +13605,7 @@ function rFlyTo(x, z) {   // tapping near a place or an army flies you right to 
   let area = null; for (const a of RA) if (Math.hypot(x - a[2], z - a[3]) < 22) area = a[0];
   R3.tgArea = area; R3.tg = area ? { x: RAB[area].x, z: RAB[area].z + 10 } : { x: clamp(x, -265, 265), z: clamp(z, -195, 195) };
 }
-const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'armor', 'loadout', 'ranks', 'camp', 'kask', 'kstory'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
+const rBusy = () => ['talkui', 'pmenu', 'captive', 'skills', 'fitter', 'gsmith', 'loadout', 'ranks', 'camp', 'kask', 'kstory'].some(id => { const e = $(id); return e && e.style.display && e.style.display !== 'none'; });
 function rNear() { const s = reachState(); let best = null, bd = 24; for (const a of RA) { const d = Math.hypot(s.x - a[2], s.z - a[3]); if (d < bd) { bd = d; best = a[0]; } } return best; }
 function rCard() {
   const ev = fleeing() ? null : evNear(); if (ev) { const el0 = $('rcard'), h0 = evCard(ev); if (el0._h !== h0) { el0._h = h0; el0.innerHTML = h0; } $('rjoin').onclick = () => evBattle(ev.n); return; }
@@ -13658,7 +13754,7 @@ function galShow() {
     document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#gal .gb{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:7px 11px;min-height:36px}#gal .gb.on{border-color:#6bff9a;background:#1d4a44}'; document.head.appendChild(st);
     gal.cv = $('galc'); $('gpz').onclick = () => { gal.pause = !gal.pause; galHud(); if (gal.pause) pmOpen('gal'); };
     el.querySelectorAll('.gs').forEach(b => b.onclick = () => { gal.spd = +b.dataset.s; gal.pause = false; galHud(); });
-    $('gback').onclick = () => { galHide(); menuShow(); }; $('gctr').onclick = () => { gal.follow = true; }; $('gsk').onclick = skShow; $('grk').onclick = rankShow; $('gar').onclick = armShow; $('gld').onclick = loadShow; $('g3d').onclick = m3Toggle; $('g3d').textContent = M3.want ? 'View: 3D' : 'View: flat'; $('gnw').onclick = warLog;
+    $('gback').onclick = () => { galHide(); menuShow(); }; $('gctr').onclick = () => { gal.follow = true; }; $('gsk').onclick = skShow; $('grk').onclick = rankShow; $('gar').onclick = () => ftOpen(!!portHere()); $('gld').onclick = loadShow; $('g3d').onclick = m3Toggle; $('g3d').textContent = M3.want ? 'View: 3D' : 'View: flat'; $('gnw').onclick = warLog;
     const cv = gal.cv;
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); gal.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: false }); gal.pn = gal.ptr.size; if (gal.ptr.size === 2) { const [a, b] = [...gal.ptr.values()]; gal.pd = Math.hypot(a.x - b.x, a.y - b.y); } });
     cv.addEventListener('pointermove', e => {
@@ -13706,7 +13802,7 @@ function galArrive(n) {
   galTip(n.n + ': ' + (n.arr || 'Nothing to do here yet.'));
 }
 function galTick(dt) {
-  if (gal.pause) return; { const sk = $('skills'); if (sk && sk.style.display !== 'none') return; const rk = $('ranks'); if (rk && rk.style.display !== 'none') return; const am = $('armor'); if (am && am.style.display !== 'none') return; const ld = $('loadout'); if (ld && ld.style.display !== 'none') return; } rankTick(); if (warInit().lost) { warOverlay(); return; }
+  if (gal.pause) return; { const sk = $('skills'); if (sk && sk.style.display !== 'none') return; const rk = $('ranks'); if (rk && rk.style.display !== 'none') return; const am = $('fitter'); if (am && am.style.display !== 'none') return; const ld = $('loadout'); if (ld && ld.style.display !== 'none') return; } rankTick(); if (warInit().lost) { warOverlay(); return; }
   const sp = gal.spd; dt *= sp; gal.t += dt; camp.t = (camp.t || 0) + dt; warStep(dt); sStep(dt); if (gal.pause) return; warOverlay();
   if ((gal.saveT = (gal.saveT || 0) + dt) > 10) { gal.saveT = 0; campSave(); }
   jobTick(); sosTick(); if (escCheck()) return;

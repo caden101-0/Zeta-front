@@ -5,6 +5,7 @@
 1. **Living backgrounds.** Frigates and corvettes hanging in orbit, a Covenant cruiser over the horizon, ships trading fire, flybys, dropships, distant tracers and explosions, burning wrecks. More going on around each map.
 2. **Smarter, smoother troops.** Pathfinding update. Troops use what is around them: vault low walls, lean at corners, brace on cover, duck through doors. A proper dive for cover. Better blending between moves.
 3. **Gear and armor variety.** Marines and ODSTs look different from each other and from squad to squad: helmets, vests, packs, pads, visors, roles you can spot. New armor slots for you (visor, forearms, knees).
+   - Done (Dec 24): visor, forearm and knee slots (17 new pieces, some with small bonuses), the fitting room, and the new pieces on squads too.
 
 ## Next: your soldier
 4. **Skills screen.** 18 skills that grow as you use them, attribute and focus points, pick-one-of-two perks. Skills decide which guns you can carry. Marines small arms only, ODSTs more, Spartans nearly everything.
