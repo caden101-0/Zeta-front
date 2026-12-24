@@ -10361,7 +10361,7 @@ function padHud(gp) {   // a clean screen for the controller: what's selected, w
   el.style.display = top ? 'flex' : 'none'; if (!top) return;
   const names = [...new Set(sel.map(r => r.def.name))], n = sel.reduce((t, r) => t + r.alive.length, 0);
   const a = sel.length ? sel.length + (sel.length === 1 ? ' squad' : ' squads') + ' \u00b7 ' + n + (n === 1 ? ' soldier' : ' soldiers') + ' \u00b7 ' + names.slice(0, 2).join(', ') + (names.length > 2 ? '\u2026' : '') : 'Nothing selected';
-  const k = VW.tilt ? '<b style="color:#ffd9a0">CAMERA</b> \u00b7 right stick: tilt and turn \u00b7 left stick: move<br><span style="opacity:.7">Click right stick to go back to units</span>' : deploy ? 'A pick / place \u00b7 X place' : 'A select (hold: sweep) \u00b7 X move / attack \u00b7 B clear (hold: stop)<br><span style="opacity:.7">LT orders \u00b7 RT ability \u00b7 LB RB squads \u00b7 Y spread \u00b7 R3 tilt \u00b7 Menu pause</span>';
+  const k = VW.tilt ? '<b style="color:#ffd9a0">CAMERA</b> \u00b7 right stick: tilt and turn \u00b7 left stick: move<br><span style="opacity:.7">Click right stick to go back to units</span>' : deploy ? 'A pick / place \u00b7 X place' : 'A select (hold: sweep) \u00b7 X move / attack \u00b7 B clear (hold: stop)<br><span style="opacity:.7">LT orders \u00b7 RT ability \u00b7 LB RB squads \u00b7 Y spread \u00b7 R3 tilt \u00b7 Menu pause<br>D-pad: up all \u00b7 down follow me \u00b7 left find me \u00b7 right speed</span>';
   if (el._a !== a) $('padSel').textContent = el._a = a; if (el._k !== k) $('padKeys').innerHTML = el._k = k;
 }
 function padWheel(gp) {   // true while the wheel is open
@@ -10491,9 +10491,11 @@ function pollPad(dt) {
       VW.lbOn = lb; VW.rbOn = rb; VW.r3On = r3; padPrev[4] = lb; padPrev[5] = rb;
     } else {
       if (edge(4)) cyc(-1); if (edge(5)) cyc(1);
-      if (edge(14)) shipCall('strike', ret); if (edge(15)) shipCall('supply', ret); if (edge(10)) shipCall('pod', ret);
-      if (edge(12)) { speed = SPEEDS[Math.min(3, SPEEDS.indexOf(speed) + 1)]; refreshButtons(); }
-      if (edge(13)) { speed = SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]; refreshButtons(); }
+      if (edge(12)) { const all = ptMine(); select(all); say(all.length ? 'All your squads selected' : 'No squads'); }
+      if (edge(13)) cmdSquads('follow');
+      if (edge(14)) { const me = cmdrSoldier(); if (me) { VW.goal = null; cam.x = me.x; cam.z = me.z; } }
+      if (edge(15)) { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(speed + 'x speed'); refreshButtons(); }
+      if (edge(10) && tut) shipCall('pod', ret);   // only the drop mission needs the pod
     }
   }
   if (mx || mz) moveCamInput(mx, mz, dt);
