@@ -2987,7 +2987,7 @@ function misSetup() {
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
     const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } }); vetDeploy();
-    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
+    { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); cd0.range = Math.round(cd0.range * (1 + 0.08 * skv('long'))); cd0.mag = Math.round(cd0.mag * (1 + 0.15 * skv('mags'))); cd0.sh = Math.round(cd0.sh * (1 + 0.08 * skv('shld'))); cd0.spd = +(cd0.spd * (1 + 0.05 * skv('quick'))).toFixed(2); skSquads(); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
     if (adm.on && adm.mode === 'raid') { raidSetup(); return; }
@@ -3522,7 +3522,7 @@ function meleeStrike() {
   const dx = best.x - s.x, dz = best.z - s.z, l = Math.hypot(dx, dz) || 1;
   if (!best.def.veh) { if (l > 1.6) { s.x += dx / l * (l - 1.6); s.z += dz / l * (l - 1.6); } best.ddx = dx / l * 14; best.ddz = dz / l * 14; best.dodgeT = 0.18; best.cd = Math.max(best.cd, 1.4); }
   if (raidQuiet() && !best.def.veh) { const gd = raid.guards.find(q => q.r === best.reg); if (gd) { gd.taken = true; puff(best.x, best.z); best.sh = 0; best.hp = 0; kill(best); say('Silent takedown'); return; } }
-  puff(best.x, best.z); hurt(best, best.def.veh ? 14 : 70, s.x, s.z, s);
+  puff(best.x, best.z); hurt(best, (best.def.veh ? 14 : 70) * (1 + 0.2 * skv('melee')), s.x, s.z, s);
 }
 function jumpPress() {   // a short hop: a Marine barely clears a step, shielded troops get a little more
   const s = cmdrSoldier(); if (!VW.man || !s || s.onVeh || s.crawl || over || s.jy > 0) return;
@@ -3782,7 +3782,7 @@ function kill(s) {
   army[reg.side] = army[reg.side].filter(x => x !== s);
   if (reg.side === 'C' && !reg.rebel) lastKill = { x: s.x, z: s.z };
   if (s.lastBy && s.lastBy.reg && s.lastBy.reg.side !== reg.side) s.lastBy.kills = (s.lastBy.kills || 0) + 1; if (s.tag) s.tag.visible = false;
-  reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++;
+  reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++; if (skv('iron') && reg.side === 'U' && !reg.ally) reg.morale = Math.max(reg.morale, 40);
   s.body.material.emissive.setRGB(0, 0, 0);
   if (!reg.def.veh && !reg.cmdr && (s.rag = ragNew(s))) { s.dp = null; }
   else if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
@@ -4150,10 +4150,10 @@ function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can
   const helpers = regs.filter(r => r.side === 'U' && !r.ally && !r.struct && !r.cmdr && !r.gone && !r.routing && !r.def.veh);
   if (!helpers.length) { cmdrOut(reg); return; }
   let rate = 0; for (const r of helpers) for (const q of r.alive) if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < 36) { rate = Math.max(rate, q.def.heal ? 0.38 : 0.13); }
-  reg.cmP += rate * dt;
+  reg.cmP += rate * dt * (1 + 0.25 * skv('getup'));
   reg.cmCall = (reg.cmCall || 0) - dt; if (reg.cmCall <= 0) { reg.cmCall = 1; let nb = null, nd = 1e9; for (const r of helpers) { const dd = Math.hypot(r.x - s.x, r.z - s.z); if (dd < nd) { nd = dd; nb = r; } } if (nb && nd > 4 && (!nb.order || nb.order.type !== 'attack')) { nb.order = { type: 'move', x: s.x, z: s.z }; nb.postTo = null; } }
   if (reg.cmP >= 1) {   // back on your feet
-    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.hp = s.def.hp * 0.5; s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
+    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.hp = s.def.hp * Math.min(1, 0.5 + 0.1 * skv('getup') + skv('unbreak')); s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
     s.dn = 0; s.rise = 1; army.U.push(s); const ci = corpses.indexOf(s); if (ci >= 0) corpses.splice(ci, 1); if (!reg.ally) stats.U = Math.max(0, stats.U - 1); s.g.rotation.x = 0; reg.alive = [s]; reg.morale = Math.max(reg.morale, 60);
     say('Back on your feet'); { const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; } } return;
   }
@@ -5198,10 +5198,10 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   { let m = s.wMod[k]; if (!m) { m = s.wMod[k] = gunModel(k); shade(m, true); rig.wp.add(m); } m.visible = true; }
   rig.muzzle.position.z = w.mz; s.wpn = k;
   const d = s.def; Object.assign(d, B);
-  if (k !== 'br') { d.dmg = +(B.dmg * w.dmg).toFixed(2); d.range = Math.round(B.range * w.range); d.cd = w.cd; d.burst = w.burst; d.mag = modLv('mag') ? Math.ceil(w.mag * 1.5) : w.mag; d.reload = +(w.reload * B.reload / 1.6).toFixed(2); d.kick = w.kick; d.spread = B.spread * w.spread; if (w.proj) d.proj = w.proj; if (w.splash) d.splash = w.splash; }
+  if (k !== 'br') { d.dmg = +(B.dmg * w.dmg).toFixed(2); d.range = Math.round(B.range * w.range); d.cd = w.cd; d.burst = w.burst; d.mag = Math.round((modLv('mag') ? Math.ceil(w.mag * 1.5) : w.mag) * (1 + 0.15 * skv('mags'))); d.reload = +(w.reload * B.reload / 1.6).toFixed(2); d.kick = w.kick; d.spread = B.spread * w.spread; if (w.proj) d.proj = w.proj; if (w.splash) d.splash = w.splash; }
   if (d.boom && d.splash) { d.splash = +(d.splash * 1.3).toFixed(2); d.dmg = +(d.dmg * 1.15).toFixed(2); }
   if (k === 'br') { d.range = Math.round(B.range * w.range); d.spread = B.spread * w.spread; }
-  d.recoil = w.recoil || 0; d.snd = w.snd || ''; d.pellets = w.pellets || 0; d.beam = !!w.beam; d.tight = w.tight || 0.4; d.pcol = w.col || B.pcol; VW.zm = w.zoom || 0;
+  d.recoil = (w.recoil || 0) * (1 - 0.1 * skv('grip')); if (d.splash) { d.splash = +(d.splash * (1 + 0.1 * skv('blast'))).toFixed(2); d.dmg = +(d.dmg * (1 + 0.15 * skv('shred'))).toFixed(2); } d.snd = w.snd || ''; d.pellets = w.pellets || 0; d.beam = !!w.beam; d.tight = w.tight || 0.4; d.pcol = w.col || B.pcol; VW.zm = w.zoom || 0;
   const a = s.wAmmo[k] || [d.mag, 0, 0]; s.mag = a[0]; s.reloadT = a[1]; s.rlDur = a[2]; s.shots = 0;
   const b = $('fpSwap'); if (b) b.textContent = w.n.split(' ')[0].toUpperCase();
 }
@@ -5314,7 +5314,7 @@ const LKSLOT = [['h', 'Helmet'], ['c', 'Chest'], ['s', 'Shoulders'], ['col', 'Co
 const lkWs = id => id === 'p' ? 'p' : id === 's2' ? 's' : id === 'hv' ? 'h' : null;
 function lkOpts(id) {   // [value, name, note, open, picked] for one slot
   const ws = lkWs(id), rk = rankIx();
-  if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : rk >= w.rank ? 'Buy at a port' : 'Unlocks at ' + CRANK[w.rank][0], open, loadPick()[ws] === k]; });
+  if (ws) return WSLOT[ws][1].map(k => { const w = WPN[k] || { n: 'None', rank: 0, d: 'Travel light' }, open = k === 'none' || canUse(k); return [k, w.n, open ? w.d : rk >= w.rank ? 'Buy at a port' : 'Unlocks at ' + CRANK[w.rank][0] + (SKGUN[k] ? ' or in the skill tree' : ''), open, loadPick()[ws] === k]; });
   return ARM[id][1].map((o, i) => { const open = rk >= o[1] && armHas(id, i); return [i, o[0], open ? (stageIx() < 4 && id !== 'col' ? 'Shows once you are a Spartan' : '') : rk >= o[1] ? 'Buy at a port' : 'Unlocks at ' + CRANK[o[1]][0], open, armorPick()[id] === i]; });
 }
 function lkPick(id, v) {
@@ -7316,7 +7316,7 @@ function spaceEnd(win) {
   const p = campP, cr = win ? 80 + 50 * p : 25, xp = win ? 60 + 30 * p : 15, lv0 = campLvl();
   camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); if (!win) capture(); campSave(); galShow();
 }
-const canUse = k => wpnHas(k) && (rankIx() >= (WPN[k] ? WPN[k].rank : 0) || !!(camp.loot || {})[k]);   // looted guns work at any rank
+const canUse = k => !!(SKGUN[k] && skv(SKGUN[k])) || wpnHas(k) && (rankIx() >= (WPN[k] ? WPN[k].rank : 0) || !!(camp.loot || {})[k]);   // looted guns work at any rank
 function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) you don't own, plus salvage for the hold
   const got = [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
   if (stageIx() === 4) for (const k of ['h', 'c', 's']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + ' ' + ARM[k][0].toLowerCase(), take: () => { own['a_' + k + i] = 1; } }); });
@@ -7632,6 +7632,34 @@ const SK = [
     { id: 'recov', n: 'Recovery', max: 3, req: 3, d: l => 'Shield recharges ' + (0.5 * l) + 's sooner and ' + 15 * l + '% faster' },
     { id: 'wind', n: 'Second Wind', max: 1, req: 6, act: 1, d: () => 'Instantly restore 60% health and all shield. Cooldown 90s. Key 8.' }] }
 ];
+// more of each branch, plus Explosives
+const skAdd = (tid, ...L) => SK.find(t => t.id === tid).sk.push(...L);
+skAdd('mark', { id: 'grip', n: 'Recoil Control', max: 3, d: l => '-' + 10 * l + '% recoil' }, { id: 'mags', n: 'Extended Mags', max: 3, d: l => '+' + 15 * l + '% magazine size' }, { id: 'long', n: 'Long Shot', max: 3, d: l => '+' + 8 * l + '% weapon range' },
+  { id: 'g_dmr', n: 'DMR Clearance', max: 1, d: () => 'Lets you carry the Marksman rifle' }, { id: 'g_rail', n: 'Rail Clearance', max: 1, d: () => 'Lets you carry the Lancer railgun' });
+SK.push({ id: 'exp', n: 'Explosives', col: '#ff7a6a', d: 'Grenades and heavy weapons.', sk: [
+  { id: 'frag', n: 'Frag Grenade', max: 1, act: 1, d: () => 'Throw a grenade at the enemy ahead. Screen button, key 9, or hold RB and press X.' },
+  { id: 'band', n: 'Bandolier', max: 3, d: l => 'Grenades ready ' + 4 * l + 's sooner' },
+  { id: 'blast', n: 'Big Blast', max: 3, d: l => '+' + 10 * l + '% blast size for grenades, launchers and rockets' },
+  { id: 'twin', n: 'Double Throw', max: 1, d: () => 'Throw two grenades at once' },
+  { id: 'shred', n: 'Shrapnel', max: 3, d: l => '+' + 15 * l + '% explosive damage' },
+  { id: 'g_gl', n: 'Launcher Clearance', max: 1, d: () => 'Lets you carry the Thumper grenade launcher' },
+  { id: 'g_rl', n: 'Rocket Clearance', max: 1, d: () => 'Lets you carry the rocket launcher' }] });
+skAdd('vit', { id: 'melee', n: 'Heavy Hands', max: 3, d: l => '+' + 20 * l + '% melee damage' }, { id: 'getup', n: 'Stubborn', max: 3, d: l => 'Back up ' + 25 * l + '% faster when downed, with ' + 10 * l + '% more health' }, { id: 'quick', n: 'Fleet Foot', max: 3, d: l => '+' + 5 * l + '% move speed' },
+  { id: 'shld', n: 'Heavy Shields', max: 3, d: l => '+' + 8 * l + '% shield' }, { id: 'unbreak', n: 'Unbreakable', max: 1, d: () => 'Get back up with full health' });
+skAdd('lead', { id: 'drill', n: 'Drilled', max: 3, d: l => '+' + 8 * l + '% squad health' }, { id: 'arms', n: 'Armourer', max: 3, d: l => '+' + 8 * l + '% squad damage' }, { id: 'iron', n: 'Iron Will', max: 1, d: () => 'Your squads never break and run' });
+// where each one sits: [across, down, ring, comes from, short name]. Ring 0 Marine, 1 Sergeant, 2 ODST, 3 Spartan
+const SKPOS = {
+  sharp: [0, -1, 0, '', 'Damage'], hands: [-1, -2, 0, 'sharp', 'Reload'], grip: [0, -2, 0, 'sharp', 'Recoil'], mags: [1, -2, 0, 'sharp', 'Mags'], steady: [-1, -3, 1, 'hands', 'Steady'], long: [0, -3, 1, 'grip', 'Range'], g_dmr: [1, -3, 1, 'mags', 'DMR'], rapid: [-1, -4, 2, 'steady', 'Rapid'], g_rail: [1, -4, 3, 'g_dmr', 'Rail'],
+  frag: [1, 0, 0, '', 'Frag'], band: [2, -1, 0, 'frag', 'Ammo'], blast: [2, 1, 0, 'frag', 'Blast'], twin: [3, -1, 1, 'band', 'Double'], shred: [3, 1, 1, 'blast', 'Shrapnel'], g_gl: [4, -1, 2, 'twin', 'Launcher'], g_rl: [4, 1, 3, 'shred', 'Rockets'],
+  tough: [0, 1, 0, '', 'Health'], stam: [-1, 2, 0, 'tough', 'Stamina'], melee: [1, 2, 0, 'tough', 'Melee'], getup: [-1, 3, 1, 'stam', 'Stubborn'], quick: [1, 3, 1, 'melee', 'Speed'], wind: [0, 2, 2, 'tough', 'Wind'], recov: [-1, 4, 2, 'getup', 'Recharge'], shld: [1, 4, 2, 'quick', 'Shields'], unbreak: [-1, 5, 3, 'recov', 'Unbreak'],
+  recruit: [-1, 0, 0, '', 'Recruit'], insp: [-2, -1, 0, 'recruit', 'Morale'], drill: [-2, 1, 0, 'recruit', 'Drill'], learn: [-3, -1, 1, 'insp', 'Learn'], arms: [-3, 1, 1, 'drill', 'Arms'], rally: [-4, -1, 2, 'learn', 'Rally'], iron: [-4, 1, 3, 'arms', 'Iron']
+};
+const SKRING = ['Marine', 'Sergeant', 'ODST', 'Spartan'], skRingNow = () => [0, 1, 2, 2, 3][stageIx()];
+const SKGUN = { dmr: 'g_dmr', rail: 'g_rail', gl: 'g_gl', rl: 'g_rl' };
+const skSquads = () => {   // Drilled and Armourer go into your own squads as the battle starts
+  const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms'); if (h === 1 && m === 1) return;
+  for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && !q.def.veh && q.sqId && !q.skd) { q.skd = 1; q.def = Object.assign({}, q.def, { hp: Math.round(q.def.hp * h), dmg: +(q.def.dmg * m).toFixed(2) }); for (const o of q.soldiers) { o.def = o.def === undefined ? o.def : Object.assign({}, o.def, { hp: Math.round(o.def.hp * h), dmg: +(o.def.dmg * m).toFixed(2) }); o.hp = o.def.hp; } }
+};
 const SKSOON = [['Tactics', 'Faster ship abilities and a longer order range.'], ['Spartan', 'Armor, melee, grenades and overshield.']];
 const skv = id => (camp.sk && camp.sk[id]) || 0;
 const skSpent = tid => SK.find(t => t.id === tid).sk.reduce((a, s) => a + skv(s.id), 0);
@@ -7646,24 +7674,37 @@ function skShow() {
   if (!el) { el = document.createElement('div'); el.id = 'skills'; el.style.cssText = 'position:fixed;inset:0;z-index:9200;background:#070c16;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px'; document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#skills button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:8px 12px;min-height:40px}#skills button.on{border-color:#6bff9a;background:#1d4a44}#skills button[disabled]{opacity:.4}#skills .skr{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0e1626;border:1px solid #2b3a5a;border-radius:10px;padding:10px 12px;width:100%;box-sizing:border-box}'; document.head.appendChild(st); }
   el.style.display = 'flex'; gal.pause = true; skDraw();
 }
+let skSel = 'sharp';
+const skNode = id => { for (const t of SK) for (const q of t.sk) if (q.id === id) return { t, s: q, p: SKPOS[id] }; return null; };
+const skWhy = id => { const n = skNode(id), [, , ring, from] = n.p; return skv(id) >= n.s.max ? 'Maxed' : ring > skRingNow() ? 'Opens at ' + SKRING[ring] : from && !skv(from) ? 'Buy ' + skNode(from).s.n + ' first' : skFree() < 1 ? 'No points to spend' : ''; };
+function skBuy(id) { if (skWhy(id)) return; camp.sk = camp.sk || {}; camp.sk[id] = skv(id) + 1; if (!adm.on) campSave(); skDraw(); }
 function skDraw() {
-  const el = $('skills'), tr = SK.find(t => t.id === skTab), fr = skFree(), sp = skSpent(tr.id);
-  el.innerHTML = '<div style="max-width:640px;width:100%;display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">Your skills</h2><button id="skClose">Close</button></div>' +
-    '<div>' + rankName() + ' &middot; level ' + campLvl() + ' &middot; Skill points: <b style="color:#ffd9a0;font-size:18px">' + fr + '</b> <span style="opacity:.7;font-size:12px">(2 for every level)</span></div><div style="font-size:12px;opacity:.8">' + skStatsTxt() + '</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap">' + SK.map(t => '<button data-tab="' + t.id + '"' + (t.id === skTab ? ' class="on"' : '') + ' style="border-color:' + t.col + '">' + t.n + ' (' + skSpent(t.id) + ')</button>').join('') + SKSOON.map(s => '<button disabled>' + s[0] + ' - soon</button>').join('') + '</div>' +
-    '<div style="font-size:13px;opacity:.85">' + tr.d + '</div>' +
-    tr.sk.map(s => { const lv = skv(s.id), lock = sp < s.req, can = fr > 0 && lv < s.max && !lock; return '<div class="skr"><div><b style="color:' + tr.col + '">' + s.n + '</b>' + (s.act ? ' <span style="font-size:11px;background:#7a1f1f;border-radius:4px;padding:1px 6px">ACTIVE</span>' : '') + ' <span style="letter-spacing:2px">' + '\u25cf'.repeat(lv) + '<span style="opacity:.35">' + '\u25cb'.repeat(s.max - lv) + '</span></span><br><span style="font-size:13px">' + (lv > 0 ? 'Now: ' + s.d(lv) : s.d(1)) + '</span>' + (lv > 0 && lv < s.max ? '<br><span style="font-size:12px;opacity:.7">Next: ' + s.d(lv + 1) + '</span>' : '') + (lock ? '<br><span style="font-size:12px;color:#ffb347">Locked: spend ' + s.req + ' points in ' + tr.n + ' first (' + sp + '/' + s.req + ')</span>' : '') + '</div><button data-up="' + s.id + '"' + (can ? ' class="on"' : ' disabled') + '>' + (lv >= s.max ? 'Max' : '+ 1') + '</button></div>'; }).join('') +
-    '<div style="display:flex;gap:8px"><button id="skReset">Reset all skills</button></div><div style="font-size:12px;opacity:.65">More trees and deeper skills are coming. Resetting is free for now.</div></div>';
-  el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { skTab = b.dataset.tab; skDraw(); });
-  el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const s = tr.sk.find(x => x.id === b.dataset.up); if (skFree() > 0 && skv(s.id) < s.max && skSpent(tr.id) >= s.req) { camp.sk = camp.sk || {}; camp.sk[s.id] = skv(s.id) + 1; campSave(); skDraw(); } });
-  $('skReset').onclick = () => { camp.sk = {}; campSave(); skDraw(); };
+  const el = $('skills'), ring = skRingNow(), show = Object.keys(SKPOS).filter(id => SKPOS[id][2] <= ring + 1 || skv(id) > 0);   // the next ring shows greyed; later ones stay hidden
+  const xs = show.map(id => SKPOS[id][0]).concat(0), ys = show.map(id => SKPOS[id][1]).concat(0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const C = Math.min(84, Math.floor((Math.min(window.innerWidth || 800, 800) - 28) / (x1 - x0 + 1))), B = Math.round(C * 0.8), W = (x1 - x0 + 1) * C, H = (y1 - y0 + 1) * C, X = x => (x - x0 + 0.5) * C, Y = y => (y - y0 + 0.5) * C;
+  if (!show.includes(skSel)) skSel = 'sharp';
+  const lines = show.map(id => { const [x, y, rg, from] = SKPOS[id], f = from ? SKPOS[from] : [0, 0]; return '<line x1="' + X(f[0]) + '" y1="' + Y(f[1]) + '" x2="' + X(x) + '" y2="' + Y(y) + '" stroke="' + (skv(id) ? '#d8dee8' : '#56617a') + '" stroke-width="' + (skv(id) ? 3 : 2) + '"' + (rg > ring ? ' stroke-dasharray="4 4"' : '') + '/>'; }).join('');
+  const at = (x, y) => 'position:absolute;left:' + (X(x) - B / 2) + 'px;top:' + (Y(y) - B / 2) + 'px;width:' + B + 'px;height:' + B + 'px;';
+  const nodes = show.map(id => { const n = skNode(id), [x, y, rg, , short] = n.p, lv = skv(id), edge = lv >= n.s.max ? '#c9b10a' : lv ? '#00e600' : !skWhy(id) || skWhy(id) === 'No points to spend' ? '#2f9e44' : '#3a4358';
+    return '<button data-node="' + id + '" style="' + at(x, y) + 'background:#000;border:3px solid ' + edge + ';border-radius:6px;padding:0;min-height:0;font-size:' + (B < 50 ? 9 : 12) + 'px;line-height:1.2;text-align:center;opacity:' + (rg > ring && !lv ? 0.5 : 1) + (skSel === id ? ';box-shadow:0 0 0 3px #fff' : '') + '"><b style="color:' + n.t.col + '">' + short + '</b><br>' + lv + '/' + n.s.max + '</button>'; }).join('');
+  const core = '<div style="' + at(0, 0) + 'border:3px solid #fff;border-radius:50%;background:#16233c;display:flex;align-items:center;justify-content:center;font-size:' + (B < 50 ? 9 : 12) + 'px">You</div>';
+  const sel = skNode(skSel), lv = skv(skSel), why = skWhy(skSel), y = el.scrollTop;
+  el.innerHTML = '<div style="width:100%;max-width:800px;display:flex;flex-direction:column;gap:8px;align-items:center"><div style="width:100%;display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Skill tree \u00b7 ' + SKRING[ring] + '</b><button id="skClose">Close</button></div>' +
+    '<div style="width:100%">Level ' + campLvl() + ' \u00b7 points: <b style="color:#ffd9a0;font-size:18px">' + skFree() + '</b> <span style="opacity:.7;font-size:12px">(2 each level)' + (ring < 3 ? ' \u00b7 grey ones open at ' + SKRING[ring + 1] : '') + '</span></div>' +
+    '<div style="width:100%;position:sticky;top:-14px;z-index:2;background:#0d1526;border:1px solid ' + sel.t.col + ';border-radius:10px;padding:8px 10px;display:flex;gap:10px;align-items:center;justify-content:space-between"><div><b style="color:' + sel.t.col + '">' + sel.s.n + '</b> ' + lv + '/' + sel.s.max + ' <span style="font-size:11px;opacity:.7">' + sel.t.n + '</span><br><span style="font-size:13px">' + (lv ? 'Now: ' + sel.s.d(lv) : sel.s.d(1)) + (lv && lv < sel.s.max ? '<br>Next: ' + sel.s.d(lv + 1) : '') + '</span></div><button id="skUp" style="min-width:96px;' + (why ? 'opacity:.5' : 'border-color:#6bff9a') + '">' + (why || 'Upgrade') + '</button></div>' +
+    '<div style="position:relative;width:' + W + 'px;height:' + H + 'px;flex:none"><svg width="' + W + '" height="' + H + '" style="position:absolute;left:0;top:0">' + lines + '</svg>' + core + nodes + '</div>' +
+    '<div style="font-size:12px;opacity:.75;text-align:center">' + SK.map(t => '<span style="color:' + t.col + '">' + t.n + ' ' + skSpent(t.id) + '</span>').join(' \u00b7 ') + '</div><button id="skReset">Reset all skills</button></div>';
+  el.scrollTop = y;
+  el.querySelectorAll('[data-node]').forEach(b => b.onclick = () => { if (skSel === b.dataset.node) skBuy(skSel); else { skSel = b.dataset.node; skDraw(); } });
+  $('skUp').onclick = () => skBuy(skSel);
+  $('skReset').onclick = () => { camp.sk = {}; if (!adm.on) campSave(); skDraw(); };
   $('skClose').onclick = () => { el.style.display = 'none'; const pe = $('pmenu'); if (pe && pe.style.display === 'block') { pmDraw(); return; } gal.pause = false; galHud(); };
 }
 function skInit(cm) {   // called when your Spartan is made at the start of a battle
   const rc = skv('recov'), st = skv('stam');
   cm.shDelay = 4 - 0.5 * rc; cm.shRate = 1 + 0.15 * rc; cm.skSteady = skv('steady');
   cm.stamMax = 100 + 20 * st; cm.stam = cm.stamMax; cm.stamRegen = 14 * (1 + 0.1 * st); cm.stamLock = false;
-  cm.act = { rapid: { cd: 0, on: 0 }, rally: { cd: 0, on: 0 }, wind: { cd: 0, on: 0 } }; cm.cd0 = cm.def.cd;
+  cm.act = { frag: { cd: 0, on: 0 }, rapid: { cd: 0, on: 0 }, rally: { cd: 0, on: 0 }, wind: { cd: 0, on: 0 } }; cm.cd0 = cm.def.cd;
   skActUI(); tpCmdUI();
 }
 function skActUI() {
@@ -7671,7 +7712,7 @@ function skActUI() {
   let el = $('skAct');
   if (!el) { el = document.createElement('div'); el.id = 'skAct'; el.style.cssText = 'position:fixed;left:max(10px,env(safe-area-inset-left));bottom:150px;display:flex;flex-direction:column;gap:6px;z-index:7'; document.body.appendChild(el);
     const sb = document.createElement('div'); sb.id = 'stamBar'; sb.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 28px);width:200px;height:8px;background:#0b1a22cc;border:1px solid #2b5666;border-radius:5px;z-index:7;display:none'; sb.innerHTML = '<i style="display:block;height:100%;width:100%;background:#6bd0ff;border-radius:4px"></i>'; document.body.appendChild(sb); }
-  const list = [['rapid', 'Rapid Fire', '6'], ['rally', 'Rally', '7'], ['wind', 'Second Wind', '8']].filter(x => skv(x[0]) > 0);
+  const list = [['frag', 'Grenade', '9'], ['rapid', 'Rapid Fire', '6'], ['rally', 'Rally', '7'], ['wind', 'Second Wind', '8']].filter(x => skv(x[0]) > 0);
   el.innerHTML = list.map(x => '<button class="b" data-sk="' + x[0] + '">' + x[1] + '<small>[' + x[2] + '] ready</small></button>').join(''); el.style.display = list.length ? 'flex' : 'none';
   el.querySelectorAll('button').forEach(b => { b.onclick = () => skUse(b.dataset.sk); });
 }
@@ -7692,6 +7733,11 @@ function cmdrSkillTick(reg, dt) {
 }
 function skUse(id) {
   const reg = VW.cmdr; if (!reg || !reg.act || reg.gone || reg.cmDown || !started || paused || skv(id) < 1) return; const a = reg.act[id]; if (!a || a.cd > 0) return; const s = reg.alive && reg.alive[0]; if (!s) return;
+  if (id === 'frag') {
+    const hd = VW.man ? VW.hd : s.ang, fx = Math.sin(hd), fz = Math.cos(hd); let tx = s.x + fx * 20, tz = s.z + fz * 20, bd = 40;
+    for (const e of army.C) { if (e.dead) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / d > 0.92) { bd = d; tx = e.x; tz = e.z; } }
+    a.cd = 25 - 4 * skv('band'); for (let k = 0; k < 1 + skv('twin'); k++) launch({ kind: 'grenade', from: s, sx: s.x, sz: s.z, sy: 1.6, tx: tx + k * 2.5, tz: tz + k * 2.5, ty: 0.3, tgt: null, dmg: 42 * (1 + 0.15 * skv('shred')), splash: 5.5 * (1 + 0.1 * skv('blast')), side: 'U', wait: k * 0.22 });
+    say('Frag out'); return; }
   if (id === 'rapid') { a.on = 6; a.cd = 40; reg.def.cd = reg.cd0 * 0.5; say('Rapid fire!'); ringFx(s.x, s.z, 4, 0.8, 0xffb347); }
   else if (id === 'rally') { a.cd = 60; for (const r of regs) if (r.side === 'U' && !r.ally && !r.gone && !r.struct && !r.cmdr) { if (!r.routing) r.morale = 100; for (const q of r.alive) { q.hp = Math.min(q.def.hp, q.hp + q.def.hp * 0.15); q.sh = q.maxSh; q.flash = 0.3; q.fc = [0.2, 1, 0.4]; } } say('Rally! Your squads are steady again'); ringFx(s.x, s.z, 14, 1.2, 0x6bff9a); }
   else if (id === 'wind') { a.cd = 90; s.hp = Math.min(s.def.hp, s.hp + s.def.hp * 0.6); s.sh = s.maxSh; s.flash = 0.5; s.fc = [0.2, 1, 0.4]; say('Second wind'); ringFx(s.x, s.z, 5, 1, 0x4fd0ff); }
@@ -10216,7 +10262,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'b') { boxMode = !boxMode; omode = null; ordHint(); refreshButtons(); }
   else if (k === 't' && sel.length) ordHold(); else if (k === 'r' && sel.length) ordRetreat();
   else if (VW.man && k === 'i') cmdSquads('attack'); else if (VW.man && k === 'k') cmdSquads('follow'); else if (VW.man && k === 'l') cmdSquads('hold'); else if (VW.man && k === 'o') cmdSquads('back');
-  else if (k === '6') skUse('rapid'); else if (k === '7') skUse('rally'); else if (k === '8') skUse('wind');
+  else if (k === '6') skUse('rapid'); else if (k === '7') skUse('rally'); else if (k === '8') skUse('wind'); else if (k === '9') skUse('frag');
   else if (k >= '1' && k <= '5') { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (sel.length) cgrpSave(+k - 1); } else if (cgrp[+k - 1].some(r => !r.gone)) cgrpTap(+k - 1); else { const u = regs.filter(r => r.side === 'U'); if (u[+k - 1]) select([u[+k - 1]]); } }
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key.toLowerCase() === 'c') stanceBtn(false); if (VW.man && (e.key === 'z' || e.key === 'x')) leanPress(e.key === 'z' ? -1 : 1, false); });
@@ -10392,7 +10438,7 @@ function pollPad(dt) {
     if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
-    if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { if (edge(2)) VW.rl = true; if (edge(3)) swapWeapon(); }
+    if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { if (edge(2)) { if (b(5) && skv('frag')) { skUse('frag'); VW.rbUsed = true; } else VW.rl = true; } if (edge(3)) swapWeapon(); }
     const ret = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2);
     if (!VW.man) padTop(dt, gp, b, edge, ret);
     if (VW.man && edge(0) && !boardPress()) jumpPress();
