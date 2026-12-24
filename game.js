@@ -10329,6 +10329,8 @@ function ptOrder(p) {   // X: attack what's there, or go there (posts, walls and
 }
 function padTop(dt, gp, b, edge, ret) {
   if (!started || over || paused) { PT.a = PT.b = null; return; }
+  if (edge(11)) { VW.tilt = !VW.tilt; VW.goal = null; PT.a = PT.b = null; say(VW.tilt ? 'Camera: right stick up and down tilts' : 'Back to your units'); }
+  if (VW.tilt) { for (const i of [0, 1, 2, 7]) edge(i); return; }
   if (edge(0)) PT.a = 0;
   if (PT.a !== null) {
     if (b(0)) { PT.a += dt; if (PT.a > 0.25 && ret && !deploy) {
@@ -10359,7 +10361,7 @@ function padHud(gp) {   // a clean screen for the controller: what's selected, w
   el.style.display = top ? 'flex' : 'none'; if (!top) return;
   const names = [...new Set(sel.map(r => r.def.name))], n = sel.reduce((t, r) => t + r.alive.length, 0);
   const a = sel.length ? sel.length + (sel.length === 1 ? ' squad' : ' squads') + ' \u00b7 ' + n + (n === 1 ? ' soldier' : ' soldiers') + ' \u00b7 ' + names.slice(0, 2).join(', ') + (names.length > 2 ? '\u2026' : '') : 'Nothing selected';
-  const k = deploy ? 'A pick / place \u00b7 X place' : 'A select (hold: sweep) \u00b7 X move / attack \u00b7 B clear (hold: stop)<br><span style="opacity:.7">LT orders \u00b7 RT ability \u00b7 LB RB squads \u00b7 Y spread \u00b7 Menu pause</span>';
+  const k = VW.tilt ? '<b style="color:#ffd9a0">CAMERA</b> \u00b7 right stick: tilt and turn \u00b7 left stick: move<br><span style="opacity:.7">Click right stick to go back to units</span>' : deploy ? 'A pick / place \u00b7 X place' : 'A select (hold: sweep) \u00b7 X move / attack \u00b7 B clear (hold: stop)<br><span style="opacity:.7">LT orders \u00b7 RT ability \u00b7 LB RB squads \u00b7 Y spread \u00b7 R3 tilt \u00b7 Menu pause</span>';
   if (el._a !== a) $('padSel').textContent = el._a = a; if (el._k !== k) $('padKeys').innerHTML = el._k = k;
 }
 function padWheel(gp) {   // true while the wheel is open
@@ -10455,11 +10457,12 @@ function pollPad(dt) {
       const sk = Math.min(1, dt * 16); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
       const sl = VW.slow || 1, p0 = VW.fpPit, am = 1 - (1 - 0.5 * PCFG.adsSens) * VW.ads; VW.hd -= VW.lx * 2.8 * PCFG.lookX * dt * am * sl; VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); VW.fire = !!(gp.buttons[7] && gp.buttons[7].value > 0.3); }
     else { mx += stickZ(gp.axes[0], PCFG.dzL); mz += stickZ(gp.axes[1], PCFG.dzL);
-    if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
+    if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; if (VW.tilt && !VW.man) cam.pitch = clamp(cam.pitch + stickZ(gp.axes[3], PCFG.dzR) * 1.1 * dt, 0.3, 1.5); else cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
     if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { if (edge(2)) { if (b(5) && skv('frag')) { skUse('frag'); VW.rbUsed = true; } else VW.rl = true; } if (edge(3)) swapWeapon(); }
     const ret = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2);
+    if (VW.man) VW.tilt = false;
     if (!VW.man) padTop(dt, gp, b, edge, ret);
     if (VW.man && edge(0) && !boardPress()) jumpPress();
     if (!VW.man && edge(0)) { if (ret && (armedFollow || armedDig)) tapWorld(ret); else if (ret) { const en = nearestSoldier(army.C, ret, 5); if (en && sel.length) for (const r of sel) r.order = { type: 'attack', target: en.reg }; else if (sel.length) moveSel(ret.x, ret.z); } }
