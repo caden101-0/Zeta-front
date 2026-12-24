@@ -2655,7 +2655,7 @@ function rwStart(u, c, spots) {   // the first wave is already on the field
 function rwNamed(spots) {   // a named Covenant commander in this area takes the field himself, in his own armour
   const at = RAB[camp.site.area]; if (!at || !camp.reach) return; let k = 0;
   for (const b of camp.reach.bands) { if (!ELOOKS[b.id] || !(b.troops > 0) || Math.hypot(b.x - at.x, b.z - at.z) > 15) continue;
-    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { look: b.id, n: 1, name: b.n })); r.boss = true; say(b.n + ' is on the field'); }
+    const sp = spots[k % spots.length] || [40, 0], r = makeReg('elite', sp[0] + 4, sp[1] + (k++ ? 8 : -8), Object.assign({}, DEFS.elite, { look: b.id, n: 1, name: b.n, hp: Math.round(DEFS.elite.hp * mCombat('r_' + b.id)), dmg: DEFS.elite.dmg * mCombat('r_' + b.id) })); r.boss = true; say(b.n + ' is on the field'); }
 }
 function rwSpot(side) {   // open ground: your side lands behind your line, theirs out in front of it
   const mine = regs.filter(r => r.side === 'U' && !r.gone && !r.struct), ux = mine.length ? mine.reduce((a, r) => a + r.x, 0) / mine.length : -50, uz = mine.length ? mine.reduce((a, r) => a + r.z, 0) / mine.length : 0;
@@ -4927,10 +4927,10 @@ function pmOpen(from) {
   if (!el) {
     if (!document.head) return;
     el = document.createElement('div'); el.id = 'pmenu'; el.style.cssText = 'position:fixed;inset:0;z-index:9050;background:#070c16ee;color:#e6f4ff;font:15px system-ui,sans-serif;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 14px';
-    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
+    const st = document.createElement('style'); st.textContent = '#pmenu .w{max-width:760px;margin:0 auto}#pmenu button{font:inherit;color:#fff;background:#111a2b;border:2px solid #2b3a5a;border-radius:10px;padding:9px 14px;min-height:46px;text-align:left}#pmenu button.on{border-color:#4fd0ff;background:#16324a}#pmenu .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}#pmenu .tabs button{text-align:center;padding:9px 4px}#pmenu .col{display:flex;flex-direction:column;gap:6px}#pmenu .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}#pmenu .box{background:#0d1524;border-radius:10px;padding:12px}#pmenu small{display:block;opacity:.7}';
     document.head.appendChild(st); document.body.appendChild(el);
   }
-  pm = { from, tab: (pm && pm.tab) || 'squads', pick: pm && pm.pick }; el.style.display = 'block'; pmDraw();
+  pm = { from, tab: (pm && pm.tab) || 'squads', pick: pm && pm.pick, who: pm && pm.who }; el.style.display = 'block'; pmDraw();
 }
 function pmBattleBar(el) {   // speed, retreat and ship calls live here when you're on a controller
   if (!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean))) return;
@@ -4944,6 +4944,7 @@ function pmBattleBar(el) {   // speed, retreat and ship calls live here when you
   el.insertBefore(d, el.firstChild);
 }
 function pmClose(resume) {
+  mindHide();
   const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return;
   if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
   if (pm.from !== 'gal') refreshButtons();
@@ -4968,6 +4969,9 @@ function pmBody() {
   } else if (tab === 'inv') {
     const guns = Object.keys(WPN).filter(canUse).map(k => WPN[k].n), cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
     body = box('<b>Credits</b><small>' + camp.cr + '</small>') + '<div style="height:8px"></div>' + box('<b>Ships &middot; room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + '<div style="height:8px"></div>' + box('<b>Weapons you own</b><small>' + guns.join('<br>') + '</small>') + '<div style="height:8px"></div>' + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>');
+  } else if (tab === 'people') {
+    if (!MIND[pm.who]) pm.who = 'vance';
+    body = '<div class="two"><div class="col">' + mindKeys().map(k => '<button data-who="' + k + '"' + (pm.who === k ? ' class="on"' : '') + '>' + mindName(k) + '<small>' + (mindBand(k) ? 'Reach' : 'Fleet') + ' \u00b7 level ' + mindOf(k).lv + '</small></button>').join('') + '</div>' + box(mindHtml(pm.who)) + '</div>';
   } else if (tab === 'quests') {
     const s = camp.sos, n = s && WNB[s.id];
     body = (onReach() ? box('<b>Liberate Reach</b><small>Hold 90% of the troops on the planet. You are at ' + Math.round(rTotals().share * 100) + '%.' + rFights().map(id => '<br>\u2694 ' + RAB[id].n + ' is under attack').join('') + '</small>') + '<div style="height:8px"></div>' : '') + (fleeing() ? box('<b>Escape to UNSC space</b><small>Fly your transport to any UNSC port' + (WNB[camp.escape.to] ? '. Closest when you broke out: ' + WNB[camp.escape.to].n : '') + '.</small>') + '<div style="height:8px"></div>' : '') + box(s ? '<b>Distress signal' + (n ? ': ' + n.n : '') + '</b><small>Help fight off the ' + (s.foe === 'R' ? 'rebel raiders' : 'Covenant raiding party') + '.</small>' : '<b>No active quests</b><small>Story quests and major orders will show here.</small>');
@@ -4976,9 +4980,10 @@ function pmBody() {
     body = box('<b>' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ' \u00b7 ' + camp.xp + ' XP' + (next ? ' \u00b7 ' + next[0] + ' at ' + next[1] : '') + '</small><div class="col" style="margin-top:10px"><button data-go="skills">Skill trees<small>Changes apply from your next battle</small></button></div>') + (clsSlot() ? '<div style="height:8px"></div>' + box('<b>' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</b><div class="col" style="margin-top:8px">' + CLS.map(c => '<button data-cls="' + c[0] + '"' + (clsNow() === c[0] ? ' class="on"' : '') + '>' + c[1] + '<small>' + c[2] + '</small></button>').join('') + '</div><small style="margin-top:8px">Applies from your next battle.</small>') : '');
   }
   el.innerHTML = '<div class="w"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b style="font-size:20px">Paused</b><small>' + CRANK[rankIx()][0] + ' \u00b7 ' + camp.cr + ' credits \u00b7 Day ' + clockDay() + ' ' + clockText() + '</small></div><div style="display:flex;gap:6px"><button data-go="look">' + (pm.from === 'gal' ? 'Close' : 'Look around') + '</button><button data-go="resume" class="on">Resume</button></div></div>' +
-    '<div class="tabs">' + [['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
+    '<div class="tabs">' + [['squads', 'Squads'], ['inv', 'Inventory'], ['quests', 'Quests'], ['people', 'People'], ['player', 'Player']].map(t => '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' + body + '</div>';
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pm.tab = b.dataset.tab; pmDraw(); });
   el.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); });
+  el.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { pm.who = b.dataset.who; pmDraw(); });
   el.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => { pm.pick = b.dataset.sq; pmDraw(); });
   el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
     const k = b.dataset.w; if (k && !(adm.on || canUse(k))) return;
@@ -7472,6 +7477,145 @@ const CTIER = { vakar: 5, kesa: 3, murai: 4, kane: 1, doyle: 2, vance: 2, okoro:
 const relOf = id => (camp.rel = camp.rel || {})[id] || 0;
 const relAdd = (id, v) => { relOf(id); camp.rel[id] = Math.max(-4, Math.min(4, relOf(id) + v)); };
 const NPCB = {}; NPCS.forEach(p => NPCB[p.id] = p);
+// ---------------------------------------------------------------- named character minds: traits, goals, memory, growth and thoughts (all game logic, no live AI)
+// traits are 0..9: aggr, caut, pride, loyal, warm.  stats are 1..10: command, combat, tactics, resolve
+const MIND = {
+  vance: { tr: [3, 8, 4, 9, 6], st: [8, 3, 7, 7], foe: 'vakar', bio: 'Held the line over two colonies that fell anyway. Counts every ship twice.' },
+  okoro: { tr: [7, 3, 6, 8, 5], st: [6, 6, 6, 7], foe: 'kesa', bio: 'Born on Reach. Takes every Covenant raid personally.' },
+  singh: { tr: [4, 6, 3, 7, 8], st: [6, 4, 7, 6], foe: 'murai', bio: 'Convoy captain who never leaves a distress call unanswered if she can help it.' },
+  vakar: { tr: [8, 4, 9, 7, 1], st: [8, 7, 6, 7], foe: 'vance', bio: 'A zealot who believes Earth is owed to him.' },
+  kesa: { tr: [9, 2, 6, 5, 1], st: [6, 7, 5, 6], foe: 'okoro', bio: 'Burns first and reports afterwards. His rivals have noticed.' },
+  murai: { tr: [6, 7, 8, 4, 2], st: [7, 7, 8, 6], foe: 'player', bio: 'A patient hunter, passed over for rank once too often.' },
+  kane: { tr: [3, 7, 5, 6, 6], st: [6, 4, 7, 8], foe: 'murai', bio: 'Runs Freeport on favours and keeps a ledger of every one.' },
+  doyle: { tr: [7, 4, 8, 5, 3], st: [7, 5, 5, 8], foe: 'vance', bio: 'Lost his colony to a UNSC evacuation that never came.' },
+  r_echo: { tr: [5, 6, 3, 9, 7], st: [5, 8, 6, 7], foe: 'r_vorak', bio: 'A tight fire team that walks in quietly and walks everyone back out.' },
+  r_jackson: { tr: [7, 3, 4, 9, 8], st: [7, 7, 5, 9], foe: 'r_ruun', bio: 'Loud, stubborn and the last one on the Pelican every time.' },
+  r_kane: { tr: [3, 8, 5, 8, 6], st: [8, 5, 8, 7], foe: 'r_tel', bio: 'Careful officer who would rather trade ground than lives.' },
+  r_vorak: { tr: [9, 2, 8, 6, 1], st: [6, 9, 4, 6], foe: 'r_echo', bio: 'Wants a worthy kill and says so often.' },
+  r_ruun: { tr: [5, 7, 6, 7, 3], st: [7, 6, 7, 6], foe: 'r_jackson', bio: 'Old campaigner. Trusts his own eyes over any prophet.' },
+  r_tel: { tr: [4, 8, 7, 3, 2], st: [8, 4, 9, 5], foe: 'r_kane', bio: 'A schemer who lets others bleed first.' }
+};
+const MPERK = {
+  drive: ['Forced March', 'Travels 20% faster', m => m.tr[0] + 1],
+  siege: ['Siege Master', 'Takes besieged worlds faster', m => m.tr[0] + m.tr[2] / 2, m => !m.k.startsWith('r_')],
+  tough: ['Hard to Kill', 'Recovers from defeat much sooner', m => (10 - m.tr[1]) / 2 + (m.beaten || 0) * 5],
+  tact: ['Tactician', 'Wins more of the fights they take on', m => m.tr[1] + 1, m => !m.k.startsWith('r_')],
+  rally: ['Rallying Voice', 'Loses fewer soldiers', m => m.tr[4] + (m.beaten || 0) * 2, m => m.k.startsWith('r_')],
+  duel: ['Veteran Fighter', 'Much tougher when met on the battlefield', m => m.tr[2] + (m.vsYou || 0) * 3, m => m.k.startsWith('r_') && m.k !== 'r_echo'],
+  recruit: ['Recruiter', 'Comes back with a bigger force', m => m.tr[4] / 2 + m.tr[3] / 2, m => m.k.startsWith('r_')]
+};
+const MSTAT = ['Command', 'Combat', 'Tactics', 'Resolve'], MTRAIT = [['Aggressive', 'Measured'], ['Cautious', 'Reckless'], ['Proud', 'Humble'], ['Loyal', 'Self-serving'], ['Warm', 'Cold']];
+const mindKeys = () => Object.keys(MIND);
+const mindBand = key => key.startsWith('r_') ? key.slice(2) : null;
+const mindName = key => { if (key === 'player') return 'the Spartan'; const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[1] : NPCB[key].n; };
+const mindSide = key => { const b = mindBand(key); return b ? RB_.find(x => x[0] === b)[2] : NPCB[key].f; };
+function mindOf(key) {
+  if (!MIND[key]) return null; const all = camp.minds || (camp.minds = {});
+  let m = all[key];
+  if (!m) { const d = MIND[key]; m = all[key] = { k: key, tr: d.tr.slice(), st: d.st.slice(), lv: 1, xp: 0, perks: [], mem: [], mood: 0, op: mindSide(key) === 'C' ? -40 : mindSide(key) === 'R' ? -10 : 10, goal: null, done: 0, won: 0, beaten: 0, vsYou: 0, th: [], day: clockDay() }; mindGoal(m); mindThink(m); }
+  return m;
+}
+const mPick = (m, list, salt) => list[gHash(m.k + ':' + clockDay() + ':' + (salt || '') + ':' + m.mem.length) % list.length];
+function mindPlace(id) { return RAB[id] ? RAB[id].n : WNB[id] ? WNB[id].n : id; }
+function mindGoal(m) {   // choose what they want next; the traits decide which wishes weigh most
+  const d = MIND[m.k], side = mindSide(m.k), band = mindBand(m.k), [aggr, caut, pride, loyal, warm] = m.tr, opts = [];
+  if (band) { const at = camp.reach ? camp.reach.areas.filter(a => a.own !== side) : []; const list = at.length ? at.map(a => a.id) : RA.filter(a => a[4] !== side).map(a => a[0]);
+    if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length], need: 1, w: aggr + 2 }); }
+  else if (!(m.k === 'vance' || m.k === 'kane')) { const list = WN.filter(n => gOwn(n) !== side && n.id !== CAPS.U && n.id !== CAPS.C && n.id !== CAPS.R && !(side === 'U' && gOwn(n) === 'R')).sort((a, b) => ndist(a, WNB[NPCB[m.k].at]) - ndist(b, WNB[NPCB[m.k].at])).slice(0, 3); if (list.length) opts.push({ k: 'take', id: list[gHash(m.k + m.done) % list.length].id, need: 1, w: aggr + 2 }); }
+  if (d.foe !== 'player') opts.push({ k: 'rival', id: d.foe, need: 1, w: pride });
+  opts.push({ k: 'wins', need: 2 + (m.done % 3), w: pride / 2 + aggr / 2 });
+  opts.push({ k: 'hold', need: 8, w: caut + loyal / 2 });
+  if (m.op >= 25) opts.push({ k: 'with', need: 2, w: warm + 2 });
+  if (side === 'C' || m.op <= -30) opts.push({ k: 'hunt', need: 1, w: pride + (m.vsYou || 0) * 4 + (d.foe === 'player' ? 8 : 0) - (side === 'C' ? 0 : 3) });
+  const last = m.goal && m.goal.k, pool = opts.filter(o => o.k !== last).sort((a, b) => b.w - a.w).slice(0, 3);
+  const g = pool[gHash(m.k + ':' + m.done) % pool.length] || opts[0];
+  m.goal = { k: g.k, id: g.id, need: g.need, n: 0 };
+}
+function mindGoalText(m) {
+  const g = m.goal; if (!g) return 'Nothing in particular.';
+  return g.k === 'take' ? 'Take ' + mindPlace(g.id) : g.k === 'rival' ? 'Get the better of ' + mindName(g.id) : g.k === 'wins' ? 'Win ' + g.need + ' fights' : g.k === 'hold' ? (mindSide(m.k) === 'C' ? 'Keep their force intact for ' : 'Keep their people safe for ') + g.need + ' days' : g.k === 'with' ? 'Fight beside you ' + g.need + ' times' : 'Defeat you in battle';
+}
+function mindProgress(m, k, id, n) {
+  const g = m.goal; if (!g || g.k !== k || (g.id && id && g.id !== id)) return; g.n += n || 1; if (g.n < g.need) return;
+  const t = mindGoalText(m); m.done++; m.mood = Math.min(3, m.mood + 2); mindMem(m, 'I set out to ' + t.charAt(0).toLowerCase() + t.slice(1) + ', and I did it.'); mindXp(m, 90); mindGoal(m);
+  if (camp.war && mindSide(m.k) !== 'C' && m.op > 0) warNews(mindName(m.k) + ' achieved a goal: ' + t + '.');
+}
+function mindMem(m, t) { m.mem.unshift({ d: clockDay(), t }); if (m.mem.length > 12) m.mem.length = 12; }
+function mindUpgrade(m) {   // they spend their own level: a new ability on even levels, a stat on odd ones
+  if (m.lv % 2 === 0) {
+    const open = Object.keys(MPERK).filter(p => !m.perks.includes(p) && (!MPERK[p][3] || MPERK[p][3](m))).sort((a, b) => MPERK[b][2](m) - MPERK[a][2](m));
+    if (open.length) { m.perks.push(open[0]); mindMem(m, 'I have been working on something: ' + MPERK[open[0]][0] + '.'); return; }
+  }
+  const lean = [m.tr[1] / 3 + 2, m.tr[2] / 3 + (m.vsYou || 0), m.tr[1] / 2, 1 + (m.beaten || 0) * 2];
+  const i = [0, 1, 2, 3].filter(k => m.st[k] < 10).sort((a, b) => (lean[b] - m.st[b] * 0.6) - (lean[a] - m.st[a] * 0.6))[0];
+  if (i !== undefined) { m.st[i]++; mindMem(m, 'Trained hard. My ' + MSTAT[i].toLowerCase() + ' is better than it was.'); }
+}
+function mindXp(m, v) { m.xp += v; while (m.lv < 15 && m.xp >= 100 * m.lv) { m.xp -= 100 * m.lv; m.lv++; mindUpgrade(m); } }
+function mindDid(key, kind, o) {   // something happened to them; they remember it, feel it and change
+  if (typeof adm !== 'undefined' && adm.on) return; const m = mindOf(key); if (!m) return; o = o || {};
+  const at = o.at ? mindPlace(o.at) : '', who = o.who ? mindName(o.who) : '', [aggr, caut, pride, loyal, warm] = m.tr;
+  const mood = v => { m.mood = Math.max(-3, Math.min(3, m.mood + v)); }, op = v => { m.op = Math.max(-100, Math.min(100, m.op + v)); };
+  if (kind === 'took') { mindMem(m, mPick(m, ['We took ' + at + '.', at + ' is ours now.', 'I watched our flag go up over ' + at + '.'], kind)); mood(1); mindXp(m, 60); mindProgress(m, 'take', o.at); }
+  else if (kind === 'lost') { mindMem(m, mPick(m, ['We lost ' + at + '.', at + ' is gone. I should have been there.', 'They have ' + at + ' now.'], kind)); mood(-1); mindXp(m, 20); if (m.goal && m.goal.k === 'hold') m.goal.n = 0; }
+  else if (kind === 'beat') { m.won++; mindMem(m, 'I beat ' + who + (at ? ' at ' + at : '') + '.'); mood(1); mindXp(m, 70); mindProgress(m, 'wins'); mindProgress(m, 'rival', o.who); }
+  else if (kind === 'beaten') { m.beaten++; mindMem(m, mPick(m, [who + ' beat us' + (at ? ' at ' + at : '') + '.', 'I lost good soldiers to ' + who + '.'], kind)); mood(-2); mindXp(m, 40); if (m.goal && m.goal.k === 'hold') m.goal.n = 0; }
+  else if (kind === 'youBeat') { m.beaten++; m.vsYou++; mindMem(m, mPick(m, ['The Spartan beat me. I replay it at night.', 'I had numbers and ground, and the Spartan still broke me.'], kind)); mood(-2); op(mindSide(key) === 'C' ? -20 : pride > 6 ? -18 : -10); mindXp(m, 60); }
+  else if (kind === 'beatYou') { m.won++; mindMem(m, 'I beat the Spartan' + (at ? ' at ' + at : '') + '. Few can say that.'); mood(2); op(mindSide(key) === 'C' ? 5 : -5); mindXp(m, 110); mindProgress(m, 'hunt'); mindProgress(m, 'wins'); }
+  else if (kind === 'together') { mindMem(m, mPick(m, ['The Spartan fought beside us' + (at ? ' at ' + at : '') + '. It made the difference.', 'I saw what the Spartan can do' + (at ? ' at ' + at : '') + '.'], kind)); mood(1); op(12 + (warm > 6 ? 4 : 0)); mindXp(m, 60); mindProgress(m, 'with'); mindProgress(m, 'wins'); }
+  else if (kind === 'letDown') { mindMem(m, 'The Spartan was with us' + (at ? ' at ' + at : '') + ' and we still lost.'); mood(-2); op(pride > 6 ? -6 : -2); mindXp(m, 30); }
+  else if (kind === 'jobDone') { mindMem(m, 'The Spartan did what I asked. That goes on the right side of the ledger.'); mood(1); op(15); }
+  else if (kind === 'jobFail') { mindMem(m, 'I trusted the Spartan with a job and it did not get done.'); mood(-1); op(loyal > 6 ? -10 : -6); }
+  else if (kind === 'attacked') { mindMem(m, 'The Spartan opened fire on me. I will not forget it.'); mood(-2); op(-35); }
+  mindThink(m);
+}
+function mindThink(m) {   // what is on their mind right now, built from their memory, goal, feelings and view of you
+  const [aggr, caut, pride, loyal, warm] = m.tr, side = mindSide(m.k), last = m.mem[0];
+  const feel = m.mood >= 2 ? mPick(m, ['Things are going our way. Do not get used to it.', 'For once I slept well.', 'The crews are singing. I will let them.'], 'f')
+    : m.mood <= -2 ? mPick(m, pride > 6 ? ['Someone will answer for this.', 'I will not be humiliated twice.'] : caut > 6 ? ['We were careless. Never again.', 'I need to count what we have left before anything else.'] : ['It hurts. Get up anyway.', 'Too many empty bunks tonight.'], 'f')
+    : mPick(m, aggr > 6 ? ['Sitting still is how you die.', 'I want a fight, and soon.'] : caut > 6 ? ['Patience. Let them make the first mistake.', 'Check the supply count again before we move.'] : warm > 6 ? ['I should check on the new ones.', 'Everyone eats before I do.'] : side === 'C' ? ['The others plot while I serve.', 'The prophets talk. We bleed.'] : ['Another day. Stay ready.'], 'f');
+  const g = m.goal, want = !g ? '' : g.k === 'take' ? mPick(m, ['I keep looking at ' + mindPlace(g.id) + ' on the map.', mindPlace(g.id) + ' should be ours.'], 'g')
+    : g.k === 'rival' ? mPick(m, [mindName(g.id) + ' is still out there, and that bothers me.', 'One day ' + mindName(g.id) + ' and I will settle this.'], 'g')
+      : g.k === 'wins' ? 'My people need wins. ' + (g.need - g.n) + ' more and they will believe again.' : g.k === 'hold' ? 'All I want this week is to bring everyone through it.' : g.k === 'with' ? 'I would take the Spartan at my side again.' : 'I will be the one who brings the Spartan down.';
+  const you = m.op >= 40 ? 'The Spartan? I would follow that one anywhere.' : m.op >= 20 ? 'The Spartan is one of the good ones.' : m.op > -10 ? (side === 'U' ? 'I have not made up my mind about the Spartan.' : 'The Spartan may yet be useful.') : m.op > -35 ? 'I do not trust the Spartan.' : side === 'C' ? 'The demon must die.' : 'If I see the Spartan again, I shoot first.';
+  const t = (last && clockDay() - last.d <= 3 ? last.t + ' ' : '') + feel + ' ' + want + ' ' + you;
+  if (!m.th[0] || m.th[0].t !== t) { m.th.unshift({ d: clockDay(), t }); if (m.th.length > 4) m.th.length = 4; }
+}
+function mindTick() {   // once a day: time passes for everyone, seen or not
+  if (typeof adm !== 'undefined' && adm.on) return; const day = clockDay(); if (camp.mday === day) return; camp.mday = day;
+  for (const key of mindKeys()) { const m = mindOf(key); if (m.day === day) continue; m.day = day;
+    if (m.mood && gHash(key + day) % 2) m.mood -= Math.sign(m.mood); mindXp(m, 6 + gHash(day + key) % 14); if (m.goal && m.goal.k === 'hold') mindProgress(m, 'hold');
+    if (m.goal && m.goal.k === 'take' && !mindBand(key) && gOwn(WNB[m.goal.id]) === mindSide(key)) mindGoal(m);
+    mindThink(m); }
+}
+const mHas = (key, p) => { const m = mindOf(key); return !!(m && m.perks.includes(p)); };
+const mStat = (key, i) => { const m = mindOf(key); return m ? m.st[i] - MIND[key].st[i] : 0; };   // growth since the start
+const mSpeed = key => mHas(key, 'drive') ? 1.2 : 1;
+const mSiege = key => 1 + (mHas(key, 'siege') ? 0.25 : 0) + mStat(key, 0) * 0.04;
+const mRecover = key => Math.max(0.4, 1 - (mHas(key, 'tough') ? 0.35 : 0) - mStat(key, 3) * 0.04);
+const mOdds = key => 1 + (mHas(key, 'tact') ? 0.25 : 0) + mStat(key, 2) * 0.06;
+const mCombat = key => 1 + (mHas(key, 'duel') ? 0.2 : 0) + mStat(key, 1) * 0.05;
+const mGuard = key => Math.max(0.6, 1 - (mHas(key, 'rally') ? 0.15 : 0) - mStat(key, 0) * 0.03);
+function mindHtml(key) {
+  const m = mindOf(key), d = MIND[key], col = GCOL[mindSide(key)], g = m.goal, side = mindSide(key);
+  const sec = (t, h) => '<div style="margin-top:10px"><div style="font-size:11px;letter-spacing:2px;opacity:.6">' + t + '</div>' + h + '</div>';
+  const traits = m.tr.map((v, i) => v >= 7 ? MTRAIT[i][0] : v <= 3 ? MTRAIT[i][1] : '').filter(Boolean).join(' \u00b7 ') || 'Hard to read';
+  const moods = ['Grim', 'Bitter', 'Uneasy', 'Steady', 'Hopeful', 'Confident', 'Elated'];
+  const view = m.op >= 40 ? 'Devoted' : m.op >= 20 ? 'Friendly' : m.op > -10 ? 'Undecided' : m.op > -35 ? 'Distrustful' : 'Hostile';
+  return '<b style="color:' + col + ';font-size:17px">' + mindName(key) + '</b> <span style="font-size:12px;opacity:.7">Level ' + m.lv + ' \u00b7 ' + traits + '</span><div style="font-size:12px;opacity:.75;margin-top:4px">' + d.bio + '</div>' +
+    sec(side === 'C' ? 'INTERCEPTED THOUGHTS' : 'ON THEIR MIND', '<div style="font-size:13px;font-style:italic">&ldquo;' + m.th[0].t + '&rdquo;</div>') +
+    sec('GOAL', '<div style="font-size:13px">' + mindGoalText(m) + (g.need > 1 ? ' (' + g.n + '/' + g.need + ')' : '') + ' \u00b7 ' + m.done + ' achieved</div>') +
+    sec('FEELING', '<div style="font-size:13px">' + moods[m.mood + 3] + ' \u00b7 toward you: ' + view + '</div>') +
+    sec('STATS', MSTAT.map((n, i) => '<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:64px">' + n + '</span><span style="flex:1;max-width:160px;height:6px;background:#1b2740;border-radius:3px"><span style="display:block;height:6px;border-radius:3px;width:' + m.st[i] * 10 + '%;background:' + col + '"></span></span>' + m.st[i] + '</div>').join('')) +
+    sec('UPGRADES THEY CHOSE', '<div style="font-size:12px">' + (m.perks.length ? m.perks.map(p => '<b>' + MPERK[p][0] + '</b>: ' + MPERK[p][1]).join('<br>') : 'None yet') + '</div>') +
+    sec('MEMORIES', '<div style="font-size:12px">' + (m.mem.length ? m.mem.slice(0, 6).map(e => 'Day ' + e.d + ' \u00b7 ' + e.t).join('<br>') : 'Nothing worth remembering yet.') + '</div>');
+}
+function mindShow(key) {
+  let el = $('mindui');
+  if (!el) { el = document.createElement('div'); el.id = 'mindui'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:82vh;overflow:auto;background:#0a1220f7;border:1px solid #4a5a7a;border-radius:12px;padding:14px 16px;color:#e8f0ff;font-family:system-ui;z-index:2147483000;-webkit-overflow-scrolling:touch'; document.body.appendChild(el); }
+  el.innerHTML = '<button id="mindx" style="float:right;background:#1b2740;color:#e8f0ff;border:1px solid #4a5a7a;border-radius:8px;padding:6px 12px;font:600 13px system-ui">Close</button>' + mindHtml(key); el.style.display = 'block'; el.scrollTop = 0; $('mindx').onclick = () => { el.style.display = 'none'; };
+}
+const mindBtn = (key, label, cls) => '<button class="' + (cls || 'gb') + '" data-mind="' + key + '">' + label + '</button>';
+const mindWire = el => { if (el && el.querySelectorAll) el.querySelectorAll('[data-mind]').forEach(b => b.onclick = e => { if (e && e.stopPropagation) e.stopPropagation(); mindShow(b.dataset.mind); }); };
 const canFightAt = n => { const o = gOwn(n), S = warInit().siege[n.id]; return (S && S.f === 'C') || o === 'R' || (o === 'C' && (n.tier !== undefined || n.f !== 'C' || !!warInit().own[n.id])); };
 function jobOffer(p) {
   const w = warInit(), sh = w.npc[p.id], near = l => l.sort((a, b) => Math.hypot(a.x - sh.x, a.y - sh.y) - Math.hypot(b.x - sh.x, b.y - sh.y));
@@ -7487,7 +7631,7 @@ function jobOffer(p) {
   return opts[(Math.floor(campDay() / 3) + gHash(p.id)) % opts.length];
 }
 const jobMark = () => { const j = camp.job; if (!j) return null; if (j.type === 'hunt') { const s = warInit().npc[j.id]; return warSeen(NPCB[j.id]) ? [s.x, s.y] : null; } const n = WNB[j.id]; return [n.x, n.y]; };
-function jobPay() { const j = camp.job; camp.job = null; camp.cr += j.cr; camp.xp += j.xp; relAdd(j.from, 1); warNews('Job done for ' + NPCB[j.from].n + ': +' + j.cr + ' credits, +' + j.xp + ' XP.', true); }
+function jobPay() { const j = camp.job; camp.job = null; camp.cr += j.cr; camp.xp += j.xp; relAdd(j.from, 1); mindDid(j.from, 'jobDone'); warNews('Job done for ' + NPCB[j.from].n + ': +' + j.cr + ' credits, +' + j.xp + ' XP.', true); }
 function jobWin(id) { const j = camp.job; if (j && j.type !== 'hunt' && j.id === id) jobPay(); }
 function jobWinNpc(id) { const j = camp.job; if (j && j.type === 'hunt' && j.id === id) jobPay(); }
 function jobTick() {
@@ -7496,7 +7640,7 @@ function jobTick() {
   else if (j.type === 'defend') { const n = WNB[j.id], S = w.siege[j.id]; if (!(S && S.f === 'C')) why = gOwn(n) === NPCB[j.from].f ? 'the siege of ' + n.n + ' ended without you' : n.n + ' was lost'; }
   else if (j.type === 'free') { if (gOwn(WNB[j.id]) !== 'C') why = 'someone else took ' + WNB[j.id].n; }
   else if (w.broken.C) why = 'the Covenant are already broken';
-  if (why) { camp.job = null; warNews('Job cancelled: ' + why + '.'); }
+  if (why) { if (why === 'you ran out of time') mindDid(j.from, 'jobFail'); camp.job = null; warNews('Job cancelled: ' + why + '.'); }
 }
 const jobLine = () => { const j = camp.job; return j ? '<span style="color:#ffd24a">&#9733; ' + (j.type === 'hunt' ? 'Hunt ' + NPCB[j.id].ship : (j.type === 'defend' ? 'Defend ' : 'Free ') + WNB[j.id].n) + ' (' + Math.max(0, j.until - campDay()) + ' days left)</span>' : ''; };
 const npcDist = p => { const s = warInit().npc[p.id]; return Math.hypot(s.x - camp.gx, s.y - camp.gy); };
@@ -7519,10 +7663,11 @@ function talkShow(p, extra, offer) {
     if (p.f === 'U' && n && w.siege[n.id] && w.siege[n.id].by === p.id && gOwn(n) === 'C' && canFightAt(n)) b('assault', 'Join the assault on ' + n.n, 1);
     if (p.f !== 'U') b('attack', p.f === 'R' ? 'Attack (angers the rebels)' : 'Attack their fleet', p.f === 'C');
     if (camp.job) b('drop', 'Drop current job');
+    btn.push(mindBtn(p.id, 'Read them'));
     b('leave', 'Leave');
   }
   gCard('<b style="color:' + GCOL[p.f] + ';font-size:16px">' + p.n + '</b> <span style="opacity:.7;font-size:12px">' + p.ship + '</span><br>' + (extra ? '<span style="color:#6bff9a;font-size:13px">' + extra + '</span><br>' : '') + body + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + btn.join('') + '</div>');
-  $('galcard').querySelectorAll('[data-tk]').forEach(el => el.onclick = () => {
+  mindWire($('galcard')); $('galcard').querySelectorAll('[data-tk]').forEach(el => el.onclick = () => {
     const a = el.dataset.tk;
     if (a === 'leave') { gCard(''); gal.pause = false; galHud(); }
     else if (a === 'back') talkShow(p);
@@ -7531,6 +7676,7 @@ function talkShow(p, extra, offer) {
     else if (a === 'drop') { camp.job = null; relAdd(p.id, 0); campSave(); talkShow(p, 'Job dropped.'); }
     else if (a === 'assault') startFight({ kind: 'assault', npc: p.id, id: s.goal, n: WNB[s.goal].n, tier: WNB[s.goal].tier === undefined ? 2 : WNB[s.goal].tier, foe: 'C' });
     else if (a === 'attack') {
+      if (p.f !== 'C') mindDid(p.id, 'attacked');
       if (p.f === 'R') { relAdd(p.id, -3); relAdd(p.id === 'kane' ? 'doyle' : 'kane', -2); }
       spaceFight({ kind: 'npc', npc: p.id, id: p.at, n: p.ship, tier: CTIER[p.id], foe: p.f });
     }
@@ -7605,17 +7751,20 @@ function warPick(p, s) {
   if (best) return best;
   if (p.id === 'vance' || p.id === 'kane') return null;   // these two guard their capital
   const list = warTargets(p); if (!list.length) return null;
+  const want = (mindOf(p.id) || {}).goal; if (want && want.k === 'take' && list.some(n => n.id === want.id) && Math.random() < 0.7) return want.id;
   const sc = n => Math.hypot(n.x - s.x, n.y - s.y) * (gOwn(n) === 'N' ? 0.8 : 1) + (p.f === 'C' && warDay() > 15 ? ndist(n, WNB.earth) * 1.4 - (n.id === 'earth' ? 600 : 0) - (gOwn(n) === 'U' ? 350 : 0) : 0);   // after two weeks the Covenant drive on Earth
   list.sort((a, b) => sc(a) - sc(b));
   return list[Math.floor(Math.random() * Math.min(p.f === 'C' && warDay() > 15 ? 2 : 3, list.length))].id;
 }
-function warKnock(p, days) { const s = warInit().npc[p.id], h = WNB[CAPS[p.f]]; s.down = days * DAY; s.goal = null; s.rest = DAY; s.x = h.x + h.r + 50; s.y = h.y; }
+function warKnock(p, days) { const s = warInit().npc[p.id], h = WNB[CAPS[p.f]]; s.down = days * DAY * mRecover(p.id); s.goal = null; s.rest = DAY; s.x = h.x + h.r + 50; s.y = h.y; }
 function warSiegeTime(n) { return (Object.values(CAPS).includes(n.id) ? 8 : n.k === 'p' ? 3.5 : 2.5) * DAY; }
 function warCapture(n, f, p) {
   const w = warInit(), old = gOwn(n); delete w.siege[n.id]; setOwner(n, f);
   warNews((p ? p.n : GNAME[f]) + ' took ' + n.n + ' from ' + (old === 'N' ? 'nobody' : 'the ' + GNAME[old]) + '.', old === 'U' || f === 'U');
   if (f === 'C' && old === 'U' && !w.warned.first) { w.warned.first = 1; warNews('WARNING: the Covenant have taken a human world. Fly to a besieged world to defend it.', true); }
   if (f === 'C' && !w.warned.near && n.id !== 'earth' && ndist(n, WNB.earth) < REACH) { w.warned.near = 1; warNews('WARNING: the Covenant are within striking distance of EARTH.', true); }
+  if (p) mindDid(p.id, 'took', { at: n.id });
+  for (const q of NPCS) if (q.f === old && q.at === n.id) mindDid(q.id, 'lost', { at: n.id });
   for (const k in CAPS) if (CAPS[k] === n.id && old === k) warBreak(k);
 }
 function warBreak(f) {
@@ -7624,7 +7773,7 @@ function warBreak(f) {
   warNews(f === 'C' ? 'The Warlord\u2019s Throne has fallen. The Covenant are broken!' : 'Freeport has fallen. The rebel fleet has scattered.', true);
 }
 function warStep(dt) {
-  const w = warInit(); if (w.lost) return;
+  const w = warInit(); if (w.lost) return; mindTick();
   for (const p of NPCS) {
     const s = w.npc[p.id]; if (w.broken[p.f]) continue;
     if (s.down > 0) { s.down -= dt; continue; }
@@ -7635,23 +7784,23 @@ function warStep(dt) {
     let tx = n.x, ty = n.y;
     if (home) { const h = gOwn(n) === p.f ? n : WNB[CAPS[p.f]]; const a = gHash(p.id) % 628 / 100 + (camp.t || 0) * 0.05; tx = h.x + Math.cos(a) * (h.r + 46); ty = h.y + Math.sin(a) * (h.r + 46); }
     const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy), stop = home ? 2 : n.r + 46;
-    if (d > stop) { const st = Math.min(WSPD * dt, d - stop + 1); s.x += dx / d * st; s.y += dy / d * st; s.a = Math.atan2(dy, dx); continue; }
+    if (d > stop) { const st = Math.min(WSPD * mSpeed(p.id) * dt, d - stop + 1); s.x += dx / d * st; s.y += dy / d * st; s.a = Math.atan2(dy, dx); continue; }
     if (home) continue;
     const own = gOwn(n), S = w.siege[n.id];
     if (own === p.f) { if (S && S.f !== p.f) warFight(p, S, n); else { s.goal = null; s.rest = 2 * DAY; } continue; }
     if (!S) { w.siege[n.id] = { f: p.f, by: p.id, t: 0, need: warSiegeTime(n) }; if (own === 'U' || n.id === 'earth') warNews(n.id === 'earth' ? 'EARTH IS UNDER SIEGE. ' + p.n + ' has arrived. Get home.' : p.n + ' is besieging ' + n.n + '.', true); }
     else if (S.f !== p.f) { s.goal = null; s.rest = DAY; }
-    else { if (S.by !== p.id && !w.npc[S.by].down && w.npc[S.by].goal === n.id) continue; S.by = p.id; S.t += dt;
+    else { if (S.by !== p.id && !w.npc[S.by].down && w.npc[S.by].goal === n.id) continue; S.by = p.id; S.t += dt * mSiege(p.id);
       if (S.t >= S.need) { warCapture(n, p.f, p); s.goal = null; s.rest = (p.f === 'C' ? 1 + Math.random() * 2 : p.f === 'U' ? 5 + Math.random() * 3 : 4 + Math.random() * 3) * DAY; } }
   }
   for (const id in w.siege) { const S = w.siege[id], q = w.npc[S.by]; if (!q || q.down > 0 || q.goal !== id) delete w.siege[id]; }
 }
 function warFight(def, S, n) {   // a defending commander meets the besieger
   const w = warInit(), atk = NPCS.find(q => q.id === S.by); if (!atk) { delete w.siege[n.id]; return; }
-  const pw = f => f === 'C' ? 1.3 : f === 'U' ? 1 : 0.8, win = Math.random() < pw(def.f) * 1.1 / (pw(def.f) * 1.15 + pw(atk.f));
+  const pw = f => f === 'C' ? 1.3 : f === 'U' ? 1 : 0.8, win = Math.random() < pw(def.f) * mOdds(def.id) * 1.1 / (pw(def.f) * mOdds(def.id) * 1.15 + pw(atk.f) * mOdds(atk.id));
   delete w.siege[n.id];
-  if (win) { warKnock(atk, atk.f === 'C' ? 3 : 5); warNews(def.n + ' drove ' + atk.n + ' away from ' + n.n + '.', def.f === 'U'); }
-  else { warKnock(def, 5); w.siege[n.id] = S; warNews(atk.n + ' beat ' + def.n + ' at ' + n.n + '.', def.f === 'U'); }
+  if (win) { warKnock(atk, atk.f === 'C' ? 3 : 5); warNews(def.n + ' drove ' + atk.n + ' away from ' + n.n + '.', def.f === 'U'); mindDid(def.id, 'beat', { who: atk.id, at: n.id }); mindDid(atk.id, 'beaten', { who: def.id, at: n.id }); }
+  else { warKnock(def, 5); w.siege[n.id] = S; warNews(atk.n + ' beat ' + def.n + ' at ' + n.n + '.', def.f === 'U'); mindDid(atk.id, 'beat', { who: def.id, at: n.id }); mindDid(def.id, 'beaten', { who: atk.id, at: n.id }); }
 }
 function warSeen(p) { const w = warInit(), s = w.npc[p.id]; if (w.broken[p.f] || s.down > 0) return false; return p.f === 'U' || Math.hypot(s.x - camp.gx, s.y - camp.gy) < 700 || WN.some(n => gOwn(n) === 'U' && Math.hypot(n.x - s.x, n.y - s.y) < 500); }
 const COVSQ = [4, 5, 5, 6, 7, 7, 8, 8];
@@ -7702,10 +7851,13 @@ function warSiteEnd(win) {
   if (camp.site.kind === 'reach') { reachEnd(camp.site, win); return; }
   const w = warInit(), st = camp.site, n = WNB[st.id], S = w.siege[n.id];
   if (st.kind === 'sos') { sosEnd(st, win); return; }
+  if (st.kind === 'npc') mindDid(st.npc, win ? 'youBeat' : 'beatYou', { at: n && n.id });
+  if (st.kind === 'assault') mindDid(st.npc, win ? 'together' : 'letDown', { at: n.id });
+  if (!win && st.kind !== 'npc' && st.kind !== 'assault' && S && S.f === 'C') mindDid(S.by, 'beatYou', { at: n.id });
   if (!win) return;
   if (st.kind === 'npc') { const p = NPCB[st.npc]; for (const id in w.siege) if (w.siege[id].by === p.id) delete w.siege[id]; warKnock(p, 8); warNews('You beat ' + p.n + '. ' + p.ship + ' is limping home.', true); jobWinNpc(p.id); return; }
   if (st.kind === 'assault') { const p = NPCB[st.npc]; delete w.siege[n.id]; warCapture(n, 'U', p); w.npc[p.id].goal = null; w.npc[p.id].rest = 4 * DAY; relAdd(p.id, 1); jobWin(n.id); return; }
-  if (S && S.f === 'C') { const atk = NPCS.find(q => q.id === S.by); delete w.siege[n.id]; if (atk) warKnock(atk, 6); warNews('You broke the siege of ' + n.n + '.', true); if (n.f === 'R') { relAdd('kane', 1); relAdd('doyle', 1); } }
+  if (S && S.f === 'C') { const atk = NPCS.find(q => q.id === S.by); delete w.siege[n.id]; if (atk) { mindDid(atk.id, 'youBeat', { at: n.id }); warKnock(atk, 6); } for (const q of NPCS) if (q.f === n.f && q.at === n.id) mindDid(q.id, 'together', { at: n.id }); warNews('You broke the siege of ' + n.n + '.', true); if (n.f === 'R') { relAdd('kane', 1); relAdd('doyle', 1); } }
   else if (gOwn(n) === 'R') { setOwner(n, 'U'); relAdd('kane', -1); relAdd('doyle', -1); warNews('You took ' + n.n + ' from the rebels.', true); if (n.id === 'freeport') warBreak('R'); }
   if (gOwn(n) === 'C') { setOwner(n, 'U'); warNews('You freed ' + n.n + '.', true); if (n.id === 'c7') warBreak('C'); }
   jobWin(n.id);
@@ -7735,7 +7887,7 @@ function gCard(html) { const el = $('galcard'); if (!el) return; if (html && el.
 function gSelCard() {
   const s = gal.sel; if (!s) return gCard('');
   const days = (d => Math.max(0.1, d / galSpd() / 20).toFixed(1));
-  if (s.npc) { const p = s.npc, pos = gNpcPos(p, gal.t); gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[p.f] + ';font-size:16px">' + p.n + '</b><br><span style="opacity:.8">' + p.t + ' &middot; ' + GNAME[p.f] + ' &middot; ' + p.ship + '</span><br><span style="font-size:13px">Objective: ' + p.obj + '</span><br><span style="font-size:13px;color:#ffd9a0">' + (() => { const s = warInit().npc[p.id]; return !s.goal ? 'Holding near home.' : (warInit().siege[s.goal] && warInit().siege[s.goal].by === p.id ? 'Besieging ' : 'Heading to ') + WNB[s.goal].n + '.'; })() + '</span><br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(pos[0] - camp.gx, pos[1] - camp.gy)) + ' days away</span><div style="display:flex;gap:8px;margin-top:8px"><button class="gb on" id="npcGo">' + (npcDist(p) < 230 ? 'Talk' : 'Fly to meet') + '</button></div>'); const go = $('npcGo'); if (go) go.onclick = () => { if (npcDist(p) < 230) talkShow(p); else npcMeet(p); }; return; }
+  if (s.npc) { const p = s.npc, pos = gNpcPos(p, gal.t); gCard('<button class="gb gcx" style="float:right">X</button><b style="color:' + GCOL[p.f] + ';font-size:16px">' + p.n + '</b><br><span style="opacity:.8">' + p.t + ' &middot; ' + GNAME[p.f] + ' &middot; ' + p.ship + '</span><br><span style="font-size:13px">Objective: ' + p.obj + '</span><br><span style="font-size:13px;color:#ffd9a0">' + (() => { const s = warInit().npc[p.id]; return !s.goal ? 'Holding near home.' : (warInit().siege[s.goal] && warInit().siege[s.goal].by === p.id ? 'Besieging ' : 'Heading to ') + WNB[s.goal].n + '.'; })() + '</span><br><span style="font-size:12px;opacity:.7">' + days(Math.hypot(pos[0] - camp.gx, pos[1] - camp.gy)) + ' days away</span><div style="display:flex;gap:8px;margin-top:8px">' + mindBtn(p.id, 'Thoughts & file') + '<button class="gb on" id="npcGo">' + (npcDist(p) < 230 ? 'Talk' : 'Fly to meet') + '</button></div>'); const go = $('npcGo'); if (go) go.onclick = () => { if (npcDist(p) < 230) talkShow(p); else npcMeet(p); }; return; } mindWire($('galcard'));
   const n = s.node, ow = gOwn(n), tier = n.tier;
   const S = warInit().siege[n.id], sg = S ? '<br><span style="font-size:13px;color:#ff8a8a">Under siege by the ' + GNAME[S.f] + ': falls in ' + Math.max(0.1, (S.need - S.t) / DAY).toFixed(1) + ' days</span>' : '';
   const st = sg + (ow === 'C' && tier !== undefined ? '<br><span style="font-size:13px;color:#ffb0b0">Covenant strength ' + Math.round((1.1 + 0.12 * tier) * 100) + '%' + (tier >= 5 ? ' &middot; very dangerous' : tier >= 3 ? ' &middot; dangerous' : '') + '</span>' : tier !== undefined ? ow === 'U' ? '<br><span style="font-size:13px;color:#6bff9a">Liberated</span>' : '' : '');
@@ -8146,8 +8298,8 @@ function hubUse(k) {
   if (k === 'officer') {
     const o = hubOfficer(); if (!o) { hubPanel('Command post', '<div>No named officer is in ' + n + ' right now.</div>'); return; }
     const q = camp.quests = camp.quests || [], foes = reachState().areas.filter(a => rForce(a.id, 'C') >= 1).sort((a, b) => rForce(a.id, 'C') - rForce(b.id, 'C')).slice(0, 2);
-    hubPanel(o.n, '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; return hubRow('Clear ' + RAB[a.id].n, Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
-    $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('officer'); }); return;
+    hubPanel(o.n, (MIND['r_' + o.id] ? '<div style="margin-bottom:8px">' + mindBtn('r_' + o.id, 'Read them', 'rb') + '</div>' : '') + '<div style="margin-bottom:8px">&ldquo;Good timing. I could use someone on this.&rdquo;</div>' + (foes.length ? foes.map(a => { const has = q.some(x => x.area === a.id), pay = 200 + Math.round(rForce(a.id, 'C')) * 2; return hubRow('Clear ' + RAB[a.id].n, Math.round(rForce(a.id, 'C')) + ' Covenant &middot; pays ' + pay + ' credits', has ? '<span style="color:#6bff9a">Accepted</span>' : '<button class="rb" data-quest="' + a.id + ':' + pay + '">Accept</button>'); }).join('') : '<div>Nothing for you today. The Covenant are quiet.</div>'));
+    mindWire($('hpan')); $('hpan').querySelectorAll('[data-quest]').forEach(b => b.onclick = () => { const [area, pay] = b.dataset.quest.split(':'); q.push({ area, pay: +pay, from: o.n }); campSave(); hubUse('officer'); }); return;
   }
   const t = rTotals(), hot = rFights().map(id => RAB[id].n);
   hubPanel('Locals', ['&ldquo;' + (hot.length ? 'You hear that? Shooting out at ' + hot[0] + '.' : 'Quiet tonight. I don\u2019t trust it.') + '&rdquo;', '&ldquo;They say the Covenant have ' + t.C + ' troops on Reach now.&rdquo;', '&ldquo;' + (t.share < 0.5 ? 'If this keeps up we\u2019ll all be evacuating.' : 'We\u2019re holding. For now.') + '&rdquo;'].map(x => '<div style="margin-bottom:8px">' + x + '</div>').join(''));
@@ -8239,23 +8391,24 @@ const rForce = (id, f) => { const a = rArea(id); return (a.own === f ? a.g : 0) 
 const rFights = () => reachState().areas.filter(a => rForce(a.id, 'U') > 0 && rForce(a.id, 'C') > 0).map(a => a.id);
 function rTotals() { const s = reachState(), t = { U: 0, C: 0 }; for (const a of s.areas) if (a.own) t[a.own] += a.g; for (const b of s.bands) if (!b.down) t[b.f] += b.troops; return { U: Math.round(t.U), C: Math.round(t.C), share: t.U / Math.max(1, t.U + t.C) }; }
 function rHurt(id, f, n) {   // take n soldiers from a side at an area: the field armies first, then the garrison
-  for (const b of rHere(id, f)) { const k = Math.min(n, b.troops); b.troops -= k; n -= k; if (b.troops < 1) { b.troops = 0; b.down = 40; b.to = null; } }
+  for (const b of rHere(id, f)) { const k = Math.min(n, b.troops); b.troops = Math.max(0, b.troops - k * mGuard('r_' + b.id)); n -= k; if (b.troops < 1) { b.troops = 0; b.down = 40 * mRecover('r_' + b.id); b.to = null; const foe = reachState().bands.find(q => !q.down && !q.to && q.at === id && q.f !== f); if (foe) { mindDid('r_' + b.id, 'beaten', { who: 'r_' + foe.id, at: id }); mindDid('r_' + foe.id, 'beat', { who: 'r_' + b.id, at: id }); } } }
   const a = rArea(id); if (a.own === f) a.g = Math.max(0, a.g - n);
 }
 function rSettle(id) {   // an area with no defenders left goes to whoever is standing there
   const a = rArea(id), u = rForce(id, 'U'), c = rForce(id, 'C'), w = u >= 1 && c < 1 ? 'U' : c >= 1 && u < 1 ? 'C' : '';
-  if (!w || a.own === w) return; const b = rHere(id, w)[0]; a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; rSay((w === 'U' ? 'UNSC' : 'The Covenant') + ' took ' + RAB[id].n + '.');
+  if (!w || a.own === w) return; const b = rHere(id, w)[0]; for (const q of rHere(id, w)) mindDid('r_' + q.id, 'took', { at: id }); for (const q of reachState().bands) if (q.at === id && q.f === a.own) mindDid('r_' + q.id, 'lost', { at: id }); a.own = w; a.g = b ? Math.round(b.troops / 2) : 0; if (b) b.troops -= a.g; rSay((w === 'U' ? 'UNSC' : 'The Covenant') + ' took ' + RAB[id].n + '.');
 }
 function rStep(dt) {
-  const s = reachState();
+  const s = reachState(); mindTick();
   for (const id of rFights()) { const u = rForce(id, 'U'), c = rForce(id, 'C'), a = rArea(id); rHurt(id, 'U', (0.12 + c * 0.0025) * (a.own === 'U' ? 0.75 : 1) * dt); rHurt(id, 'C', (0.12 + u * 0.0025) * (a.own === 'C' ? 0.75 : 1) * dt); rSettle(id); }
   const fights = rFights();
   for (const b of s.bands) {
-    if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = 40; b.rest = 15; } else b.down = 20; } continue; }
-    if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
+    if (b.down > 0) { b.down -= dt; if (b.down <= 0) { const home = s.areas.find(a => a.own === b.f); if (home) { b.down = 0; b.at = home.id; b.x = RAB[home.id].x; b.z = RAB[home.id].z; b.troops = mHas('r_' + b.id, 'recruit') ? 55 : 40; b.rest = 15; } else b.down = 20; } continue; }
+    if (b.to) { const t = RAB[b.to], dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), v = RSPD[RRIDE[b.id]] * mSpeed('r_' + b.id) * dt; if (d <= v) { b.x = t.x; b.z = t.z; b.at = b.to; b.to = null; b.rest = 20 + Math.random() * 30; if (rForce(b.at, b.f === 'U' ? 'C' : 'U') >= 1 && rForce(b.at, 'U') >= 1 && b.f === 'C') rSay('Distress call: ' + t.n + ' is under attack.'); rSettle(b.at); } else { b.x += dx / d * v; b.z += dz / d * v; } continue; }
     if (fights.includes(b.at)) continue; b.rest -= dt; if (b.rest > 0) continue;
     const help = fights.find(id => rArea(id).own === b.f), foes = s.areas.filter(a => a.own !== b.f).sort((p, q) => Math.hypot(RAB[p.id].x - b.x, RAB[p.id].z - b.z) - Math.hypot(RAB[q.id].x - b.x, RAB[q.id].z - b.z));
-    const to = help || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
+    const want = (mindOf('r_' + b.id) || {}).goal, mine = want && want.k === 'take' && foes.some(a => a.id === want.id) && Math.random() < 0.7 ? want.id : null;
+    const to = help || mine || (foes.length && foes[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * foes.length)].id);
     if (to && to !== b.at) b.to = to; else b.rest = 10;
   }
   const d = Math.floor((camp.t || 0) / DAY); if (d !== s.day) { s.day = d; const t = rTotals(); for (const f of ['U', 'C']) { const own = s.areas.filter(a => a.own === f); if (own.length && t[f] < 800) own[d % own.length].g += f === 'C' ? 22 : 18; } }
@@ -8274,7 +8427,8 @@ function reachBattle(id) {
   camp.tg = null; campP = camp.site.tier; fleetRes = null; fleetSkip = false; soloRun = !!camp.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
 }
 function reachEnd(st, win) {
-  const id = st.area; if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
+  const id = st.area;
+  if (camp.reach) for (const b of camp.reach.bands) if (!b.down && b.at === id) mindDid('r_' + b.id, b.f === 'U' ? (win ? 'together' : 'letDown') : (win ? 'youBeat' : 'beatYou'), { at: id }); if (rw) rwSettle(win); if (win) { for (const q of (camp.quests || []).filter(q => q.area === id)) { camp.cr += q.pay; camp.xp += 120; rSay('Quest done for ' + q.from + ': +' + q.pay + ' credits.'); } camp.quests = (camp.quests || []).filter(q => q.area !== id); if (rForce(id, 'U') < 1 && rForce(id, 'C') < 1) { const a = rArea(id); a.own = 'U'; a.g = 25; rSay('You cleared ' + st.n + '. A garrison moves in.'); } } rSettle(id);
 }
 function reachEscape() {   // break out on the planet: an old transport by the enemy's ground, a flight from the nearest base
   const s = reachState(), a = s.areas.find(q => q.own === 'C'), e = camp.escape; if (a) { s.x = RAB[a.id].x - 14; s.z = RAB[a.id].z + 14; e.from = RAB[a.id].n; }
@@ -8283,7 +8437,7 @@ function reachEscape() {   // break out on the planet: an old transport by the e
 // ---- the 3D view
 const R3 = { on: false, R: null, tg: null, tgArea: null, zoom: 1, last: 0, raf: 0, spd: 1, pause: false, yaw: 0, free: false, fx: null, fz: 0, vx: 0, vz: 0, bank: 0, pitch: 0, ct: 0, msg: '', msgT: 0, hud: 0, lab: {}, marks: {}, ptr: new Map(), pd: 0 };
 const rSay = t => { R3.msg = t; R3.msgT = 6; };
-function reachHide() { hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
+function reachHide() { mindHide(); hubLeave(); R3.on = false; const el = $('reach'); if (el) el.style.display = 'none'; }
 const rHash = (x, z) => { const q = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return q - Math.floor(q); };
 const rNoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = rHash(i, j), b = rHash(i + 1, j), c = rHash(i, j + 1), d = rHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const rRiver = x => 30 + Math.sin(x * 0.03) * 18 + Math.sin(x * 0.085) * 4;
@@ -8498,7 +8652,9 @@ function rCard() {
   if (id && !fleeing()) { const a = rArea(id), u = Math.round(rForce(id, 'U')), c = Math.round(rForce(id, 'C')), names = f => rHere(id, f).map(b => b.n).join(', ');
     h = '<div style="background:#0a1220ee;border:1px solid ' + (u && c ? '#ff5a7a' : '#4a5a7a') + ';border-radius:10px;padding:10px 12px"><b>' + RAB[id].n + '</b> &middot; <span style="color:#8fd0ff">UNSC ' + u + '</span> vs <span style="color:#d9a0ff">Covenant ' + c + '</span>' + (names('U') || names('C') ? '<div style="font-size:12px;opacity:.75">' + [names('U'), names('C')].filter(Boolean).join(' &middot; ') + '</div>' : '') + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (c > 0 ? '<button class="rb go" id="rjoin">' + (u > 0 ? 'Join the fight' : 'Attack') + '</button>' : '') + (a.own === 'U' && !c ? '<button class="rb" id="rbase">' + (id === 'city' ? 'Enter city' : 'Enter base') + '</button>' : '') + '</div></div>';
   }
-  const el = $('rcard'); if (el._h === h) return; el._h = h; el.innerHTML = h;
+  const here = id && !fleeing() ? rHere(id, 'U').concat(rHere(id, 'C')) : [];
+  if (here.length) h = h.replace(/<\/div>$/, '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + here.map(b => mindBtn('r_' + b.id, b.n + ' \u25B8', 'rb')).join('') + '</div></div>');
+  const el = $('rcard'); if (el._h === h) return; el._h = h; el.innerHTML = h; mindWire(el);
   if ($('rjoin')) $('rjoin').onclick = () => reachBattle(id);
   if ($('rbase')) $('rbase').onclick = () => { hubEnter(id); };
 }
@@ -8624,7 +8780,8 @@ function galShow() {
   if (!gal.raf) gal.raf = requestAnimationFrame(galLoop);
 }
 function galZoom(nz, sx, sy) { const mn = Math.min(gal.W / GW, gal.H / GH), z0 = gal.z; nz = Math.max(mn, Math.min(2.2, nz)); const wx = (sx - gal.W / 2) / z0 + gal.cx, wy = (sy - gal.H / 2) / z0 + gal.cy; gal.z = nz; gal.cx = wx - (sx - gal.W / 2) / nz; gal.cy = wy - (sy - gal.H / 2) / nz; }
-function galHide() { gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
+const mindHide = () => { const el = $('mindui'); if (el) el.style.display = 'none'; };
+function galHide() { mindHide(); gal.on = false; const el = $('gal'); if (el) el.style.display = 'none'; }
 function galHud() {
   if (!$('gal')) return;
   $('galinfo').innerHTML = (fleeing() && !camp.escape.held ? '<span style="color:#ff8a8a">Patrols catch you in ' + escLeft().toFixed(1) + ' days</span> &middot; ' : '') + rankName() + ' &middot; lv ' + campLvl() + ' &middot; ' + camp.xp + ' XP &middot; <span style="color:#ffd9a0">' + camp.cr + ' cr</span> &middot; Day ' + clockDay() + ' &middot; ' + clockText() + (warInit().siege.earth ? ' &middot; <span style="color:#ff5a7a">EARTH FALLS IN ' + ((warInit().siege.earth.need - warInit().siege.earth.t) / DAY).toFixed(1) + ' DAYS</span>' : ''); $('gpz').classList.toggle('on', gal.pause); document.querySelectorAll('#gal .gs').forEach(b => b.classList.toggle('on', !gal.pause && +b.dataset.s === gal.spd));
