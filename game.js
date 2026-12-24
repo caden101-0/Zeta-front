@@ -2296,15 +2296,37 @@ function bloodSquirt(s, amt, fx, fz) {   // a pumping jet out of the hole, back 
       if (p.y > fl) { p.x += vx * d; p.y = Math.max(fl, p.y + vy * d); p.z += vz * d; f.m.rotation.order = 'YXZ'; f.m.rotation.y = Math.atan2(vx, vz); f.m.rotation.x = -Math.atan2(vy, Math.hypot(vx, vz)); f.m.scale.set(sz, sz, sz * 3.6); } else { f.m.rotation.x = 0; f.m.scale.set(sz * 2.6, 0.01, sz * 2.6); } } }); }
   bloodSplat(s.x + jx * (0.9 + rnd() * 0.5), s.z + jz * (0.9 + rnd() * 0.5), col, 0.25 + rnd() * 0.25);
 }
+// ---- where a round lands matters: heads take far more, arms and legs less, and hurt parts stay hurt
+const HEADX = { sniper: 3.5, rail: 3.5, dmr: 2.6, br: 2.3, magnum: 2.6, pistol: 2, smg: 1.6, ar: 1.8, mg: 1.6, shotgun: 1.4 };
+function zoneMul(e, z, p) { if (e.def.veh || e.def.struct) return 1; if (z === 'head') { if (e.reg.cmdr) return 1; const w = p.from && p.from.reg && p.from.reg.cmdr ? p.from.wpn : null; const m = (w && HEADX[w]) || 1.8; return e.sh > 0 ? Math.min(m, 1.3) : m; } return e.sh > 0 ? 1 : z === 'arm' ? 0.8 : z === 'leg' ? 0.75 : 1; }
+const hurtLeg = s => s.inj && s.inj.leg > 0.2, hurtArm = s => s.inj && s.inj.arm > 0.2;
+function injure(s, z, amt, side) {   // adds up per part, as a share of his health
+  const me = s.reg.cmdr, I = s.inj || (s.inj = { arm: 0, leg: 0, torso: 0, head: 0, as: 0, ls: 0, t: 0 }), k = (z === 'arm' || z === 'leg' || z === 'head') ? z : 'torso', f = amt / (s.def.hp || 40) * (me ? 0.8 : 1), was = I[k]; I[k] = Math.min(1, was + f); I.t = simT; if (k === 'arm') I.as = side; if (k === 'leg') I.ls = side;
+  if (me || s.crawl) return;
+  if (k === 'leg' && was <= 0.2 && I.leg > 0.2) { s.stagT = Math.max(s.stagT || 0, 0.7); s.flinch = 1; s.flinchV = 2; s.flinchDir = side; s.vt = null; }   // the leg buckles
+  if (k === 'arm' && was <= 0.2 && I.arm > 0.2) { s.aimT = 0; s.cd = Math.max(s.cd, 0.8); }
+  if (k === 'torso' && f > 0.22 && !s.maxAr) s.bleed = Math.max(s.bleed || 0, 3 + f * 8);
+}
+function injTick(s, dt) {
+  const I = s.inj, q = simT - I.t; if (s.hp >= s.def.hp * 0.97 || q > (s.reg.cmdr ? 7 : 25)) { const r = dt / (s.reg.cmdr ? 6 : 18); for (const k of ['arm', 'leg', 'torso', 'head']) I[k] = Math.max(0, I[k] - r); if (!I.arm && !I.leg && !I.torso && !I.head) s.inj = null; }   // patched up, or walked off
+  if (s.bleed > 0 && !s.reg.cmdr) { s.bleed -= dt; const b = s.def.hp * 0.022 * dt; if (s.hp > b + 0.01) s.hp -= b; else if (!(adm.on && adm.god && s.reg.side === 'U')) { s.hp = 0; s.lastAmt = 1; kill(s); return true; } s.dripT = (s.dripT || 0) - dt; if (s.dripT <= 0) { s.dripT = 0.55 + rnd() * 0.5; bloodSplat(s.x + (rnd() - 0.5) * 0.4, s.z + (rnd() - 0.5) * 0.4, bloodOf(s), 0.1 + rnd() * 0.12); } }
+  return false;
+}
+function limpPose(s, dt) {   // short step on the bad leg, a dip and a roll toward it; a bad arm lets the gun sag
+  const r = s.rig, I = s.inj, lg = clamp((I.leg - 0.12) * 2.4, 0, 1), ar = clamp((I.arm - 0.12) * 2.4, 0, 1), L = I.ls < 0, mv = clamp((s.vsm || 0) / 1.2, 0, 1); if (!r.lT || s.cr > 0.5 || s.stp > 0.1) return;
+  if (lg > 0) { const c = Math.max(0, Math.sin((s.ph || 0) + (L ? 0 : Math.PI))), th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS; th.rotation.x *= 1 - 0.45 * lg * mv; sh.rotation.x = lerp(sh.rotation.x, 0.28, 0.5 * lg * mv); r.hips.position.y -= 0.075 * lg * c * mv; r.hips.rotation.z += (L ? 1 : -1) * 0.13 * lg * (0.35 + 0.65 * c); r.torso.rotation.z -= (L ? 1 : -1) * 0.1 * lg; r.torso.rotation.x += 0.12 * lg; }
+  if (ar > 0 && r.wp) { r.wp.position.y -= 0.05 * ar; r.wp.rotation.x += 0.12 * ar + Math.sin(simT * 5 + s.id) * 0.05 * ar; r.torso.rotation.z += (I.as < 0 ? 1 : -1) * 0.09 * ar; r.head.rotation.z -= (I.as < 0 ? 1 : -1) * 0.06 * ar; }
+}
 function woundHit(s, amt, fx, fz) {   // blood where a round gets through, and now and then a limb
+  if (!s.def.veh && !s.def.struct && amt > 0) injure(s, s.limbZone, amt, s.limbSide || (rnd() < 0.5 ? -1 : 1));
   if (s.def.veh || s.def.struct || (VW.man && s.reg.cmdr)) { s.limbZone = null; return; }
   const K = s.def.scale || 1, l = Math.hypot(s.x - fx, s.z - fz) || 1, dx = (s.x - fx) / l, dz = (s.z - fz) / l, col = bloodOf(s), y = H(s.x, s.z) + (s.elv || 0) + (s.crawl ? 0.3 : (s.hitY || 0.6) * 1.8 * K);
   bloodSpray(s.x - dx * 0.2, y, s.z - dz * 0.2, col, Math.min(10, 3 + (amt / 4 | 0)), dx, dz, 2);
   if (rnd() < 0.3) bloodSplat(s.x + dx * (0.4 + rnd()), s.z + dz * (0.4 + rnd()), col, 0.18 + rnd() * 0.3);
   const z = s.limbZone, frac = amt / (s.def.hp || 40), side = s.limbSide || (rnd() < 0.5 ? -1 : 1); s.limbZone = null; s.limbSide = 0;
   if (s.reg.cmdr || s.ar > 0 || (s.maxAr && s.hp > 0 && rnd() < 0.75)) return;   // no losing limbs through armour
-  if ((z === 'arm' || z === 'leg') && rnd() < Math.min(0.7, 0.1 + frac * 1.4)) loseLimb(s, z, side, dx, dz);
-  else if (!z && frac > 0.45 && rnd() < 0.5) loseLimb(s, rnd() < 0.5 ? 'arm' : 'leg', side, dx, dz);   // blasts and blades
+  if ((z === 'arm' || z === 'leg') && (frac > 0.7 && rnd() < 0.55 || s.hp <= 0 && rnd() < 0.12)) loseLimb(s, z, side, dx, dz);   // only heavy rounds take one clean off now; lighter ones wound
+  else if (!z && frac > 0.6 && rnd() < 0.45) loseLimb(s, rnd() < 0.5 ? 'arm' : 'leg', side, dx, dz);   // blasts and blades
 }
 function deathBlend(s, f) {   // limbs go slack over the first part of the fall; the body is shoved away from the shot
   const d = s.dp; if (!d) return; const u = clamp(f / 0.6, 0, 1), e = u * u * (3 - 2 * u);
@@ -5796,6 +5818,7 @@ function updateSoldier(s, dt) {
   const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
     const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
     const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
+  if (s.inj && !d.veh) { if (injTick(s, dt)) return; if (hurtLeg(s)) sp *= man ? 0.82 : s.inj.leg > 0.5 ? 0.5 : 0.66; }
   const dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
   let moving = false, want = s.ang;
   s.px = s.x; s.pz = s.z;
@@ -5868,6 +5891,7 @@ function updateSoldier(s, dt) {
   if (s.rig && s.rig.doors) falconStep(s, dt);
   const ddT = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 1e9;
   if (d.veh) animVeh(s, dt, tg); else if (!s.off) animHuman(s, dt, (man && (VW.aim || VW.fire || VW.tfire || simT - reg.fireT < 1.5)) || (tg && !reg.routing && ddT <= d.range * 1.1) || (reg.posted && !reg.routing && (simT - reg.fireT < 3 || simT - (reg.alertT || -99) < 1.5)));   // a posted squad keeps the gun up only while it is shooting, then relaxes behind cover and scans
+  if (s.inj && !s.off && !d.veh && !(man && fpOn)) limpPose(s, dt);
   if (s.lost) woundPose(s);
   if (reg.crush && reg.boost > 0 && moving) {
     for (const e of enemiesOf(reg.side, reg)) {
@@ -6330,7 +6354,7 @@ function updateProjs(dt) {
       }
       if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * (head ? 1.7 : 1), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; hurt(best, p.dmg * zoneMul(best, best.hitZone, p), p.ox, p.oz, p.from); if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitH = head ? 1 : 0; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
     if (!done && (p.y <= H(p.x, p.z) + 0.25 && p.vy < 0 || MAP.hg && p.y < H(p.x, p.z) - 0.2)) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
@@ -6438,7 +6462,7 @@ function cmdrDownTick(reg, dt) {   // the commander is incapacitated: squads can
   reg.cmP += rate * dt * (1 + 0.25 * skv('getup'));
   reg.cmCall = (reg.cmCall || 0) - dt; if (reg.cmCall <= 0) { reg.cmCall = 1; let nb = null, nd = 1e9; for (const r of helpers) { const dd = Math.hypot(r.x - s.x, r.z - s.z); if (dd < nd) { nd = dd; nb = r; } } if (nb && nd > 4 && (!nb.order || nb.order.type !== 'attack')) { nb.order = { type: 'move', x: s.x, z: s.z }; nb.postTo = null; } }
   if (reg.cmP >= 1) {   // back on your feet
-    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.hp = s.def.hp * Math.min(1, 0.5 + 0.1 * skv('getup') + skv('unbreak')); s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
+    reg.cmDown = false; reg.cmP = 0; s.dead = false; s.inj = null; s.hp = s.def.hp * Math.min(1, 0.5 + 0.1 * skv('getup') + skv('unbreak')); s.sh = s.maxSh; s.fall = 0; s.lastHit = simT; s.flash = 0;
     s.dn = 0; s.rise = 1; army.U.push(s); const ci = corpses.indexOf(s); if (ci >= 0) corpses.splice(ci, 1); if (!reg.ally) stats.U = Math.max(0, stats.U - 1); s.g.rotation.x = 0; reg.alive = [s]; reg.morale = Math.max(reg.morale, 60);
     say('Back on your feet'); { const hh = $('hint'); if (hh) { hh.textContent = ''; hh.style.opacity = 0; } } return;
   }
@@ -6467,7 +6491,7 @@ function shoot(s, tg, dd) {
   let ax = tg.x, az = tg.z, h = dd;
   for (let i = 0; i < 2; i++) { const T = h / k.spd; ax = tg.x + tg.vx * T * lead; az = tg.z + tg.vz * T * lead; h = Math.hypot(ax - s.x, az - s.z) || 0.01; }
   // spread: worse when the shooter is moving, worse at long range, a bit worse vs a moving target
-  const sig = d.spread * (s.moving ? 1 + d.movePen : 1) * (1 + 0.5 * dd / d.range) * (tg.moving ? 1.15 : 1) * aimMul * bl * (1 + 0.08 * (s.reg.supp || 0));
+  const sig = d.spread * (s.moving ? 1 + d.movePen : 1) * (1 + 0.5 * dd / d.range) * (tg.moving ? 1.15 : 1) * aimMul * bl * (1 + 0.08 * (s.reg.supp || 0)) * (hurtArm(s) ? 1.7 : 1);
   const g1 = gauss(), g2 = gauss();
   let ay;
   if (d.splash) { ax += g1 * h * sig; az += g2 * h * sig; ay = 0.3 + H(ax, az); }
@@ -10074,11 +10098,11 @@ function aimTick(dt) {
   squadUI(on);
   if (!on) return;
   const mf = clamp(Math.hypot(s.vx || 0, s.vz || 0) / 4, 0, 1.3), tgt = 0.014 * (1 + 1.8 * mf) * [1, 0.7, 0.45][VW.st] * (1 - 0.62 * VW.ads) * (1 + 0.8 * VW.bloomX) * (VW.ads > 0.9 && mf < 0.15 && VW.bloomX < 0.25 ? 0.4 : 1) * (1 - 0.08 * (s.reg.skSteady || 0)) * (VW.spr ? 1.5 : 1);
-  VW.spread += (tgt - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
+  VW.spread += (tgt * (hurtArm(s) ? 1.4 : 1) - VW.spread) * Math.min(1, dt * 10); s.aimPit = VW.fpPit * 0.9;
   const R = aimRay(), h = aimCast(R.o, R.d, 160, 'U', s.reg, true); VW.onEn = !!h.en; if (!VW.mort) VW.at = { x: h.x, z: h.z, y: h.y, en: h.en, elv: h.y - H(h.x, h.z), def: { aimY: 0 }, vx: 0, vz: 0 };
   aimAssist(dt, s, R); killUI(dt);
   const el = $('reticle'); el.style.setProperty('--g', Math.round(Math.tan(VW.spread) / Math.tan(camera.fov * Math.PI / 360) * window.innerHeight / 2 + 4) + 'px');
-  el.classList && el.classList.toggle('sights', fpOn && !!FPV.show && VW.ads > 0.35); el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : xhStyle === 'arc' ? '#9adfff' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
+  el.classList && el.classList.toggle('sights', fpOn && !!FPV.show && VW.ads > 0.35); el.style.setProperty('--c', VW.onEn ? '#ff4a4a' : xhStyle === 'arc' ? '#9adfff' : '#ffffff'); el.style.setProperty('--h', VW.hitT > 0 ? Math.min(1, VW.hitT * 6) : 0); el.dataset.k = VW.hitK ? 'k' : VW.hitH ? 'h' : VW.hitS === 2 ? 'a' : VW.hitS ? 's' : '';
   { const hm = el.querySelector && el.querySelector('.hm'); if (hm) hm.style.transform = 'scale(' + (1 + VW.hitT * (VW.hitK ? 1.6 : 0.8) * (0.7 + 0.6 * (VW.hitD || 0.6))) + ')'; }
 }
 function xhBuild() {
@@ -10102,7 +10126,7 @@ function vhBuild() {
     'body.vh #mm,body.vh #top,body.vh #stamBar{display:none!important}body.vh #sndBtn{top:184px;right:calc(max(8px,env(safe-area-inset-right)) + 124px)}body.vh #sqCards button{font:600 15px ZF,system-ui,sans-serif;letter-spacing:.3px;background:#0b3a5c80;border:0;border-left:4px solid #7fd4ff66;border-radius:0;width:150px;min-height:40px;color:#eaf8ff}body.vh #sqCards button.on{border-color:#7fd4ff}body.vh #sqCards button.hot{border-color:#ff6b5e}body.vh #sqCards{left:max(18px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 34px)}body.vh.padon #spd,body.vh.padon #sndBtn,body.vh.padon #asBtn,body.vh.padon #eyeBtn,body.vh.padon #xhBtn,body.vh.padon #sqCmd,body.vh.padon #skAct{display:none!important}body.vh:not(.padon) #vhR{bottom:calc(var(--b) + 96px)}body.vh:not(.padon) #vhH{bottom:calc(var(--b) + 118px)}body.vh:not(.padon) #vhC{display:none}body.vh:not(.padon) #skAct{bottom:300px!important}' +
     '#reticle[data-s=arc] .r{border-radius:50%;-webkit-mask:conic-gradient(from 22deg,#000 0 46deg,#0000 0 90deg,#000 0 136deg,#0000 0 180deg,#000 0 226deg,#0000 0 270deg,#000 0 316deg,#0000 0);mask:conic-gradient(from 22deg,#000 0 46deg,#0000 0 90deg,#000 0 136deg,#0000 0 180deg,#000 0 226deg,#0000 0 270deg,#000 0 316deg,#0000 0)}';
   document.head.appendChild(st);
-  const e = VH.el = document.createElement('div'); e.id = 'vh'; e.innerHTML = '<div id="vhM" style="inset:0"></div><div id="vhS"></div><canvas id="vhC" width="880" height="96"></canvas><canvas id="vhR" width="328" height="352"></canvas><div id="vhH"><div class="sw">SHIELD<div class="sh"><i></i><i></i></div></div><div class="hp">' + '<i><u></u></i>'.repeat(10) + '</div><div class="st"><i></i></div><div class="rw"><span id="vhL">HEALTH</span><b></b></div></div><button id="ammo"><span class="c"></span><span class="m"></span><div class="p"></div><div class="n"></div><div class="o2"></div><div class="g"></div></button><div id="rlBar">RELOADING<div><i id="rlFill"></i></div></div>';
+  const e = VH.el = document.createElement('div'); e.id = 'vh'; e.innerHTML = '<svg id="vhB" viewBox="0 0 44 84" style="left:calc(var(--l) + 484px*var(--k));bottom:calc(var(--b) + 20px*var(--k));width:calc(34px*var(--k));height:auto;display:none"><circle cx="22" cy="9" r="7"/><path d="M13 19h18l-2 27H15z"/><path d="M11 19l-7 4 -1 26h6l3-20z"/><path d="M33 19l7 4 1 26h-6l-3-20z"/><path d="M15 48h6.5l-1 33h-7z"/><path d="M22.500 48H29l1.500 33h-7z"/></svg><div id="vhM" style="inset:0"></div><div id="vhS"></div><canvas id="vhC" width="880" height="96"></canvas><canvas id="vhR" width="328" height="352"></canvas><div id="vhH"><div class="sw">SHIELD<div class="sh"><i></i><i></i></div></div><div class="hp">' + '<i><u></u></i>'.repeat(10) + '</div><div class="st"><i></i></div><div class="rw"><span id="vhL">HEALTH</span><b></b></div></div><button id="ammo"><span class="c"></span><span class="m"></span><div class="p"></div><div class="n"></div><div class="o2"></div><div class="g"></div></button><div id="rlBar">RELOADING<div><i id="rlFill"></i></div></div>';
   document.body.appendChild(e); $('ammo').addEventListener('pointerdown', v => { VW.rl = true; v.stopPropagation(); v.preventDefault(); });
 }
 const vhT = (e, t) => { if (e._t !== t) e.textContent = e._t = t; };
@@ -10121,6 +10145,9 @@ function vhTick(on) {
     for (let i = 0; i < 10; i++) hb.children[i].firstChild.style.width = clamp(hp * 10 - i, 0, 1) * 100 + '%';
     const st = r.stamMax ? r.stam / r.stamMax : 1; sb.style.visibility = st < 0.99 ? 'visible' : 'hidden'; sb.firstChild.style.width = st * 100 + '%'; sb.firstChild.style.background = r.stamLock ? '#ff6b5e' : '#ffd24a';
     vhT(b.querySelector('b'), Math.ceil(hp * 100) + ''); vhT($('vhL'), adm.on && adm.god ? 'HEALTH, GOD MODE ON' : 'HEALTH'); }
+  // which part of you is hurt: shown only while something is
+  { const b = $('vhB'), I = s.inj; const on2 = !!I && (I.arm > 0.04 || I.leg > 0.04 || I.torso > 0.12 || I.head > 0.04); if (b._o !== on2) { b._o = on2; b.style.display = on2 ? 'block' : 'none'; }
+    if (on2) { const cl = v => v > 0.2 ? '#ff5a4a' : v > 0.04 ? '#ffc04a' : '#bfe6ff66', K = [I.head, I.torso, I.as < 0 ? I.arm : 0, I.as < 0 ? 0 : I.arm, I.ls < 0 ? I.leg : 0, I.ls < 0 ? 0 : I.leg]; K.forEach((v, i) => { const c = cl(v), n = b.children[i]; if (n._c !== c) n.setAttribute('fill', n._c = c); }); } }
   // the gun in your hands
   { const a = $('ammo'), W = s.wpn && WPN[s.wpn], show = !!(W && !s.onVeh && !s.gat), rl = show && s.reloadT > 0; a.style.display = show ? 'block' : 'none'; $('rlBar').style.display = rl ? 'block' : 'none';
     if (show) { const m = s.def.mag, n = rl ? 0 : s.mag, per = Math.max(1, Math.ceil(m / 40)), pn = Math.ceil(m / per), q = a.children; vhT(q[0], rl ? '--' : n + ''); vhT(q[1], '/ ' + m); a.classList.toggle('lo', !rl && n <= m * 0.25);

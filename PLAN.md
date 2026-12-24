@@ -19,6 +19,7 @@
 11. **Covenant vehicle finish.** Wraith, Shrike and Carapace get the same detail as the UNSC ones.
 
 ## Done lately (Dec 24)
+- Headshots and injuries: damage by body part and by gun, leg wounds limp, arm wounds spoil aim, heavy body hits bleed, limbs only come off to heavy rounds and blasts, body figure on the HUD.
 - Living backgrounds: fleets in orbit trading fire, a flagship burning the ground over the horizon, falling wrecks, battles beyond the hills with tracer and smoke. Close squad flags hidden in first person.
 - Smarter troops, first pass: enemy squads pick fighting positions, flank, focus fire and flush out campers; vaulting low cover, peeking round tall cover, a real dive and get-up, routes through alleys. Elites rebuilt: lean muscle, lapped plates, three cuts per rank. Still to do: doorways.
 Riding on vehicles, 24 captains on Reach, 20 captains on the star map, 11 battle maps, shop freeze fix, real-size guns, ship scale, last-enemy markers, new HUD, new pause menu, controller menus, recorded sounds, trigger fix.
