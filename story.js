@@ -337,7 +337,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     ask(id, cb) { play(id, cb, { mode: 'radio' }); }, anim(f) { SMR.anim.push(f); }, left: () => rwAlive('C') + (rw ? rw.c + rw.pend.C : 0), pool(n) { if (rw) { rw.c += n; rw.c0 += n; rw.t = Math.min(rw.t, 1.5); } }, me: () => cmdrSoldier(), free0, solid
   });
   SY.hour = () => { const s = camp.site, D = s && s.sm && TALE.fights[s.sm]; return D && D.hour || 0; };
-  const smClear = () => { SY.pre = SY.pods = null; for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
+  const smClear = () => { SY.pre = SY.pods = null; if (SY.dim0) { sun.intensity = SY.dim0[0]; hemi.intensity = SY.dim0[1]; SY.dim0 = null; } for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
   SY.setup = spots => { smClear();
     const id = camp.site.sm, D = TALE.fights[id]; SMR = { id, D, P: null, ph: -1, t: 0, pt: 0, q: [], folk: [], anim: [], f: {}, h: 0, spots, near: false, touch: false }; rw = { u: D.u || 0, c: 0, u0: D.u || 0, c0: 0, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 }, gv: [] }; for (let i = 0; i < 6 && rw.u > 0; i++) { const n = Math.min(5, rw.u); rw.u -= n; rwSquad('U', -40, -30 + i * 17, n); } SMR.P = D.go(SM, SMR, spots); smNext(); hudEl(); for (const k of ['smk0', 'smk1']) if ($(k)) $(k).style.display = 'none';
   };
