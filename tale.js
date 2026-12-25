@@ -559,7 +559,7 @@ sands: Past the pumps at Deepwell. He's been good to us. Whatever's following yo
 
 S_.tithe_look = { set: 'radio', t: `
 note: Up close, the light makes no sound at all. What you can hear is the cages, turning a little on their chains.
-theo: There's people in those. {nm}, there's people IN those.
+theo: {nm}, those cages are FULL. That's people. That's all people.
 doc(sad): Thirty that I can see. Some of them are moving.
 ? sael_in -> sl
 theo: The Covenant have got a word for it. They keep saying it on the radio. It comes out as "tithe".
@@ -1357,16 +1357,22 @@ F_.bazaar = { foe: () => tHas('parley') ? 'C' : 'R', win: 'THE BAZAAR', fx: 'xp 
     { k: 'use', o: 'Talk to Old Man Sands', at, m: 'Sands', l: 'lower your gun', s: 1.6, off: () => SM.ask('sands_loud') }]; } };
 // ---- the Tithe: a prison ship over an old fort. You carry charges for both. The ship is in hold.js
 F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'THE TITHE', fx: 'xp 420, cr 450', msg: 'The light lets go of you, and there is a floor. (The inside of the ship is still being built. For now the story carries on at the Night Desk.)', go(SM, R) {
-  const f = MAP.L && MAP.L.cp ? MAP.L.cp[1] : SM.room(10, 0, 12), P = [f[0] - 1.5, f[1] + 1], y = H(P[0], P[1]), UP = 43, S = HOLD.ship(), yaw = Math.PI - 0.55, B = HOLD.beam(UP - 12), Q = HOLD.pad(), CH = [], fall = []; let up = 0; const vec = q => new THREE.Vector3(q[0], q[1], q[2]);
+  const f = MAP.L && MAP.L.cp ? MAP.L.cp[1] : SM.room(10, 0, 12), P = [f[0] - 1.5, f[1] + 1], y = H(P[0], P[1]), UP = 43, S = HOLD.ship(), yaw = Math.PI - 0.55, B = HOLD.beam(UP - 12), Q = HOLD.pad(), CH = [], fall = []; let up = 0, scare = 0, next = 6, cry = null; const eye = new THREE.Vector3(), said = {}, vec = q => new THREE.Vector3(q[0], q[1], q[2]);
   S.rotation.y = yaw; S.position.set(P[0] - Math.cos(yaw) * HOLD.LX, y + UP, P[1] + Math.sin(yaw) * HOLD.LX); B.position.set(P[0], y, P[1]); Q.position.set(P[0], y, P[1]); Q.scale.setScalar(0.62); battle.add(S, B, Q); for (const [h, i, d] of [[4, 0.75, 26], [UP - 17, 1.7, 44]]) { const l = new THREE.PointLight(0x9a78ff, i, d, 1.5); l.position.set(P[0], y + h, P[1]); battle.add(l); }
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.52; SM.solid(P[0] + Math.cos(a) * 6.8, P[1] + Math.sin(a) * 6.8, 0.6, 5); }
   // a wave: pods let go of the ship and come down round you
   SY.pods = n => {
     const D = S.userData, c = SM.me(); if (D.left.length < 3) return false; const a = Math.random() * 6.28, t = SM.free0(clamp((c ? c.x : P[0]) + Math.cos(a) * 20, P[0] - 36, P[0] + 36), clamp((c ? c.z : P[1]) + Math.sin(a) * 20, P[1] - 36, P[1] + 36), 2.4);
     for (let k = 0; k < Math.min(3, Math.ceil(n / 2)); k++) { D.left.sort((p, q) => { const w = i => { const v = vec(D.pods[i]).applyMatrix4(S.matrixWorld); return Math.hypot(v.x - t[0], v.z - t[1]); }; return w(p) - w(q); }); const i = D.left.shift(), g = D.pod(), from = vec(D.pods[i]).applyMatrix4(S.matrixWorld), p = k ? SM.free0(t[0] + Math.cos(k * 2.6) * 4.5, t[1] + Math.sin(k * 2.6) * 4.5, 1.5) : t; D.cut(i); g.position.copy(from); battle.add(g); fall.push({ g, from, x: p[0], z: p[1], t: -0.25 - k * 0.22, n: k ? 0 : n }); snd('clang', from.x, from.z, 0.7); }
-    return true; };
+    scare = R.t + 2.6; return true; };
+  // what they shout. It hangs in the air by the cage it came from
+  const CRY = { shake: ['HEY! HEY, DOWN HERE!', 'Get us OUT!', 'Open it! Please, just open it!', 'They come back at night! Hurry!'], call: ['Marines! That\u2019s MARINES!', 'My name is Anna Reyes! Tell somebody!', 'Is it over? Is somebody coming?', 'Don\u2019t leave! Don\u2019t you leave!'], watch: ['...are they real?', 'Don\u2019t get your hopes up.'], sit: ['...go away. They\u2019ll hear you.'], up: ['Not UP! Don\u2019t go up there!'] };
+  const cries = (dt, t, c) => {
+    let e = document.getElementById('smcry'); const W = S.userData.who; if (cry) { cry.t += dt; if (cry.t > 3.4 || !c) { cry = null; if (e) e.style.display = 'none'; } }
+    if (!cry && t > next && c && !R.on) { const L = W.filter(p => p.see > 0.8 && p.do !== 'still').map(p => [p, vec(p.c).applyMatrix4(S.matrixWorld)]).map(q => { const w = q[1].clone().project(camera); q[2] = w.z < 1 && Math.abs(w.x) < 0.8 && Math.abs(w.y) < 0.8 ? q[1].distanceTo(camera.position) + Math.random() * 12 : 1e9; return q; }).filter(q => q[2] < 90).sort((a, b) => a[2] - b[2]); next = t + 1.5; if (L.length) { const p = L[0][0], k = R.f.rise ? 'up' : p.do, o = CRY[k].filter(x => !said[x]); if (o.length) { const x = o[Math.random() * o.length | 0]; said[x] = 1; next = t + 7 + Math.random() * 7; cry = { t: 0, p, x }; if (!e) { e = document.createElement('div'); e.id = 'smcry'; e.style.cssText = 'position:fixed;z-index:8;pointer-events:none;transform:translate(-50%,-100%);font:italic 600 15px system-ui,sans-serif;color:#ffe3c4;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap'; document.body.appendChild(e); } e.textContent = x; } } }
+    if (cry && e) { const v = vec(cry.p.c).applyMatrix4(S.matrixWorld); v.y += 3; v.project(camera); const ok = v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; e.style.display = ok ? 'block' : 'none'; e.style.left = (v.x + 1) * 50 + '%'; e.style.top = (1 - v.y) * 50 + '%'; e.style.opacity = clamp(Math.min(cry.t * 5, (3.4 - cry.t) * 2), 0, 1); } };
   SM.anim((dt, t) => {
-    B.userData.tick(dt); S.position.y = y + UP + Math.sin(t * 0.35) * 0.35; for (const g of CH) g.userData.led.visible = Math.sin(t * 6) > 0;
+    B.userData.tick(dt); S.position.y = y + UP + Math.sin(t * 0.35) * 0.35; if (S.visible) { S.updateMatrixWorld(); const c = SM.me(); eye.set(0, 0, 0); if (c) eye.set(c.x, H(c.x, c.z) + 1.6 + up, c.z); S.userData.men(dt, t, c ? S.worldToLocal(eye) : null, t < scare); cries(dt, t, c); } for (const g of CH) g.userData.led.visible = Math.sin(t * 6) > 0;
     for (const q of fall) { if (q.done) continue; q.t += dt; const u = clamp(q.t / 1.5, 0, 1), e = u * u, gy = H(q.x, q.z); if (q.t < 0) { q.g.position.x = q.from.x + Math.sin(q.t * 60) * 0.12; continue; } q.g.position.set(lerp(q.from.x, q.x, u), lerp(q.from.y, gy + 3.7, e), lerp(q.from.z, q.z, u)); q.g.rotation.z = (1 - u) * 0.25 * Math.sin(q.t * 5); if (u >= 1) { q.done = true; q.g.rotation.set(Math.sin(q.x) * 0.12, q.x, Math.cos(q.z) * 0.12); explode(q.x, q.z, 4, 0xff9a50); SM.solid(q.x, q.z, 1.1, 3); if (q.n) rwLand('C', q.x + 1.5, q.z + 1.5, q.n); } }
     if (R.f.rise) { up += dt * Math.min(5.2, 0.5 + up * 0.55); const c = SM.me(); if (c) { if (R.f.hp === undefined) R.f.hp = c.hp; c.hp = Math.max(c.hp, R.f.hp); } }
   });
