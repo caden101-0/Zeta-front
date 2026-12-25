@@ -7,7 +7,7 @@ Several Claude chats work on this same game. Read this first.
 - **Played on:** iPad with an Xbox controller. Claude can only test on a computer, and should say so.
 
 ## The one big rule
-Almost everything is in one file, `game.js` (about 15,000 lines). The story sits beside it in `story.js`, `tale.js` and `cast.js`. Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
+Almost everything is in one file, `game.js` (about 15,000 lines). The story sits beside it in `story.js`, `tale.js` and `cast.js`, and surfaces and plants in `look.js`. Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
 
 ## Every chat, every time
 1. Before any work, get the newest `main`. Never work from an older copy.
@@ -41,6 +41,10 @@ Almost everything is in one file, `game.js` (about 15,000 lines). The story sits
 - The top of `tale.js` explains how to write a scene. After changing one, run `node saga.js scenes`.
 - `game.js` only calls hooks named `SY.something`, and works without the story files.
 - It is our own story and our own people. Keep it that way: no characters or plots from the Halo games.
+
+## How the look works (Dec 24)
+- `look.js` paints every surface and plant when the game starts. A thing gets its surface from its paint colour (the `say(...)` lists) or from a tag: `mesh.userData.tx = 'brick'`. `mergeStatic` does the rest, so new buildings only need `mat(colour)` and perhaps a tag.
+- If a device can't draw the new surfaces, `LOOK.test` switches them off at the start and the plain look comes back. `lookOn()` says which it is.
 
 ## How the planets work (Dec 24)
 - `WLD` in `game.js` holds the three planets you can walk on: places, commanders, captains, roads, colours. `worldUse(id)` points every planet-side system at one of them.

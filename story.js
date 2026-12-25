@@ -309,7 +309,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
   };
   const exAlive = () => { const s = reachState(); for (const id of ['ovaun', 'sethra', 'ilu', 'maru', 'quor']) { const b = s.bands.find(q => q.id === id); if (b && !b.dead) return id; } return null; };
   const free0 = (x, z, r) => { if (!navReady) buildNav(); const L = HALF - 8; let best = [x, z], bs = 1e9; for (let i = 0; i < 120; i++) { const a = i * 2.4, q = Math.sqrt(i) * 2.2, X = clamp(x + Math.cos(a) * q, -L, L), Z = clamp(z + Math.sin(a) * q, -L, L); let v = q * 0.1 + (nblocked(navI, X, Z) ? 40 : 0); for (const o of obsNear(X, Z)) { if (o.gone || !o.solid) continue; const d = Math.hypot(o.x - X, o.z - Z) - o.r; if (d < r) v += (r - d) * 4 + 3; } if (MAP.boxes) for (const b of MAP.boxes) if (X > b[0] - r && X < b[1] + r && Z > b[2] - r && Z < b[3] + r) v += 20; if (v < bs) { bs = v; best = [X, Z]; } if (v < 0.4) break; } return best; };
-  const obsNear = (x, z) => { const L = []; for (const o of OBS) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) L.push(o); return L; };
+  const obsNear = (x, z) => obsAt(x, z) || [];
   const solid = (x, z, r, h) => { OBS.push({ x, z, r, h: H(x, z) + (h || 2), solid: true, sm: 1 }); OBG = null; obsVer++; navReady = false; };
   const PROP = {
     crate: g => { bx(g, 0.9, 0.7, 0.7, 0x6b5038, 0, 0.35, 0); bx(g, 0.94, 0.06, 0.74, 0x3a3026, 0, 0.67, 0); },

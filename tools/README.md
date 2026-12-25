@@ -34,6 +34,9 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | saga `scenes` / `look <scene> <line> [base]` / `camp [base]` | the story: every scene played with random answers; a picture of any line; the squad's camp |
 | saga `fights [id,id] [flags]` / `see <id> <step> <distance>` | a robot plays the story missions to the end and checks the story moves on (`PICK=1` or `PICK=none` for the pier); first-person picture of any step |
 | saga `tour` | an old save meets the story with a pretend controller: opening, map marker, quest page, camp talks, cards, radio, names, dog |
+| looks, plants | every painted surface on one sheet; every plant, boulder and track |
+| world `out map,map [hour] [x,z,heading;...]` | what maps look like from eye height, four views each |
+| play `out map x,z,heading [hour]` | a real screenshot from the player's eyes with gun and HUD |
 | people `out key,key [face]` | named people close up: `node people.js x s_roark,okoro face` |
 | dog | the dog from all sides |
 | room | the shops from inside: `node room.js armory,barracks` |

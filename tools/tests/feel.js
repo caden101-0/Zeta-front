@@ -40,7 +40,7 @@ DT=1/60;
  if(at<12){const x2=o.x-Math.sin(a)*(d+5),z2=o.z-Math.cos(a)*(d+5);if(!OBS.some(q=>q!==o&&Math.hypot(q.x-x2,q.z-z2)<q.r+.8)){at++;put(x2,z2,a);const n1=window.VAULTN||0;pad({ax:[0,-1,0,0],b:[10]});fr(4);pad({ax:[0,-1,0,0]});fr(100);if((window.VAULTN||0)>n1)av++;const al=(c0.x-o.x)*Math.sin(a)+(c0.z-o.z)*Math.cos(a);if(al>0)auto++}}}
  out.push('A in front of low cover: over it '+ok+' of '+tr+' (missed '+w.join(' ')+'), climbed over '+vn+'; run into it: climbed over '+av+', past it '+auto+' of '+at)}
 // aim assist
-if(E){window.EN={e:E,on:true};const wall=()=>OBS.filter(o=>(o.h||0)>2.6&&o.r>1).sort((a,b)=>Math.hypot(a.x-OX,a.z-OZ)-Math.hypot(b.x-OX,b.z-OZ))[0];
+if(E){window.EN={e:E,on:true};const wall=()=>OBS.filter(o=>(o.h||0)-H(o.x,o.z)>2.6&&o.r>1&&o.solid&&!o.water).sort((a,b)=>Math.hypot(a.x-OX,a.z-OZ)-Math.hypot(b.x-OX,b.z-OZ))[0];
  const face=(d,off)=>{put(OX,OZ);E.x=OX;E.z=OZ+d;E.hp=1e5;E.dead=false;E.reg.spotU=true;fr(20);for(let i=0;i<30;i++){const R=aimRay(),dx=E.x-R.o.x,dz=E.z-R.o.z;VW.hd+=angDiff(Math.atan2(R.d.x,R.d.z),Math.atan2(dx,dz)+(off||0));const l=Math.hypot(dx,dz);VW.fpPit+=Math.atan2(H(E.x,E.z)+1.1-R.o.y,l)-Math.asin(R.d.y);fr(1)}};const err=()=>{const R=aimRay();return deg(angDiff(Math.atan2(R.d.x,R.d.z),Math.atan2(E.x-R.o.x,E.z-R.o.z)))};
  face(25);const sl=VW.slow;face(25,.045);const s2=VW.slow;face(25,.12);const s3=VW.slow;out.push('assist, enemy 25 m: look speed on him '+sl.toFixed(2)+', just off him '+s2.toFixed(2)+', well off '+s3.toFixed(2)+' (sees '+(E.asV)+')');
  face(25);const e0=err();pad({ax:[1,0,0,0]});fr(40);out.push('strafe 0.67 s with no aiming: off by '+Math.abs(err()-e0).toFixed(1)+' deg (without help '+deg(Math.atan2(Math.hypot(c0.x-OX,c0.z-OZ),25)).toFixed(1)+')');
