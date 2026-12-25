@@ -7,7 +7,7 @@ Several Claude chats work on this same game. Read this first.
 - **Played on:** iPad with an Xbox controller. Claude can only test on a computer, and should say so.
 
 ## The one big rule
-Almost everything is in one file, `game.js` (about 15,000 lines). The story sits beside it in `story.js`, `tale.js` and `cast.js`, and surfaces and plants in `look.js`. Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
+Almost everything is in one file, `game.js` (about 15,000 lines). The story sits beside it in `story.js`, `tale.js` and `cast.js`, surfaces and plants in `look.js`, and the base streets in `town.js`. Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
 
 ## Every chat, every time
 1. Before any work, get the newest `main`. Never work from an older copy.
@@ -46,6 +46,12 @@ Almost everything is in one file, `game.js` (about 15,000 lines). The story sits
 - `look.js` paints every surface and plant when the game starts. A thing gets its surface from its paint colour (the `say(...)` lists) or from a tag: `mesh.userData.tx = 'brick'`. `mergeStatic` does the rest, so new buildings only need `mat(colour)` and perhaps a tag.
 - The gun in your hands is the same `gunArt` model as everyone else's, built with `GHD` on (rounder tubes, marked bevels) and given metal, cloth and armour by `fpFinish` / `fpMat`. The gloves are sculpted in `LOOK.hand(pose)`: `grip`, `fist`, `hold`, `cup`. `fpGauge` finds where the left hand goes, `fpMark` stamps the maker's plate. A device that can't draw it gets the old plain gun.
 - If a device can't draw the new surfaces, `LOOK.test` switches them off at the start and the plain look comes back. `lookOn()` says which it is.
+
+## How the bases work (Dec 24)
+- Every base is a small peaceful battlefield map called `town_<place>`, built by `town.js` (`TOWN`) and drawn by the battlefield's own screen. The shops inside and the story's own sets still use the planet's screen; `TOWN.face(true/false)` swaps them.
+- `PL` in `town.js` says what each kind of base is made of (road, paving, hills, what the shops look like from behind). `extras[kind]` adds what only that kind has: the town hall, the shipyard, the dam, the giant trees. Shops, the officer, the gate and the Strays' camp stand in the same spots everywhere (`HUBAT` in `game.js`).
+- Things you bump into go in `M.twalls`, things the camera must not enter in `M.tbox`. Lamps go in with `lamp0`, and light up by themselves after dark. Textures made for one visit go in `V.own` so they are thrown away when you leave.
+- If the new streets can't be drawn, `TOWN.on()` is false and the old flat base comes back.
 
 ## How the planets work (Dec 24)
 - `WLD` in `game.js` holds the three planets you can walk on: places, commanders, captains, roads, colours. `worldUse(id)` points every planet-side system at one of them.

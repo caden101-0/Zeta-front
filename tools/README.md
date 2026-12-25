@@ -41,6 +41,8 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | people `out key,key [face]` | named people close up: `node people.js x s_roark,okoro face` |
 | dog | the dog from all sides |
 | room | the shops from inside: `node room.js armory,barracks` |
+| bases `out base[@planet] [hour] [x,z,heading;...]` | what a base looks like while you walk in it; `top` for a view from above |
+| bflow `base[@planet] [hour] [WxH]` | a walk through a base with a pretend controller: street, four shops, officer, gate, map, a battle, back again. Real screenshots in /tmp/arm/bf_* |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 
