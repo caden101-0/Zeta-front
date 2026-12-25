@@ -4,8 +4,8 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
 (() => {
   const $e = (tag, css, html) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (html !== undefined) e.innerHTML = html; return e; }, V3 = (x, y, z) => new THREE.Vector3(x, y, z), esc = t => String(t).replace(/</g, '&lt;');
   // ---------------------------------------------------------------- what is remembered
-  const blank = () => ({ v: 3, i: 0, f: {}, b: { roark: 0, theo: 0, doc: 0, cas: 0, eli: 0, sael: 0, harrow: 0 }, nm: '', dog: '', logs: [], heard: {}, day: 0, on: 1 });
-  const st = () => { if (!camp.st) camp.st = blank(); const S = camp.st; if (!(S.v >= 2)) { if (S.i > TALE.beats.findIndex(b => b.id === 'mesa')) S.i++; S.v = 2; } if (S.v < 3) { if (S.i >= TALE.beats.findIndex(b => b.id === 'tithe')) S.i++; S.v = 3; } return S; }, has = k => !!st().f[k], beat = () => TALE.beats[st().i] || null, ST = { st, has, beat };
+  const blank = () => ({ v: 4, i: 0, f: {}, b: { roark: 0, theo: 0, doc: 0, cas: 0, eli: 0, sael: 0, harrow: 0 }, nm: '', dog: '', logs: [], heard: {}, day: 0, on: 1 });
+  const st = () => { if (!camp.st) camp.st = blank(); const S = camp.st; if (!(S.v >= 2)) { if (S.i > TALE.beats.findIndex(b => b.id === 'mesa')) S.i++; S.v = 2; } if (S.v < 3) { if (S.i >= TALE.beats.findIndex(b => b.id === 'tithe')) S.i++; S.v = 3; } if (S.v < 4) { const n = TALE.beats.findIndex(b => b.id === 'inside'); if (S.i > n || S.i === n && !S.f.b_tithe) S.i++; S.v = 4; } return S; }, has = k => !!st().f[k], beat = () => TALE.beats[st().i] || null, ST = { st, has, beat };
   const cond = q => { q = q.trim(); if (q[0] === '!') return !cond(q.slice(1)); const m = q.match(/^(\w+)\s*(>=|<=|>|<|=)\s*(-?\w+)$/); if (m) { const v = m[1] === 'rank' ? rankIx() : m[1] === 'keys' ? keysHeld() : m[1] in st().b ? st().b[m[1]] : st()[m[1]], n = isNaN(+m[3]) ? m[3] : +m[3]; return m[2] === '>' ? v > n : m[2] === '<' ? v < n : m[2] === '>=' ? v >= n : m[2] === '<=' ? v <= n : v === n; } return has(q); };
   const all = q => q.split('&').every(p => p.split('|').some(cond));
   const keysHeld = () => { let n = 0; for (const w of [camp.reach].concat(Object.values(camp.worlds || {}))) if (w && w.bands) n = Math.max(n, w.bands.filter(b => b.ex && b.dead).length); return Math.max(n, has('key1') ? 1 : 0); };
@@ -337,7 +337,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     ask(id, cb) { play(id, cb, { mode: 'radio' }); }, anim(f) { SMR.anim.push(f); }, left: () => rwAlive('C') + (rw ? rw.c + rw.pend.C : 0), pool(n) { if (rw) { rw.c += n; rw.c0 += n; rw.t = Math.min(rw.t, 1.5); } }, me: () => cmdrSoldier(), free0, solid
   });
   SY.hour = () => { const s = camp.site, D = s && s.sm && TALE.fights[s.sm]; return D && D.hour || 0; };
-  const smClear = () => { SY.pre = SY.pods = null; if (SY.dim0) { sun.intensity = SY.dim0[0]; hemi.intensity = SY.dim0[1]; SY.dim0 = null; } for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
+  const smClear = () => { SY.pre = SY.pods = null; if (SY.undo) { SY.undo(); SY.undo = null; } if (SY.dim0) { sun.intensity = SY.dim0[0]; hemi.intensity = SY.dim0[1]; SY.dim0 = null; } for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
   SY.setup = spots => { smClear();
     const id = camp.site.sm, D = TALE.fights[id]; SMR = { id, D, P: null, ph: -1, t: 0, pt: 0, q: [], folk: [], anim: [], f: {}, h: 0, spots, near: false, touch: false }; rw = { u: D.u || 0, c: 0, u0: D.u || 0, c0: 0, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 }, gv: [] }; for (let i = 0; i < 6 && rw.u > 0; i++) { const n = Math.min(5, rw.u); rw.u -= n; rwSquad('U', -40, -30 + i * 17, n); } SMR.P = D.go(SM, SMR, spots); smNext(); hudEl(); for (const k of ['smk0', 'smk1']) if ($(k)) $(k).style.display = 'none';
   };
@@ -374,8 +374,9 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     if (!SMR || !camp.site || !camp.site.sm || adm.on) return null; const R = SMR; if (R.win) return R.t - R.win > (R.D.tail || 2.6) && !R.on && !SC || R.t - R.win > 16 ? 1 : 0; if (R.lose) return -1; if (R.f.rise) return 0; if (regs.some(r => r.side === 'U' && (!r.ally || r.dir) && !r.gone && !r.routing && !(r.cmdr && r.cmDown)) || rwLeft('U') > 0) return 0; return -1;
   };
   SY.done = (site, win) => {
-    smClear(); const R = SMR, D = TALE.fights[site.sm]; SMR = null; for (const k of ['smk0', 'smk1', 'smuse', 'smhud']) if ($(k)) $(k).style.display = 'none'; if ($('smhud')) $('smhud').on = false; if (!win) { camp.msg = D.lost || 'That did not work. The Strays are ready to try again.'; return; } if (D.fx) fx(D.fx); if (D.done) D.done(ST, R); if (beat() && beat().id === site.sm) next(); camp.msg = D.msg || '';
+    smClear(); const R = SMR, D = TALE.fights[site.sm]; SMR = null; for (const k of ['smk0', 'smk1', 'smuse', 'smhud']) if ($(k)) $(k).style.display = 'none'; if ($('smhud')) $('smhud').on = false; if (!win) { camp.msg = D.lost || 'That did not work. The Strays are ready to try again.'; return; } if (D.fx) fx(D.fx); if (D.done) D.done(ST, R); if (beat() && beat().id === site.sm) next(); camp.msg = D.msg || ''; SY.then = D.then || null;
   };
+  SY.onward = () => { const b = beat(); if (b) goNow(b); };
   Object.assign(ST, { next, fight, SM, goNow, exAlive, chime, wellMake, campProps, motes });
   Object.defineProperties(ST, { SC: { get: () => SC }, CP: { get: () => CP } }); Object.defineProperty(SM, 'R', { get: () => SMR });
   window.STORY = ST;

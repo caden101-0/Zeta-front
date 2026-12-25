@@ -71,6 +71,7 @@ function genMap(node) {
   return id;
 }
 function mapOpen() {   // can infantry and vehicles get from your side to every enemy start?
+  if (MAP.deck) return true;
   buildNav(); let ok = true;
   for (const g of [navI, navV]) {
     const s = nearestFree(g, -90, 0), seen = new Uint8Array(NN * NN), st = [s]; seen[s] = 1;
@@ -111,7 +112,7 @@ Object.assign(MOODS, {
   jungle: { sky: ['#5a8c98', '#9cbcb4', '#d4e4c0', '#e0ecc8'], fog: 0x9cb89c, sun: 0xfff0c0, si: 1.5, dir: [-45, 62, 30], hs: 0xc0e4d0, hg: 0x2a4a1c, hi: 0.75, ex: 1.1, dome: true, land: 'pines' },
   ash: { sky: ['#3a2f34', '#6a4a44', '#b8684a', '#d88a58'], fog: 0x7a5a50, sun: 0xff8a50, si: 1.3, dir: [-60, 32, 40], hs: 0x9a8a98, hg: 0x3a2a24, hi: 0.68, ex: 1.12, dome: true, land: 'mesa' } });
 const LKEEP = [[-85, -20], [-85, 0], [-85, 20], [-94, 8], [-82, -40], [-104, -8], [85, -20], [85, 0], [85, 20], [100, -8], [100, 12], [118, 2], [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30], [-98, 0], [-36, -16], [-36, 14], [66, 4]];
-const LAYN = { fort: 'Hill fort', farm: 'Farmland', gorge: 'The gorge', village: 'Hillside village', river: 'River crossing', quarry: 'The quarry', ridges: 'Broken ridges', suburb: 'Suburb', oldtown: 'Old town', works: 'Factory district', canal: 'Canal city' }, LURB = { suburb: 1, oldtown: 1, works: 1, canal: 1 };
+const LAYN = { fort: 'Hill fort', farm: 'Farmland', gorge: 'The gorge', village: 'Hillside village', river: 'River crossing', quarry: 'The quarry', ridges: 'Broken ridges', suburb: 'Suburb', oldtown: 'Old town', works: 'Factory district', canal: 'Canal city', deck: 'The Tithe' }, LURB = { suburb: 1, oldtown: 1, works: 1, canal: 1 };
 const lDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const lPath = (x, z, P) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = Math.min(d, lDist(x, z, P[i - 1], P[i])); return d; };
 const lBump = (x, z, cx, cz, r0, r1, h, k) => h * (1 - sstep(r0, r1, Math.hypot((x - cx) * (k || 1), z - cz)));   // a hill with a flat top out to r0
@@ -127,6 +128,7 @@ function layPlan(M) {   // everything about the map that has to be known before 
   const near = (t, x, z, w, d, o) => { for (let i = 0; i < 14; i++) { const q = put(t, x + (i ? rr(-14, 14) : 0), z + (i ? rr(-14, 14) : 0), w, d, o); if (q) return q; } return null; };
   const lot = (x, z) => { for (let i = 0; i < 20; i++) { const a = x + (i ? rr(-12, 12) : 0), b = z + (i ? rr(-12, 12) : 0); if (LKEEP.some(q => Math.abs(q[0] - a) < 12 && Math.abs(q[1] - b) < 12) || L.roads.some(q => lPath(a, b, q.P) < q.w / 2 + 8)) continue; L.lots.push([a, b]); pad(a, b, 14, 14); return [a, b]; } return null; };
   const N = clampN => Math.round(clampN);
+  if (k === 'deck') { M.deck = true; L.f = () => 0; L.sc = { rocks: 0, trees: 0, bush: 0, tufts: 0, rub: 0 }; L.off = () => 0; L.h = () => 0; return L; }   // the inside of a ship: deck.js
   if (k === 'town') TOWN.plan(M, L, { road, roll, r, rr }); else if (k === 'fort') {   // one big hill in the middle with an old fort on the crown, and lower knolls around it
     const cx = rr(0, 22), cz = rr(-14, 14), base = roll(0.8), kn = [[rr(-20, 10), -98 * flip, 30, 62, rr(6, 9)], [rr(20, 50), 100 * flip, 26, 58, rr(6, 9)], [rr(-70, -50), 78 * flip, 14, 44, 5]];
     L.f = (x, z) => base(x, z) + lBump(x, z, cx, cz, 25, 84, 15, 0.92) + kn.reduce((n, q) => n + lBump(x, z, q[0], q[1], q[2] * 0.5, q[3], q[4]), 0);
@@ -197,7 +199,7 @@ function hillBlocks(sx, sz, tx, tz, a, b) {   // is there a hill in the way? a a
   for (let i = 1; i < n; i++) { const t = i / n; if (hgAt(sx + (tx - sx) * t, sz + (tz - sz) * t) > y0 + (y1 - y0) * t + 0.15) return true; } return false;
 }
 function layBuild(K) {   // put up what the plan asked for
-  const { T, tr, addObs, post, rock, wall, bagLine, bagArc, decal, wreck, lineSlots, arcSlots, hedge } = K, L = MAP.L, S = SKIN[MAP.skin], snow = MAP.skin === 'snow', k = MAP.lay; MAP.boxes = []; MAP.lots = L.lots;
+  const { T, tr, addObs, post, rock, wall, bagLine, bagArc, decal, wreck, lineSlots, arcSlots, hedge } = K, L = MAP.L, S = SKIN[MAP.skin], snow = MAP.skin === 'snow', k = MAP.lay; MAP.boxes = []; MAP.lots = L.lots; if (k === 'deck') { DECK.build(K); return; }
   const B = (x, y, z, w, h, d, col, ry, tx) => { const m = part(T, w, h, d, mat(col), x, y, z); if (ry) m.rotation.y = ry; if (tx) m.userData.tx = tx; return m; }, pk = a => a[Math.floor(tr() * a.length)], C = (x, y, z, r0, r1, h, col, n, tx) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, n || 14), mat(col)); m.position.set(x, y, z); if (tx) m.userData.tx = tx; T.add(m); return m; };
   const solid = (x, z, w, d, h, pitched) => { const nx = Math.ceil(w / 3.5), nz = Math.ceil(d / 3.5), r = Math.max(w / nx, d / nz) * 0.64; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { addObs(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, r, h, true); OBS[OBS.length - 1].tall = true; } MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h, pitched ? 1 : 0]); };
   const gable = (x, y, z, w, d, h, col, along, tx, wc, wt) => {   // a roof with thickness: two slopes over a wall that rises to the ridge
@@ -1067,10 +1069,12 @@ function grassAt(x, z, h, q) {
 }
 const GRV = { v: 0, t: 0 };
 function grassTick(dt) {
+  if (MAP.deck) { if (LOOK.RING) for (const L of LOOK.RING.L) L.o.visible = false; return; }
   if (!lookOn() || !groundMesh) return; LOOK.WIND.value += dt; const tw = HUB.tw && !HUB.room && HUB.on, c = tw ? HUB : started && VW.vb > 0.35 ? cmdrSoldier() : null, on = tw || !!c && !document.body.classList.contains('hub'); if (!on) { if (LOOK.RING) for (const L of LOOK.RING.L) L.o.visible = false; if (LOOK.FEET.value) LOOK.FEET.value.y = -99; return; }
   if (!LOOK.RING) LOOK.ring(scene); const x = lerp(c.x, camera.position.x, 0.3), z = lerp(c.z, camera.position.z, 0.3); GRV.t -= dt; if (GRV.v !== obsVer && GRV.t <= 0) { GRV.v = obsVer; GRV.t = 2.5; } LOOK.ringMove(x, z, curMap + ':' + (MAP.retry || 0) + ':' + GRV.v, grassAt); LOOK.FEET.value.set(c.x, H(c.x, c.z) + (c.elv || 0), c.z); for (const L of LOOK.RING.L) L.o.visible = !PERF.lo || L.cs < 0.6;
 }
 function atmoTick(dt) {
+  if (MAP.deck) { if (ATMO && ATMO.G) ATMO.G.visible = false; return; } else if (ATMO && ATMO.G) ATMO.G.visible = true;
   if (!curMap || !THREE.Sprite) return;
   if (!ATMO || ATMO.map !== curMap) { if (ATMO) { scene.remove(ATMO.G); ATMO.G.traverse(o => { if (o.userData && o.userData.merged || o.frustumCulled === false) o.geometry.dispose(); }); } atmoBuild(); }
   const A = ATMO, top = VW.v !== 'fp' && !MAP.hub; A.t += dt;
@@ -1132,6 +1136,7 @@ function swBolt(a, b, col, w, len, dur, done) { const q = SW.bolts.find(o => !o.
 function swNoise(kind, a, vol) { const c = cmdrSoldier(), x = c ? c.x : cam.x, z = c ? c.z : cam.z; snd(kind, x + Math.sin(a) * 70, z + Math.cos(a) * 70, vol); }
 const swSpot = (o, u) => { const p = o.g.position, c = Math.cos(o.g.rotation.y), s = -Math.sin(o.g.rotation.y); return [p.x + c * u * o.k, p.y + (Math.random() - 0.5) * 0.2 * o.k, p.z + s * u * o.k]; };
 function skyWar(dt) {
+  if (MAP && MAP.deck) { if (SW && SW.G) SW.G.visible = false; return; }
   if (!curMap || !glowTex || !THREE.Matrix3 || typeof SHIPKIT !== 'function' || SW === false) return;
   const twn = !!(MAP && MAP.hub), on = twn || started && !(typeof raid !== 'undefined' && raid && !raid.alarm) && !document.body.classList.contains('hub'); if (SW && SW.G) SW.G.visible = twn || on && (VW.vb > 0.15 || !!cine); if (!on) return;
   if (!SW || SW.map !== curMap) { try { swBuild(); } catch (e) { SW = false; return; } SW.foe = 0; }
@@ -1306,7 +1311,7 @@ function splitInstances(T, big, cell) {
 }
 // Loose rocks are drawn as a few big pieces during a battle; they are split up again when something has to be cleared out of the way
 let ROCKS = null;
-function rocksJoin() {
+function rocksJoin() { if (MAP.deck) return;
   if (ROCKS || !terrainGroup || !terrainGroup.updateMatrixWorld || !THREE.Matrix3 || !THREE.BufferAttribute) return;
   const by = new Map(); terrainGroup.updateMatrixWorld(true);
   for (const o of terrainGroup.children) { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.userData.rock || !o.geometry.attributes.normal) continue; const k = Math.floor(o.position.x / 60) + ',' + Math.floor(o.position.z / 60); if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
@@ -3414,6 +3419,7 @@ function buildNav() {
   }
   for (let j = 1; j < NN - 1; j++) for (let i = 1; i < NN - 1; i++) if (navI[j * NN + i] && footFree(i * NC + NC / 2 - HALF, j * NC + NC / 2 - HALF, 0.55)) navI[j * NN + i] = 2;   // tight but passable: alleys and gaps a man fits through
   if (MAP.hg) for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const s = hgSlope(i * NC + NC / 2 - HALF, j * NC + NC / 2 - HALF); if (s > 0.78) navV[j * NN + i] = 1; if (s > 1.15) navI[j * NN + i] = 1; }
+  if (MAP.deck) DECK.nav(navI, navV);
   if (base) for (const b of base.blds) if (b.type === 'gate' && !b.dead) {   // a gate is a real opening: keep its way through clear on the nav grid (3 m cells are coarser than the gap)
     for (const g of [navI, navV]) for (let j = ncell(b.z - 2.5); j <= ncell(b.z + 2.5); j++) for (let i = ncell(b.x - 2.6); i <= ncell(b.x + 2.6); i++) { const cx = i * NC + NC / 2 - HALF; if (Math.abs(cx - b.x) <= 2.6) g[j * NN + i] = 0; }
   }
@@ -4231,7 +4237,7 @@ function buildTerrain() {
   // random boulders
   for (let i = 0, n = 0; i < 200 && n < MAP.sc.rocks; i++) { const x = (tr() - 0.5) * HALF * 2, z = (tr() - 0.5) * HALF * 2, sc = 1 + tr() * 3.2; if (free(x, z, sc + 2) && !(MAP.theme === 'snow' && MAP.ice && Math.hypot((x - MAP.ice[0]) / MAP.ice[2], (z - MAP.ice[1]) / MAP.ice[3]) < 1.2) && !(MAP.boxes || []).some(q => x > q[0] - sc && x < q[1] + sc && z > q[2] - sc && z < q[3] + sc)) { rock(x, z, sc); n++; } }
   // dirt and dry-grass patches (soft edged, following the ground)
-  for (let i = 0; i < 46; i++) { const px = (tr() - 0.5) * HALF * 2.2, pz = (tr() - 0.5) * HALF * 2.2; if (Math.abs(px) < 3) continue; const w = 8 + tr() * 16; if (MAP.hub && (MAP.urb || MAP.L.off(px, pz) < w * 0.6)) continue; decal(px, pz, w, w * (0.6 + tr() * 0.5), tr() < 0.55 ? (TH ? TH.dirt[0] : 0x7a6a45) : (TH ? TH.dirt[1] : 0x8a8a4a), 0.5 + tr() * 0.25); }
+  for (let i = MAP.deck ? 46 : 0; i < 46; i++) { const px = (tr() - 0.5) * HALF * 2.2, pz = (tr() - 0.5) * HALF * 2.2; if (Math.abs(px) < 3) continue; const w = 8 + tr() * 16; if (MAP.hub && (MAP.urb || MAP.L.off(px, pz) < w * 0.6)) continue; decal(px, pz, w, w * (0.6 + tr() * 0.5), tr() < 0.55 ? (TH ? TH.dirt[0] : 0x7a6a45) : (TH ? TH.dirt[1] : 0x8a8a4a), 0.5 + tr() * 0.25); }
   // trees (instanced), bushes, rubble
   const dm = new THREE.Object3D(), NT = MAP.sc.trees, crown = SK && layTree(SK.leaf), cones = new THREE.InstancedMesh(crown || (() => {   // three stacked skirts, darker below and lighter on top
       try { const parts = [[1.75, 2.5, -1.35], [1.35, 2.4, 0.0], [0.95, 2.3, 1.2]], pos = [], nor = [], col = [], cc = new THREE.Color();
@@ -4269,7 +4275,7 @@ function buildTerrain() {
   for (let i = 0; i < NR; i++) { const sc = 0.5 + tr() * 1.2, bx = (tr() - 0.5) * HALF * 2.2, bz = (tr() - 0.5) * HALF * 2.2; dm.position.set(bx, 0.1 + H(bx, bz), bz); dm.scale.setScalar(sc); dm.updateMatrix(); rub.setMatrixAt(i, dm.matrix); }
   if (lookOn()) { const k = SK ? MAP.skin : MAP.theme || 'grass', mx = new THREE.Matrix4(), ps = new THREE.Vector3(), qt = new THREE.Quaternion(), sv = new THREE.Vector3(), eu = new THREE.Euler(), m = new THREE.InstancedMesh(LOOK.rockGeo(7), LOOK.mat({ color: { desert: 0xf0b070, ash: 0x8a807a, snow: 0xd4e0f4, jungle: 0xc4ccb0 }[k] || 0xffffff }), NR); let n = 0; for (let i = 0; i < NR; i++) { rub.getMatrixAt(i, mx); mx.decompose(ps, qt, sv); if (MAP.L && MAP.L.off(ps.x, ps.z) < 0.2) continue; const s = sv.x * 0.32; eu.set(0, i * 2.4, 0); qt.setFromEuler(eu); mx.compose(ps.set(ps.x, H(ps.x, ps.z) + s * 0.12, ps.z), qt, sv.set(s, s * (0.55 + (i % 5) * 0.09), s * 0.9)); m.setMatrixAt(n++, mx); } m.count = n; T.add(m); }
   else T.add(rub);
-  if (TH && !MAP.hub) detailPass(T, addObs);
+  if (TH && !MAP.hub && !MAP.deck) detailPass(T, addObs);
   T.children.forEach(o => { if (!o.isInstancedMesh && !(o.userData && o.userData.baked)) o.position.y += H(o.position.x, o.position.z); });
   if (MAP.water) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.8, depthWrite: false })); wm.position.y = MAP.water; wm.renderOrder = 1; if (SK && MAP.skin === 'snow') wm.material.color.setHex(0x9cc8e0); if (SK && MAP.skin === 'ash') wm.material.color.setHex(0x3a2c2a); if (SK && MAP.skin === 'jungle') wm.material.color.setHex(0x3f7a66); T.add(wm); wm.userData.water = true; }
   { const kp = new Set(POSTS.map(q => q.ring)); mergeStatic(T, kp, 56); }
@@ -5100,7 +5106,7 @@ function hbStep() {
     if (q) { q.hbUp = true; q.hbB = b; q.roofT = simT + 50; q.roofNext = simT + 110; q.order = { type: 'move', x: b.x, z: b.z }; q._ro = q.order; }
   }
 }
-function hbExtra() {   // more buildings with stairs, spread around the field
+function hbExtra() { if (MAP.deck) return;   // more buildings with stairs, spread around the field
   const n = hbs.length, keepHb = hb;
   for (const [x, z] of MAP.lots || [[-55, -70], [45, 75], [-30, 100], [50, -105]]) { if (hbNear(x, z) && Math.hypot(hbNear(x, z).x - x, hbNear(x, z).z - z) < 22) continue; if (cpts.some(p => Math.hypot(p.x - x, p.z - z) < 16)) continue; const sp = MAP.lots ? hbFlat(x, z) : hbSpot(x, z); if (sp) hbBuild(sp); }
   if (keepHb) hb = keepHb;
@@ -10854,8 +10860,8 @@ function campEnd(win) {
     sxGains() + (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
     vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') + sqNote +
     (win && camp.done >= PLANETS.length ? '<p style="color:#ffd24a;font-size:18px">The campaign is won!</p>' : '') +
-    '<button class="b" id="toMap">Back to the map</button>';
-  $('ov').style.display = 'flex'; $('toMap').onclick = showHub;
+    '<button class="b" id="toMap">' + (win && SY.then || 'Back to the map') + '</button>';
+  $('ov').style.display = 'flex'; { const on = win && SY.then; $('toMap').onclick = () => { SY.then = null; showHub(); if (on) SY.onward(); }; }   // some missions run straight on into the next
 }
 
 // ---------------------------------------------------------------- third-person squad commands: attack there, follow me, hold, fall back
@@ -15135,9 +15141,9 @@ function cineStep(rdt) {
 function startMission2() {
   if (SY.stop) SY.stop();
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? pickMap(camp.site) : (mm && mm.map) || 'valley'); }
-  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
+  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip && !MAP.deck; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
-  started = true; paused = false; refreshButtons(); if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
+  started = true; paused = false; refreshButtons(); if (MAP.deck) { for (const r of regs) if (r.side === 'U') r.order = null; if (cmdrSoldier()) setView('fp'); } else if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack'; if (camp.site && camp.site.sm && !adm.on) $('hint').style.opacity = 0;
   setTimeout(() => { if (!armedShip && !armed) $('hint').style.opacity = 0; }, 9000);
 }

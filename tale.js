@@ -5,6 +5,7 @@
    Inside a line: {nm} your call sign, {dog} the dog, {keys} keys you hold, {flag?this:that} */
 TALE.chapters = ['Strays', 'The count', 'The dig', 'Night desk', 'The quiet'];
 TALE.who = {
+  husk: { n: 'Prisoner', c: '#b8b0a0' },
   roark: { n: 'Roark', key: 's_roark', c: '#e8c26a' }, theo: { n: 'Theo', key: 's_theo', c: '#ffab66' }, doc: { n: 'Doc', key: 's_doc', c: '#ff9f94' }, cas: { n: 'Cas', key: 's_cas', c: '#d8c49a' }, harrow: { n: 'Major Harrow', key: 's_harrow', c: '#b9c6da' },
   eli: { n: 'Eli', key: 's_eli', c: '#8fd8ff' }, sael: { n: 'Sael', key: 's_sael', c: '#c8a8ff' }, sands: { n: 'Old Man Sands', key: 'r_sands', c: '#e6c890' }, desk: { n: 'Night Desk', c: '#8fd8ff' }, tape: { n: 'Recording', c: '#9fb4c8' }, civ0: { n: '', key: 's_civ0', c: '#fff' }, civ1: { n: '', key: 's_civ1', c: '#fff' }, civ2: { n: '', key: 's_civ2', c: '#fff' }, civ3: { n: '', key: 's_civ3', c: '#fff' }
 };
@@ -27,6 +28,7 @@ TALE.beats = [
   { id: 'dunes', ch: 4, k: 'camp', w: 'freeport', t: 'Sorry about the truck', d: 'Eli is on Freeport. Fly there and meet the Strays at any UNSC base.' },
   { id: 'bazaar', ch: 4, k: 'fight', w: 'freeport', at: 'fp_bazaar', t: 'The Bazaar', d: '{parley?Cas is going to walk in with his hands up. You said you would walk beside him.:Loud, then. Break into the Bazaar and make Old Man Sands talk.}' },
   { id: 'tithe', ch: 4, k: 'fight', w: 'freeport', at: 'fp_redoubt', t: 'The Tithe', d: 'Every town on the road to Deepwell is empty. Sands says the Covenant are taking people to an old fort in the hills, and that something is hanging over it. Bring charges for the fort. Bring more for the something.' },
+  { id: 'inside', ch: 4, k: 'fight', w: 'freeport', at: 'fp_redoubt', t: 'Inside the Tithe', d: 'You are in the ship. Find the people they took, and find out what for.' },
   { id: 'brother', ch: 4, k: 'scene', t: 'Keep the desk open' },
   { id: 'deepwell', ch: 4, k: 'fight', w: 'freeport', at: 'fp_well', t: 'Section Nine', d: 'Harrow has come for Eli. Close the Well under Deepwell before he can use it, and get your brother out.' },
   { id: 'eve', ch: 5, k: 'camp', w: 'reach', t: 'The last night', d: 'Go home to Reach. Sit with them for a while.' },
@@ -588,6 +590,99 @@ note: Doc looks at you a moment too long. Then he goes back to checking a bag he
 doc: I know you know. I'm only saying it so somebody has.
 = z
 cas: Two charges for the fort. West wall, then the tower house. After that it's straight up.` };
+
+S_.in_husk1 = { set: 'radio', t: `
+note: He's standing where somebody put him. He's looking at a place about a foot behind your head.
+* We're marines. We're getting you out. => a
+* What's your name? => b
+* (Put your hand through the bars.) => c ~ +doc 1
+= a
+note: Nothing. You might be a light that has come on.
+-> z
+= b
+note: His lips move. It takes you a moment to see that he isn't answering. He's counting. He gets to eleven, and starts again.
+theo: That's the... {nm}, that's the length of it. That's the TONE.
+-> z
+= c
+note: His hand is warm. It doesn't close. When you let go, it stays exactly where you left it.
+= z
+doc(sad): There's nothing wrong with his eyes. He's just stopped using them.` };
+S_.in_husk2 = { set: 'radio', t: `
+note: This one looks up. It's slow, like something being winched.
+husk: Is it Tuesday?
+* It's Friday. => a
+* Who did this to you? => b
+* Where do they take people? => c
+= a
+husk: Oh.
+husk: Then it's not me.
+husk: I'm Tuesday.
+-> z
+= b
+husk: Nobody did anything. You just hear it. You hear it through the wall, and then after a while you don't.
+-> z
+= c
+note: He lifts one arm and points down the block, at the far door. He does it politely, like a man giving directions.
+husk: They sing first.
+= z
+note: Then his chin goes back down, and he's gone again.` };
+S_.in_open = { set: 'radio', t: `
+note: This cell is open, and its light is green. There's no bed roll. There's a neat stack of eleven ration tins, washed.
+note: Somebody has scratched a line of little marks down the wall, one for each night, and then the words KEEP THE DESK OPEN.
+theo: That's him. That's HIM! He was in here! And it's open, so he got out! He got OUT!
+note: On the bench there's a pair of socks, rolled together. They're yours. You were nine.
+* He got out. He's clever. => a ~ set hope
+* Or somebody came for him. => b ~ set wary
+* (Take the socks. Say nothing.) => c
+= a
+cas: Yeah.
+cas: Clever family.
+note: He says it a beat too late.
+-> z
+= b
+doc: One thing at a time. One door at a time.
+-> z
+= c
+note: Nobody mentions it. Cas finds something to look at on the ceiling.
+= z
+cas: There's a lock panel here. I could drop every bar on this floor.` };
+S_.in_locks = { set: 'radio', t: `
+note: The bars go down into the floor, all together, with a sound like a long breath.
+note: Nobody comes out.
+theo: Come on! It's open! You can... you can come out. Please? You can just walk out.
+note: One man looks at the line on the floor where the bars used to be. He takes a small step back from it.
+doc(sad): Leave them, Theo. They'll come when they can. Or when we come back this way.
+note: Cas is laying rifles along the wall by the door. Six of them, and a sidearm, in a row, the way you'd lay a table.
+* What are you doing? => a
+* Good. => b ~ +cas 1
+= a
+cas: In case one of them wakes up angry.
+cas: I would.
+-> z
+= b
+cas: Somebody left one out for me, once.
+= z
+note: Far down the block, behind the last door, something has started to sing.` };
+S_.in_door = { set: 'radio', t: `
+note: The singing stops when you touch the door. The metal is warm. There's a line of yellow light along the bottom of it, and things are moving through the light, slowly, in time.
+theo: I don't want to go in there.
+doc: Nobody does. Stand behind me.
+cas: Charges are set, all the way back to the lift. Whatever's in there, it isn't leaving.
+cas: {nm}. You don't have to be the one who goes first.
+* I do, though. => a
+* Together. On three. => b ~ +theo 1, +doc 1, +cas 1
+* If it's him, don't let me see. => c ~ +cas 2
+= a
+cas: Yeah. I know you do.
+-> z
+= b
+doc: One.
+theo(sad): Two.
+-> z
+= c
+note: Cas doesn't answer. He moves half a step in front of you, and he doesn't make a joke.
+= z
+note: You put your shoulder to it.` };
 
 S_.brother = { set: 'desk', who: { eli: [0.1, -1.2, Math.PI, {}], you: [-0.35, 0.75, Math.PI - 0.25, {}], cas: [-2.1, 1.5, 2.2, { idle: 'listen' }], sael: [1.35, 1.55, 3.6, { idle: 'listen', if: 'sael_in' }], theo: [-1.45, 0.55, 2.1, { if: '!sael_in' }] }, t: `
 @ set
@@ -1255,6 +1350,7 @@ TALE.logs = {
   court: { n: 'A prayer, mistranslated', t: 'tape: And the readers said, the heart of the world is a lamp, and it must be put out so that the way may be lit.\nnote: Under the voice, somebody has whispered a correction.\ntape: Not lamp. Hearth. The word is hearth.' },
   pier: { n: 'Message left on a pier', t: 'tape: Hi, it\u2019s me. They say there\u2019s two boats and there\u2019s a lot of us, so. I\u2019ve put the little one on somebody\u2019s shoulders so she can see.\ntape: There\u2019s a man at the gate in a red scarf. He keeps counting us. Every time he gets to the end he smiles and starts again.\ntape: I think we\u2019re going to be all right.' },
   dig: { n: 'What the reader wrote', t: 'tape: Day nine at the bottom. It does not feel like a god. It feels like a house where somebody has gone out for a moment.\ntape: Day ten. I have begun wiping my feet.\ntape: Day eleven. They have asked me to help them turn it off. I have said that I am unwell.' },
+  tithe: { n: 'The Tithe: a wall that talks', t: 'note: No voice at first. Just breathing, and a hum you feel in your teeth.\neli: I don\u2019t know if this is on. I made it out of a food tray and a bad idea.\neli: They don\u2019t ask us anything. That\u2019s what I keep coming back to. You\u2019d think they\u2019d want to know something.\neli: The fellow next door thinks it\u2019s Tuesday. I\u2019ve stopped correcting him.\neli: If this gets out and I don\u2019t... play the ones on the shelf. In order. Don\u2019t skip ahead, you always skip ahead.' },
   mesa: { n: 'The Mesa: a rehearsal', t: 'eli: So. Home. Right. The thing about home is... no.\neli: Hello! You look tall. No. You WON\u2019T look tall.\neli: I had my hand on the switch. That\u2019s the start of it. I had my hand on it, and I thought about you, and I was so glad you were on the boat.\nnote: A long time goes by with only the tape in it.\neli: ...I\u2019ll do it again tomorrow.' },
   corrow: { n: 'Corrow, 4:11', t: 'eli: Major, there are still thirty thousand people up there.\nharrow: And nineteen ships above them, Eli. Open it all the way.\neli: No.\nharrow: Then step away from the desk, son.' },
   geese: { n: 'Night Desk: geese', t: 'desk: So we\u2019re at the lake, and somebody, I won\u2019t say who, has a sandwich. And there\u2019s one goose. ONE. And I look round and there\u2019s a very small person running flat out, no sandwich, no shoes, screaming "it KNOWS".\ndesk: Anyway. If you\u2019re out there. It didn\u2019t know. It was just a goose. Keep going.' },
@@ -1356,7 +1452,7 @@ F_.bazaar = { foe: () => tHas('parley') ? 'C' : 'R', win: 'THE BAZAAR', fx: 'xp 
     { k: 'kill', n: 1, o: 'Break into the Bazaar', on: () => SM.pool(8), say: [[1, 'cas', 'That one\u2019s Marcus. Left roof. He\u2019s nineteen.'], [10, 'doc', 'If they run, let them run. Please.'], [24, 'cas', 'He\u2019s not up there any more.']] },
     { k: 'use', o: 'Talk to Old Man Sands', at, m: 'Sands', l: 'lower your gun', s: 1.6, off: () => SM.ask('sands_loud') }]; } };
 // ---- the Tithe: a prison ship over an old fort. You carry charges for both. The ship is in hold.js
-F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'THE TITHE', fx: 'xp 420, cr 450', msg: 'The light lets go of you, and there is a floor. (The inside of the ship is still being built. For now the story carries on at the Night Desk.)', go(SM, R) {
+F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'THE TITHE', fx: 'xp 420, cr 450', then: 'Into the ship', msg: 'The light lets go of you, and there is a floor.', go(SM, R) {
   const f = MAP.L && MAP.L.cp ? MAP.L.cp[1] : SM.room(10, 0, 12), P = [f[0] - 1.5, f[1] + 1], y = H(P[0], P[1]), UP = 43, S = HOLD.ship(), yaw = Math.PI - 0.55, B = HOLD.beam(UP - 12), Q = HOLD.pad(), CH = [], fall = []; let up = 0, ride = 0, off = 0, scare = 0, next = 6, cry = null; const eye = new THREE.Vector3(), said = {}, vec = q => new THREE.Vector3(q[0], q[1], q[2]);
   S.rotation.y = yaw; S.position.set(P[0] - Math.cos(yaw) * HOLD.LX, y + UP, P[1] + Math.sin(yaw) * HOLD.LX); B.position.set(P[0], y, P[1]); Q.position.set(P[0], y, P[1]); Q.scale.setScalar(0.62); battle.add(S, B, Q); const TOP = UP - 6, LT = [], grit = [], fwd = [Math.cos(yaw), -Math.sin(yaw)]; for (let i = 0; i < 26; i++) { const g = new THREE.Mesh(geo(0.08 + Math.random() * 0.2, 0.07 + Math.random() * 0.14, 0.08 + Math.random() * 0.16), mat([0x9a7a54, 0x6b5038, 0x4a4450][i % 3])); g.visible = false; battle.add(g); grit.push({ g, a: Math.random() * 6.28, r: 1.2 + Math.random() * 2.6, y: Math.random() * 30, v: 1.2 + Math.random() * 2.2, s: Math.random() * 2 }); } for (const [h, i, d] of [[4, 0.75, 26], [UP - 17, 1.7, 44]]) { const l = new THREE.PointLight(0x9a78ff, i, d, 1.5); l.position.set(P[0], y + h, P[1]); battle.add(l); LT.push(l); }
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.52; SM.solid(P[0] + Math.cos(a) * 6.8, P[1] + Math.sin(a) * 6.8, 0.6, 5); }
@@ -1396,6 +1492,45 @@ F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'TH
     rig(1, 'Rig the fort (2 of 2)', [[1, 'doc', 'Pods! They\u2019re dropping them right on top of us!'], [9, 'cas', 'They\u2019ve got a whole ship of those. I\u2019ve got a whole pocket of these. We\u2019ll see.']], { on: () => { SM.drop(6); try { brutePack(f[0] + 30, f[1] + 4, 2, 'Fort wardens').ai.alert = true; } catch (e) { } } }),
     { k: 'hold', o: 'Hold the lift until everyone is on it', at: () => P, r: 7.5, m: 'The lift', s: 22, on: () => { SM.drop(5); }, say: [[1, 'cas', 'Fort\u2019s dressed for dinner. Everybody in the light!'], [9, 'theo', 'How does it know when to go up? Is there a button? There\u2019s no button!'], [17, 'doc', 'It isn\u2019t made for people who want to go.'], [22, 'theo', 'My feet! My feet aren\u2019t on the...']] },
     { k: 'wait', o: () => '', s: 90, tick: (_, dt) => off >= 1 && (R.f.dn = (R.f.dn || 0) + dt) > 2.4, on: () => { R.f.rise = 1; SY.pods = null; next = 0; for (const r of regs) if (r.side === 'C' && !r.gone && !r.routing && !r.struct) startRout(r); }, say: [[1.2, 'cas', 'I hate this. I\u2019d like it written down that I hate this.'], [9, 'theo', 'They\u2019re so close. {nm}, I could nearly touch his hand.'], [16, 'doc', 'We\u2019re coming back for you! Do you hear me? We are coming BACK!'], [23, 'cas', 'Don\u2019t promise them that, Doc.'], [29, 'theo', 'It\u2019s so quiet in here.']] }]; } };
+// ---- inside the Tithe. The floor plan is in deck.js
+F_.inside = { lay: 'deck', skin: 'ash', hour: 12, tail: 2.4, win: 'INSIDE THE TITHE', fx: 'xp 440, cr 450', msg: 'You put your shoulder to the door. (What is behind it is being built next. For now the story carries on at the Night Desk.)', go(SM, R) {
+  const V = DECK.view(), B = V.block, me0 = new THREE.Vector3(), PLS = [], CH = []; battle.add(V.G); let open = 0, drop = 0, scare = 0, fade = 0;
+  // the lights go out on the world, and come back on when you leave
+  { const o = { b: scene.background, c: scene.fog.color.getHex(), n: scene.fog.near, f: scene.fog.far, s: sun.intensity, h: hemi.intensity, hc: hemi.color.getHex(), hg: hemi.groundColor.getHex(), e: renderer.toneMappingExposure, k: skyDome && skyDome.visible, g: groundMesh }; if (groundMesh) groundMesh.visible = false; SY.undo = () => { scene.background = o.b; scene.fog.color.setHex(o.c); scene.fog.near = o.n; scene.fog.far = o.f; sun.intensity = o.s; hemi.intensity = o.h; hemi.color.setHex(o.hc); hemi.groundColor.setHex(o.hg); renderer.toneMappingExposure = o.e; if (skyDome) skyDome.visible = o.k; if (o.g) o.g.visible = true; }; }
+  const dark = () => { if (skyDome) skyDome.visible = false; scene.background = NIGHT; scene.fog.color.setHex(0x0c0914); scene.fog.near = VW.vb > 0.5 ? 6 : 90; scene.fog.far = VW.vb > 0.5 ? 50 : 260; sun.intensity = 0; hemi.intensity = VW.vb > 0.5 ? 0.5 : 0.85; hemi.color.setHex(0x7a70a0); hemi.groundColor.setHex(0x2a1c28); renderer.toneMappingExposure = 1.3; if (shroudMesh) shroudMesh.visible = false; }, NIGHT = new THREE.Color(0x040308);
+  for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 14, 1.5); battle.add(l); PLS.push({ l, q: null, v: 0 }); }
+  // everybody who came up with you is standing in the bay
+  { let n = 0; for (const s of army.U) { const k = s.reg.cmdr, a = n * 2.4, q = k ? 0 : 1.7 + Math.sqrt(n) * 1.45; if (!k) n++; s.x = s.px = s.slotX = DECK.BX + (k ? 4 : Math.cos(a) * Math.min(q, 9.4)); s.z = s.pz = s.slotZ = k ? 0 : Math.sin(a) * Math.min(q, 9.4); s.g.position.set(s.x, 0, s.z); } for (const r of regs) if (r.side === 'U') { r.x = DECK.BX + 2; r.z = 0; r.order = null; if (r.home) r.home = { x: r.x, z: r.z }; } }
+  const HOT = []; const foe = (n, x, z, hot) => { const r = SM.foe(n, x, z, hot); if (hot) HOT.push({ r, t: R.t + 1.5 }); r.soldiers.forEach((s, i) => { if (!DECK.inside(s.x, s.z, 0.6)) { const q = DECK.back(x + Math.cos(i * 2.4) * 1.6, z + Math.sin(i * 2.4) * 1.6); s.x = q[0]; s.z = q[1]; s.px = s.x; s.pz = s.z; } }); return r; };
+  const hunt = () => { const c = SM.me(); if (!c) return; for (const h of HOT) { const r = h.r; if (r.gone || r.routing || R.t < h.t) continue; h.t = R.t + 4; const d = Math.hypot(r.x - c.x, r.z - c.z); if (d < 11 && !(MAP.boxes.some(q => { for (let k = 1; k < 10; k++) { const x = r.x + (c.x - r.x) * k / 10, z = r.z + (c.z - r.z) * k / 10; if (x > q[0] && x < q[1] && z > q[2] && z < q[3]) return true; } return false; }))) { r.order = null; continue; } r.repo = null; r.order = { type: 'move', x: c.x, z: c.z }; openGoal(r); } };   // the ones who heard you come and find you
+  const tidy = () => { for (const k of ['U', 'C']) for (const s of army[k]) { if (s.dead || s.reg.cmdr && VW.man || DECK.inside(s.x, s.z)) continue; if (R.f.free && s.z < -40 && s.z > -54.2 && s.x > -26 && s.x < 4) continue; const q = DECK.back(s.x, s.z); s.x = s.px = q[0]; s.z = s.pz = q[1]; } };
+  const cam = () => camera.position; let last = performance.now();
+  SM.anim((dt, t) => {
+    if (R.f.go) open = Math.min(1, open + dt / 2.2); V.door.forEach(g => { g.position.y = open * open * 5.7; }); if (R.f.free) drop = Math.min(1, drop + dt / 2.6); B.userData.bars.position.y = -3.5 * drop * drop * (3 - 2 * drop); B.userData.red.visible = !R.f.free; B.userData.green.visible = !!R.f.free;
+    for (const g of CH) g.userData.led.visible = Math.sin(t * 6) > 0; tidy(); hunt(); const c = SM.me(); if (c && c.x > -50 && c.x < 24 && c.z < -20) { B.updateMatrixWorld(); me0.set(c.x, 1.6, c.z); B.userData.men(dt, t, B.worldToLocal(me0), t < scare); }
+    if (R.f.shut) fade = Math.min(1, fade + dt / 1.6);
+  });
+  SY.pre = () => {
+    const now = performance.now(), dl = Math.min(0.5, (now - last) / 300); last = now; dark(); const up = VW.vb > 0.5; for (const r of V.roofs) r.visible = up; for (const r of regs) if (r.banner) r.banner.visible = false; const p = cam(), t = R.t, c = up ? p : SM.me() || p, L = DECK.LAMPS.map(q => [q, Math.hypot(q[0] - c.x, q[2] - c.z)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(q => q[0]);
+    for (const o of PLS) if (o.q && !L.includes(o.q)) { o.v = Math.max(0, o.v - dl); if (!o.v) o.q = null; } for (const q of L) if (!PLS.some(o => o.q === q)) { const o = PLS.find(e => !e.q); if (o) { o.q = q; o.v = 0; o.l.position.set(q[0], q[1], q[2]); o.l.color.setHex(q[3]); o.l.distance = q[5]; } } for (const o of PLS) { if (o.q && L.includes(o.q)) o.v = Math.min(1, o.v + dl); o.l.intensity = o.q ? o.q[4] * o.v * (o.q[6] && Math.sin(t * 23) + Math.sin(t * 7.3) > 1.25 ? 0.15 : 1) * (o.q[0] === DECK.BX && open < 1 ? 1.1 : 1) : 0; }
+    let e = document.getElementById('smfade'); if (fade || R.t < 1.6) { if (!e) { e = document.createElement('div'); e.id = 'smfade'; e.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none;background:#05030a'; document.body.appendChild(e); } e.style.opacity = fade || clamp(1 - R.t / 1.5, 0, 1); } else if (e) e.style.opacity = 0;
+  };
+  dark(); const W = B.userData.who.filter(p => p.c[1] < 1 && (p.do === 'husk' || p.do === 'watch')).map(p => [p.c[0] - 26.5, p.c[2] - 45, Math.sign(p.c[2])]).sort((a, b) => a[0] - b[0]), h1 = W[0], h2 = W.find(q => q[0] > h1[0] + 6 && q[0] < -7) || W[1], stand = q => [q[0], -45 + q[2] * 3.5]; SM.tape('tithe', -6.7, -52);
+  const use = (o, at, m, l, s, off, x) => Object.assign({ k: 'use', o, at: () => at, m, l, s, off }, x);
+  return [
+    { k: 'wait', o: () => '', s: 5.5, off: () => { R.f.go = 1; snd('clang', -76, 0, 1); foe(4, -51, 0); }, say: [[0.4, 'theo', 'The floor\u2019s shut. The floor\u2019s SHUT behind us.'], [3.4, 'cas', 'Then we\u2019d best not need it. Door.']] },
+    { k: 'kill', o: 'Clear the corridor', on: () => { foe(5, -30, -4); foe(4, -28, 6); }, say: [[3, 'doc', 'Watch your corners. Watch the ceiling. Watch everything.'], [14, 'cas', 'They weren\u2019t expecting anyone. Nobody\u2019s ever broken IN here.']] },
+    use('Rig the power column', [-30, 2.9], 'Power column', 'set the charge', 2.8, () => { CH.push(SM.prop(T_.charge, -30, 3.9, 0, { r: 0 })); snd('clang', -30, 4, 0.6); }, { say: [[0.6, 'cas', 'That goes through the whole deck. One there, and I\u2019ll run the rest off it as we walk.']] }),
+    { k: 'kill', o: 'They have found you', on: () => { foe(5, -30, -34, 1); foe(4, -30, -44, 1); }, say: [[0.8, 'theo', 'Lots of feet! Next corridor, LOTS of feet!']] },
+    { k: 'go', o: 'Go on', at: () => [-21, -45], r: 3.4, m: 'The next door', say: [[2, 'doc', 'Do you smell that? That\u2019s people. That\u2019s a lot of people, for a long time.']] },
+    use('Talk to him', stand(h1), 'Cell', 'talk to him', 0.9, () => SM.ask('in_husk1'), { say: [[0.6, 'theo', '...Oh.'], [3, 'doc', 'Guns down. All of you. Slowly.']] }),
+    use('Try another', stand(h2), 'Cell', 'talk to him', 0.9, () => SM.ask('in_husk2'), { say: [[4, 'theo', 'Why won\u2019t they LOOK at us?']] }),
+    use('One of the cells is open', [-6.7, -48.7], 'Open cell', 'look inside', 1.2, () => SM.ask('in_open')),
+    use('Open the cells', [1.6, -41.9], 'Lock panel', 'drop the bars', 2, () => { R.f.free = 1; scare = R.t + 2.2; DECK.unlock(); snd('clang', -11, -45, 1); SM.ask('in_locks'); }),
+    { k: 'kill', o: 'They heard the locks', on: () => { foe(5, 18, -45, 1); foe(5, 36, -39, 1); }, say: [[0.8, 'cas', 'Company! Keep them off this block! Nobody shoots back towards the cells!']] },
+    { k: 'kill', o: 'Take the sorting hall', on: () => { foe(4, 36, -51); try { const r = brutePack(44, -45, 2, 'The butchers'); r.ai.alert = true; } catch (e) { } foe(3, 45, -39); }, say: [[1, 'doc', 'Tables. Why have they got tables?'], [9, 'theo', 'They\u2019re tags. {nm}, that whole table\u2019s dog tags.']] },
+    use('The last door', [48, -45], 'The door', 'open it', 1.6, () => { SM.ask('in_door', () => { R.f.shut = 1; }); }, { say: [[3, 'cas', 'Reload. Everybody. Do it now, while it\u2019s quiet.']] }),
+    { k: 'wait', o: () => '', s: 2, tick: () => false }]; } };
 F_.deepwell = { foe: 'R', name: 'Section Nine', win: 'ELI IS OUT', fx: 'set eli_in, xp 420, cr 500', msg: 'Your brother is asleep in the back of a Pelican with a microphone in his lap.', go(SM, R) {
   const w = SM.spot(44, 0, 6), W = SM.well(w[0], w[1], 0.8), e = SM.spot(w[0] - 8, w[1] + 3, 1.2), E = SM.person('eli', e[0], e[1], Math.PI / 2, {}), z = SM.spot(-62, 0, 7), v = [SM.spot(20, -30, 1.4), SM.spot(56, 30, 1.4), SM.spot(62, -28, 1.4)], V = v.map(q => SM.prop('valve', q[0], q[1], 0, { r: 0.9 })); SM.pelican(z[0], z[1]); SM.prop('desk', e[0] + 1.6, e[1], -Math.PI / 2, { r: 0.9 }); SM.black(5, 74, 14); SM.black(5, 76, -16); let nx = 14, left = 6; SM.tape('harrow', 66, 6);
   SM.anim((dt, t) => { if (!R.f.calm && left > 0 && (nx -= dt) <= 0 && SM.left() < 14) { nx = 17; left--; SM.black(4, HALF - 14, Math.random() * 90 - 45); } V.forEach((g, i) => { if (R.f['v' + i]) g.userData.wheel.rotation.y += dt * 0.6; }); if (R.f.go && !E.gone) { const c = SM.me(); if (c) { const d = Math.hypot(c.x - E.x, c.z - E.z); E.to = d > 2.6 ? [c.x, c.z] : null; E.spd = d > 9 ? 6.2 : 4.6; } } });
