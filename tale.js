@@ -1,0 +1,1251 @@
+'use strict';
+/* Zeta Front - the story, in words. An original tale: the Strays, the count, and the Wells.
+   How to read a scene:  name: what they say   |   name(warm|smile|sad|hard): with that face   |   note: narration
+   * what you can answer => where it goes ~ what it changes     = a place to jump to     -> jump     ? test -> jump     # sound or light     @ camera
+   Inside a line: {nm} your call sign, {dog} the dog, {keys} keys you hold, {flag?this:that} */
+TALE.chapters = ['Strays', 'The count', 'The dig', 'Night desk', 'The quiet'];
+TALE.who = {
+  roark: { n: 'Roark', key: 's_roark', c: '#e8c26a' }, theo: { n: 'Theo', key: 's_theo', c: '#ffab66' }, doc: { n: 'Doc', key: 's_doc', c: '#ff9f94' }, cas: { n: 'Cas', key: 's_cas', c: '#d8c49a' }, harrow: { n: 'Major Harrow', key: 's_harrow', c: '#b9c6da' },
+  eli: { n: 'Eli', key: 's_eli', c: '#8fd8ff' }, sael: { n: 'Sael', key: 's_sael', c: '#c8a8ff' }, sands: { n: 'Old Man Sands', key: 'r_sands', c: '#e6c890' }, desk: { n: 'Night Desk', c: '#8fd8ff' }, tape: { n: 'Recording', c: '#9fb4c8' }, civ0: { n: '', key: 's_civ0', c: '#fff' }, civ1: { n: '', key: 's_civ1', c: '#fff' }, civ2: { n: '', key: 's_civ2', c: '#fff' }, civ3: { n: '', key: 's_civ3', c: '#fff' }
+};
+const T_ = STORY, tHas = k => T_.has(k);
+// ================================================================ the order things happen in
+TALE.beats = [
+  { id: 'ride', ch: 1, k: 'scene', w: 'reach', t: 'The ride in' },
+  { id: 'farm', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'Harmony Farms', d: 'Covenant raiders are burning the farms south of Aszod. Get down there with the Strays.' },
+  { id: 'tone', ch: 1, k: 'camp', w: 'reach', t: 'Eleven seconds', d: 'Theo has been playing that sound back all night. The Strays have a corner by the gate of every base.' },
+  { id: 'relay', ch: 1, k: 'fight', w: 'reach', at: 'relay', t: 'Visgrad Relay', d: 'The relay keeps a year of every signal on Reach. The Covenant hold it. Theo needs the logs.' },
+  { id: 'tea', ch: 2, k: 'camp', w: 'reach', t: 'A visitor', d: 'There is an officer at your camp. He asked for you by name, and he brought tea.' },
+  { id: 'column', ch: 2, k: 'fight', w: 'reach', at: 'flats', t: 'The procession', d: 'An Exarch is crossing the Black Glass Flats with his court. He carries a key. Take it.' },
+  { id: 'key', ch: 2, k: 'camp', w: 'reach', t: 'One fifth of a prayer', d: 'The key is warm, and it will not stop humming. Show the others.' },
+  { id: 'docks', ch: 2, k: 'fight', w: 'reach', at: 'docks', t: 'The last boats', d: 'Four hundred people are waiting on Saltmarsh Docks for two transports. Hold the gate until they are off.' },
+  { id: 'after', ch: 2, k: 'camp', w: 'reach', t: '4:11', d: 'Go back to the Strays.' },
+  { id: 'jungle', ch: 3, k: 'camp', w: 'arcadia', t: 'Rain', d: 'Climb to space and fly to Arcadia. The Strays will be at any UNSC base there.', start: () => { try { reachState().pel = true; } catch (e) { } } },
+  { id: 'dig', ch: 3, k: 'fight', w: 'arcadia', at: 'ac_dig', t: 'The Great Dig', d: 'The Covenant have dug a hole two years deep. Something at the bottom is still running.' },
+  { id: 'well', ch: 3, k: 'scene', t: 'The bottom of the hole' },
+  { id: 'dunes', ch: 4, k: 'camp', w: 'freeport', t: 'Sorry about the truck', d: 'Eli is on Freeport. Fly there and meet the Strays at any UNSC base.' },
+  { id: 'bazaar', ch: 4, k: 'fight', w: 'freeport', at: 'fp_bazaar', t: 'The Bazaar', d: '{parley?Cas is going to walk in with his hands up. You said you would walk beside him.:Loud, then. Break into the Bazaar and make Old Man Sands talk.}' },
+  { id: 'brother', ch: 4, k: 'scene', t: 'Keep the desk open' },
+  { id: 'deepwell', ch: 4, k: 'fight', w: 'freeport', at: 'fp_well', t: 'Section Nine', d: 'Harrow has come for Eli. Close the Well under Deepwell before he can use it, and get your brother out.' },
+  { id: 'eve', ch: 5, k: 'camp', w: 'reach', t: 'The last night', d: 'Go home to Reach. Sit with them for a while.' },
+  { id: 'spire', ch: 5, k: 'fight', w: 'reach', at: 'spire', t: 'Under the Spire', d: 'The Well under Reach is below the Covenant Spire. So is Harrow. The count is at one.' },
+  { id: 'quiet', ch: 5, k: 'scene', t: 'The quiet' },
+  { id: 'dawn', ch: 5, k: 'camp', w: 'reach', t: 'Morning', d: 'Go back up. See who is there.' }
+];
+// ================================================================ the scenes
+const S_ = TALE.scenes;
+S_.ride = { set: 'pelican', t: `
+@ wide
+note: Reach, just after dawn. The Pelican smells of fuel and wet canvas.
+roark: {rank>=3?So you're what Command sent us.:You the replacement?}
+* Yes, Sergeant. => a ~ +roark 1
+* Depends. What happened to the last one? => b ~ +cas 1
+* I was told this was a squad. I count four. => c ~ +theo 1
+= a
+roark: Good. That's the last polite thing I'll need from you today.
+-> names
+= b
+cas(smile): Oh, I like this one.
+roark: He got promoted. Sit down.
+-> names
+= c
+theo(smile): Five now. You're five.
+roark: Theo. Let the kid breathe.
+= names
+theo: I'm Theo. Signals. If it beeps, it's mine. That's Doc. He used to be a vet.
+doc: Horses, mostly. Some cattle.
+theo: And that's Cas. He's from Freeport, he shoots things from very far away, and he doesn't like people.
+cas: I like people. From very far away.
+roark: Command took what was left of four platoons and put it in one tent. Then they lost the paperwork. Supply calls us the Strays.
+roark: So what do we call you?
+* Rook. => n ~ name Rook
+* Cinder. => n ~ name Cinder
+* Lucky. => n ~ name Lucky
+* Wolfe. => n ~ name Wolfe
+= n
+roark: {nm}. Fine. I've answered to worse.
+doc: Where's home, {nm}?
+* Corrow. => cor
+* Nowhere. It's glass now. => cor
+= cor
+theo: Corrow? Isn't that the one they... oh. Sorry.
+doc(sad): Did your people get out?
+* Everyone but my brother, Eli. => bro
+* My brother Eli ran the relay tower. He wouldn't leave it. => bro
+= bro
+cas: Why not?
+* Somebody had to talk the boats in. => boats
+* I've been asking that for three years. => boats
+= boats
+@ roark
+roark(sad): I was on those boats.
+roark: Eleven transports. We lifted half empty. The order came early, and nobody has ever told me why.
+* You left people down there. => hard ~ -roark 1, set blame
+* You got some of them out. => kind ~ +roark 2
+* (Say nothing.) => still
+= hard
+roark: Yes. I did.
+-> why
+= kind
+roark: Some. It's a small word when you're the one counting.
+-> why
+= still
+roark: Yeah. That's about right.
+= why
+@ auto
+doc: So why sign up? You could be anywhere.
+* To find out what happened to Eli. => w ~ set why_bro, +theo 1
+* To make them pay for it. => w ~ set why_pay, +cas 1
+* I wanted to be somewhere when it counted. => w ~ set why_help, +doc 1
+= w
+? why_pay -> wp
+? why_bro -> wb
+roark: Well. You're somewhere.
+-> down
+= wp
+cas: Get in line.
+-> down
+= wb
+theo: Eli. I like that. That's a good name for a person to find.
+= down
+@ wide
+note: The Pelican banks. Through the open ramp there is smoke, a lot of it, where there should be fields.
+roark: That's Harmony Farms. Forty people were having breakfast there an hour ago.
+roark: Helmets on. Stay close, shoot what I shoot, and try not to be interesting.
+~ set squad` };
+
+S_.farm_ask = { set: 'radio', t: `
+theo: Eleven seconds, every channel. It's on the tank radios. It's on my WATCH. What does that?
+* I've heard it before. On Corrow. => a ~ set told, +theo 1
+* (Keep it to yourself.) => b
+= a
+roark: When?
+* The night before.
+roark: Before what, {nm}?
+* Before the glass.
+note: Nobody says anything for a while. Something bangs, softly, in the barn.
+-> end
+= b
+cas: You've gone the colour of milk, {nm}.
+note: Cas doesn't ask. He just keeps looking. Something bangs, softly, in the barn.` };
+
+S_.tone = { set: 'camp', t: `
+@ wide
+note: The Strays have a corner by the gate. A tarp, a fire, and more radios than chairs.
+theo: {nm}! Sit. No, not there, that's a capacitor. Sit there.
+doc: He's been up all night. He's had four coffees and one idea.
+theo: Right. So I slowed it down. It isn't one note. It's a count.
+# tone 5
+theo: Every time it plays it's a second shorter. Eleven at the farm. Ten this morning.
+? !told -> ask
+doc: And on Corrow?
+* It got to one. Then there was a very bright light. => zero
+* I stopped listening at four. => zero
+= ask
+doc: And when it runs out?
+* I know what happens. I was on Corrow. => zero ~ set told
+* Nothing good. => zero
+= zero
+roark: How long have we got?
+theo: That's the thing. It doesn't drop every day. It drops when something happens. I don't know what yet.
+cas: Wonderful.
+@ theo
+theo: And there's this. Underneath, really faint, somebody's put a mark on it. By hand. Two letters, over and over. N, D.
+note: N.D. Night Desk. When you were nine, your brother ran a pirate radio show from the bedroom you shared. You were the only listener he ever admitted to.
+* That's my brother's call sign. => tell ~ set nd, +theo 2, +roark 1, +doc 1
+* No idea. => lie ~ set lied, -cas 1
+= tell
+@ auto
+theo: But he's... you said he was...
+* So did everyone else. => t2
+* Then who is on your radio? => t2
+= t2
+doc(warm): Careful with that one, {nm}. Hope's heavier than it looks.
+-> plan
+= lie
+@ auto
+cas: Huh.
+theo: What?
+cas: Nothing. Only that {nm} blinked.
+= plan
+roark: Visgrad Relay keeps a year of every signal on this planet. The Covenant took it last week. I doubt they've found the off switch.
+theo: Get me to the logs and I can find out where it's coming from.
+roark: I'll ask Command. When they say no, we'll go anyway.
+doc: One more item. He can't go on being called "oi".
+@ dog
+note: The dog looks at you as if you're in charge of this.
+* Radar. => nmd ~ dog Radar
+* Biscuit. => nmd ~ dog Biscuit
+* Sarge. => sarge ~ dog Sarge
+* Button. => nmd ~ dog Button
+= sarge
+@ auto
+roark(hard): Absolutely not.
+cas(smile): All those in favour?
+note: Four hands go up. The dog's tail starts.
+-> end
+= nmd
+@ auto
+doc(smile): {dog}. Good. That's a name a dog can work with.` };
+
+S_.cage = { set: 'radio', t: `
+cas: They've got somebody in a box over here. One of their own.
+sael: You came for the logs. I also came for the logs.
+theo: He talks. He talks better than Cas.
+sael: I was a reader for the Exarchs. I read one page too many. I know what your sound is. They cannot allow me to know it.
+* What is it? => what
+* Why should I believe you? => why
+= what
+sael: Something under this world is calling for help. Open this, and I will tell you who is hurting it.
+-> pick
+= why
+sael: You should not. I am in a cage because I believed people.
+= pick
+roark: Your call, {nm}. You found him.
+* Cut him loose. => free ~ set sael_in, +sael 3, +doc 1, -cas 1
+* Bring him in cuffs. Section Nine will want him. => held ~ set sael_held, +harrow 2
+* Leave him. => left ~ set sael_left, -doc 1
+= free
+sael: ...I had prepared a longer argument.
+cas: So we're collecting them now. Dogs. Elites. Lovely.
+-> end
+= held
+sael: I see. One cage for another. Is the next one warmer?
+-> end
+= left
+sael: Then listen to the count, human. Listen to it all the way down.` };
+
+S_.tea = { set: 'camp', guest: 'harrow -1.7 -0.9', t: `
+@ harrow
+harrow: Don't get up. I've brought tea. Real leaves. Please don't ask what they cost.
+harrow: Major Harrow, Section Nine. I listen to things for a living. Last night somebody walked out of Visgrad with a year of my work.
+@ auto
+roark: We wiped our feet.
+harrow(warm): You put a boot through a six million credit dish, Sergeant. I'm not angry. I'm short of people who get things done.
+harrow: And you'd be {nm}. You have his ears, you know. Your brother's.
+* You knew Eli? => knew
+* How do you know who I am? => how
+= how
+harrow: It's my trade. It was his, too.
+= knew
+harrow: He worked for me. Corrow was never only a relay station. He was the best listener I ever had. I should have written to you. I'm sorry.
+* Is he alive? => alive
+* What was he listening to? => what
+= alive
+harrow: I don't know. I would very much like to. That's an honest answer, and I don't get to give many.
+= what
+harrow: There's a machine under Reach. Very old. Not ours, and not theirs. We call it a Well. It keeps the air in and the seas moving, and nobody living up here has ever had to know.
+theo: That's the sound?
+harrow: That's the sound of somebody turning it off. Five Exarchs, five keys. Each step they take, the count drops. At zero the world stops working. The glass only comes after, to hide the body.
+note: The fire shifts. Doc puts his cup down very carefully.
+? sael_in -> hide
+-> ask
+= hide
+harrow: One more thing. There was a prisoner at Visgrad. A tall fellow. You didn't happen to see where he went?
+* No, sir. => lie ~ set hid_sael, +sael 2, +cas 2, -harrow 1
+* He's here. He's helping us. => truth ~ set sael_held, unset sael_in, +harrow 2, -sael 3, -doc 1
+= lie
+harrow: Ah, well. They do wander off.
+note: He looks at the back of the tarp for exactly one second. Then he pours your tea.
+-> ask
+= truth
+harrow(warm): Thank you. That can't have been easy to say.
+note: Two men in black take Sael away. He doesn't struggle. He looks at you the whole way to the gate.
+= ask
+harrow: Bring me one of those keys, {nm}, and I'll tell you everything I know about Corrow. You have my word.
+roark: And what's that worth?
+harrow: Rather a lot, once.
+? hid_sael -> tail
+-> end
+= tail
+cas: Did you just lie to a major? For an Elite?
+cas(smile): I take back about half of what I said.` };
+
+S_.key = { set: 'camp', t: `
+@ wide
+theo: It's warm. Why is it warm?
+note: The key is the size of a fist and the wrong shape for every pocket you own. When the count plays on Theo's radio, the key plays it too, half a second early.
+@ auto
+? sael_in -> s
+doc: I'd like that thing further from where I sleep, please.
+-> cnt
+= s
+sael: That is one fifth of the Writ. The faithful are told the Writ is a prayer. I read it. It is an instruction manual.
+sael: "To still the heart of a world, turn these in order." That is the whole of our holiest book, {nm}. I wept, and then I was arrested.
+cas: ...All right. That's a good line.
+= cnt
+theo: Count's at seven. It was nine yesterday. They know we've got one. They're rushing.
+@ roark
+roark: Word's just come down. Everything the Covenant has on the west road is heading for Saltmarsh Docks. Four hundred people on that pier, waiting for two transports.
+doc: When do they lift?
+roark: On Harrow's order, it says here.
+* Half empty, you mean. => h ~ +roark 2
+* What do you want to do? => h ~ +roark 1
+= h
+roark(hard): Not this time. This time we stand in the road until the last of them is aboard. I don't care who calls.
+@ auto
+theo: And if Command says go?
+roark: Theo. You're having trouble with your radio.
+theo(smile): I am having SO much trouble with my radio.` };
+
+S_.docks_call = { set: 'radio', t: `
+harrow: Saltmarsh, this is Harrow. You have a carrier inbound and no time left. Lift both transports now, please.
+doc: There are sixty people still on the pier!
+harrow: I know exactly how many there are. Lift.
+* We're not done here. => no ~ +roark 2, +doc 1, set defied
+* (Switch the radio off.) => off ~ +theo 1, +cas 1, set defied
+= no
+harrow: Then I'm very sorry, {nm}. I did ask.
+-> r
+= off
+theo: Oh dear. Trouble with the radio.
+= r
+roark: Gate's going. {nm}, that last bird's clamps are jammed. Somebody has to pull them by hand. Go on. I've got the road.
+note: The clamps are at the water. Roark is at the gate. You will not make it to both.` };
+
+S_.after = { set: 'camp', t: `
+? roark_dead -> dead
+@ roark
+note: They have him propped on his crate, with a blanket where his left leg used to be. He is furious about the blanket.
+roark(hard): You should have pulled those clamps.
+* I know. => k ~ +roark 1
+* I'd do it again. => ag ~ +cas 1, +doc 1
+= k
+roark: Sixty-two people, {nm}.
+-> th
+= ag
+roark: Then you'll carry them. That's the price. Don't you ever let it get cheap.
+= th
+roark(sad): ...Thank you. I'll only say it the once.
+roark: Here. I've had this three years and never had the nerve to show anybody.
+note: A wristwatch, stopped at 4:11. Scratched inside the back is a string of numbers and two letters. A.H.
+roark: 4:11. That's when they pulled us off Corrow. I copied the order number before they wiped the slate.
+-> order
+= dead
+@ wide
+note: Nobody has moved his crate.
+? boat_lost -> lost
+doc: Sixty-two people got off that pier because he was standing in the road. I counted them twice. He'd have wanted it counted.
+-> watch
+= lost
+doc(sad): The transport went too. I keep thinking there's a version where I ran faster.
+= watch
+theo(sad): I can't, um. I keep leaving him room on the bench.
+cas(sad): He owed me forty credits.
+cas: I was going to let him off.
+doc: He left something with me before we went out. He said, if it comes to it, give it to {nm}.
+note: A wristwatch, stopped at 4:11. Scratched inside the back is a string of numbers and two letters. A.H.
+= order
+@ theo
+theo: That's an order number. That's... hang on. I've got a year of Visgrad right here. If it's real, it'll be... it's here.
+theo: "All transports lift immediately. Do not wait for stragglers. Harrow."
+cas: Harrow, Harrow? Tea Harrow?
+theo: It was sent eleven minutes BEFORE the first Covenant ship fired.
+@ wide
+note: The fire pops. Nobody looks at anybody.
+@ auto
+* He knew it was coming. => p
+* Then what hit Corrow? => p
+= p
+doc: What do we do with that?
+* We ask him. => ask ~ set confront
+* Nothing yet. Let him think we're stupid. => wait ~ set sly, +cas 1
+= ask
+note: You call. He answers at once, as if he'd been sitting beside it.
+harrow: Ah. You've found the watch. I did wonder where that had got to.
+harrow: I'll tell you about Corrow, {nm}. But not on the air. There's a hole on Arcadia. Go to the bottom of it. You'll want to have seen it before you decide what I am.
+-> go
+= wait
+cas(smile): Now THAT is how you play cards.
+note: An hour later the orders arrive by themselves. Arcadia. The Great Dig. Signed, with warm regards, Harrow.
+= go
+theo: Count's at five.` };
+
+S_.jungle = { set: 'camp', t: `
+@ wide
+note: Arcadia. It has been raining since before there were people to complain about it.
+doc(smile): Everything here is wet, or alive, or both. I love it.
+cas: A leaf bit me.
+theo: So. The Covenant have been digging here for two years. Straight down. They found a Well, and they didn't turn it off. I think they're scared of it.
+? sael_in -> s
+? sael_held -> sh
+-> d
+= s
+sael: They are. This one was never sealed properly. It remembers things. The readers they sent down came back very quiet.
+-> d
+= sh
+theo: Harrow sent notes. Really good notes. They read like somebody talking who'd rather not be.
+note: At the bottom of the last page, in a different hand, very small: HE IS KIND TO ME ON TUESDAYS.
+= d
+@ doc
+doc: Before we go down a hole. I keep a list, {nm}. Everyone I couldn't fix. {roark_dead?Abel is on it.:Abel came very close to being on it.} I'd like it to stay the length it is.
+* We'll all walk out. => d1 ~ +doc 1
+* I can't promise that. => d2 ~ +doc 2
+* How long is it? => d3 ~ +doc 1
+= d1
+doc: That's what I used to tell the horses.
+-> e
+= d2
+doc(warm): No. But you didn't pretend to. That helps more than you'd think.
+-> e
+= d3
+doc: Two hundred and eleven people. And one very good horse.
+= e
+@ auto
+cas: If it starts humming, I'm leaving.` };
+
+S_.well = { set: 'well', who: { you: [-0.5, 0.9, Math.PI, {}], theo: [0.75, 0.2, 2.7, {}], cas: [1.9, 1.5, 3.5, { idle: 'listen' }], doc: [-1.8, 0.9, 2.6, {}], sael: [-2.9, -0.2, 2.4, { idle: 'listen', if: 'sael_in' }] }, t: `
+@ set
+note: The shaft goes down further than your lamp does. At the bottom something very large is turning, very slowly, the way it has since before there was anyone to hear it.
+theo: It's... {nm}, it's beautiful. Is it all right to say that?
+? sael_in -> s0
+-> k
+= s0
+sael: I have prayed toward this for forty years. I had the direction slightly wrong.
+= k
+cas: Put the key in it so we can go home.
+@ set
+# light 0.3
+note: You hold up the key. The rings stop. Then, one by one, lights come on in the air. Worlds, dozens of them, each with a thin blue thread running down into the dark.
+@ theo
+theo: That's every Well there is. Blue ones are running. There's Reach. There's... oh. There's Corrow.
+theo: Corrow's red. And somebody's left a note on it. In our language.
+# light 1.4
+@ set
+note: A recording. The voices are three years old.
+eli: Major, there are still thirty thousand people up there.
+harrow: And nineteen ships above them, Eli. Open it all the way.
+eli(hard): You told me it was a LAMP.
+harrow: Nineteen ships. One world. Do the sum.
+eli: No.
+harrow: Then step away from the desk, son.
+# tone 3
+note: The thread to Corrow goes white, and then red. Then it goes out.
+@ auto
+cas: The Covenant didn't burn your home.
+doc(sad): We did.
+* He killed thirty thousand people. => q1 ~ set rage
+* He brought down nineteen ships. => q2 ~ set cold
+* Eli said no. => q3 ~ set proud, +theo 1
+= q1
+cas(hard): And then he brought us tea.
+-> r
+= q2
+doc: I'd be careful how long you look at it from there, {nm}.
+-> r
+= q3
+theo: He said no to HARROW. Just like that. No.
+= r
+theo: There's more. He signs off. Listen.
+eli: If anybody ever plays this. I'm going somewhere with worse coffee and better people. I'll keep the desk open. Night.
+note: He closed every show the same way. I'll keep the desk open.
+@ theo
+theo: The mark on the count. It IS him. He's been riding on top of it this whole time, trying to warn people. And I can see where from.
+* Where? => f
+= f
+theo(smile): Freeport. He's on Freeport. {nm}, he's ALIVE.
+~ log corrow, set know` };
+
+S_.dunes = { set: 'camp', t: `
+@ wide
+cas: Home, sweet home. Don't drink the water. Don't drink anything.
+@ auto
+? sly -> s1
+note: Harrow called this morning. He was very kind. He asked if you'd slept.
+-> p
+= s1
+note: Harrow thinks you are still on Arcadia. Theo has been sending him rainfall reports.
+= p
+cas: Your brother's broadcasting from somewhere past the Bazaar. The man who runs the Bazaar is called Sands. Oldest rebel alive. He taught me to shoot.
+theo: That's good, isn't it?
+cas: I left with his truck. And his good rifle. And I left a note.
+doc: What did the note say?
+cas: "Sorry about the truck."
+@ cas
+cas: So. We can go in loud. Or I can walk in first with my hands up and see how angry he still is.
+* You walk. I'll walk with you. => talk ~ set parley, +cas 3
+* There's no time. We go in loud. => loud ~ set loud, -cas 2
+= talk
+cas: ...Nobody's ever offered to get shot at NEXT to me before. It's usually behind.
+-> end
+= loud
+cas(hard): They're farmers with rifles, {nm}. I went to school with half of them. Fine. Loud.` };
+
+S_.sands = { set: 'radio', t: `
+sands: That's my coat.
+cas: It's my coat. It was your truck.
+sands: Where IS my truck?
+cas: In a river.
+sands: Good. It pulled to the left.
+sands: And you're the brother's kid. You walk like him, only crosser. He said somebody might come. I said nobody ever does.
+* Take me to him. => t
+* He talked about me? => u
+= u
+sands: Every night at eleven. The whole planet knows you're scared of geese.
+= t
+sands: I will. Right after this. Purple in the sky, look. They always come at lunch.` };
+
+S_.sands_loud = { set: 'radio', t: `
+sands: Well. You've shot up my market, and my nephew, and a perfectly good melon stand.
+cas(sad): Hello, sir.
+sands: Casimir. That's my coat.
+sands: You're the brother's kid. He said you might come. He told us not to shoot. I wish somebody had told you.
+* I'm sorry. => a ~ +cas 1
+* Where is he? => b
+= a
+sands: Say it to them, not to me. After.
+= b
+sands: Past the pumps at Deepwell. He's been good to us. Whatever's following you, don't let it follow you there.` };
+
+S_.brother = { set: 'desk', who: { eli: [0.1, -1.2, Math.PI, {}], you: [-0.35, 0.75, Math.PI - 0.25, {}], cas: [-2.1, 1.5, 2.2, { idle: 'listen' }], sael: [1.35, 1.55, 3.6, { idle: 'listen', if: 'sael_in' }], theo: [-1.45, 0.55, 2.1, { if: '!sael_in' }] }, t: `
+@ set
+note: A room behind a pump house, floor to ceiling with other people's radios. A man stands with his back to you, headphones on, one hand on the dial.
+eli: Door's open, Sands, it's always open, that's the whole...
+note: He stops. He takes the headphones off slowly, as if they might be holding something up.
+# turn eli
+@ eli
+eli: You got tall.
+* You got old. => a
+* I went to your funeral. => b
+* (Hit him.) => c ~ set punch
+* (Say nothing.) => d
+= a
+eli(smile): It's the water.
+-> e
+= b
+eli(sad): Was it any good?
+-> e
+= c
+note: It's a good punch. He sits down hard on the edge of the desk and starts laughing, and then it isn't laughing.
+eli: Yeah. That's fair.
+-> e
+= d
+eli(sad): I had a speech. Three years I've been working on it. It was really good.
+= e
+eli: I couldn't call. If I'd said my own name on the air, Harrow would have had a gunship here in an hour. So I said yours. Every night. I thought, if you're out there, you'll know.
+eli: How much do you know about Corrow?
+* I heard the recording. You said no. => r1 ~ +eli 2
+* You built it for him. => r2 ~ -eli 1
+= r1
+eli(sad): I said no at the end. I said yes for two years before that.
+-> f
+= r2
+eli(sad): I built a lamp, and he found out it was a bomb. I've gone over it every day. It never comes out different.
+= f
+eli: They're not weapons, and they're not gods. They're plumbing. Really old, really kind plumbing. Somebody made places for people to live, and then went away and left them on for us.
+eli: When you start to shut one down, it calls for help. That's the count. It's called for help on every world they ever burned, and nobody knew what it was saying.
+? sael_in -> sx
+-> g
+= sx
+sael: I knew. I was told that it was singing.
+eli: ...That's an Elite. Is he with you?
+cas: We've got a dog as well.
+= g
+eli: Reach is at three. When it gets to zero, Harrow will do what he did last time. He'll open it before they can close it. Every ship in the sky comes down, and everyone under them burns.
+* How do we stop both of them? => how
+= how
+eli: You close it properly. By hand, from the desk, with the keys. I know how. I've just never been let.
+* Then come home with us. => h1 ~ +eli 2
+* I'm not losing you twice. => h1 ~ +eli 3
+* We need what you know. That's all. => h2 ~ -eli 1
+= h1
+eli(smile): ...I'd have to bring the good microphone.
+-> i
+= h2
+eli: That's fair too.
+= i
+# snd boom
+# shake 1
+@ set
+note: The lamp swings. Dust comes down off the beams. Outside there are engines, a lot of them, all at once.
+cas: Black birds. No markings. That's Section Nine.
+harrow: Good evening, Eli. You kept the desk open. I did hope you would.` };
+
+S_.eve = { set: 'camp', t: `
+@ wide
+note: Reach again. The same corner, the same fire. Somebody has kept the tarp dry.
+? roark_dead -> rd
+eli: You're Roark. I talked you off Corrow. You never raised your voice.
+roark: You told me to mind the power lines. We were all about to die, and you told me to mind the power lines.
+eli(smile): Did you?
+roark(smile): I minded them.
+-> cnt
+= rd
+eli(sad): I'm sorry about your sergeant. I talked him off Corrow. He never raised his voice, not once.
+= cnt
+@ theo
+theo: It played at noon. One second. It's hardly a note any more.
+eli: Every Exarch carries a key. How many have we got?
+? keys>=3 -> many
+theo: {keys}.
+eli: It'll turn with that. It'll argue, but it'll turn.
+-> plan
+= many
+theo(smile): {keys}.
+eli: Then it'll turn like it's been waiting to.
+= plan
+doc: And Harrow?
+eli: He'll already be down there.
+cas: Good. I've got his tea things to give back.
+@ wide
+note: It's late. Nobody is going to sleep. {dog} goes round the circle and leans on each of you in turn, as if counting.
+= sit
+* [!sat_theo] (Sit with Theo.) => st ~ set sat_theo
+* [!sat_doc] (Sit with Doc.) => sd ~ set sat_doc
+* [!sat_cas] (Sit with Cas.) => sc ~ set sat_cas
+* [!sat_eli] (Sit with Eli.) => se ~ set sat_eli
+* [roark_hurt&!sat_roark] (Sit with Roark.) => sr ~ set sat_roark
+* [sael_in&!sat_sael] (Sit with Sael.) => ss ~ set sat_sael
+* Try to sleep. => fin
+= st
+@ theo
+theo: I've been recording this. The fire. Cas snoring. You lot. In case I need to remember what it sounded like.
+theo: Is that stupid?
+* Keep recording. => st1 ~ +theo 2
+* You won't need it. We'll all be here. => st1 ~ +theo 1
+= st1
+theo(smile): Say something, then. For the tape.
+note: You can't think of anything. Theo says that's perfect.
+-> sit
+= sd
+@ doc
+doc: I did horses for eleven years. You can't tell a horse it'll be all right. So you just stand there, with your hand on it, and you're calm, and after a while it is too.
+doc(warm): That's all I'm ever doing, {nm}. I thought you should know the trick.
+~ +doc 1
+-> sit
+= sc
+@ cas
+? parley -> sc2
+cas: I still think about the Bazaar. I expect you do too. I'd rather you did.
+-> sc3
+= sc2
+cas: Sands sent me a letter. It says, "Keep the coat." That's all it says. I've read it nine times.
+= sc3
+cas: If I don't come up tomorrow, somebody has to tell the dog. He listens to you.
+~ +cas 1
+-> sit
+= se
+@ eli
+eli: Mum still does the thing with the porch light?
+* Every night. => se1
+* I don't know. I haven't been home. => se2
+= se1
+eli(sad): Good. That's good.
+-> se3
+= se2
+eli(sad): No. Me neither.
+= se3
+eli: When this is over I'm going to walk up that path and she's going to hit me so much harder than you did.
+~ +eli 1
+-> sit
+= sr
+@ roark
+roark: I can't come down with you. I've been told that by three doctors and a horse doctor.
+roark: So listen. When it gets loud, count your people. That's the job. Everything else is weather.
+~ +roark 1
+-> sit
+= ss
+@ sael
+sael: Among my people, on a last night, one says the thing one is ashamed of. I believed them for a very long time. It was comfortable.
+* What made you stop? => ss1 ~ +sael 1
+* You stopped. That counts. => ss1 ~ +sael 2
+= ss1
+sael: A child asked me what the song meant. And I looked it up.
+-> sit
+= fin
+@ wide
+note: You don't sleep. But for an hour or so, near the end, it's quiet, and everyone is there.` };
+
+S_.quiet = { set: 'well', who: { you: [-0.3, 1.5, Math.PI, {}], eli: [-1.35, 0.6, 2.7, {}], harrow: [1.0, -1.35, 0.35, {}], cas: [1.9, 2.1, 3.6, { idle: 'aim', gun: 1 }], theo: [-2.7, 1.7, 2.5, {}], doc: [-3.6, 0.8, 2.3, {}], sael: [0.75, 2.3, 3.3, { idle: 'listen', if: 'sael_in' }] }, wide: [-5.2, 1.8, 6.6, -0.2, 1.9, -1.4, 50], t: `
+@ set
+# light 0.7
+note: The Well under Reach is bigger than the one on Arcadia. It's slower, too. It sounds tired.
+harrow: You made good time. Do mind the step.
+note: He is alone. His men are gone. He has one hand resting on the console, quite gently, the way you'd stand with a horse.
+@ harrow
+harrow: Sixty-one ships up there tonight. I counted them in. One turn of this, and tomorrow there is no war on Reach.
+@ auto
+eli(hard): And no Reach.
+harrow: The north goes. The relay, the Flats, the array. We've moved everyone we could reach. I've checked the sum a great many times, Eli. It never comes out different.
+# tone 0.7
+note: The count plays. It lasts about as long as a blink.
+* There are still people in the north. => n1
+* You burned my home. => n2
+* What if you're right? => n3 ~ +harrow 1
+= n1
+harrow: Four thousand, one hundred. I know some of their names. I make myself learn them.
+-> c
+= n2
+harrow: I did. And eleven other homes are still standing because of it. I have never once been thanked, and I have never once thought I should be.
+-> c
+= n3
+harrow: I usually am. It's a terrible thing to be.
+= c
+@ eli
+eli: {nm}. There are three ways this goes. I can close it. Properly. It sleeps, and nobody ever uses it again, not them and not him. The ships stay up there and we fight them the hard way.
+eli: Or we do it his way.
+? sael_in -> third
+eli: Or. It's a voice. That's all it ever was. If somebody stayed on the desk and held the line open, every ship in that sky would hear what the Exarchs did, in their own words. They'd tear themselves in half.
+eli: But whoever stays on the line doesn't get to put it down.
+-> pick
+= third
+@ sael
+sael: There is another. It is a voice. Let me speak through it. I will read them their own book, all of it, and they will know what was done in the name of a prayer.
+eli: Whoever stays on that line doesn't get to put it down again.
+sael: I was a reader. It would be a good last page.
+= pick
+@ set
+note: Everyone is looking at you. The count is about to play again.
+* Close it. We'll win the war ourselves. => close ~ set end_close
+* Do it his way. End it tonight. => burn ~ set end_burn
+* [sael_in] Let Sael speak. => speak ~ set end_speak, set sael_gone, +sael 3
+* [!sael_in] Eli. Hold the line open. => speak2 ~ set end_speak, set eli_gone, +eli 3
+= close
+@ harrow
+harrow: No. No, you mustn't. {nm}, listen to me, think about what you're...
+@ auto
+cas: Hand off the box, Major.
+note: Harrow looks at the rifle, and then at his own hand, as though he'd forgotten it was his. He takes it away.
+@ eli
+eli: Okay. Okay. Gently. You've been very patient.
+# light 0.25
+@ set
+note: He isn't talking to you. He turns the keys the way you'd put a child to bed. The rings slow. The note plays one last time, and it goes up instead of down.
+# light 0.12
+note: And then, for the first time in your life, you hear a quiet with nothing underneath it.
+@ auto
+theo: It's off. No. It's on. It's... it's asleep. The air's still on. Everything's still ON.
+harrow(sad): Sixty-one ships.
+* Then we'd better get started. => fin
+= burn
+@ eli
+eli(sad): {nm}. Please.
+@ harrow
+harrow: Thank you. I'm so sorry. Thank you.
+@ set
+# light 3.2
+# tone 2.5
+# shake 3
+note: You turn it together, you and him. It isn't even heavy.
+note: Sixty-one ships come down over the north like slow stars. It takes eleven minutes. On the lift back up, nobody says a word.
+@ auto
+theo(sad): Visgrad's reporting snow. It's the wrong time of year for snow.
+note: Nobody tells him.
+-> fin
+= speak
+@ sael
+sael: Go up, {nm}. You should see the sky. Somebody should.
+# light 2
+@ set
+note: He steps into the light as if it were a doorway he had been shown long ago. In every ship over Reach, every speaker opens at once.
+sael: Brothers. My name is Sael Orrun. I was your reader. I am going to read to you now. It is not long.
+note: By the second line there is shouting. By the fourth, somebody up there opens fire, and it isn't at you.
+harrow: ...I never thought of that. In all those years. I never once thought of just telling them.
+-> fin
+= speak2
+@ eli
+eli(smile): You know, I always wanted a bigger audience.
+* I only just got you back. => sp1
+* I'm sorry. => sp1
+= sp1
+eli(warm): I know. I know. Listen. Tell Mum about the coffee here. Tell her I was going to come up the path. And don't be scared of geese. They can tell.
+# light 2
+@ set
+note: He sits down at the desk and pulls the good microphone toward him, and for a second he's sixteen, and you're nine, and you're both supposed to be asleep.
+eli: This is the Night Desk. It's late, and some of you aren't going to like this one. I've got something here that belongs to you. I'm going to read it out.
+note: By the second line there is shouting. By the fourth, somebody up there opens fire, and it isn't at you.
+eli: Go on. I'll keep the desk open.
+= fin
+~ ending` };
+
+S_.dawn = { set: 'camp', t: `
+@ wide
+note: Morning. The kettle's on. Somebody is burning toast.
+? end_burn -> b
+? end_speak -> s
+eli: They're calling it a stalemate. The Exarchs have lost the one thing that made anybody listen to them. Half their captains have stopped answering.
+cas: And Harrow?
+doc: In a cell at Sword Base. He asked if he might have some tea. They gave him the machine kind.
+theo: Listen.
+note: You listen. There isn't anything.
+theo(smile): I KNOW. Isn't it great?
+-> w
+= b
+note: The sky is clean from one side to the other. There's a parade in Alexandria. You've been asked to stand on something.
+doc(sad): I've stopped the list. There's no point to a list that long.
+eli: He sent me a medal, {nm}. He sent me a MEDAL.
+? eli>4 -> b2
+note: Eli's bag is packed. He hasn't said where. He says he'll write, and you both know which of you taught the other to say that.
+~ unset eli_in
+-> w
+= b2
+eli: I'm staying. Not because you were right. Because you'll need somebody around who tells you that you weren't.
+-> w
+= s
+note: Nobody slept. All night there were lights in the sky, and none of them were aimed at the ground.
+? eli_gone -> se
+theo: He's still reading. He's on the ninth page. There were only ever eight. I think he's started telling them about us.
+cas(sad): I never said anything nice to him. I was building up to it.
+eli: He knew. He thought it was hilarious.
+-> w
+= se
+theo(sad): He's still on. He did the weather. He did a bit about geese.
+doc: And there are four Covenant ships at the edge of the system, not shooting at anybody. They've asked us what a porch light is.
+note: You sit by the radio until the sun is all the way up.
+= w
+? roark_dead -> w1
+roark: Right. That's enough of that. There's still a war on, and I count {nm}, and Theo, and Doc, and Cas, and one dog. That's a squad.
+-> w2
+= w1
+cas: So who's in charge now?
+note: They all look at you. {dog} sits down on your foot.
+doc(warm): Well. That's that settled.
+= w2
+* All right, Strays. On your feet. => z
+* Five more minutes. => z5
+= z5
+cas(smile): And THAT is why we voted for you.
+= z
+@ wide
+note: The road goes on past the gate. Somebody ought to go and see where.
+~ xp 600, renown 80` };
+// ================================================================ talking to them one at a time. Each of these happens once
+TALE.talks = {
+  roark: [['roark1', 'b_farm&!roark_dead'], ['roark2', 'b_relay&!roark_dead'], ['roark3', 'roark_hurt']],
+  theo: [['theo1', 'b_farm'], ['theo2', 'b_relay'], ['theo3', 'b_docks'], ['theo4', 'eli_in']],
+  doc: [['doc1', 'b_farm'], ['doc2', 'b_tea'], ['doc3', 'b_well']],
+  cas: [['cas1', 'b_farm'], ['cas2', 'b_tea'], ['cas3', 'b_bazaar']],
+  sael: [['sael1', 'sael_in'], ['sael2', 'b_key&sael_in'], ['sael3', 'b_well&sael_in']],
+  eli: [['eli1', 'eli_in'], ['eli2', 'eli_in&b_eve']]
+};
+S_.roark1 = { set: 'camp', t: `
+@ roark
+roark: Go on, then. Ask about the scarf. Everybody does.
+* What's with the scarf? => a
+* I wasn't going to. => b ~ +roark 1
+= b
+roark: Then you're the first. Sit.
+= a
+roark: My girl knitted it. She was nine. It's got a hole in it the size of a fist and it's four feet too long. She said that way it'd still fit when she got better at it.
+* Where is she now? => c
+* It suits you. => d ~ +roark 1
+= c
+roark(warm): Alexandria. With her mum. She's fifteen. She's got better at it. I won't swap.
+-> end
+= d
+roark(smile): It does not. But thank you.` };
+S_.roark2 = { set: 'camp', t: `
+@ roark
+roark: Eleven transports. Seventy seats each. That's seven hundred and seventy. You know how many came off at the other end?
+* How many? => a
+* You don't have to do this. => b ~ +roark 1
+= b
+roark: I do, though. Somebody should be able to say the number.
+= a
+roark(sad): Three hundred and ninety. I walked the rows and counted. Then I walked them again, because I thought I'd got it wrong.
+roark: That's why I count you lot. Every hour. You'll have noticed.
+* Theo thinks it's a twitch. => c
+* I'll count with you. => d ~ +roark 2
+= c
+roark(smile): Let him.
+-> end
+= d
+roark: ...All right. You take the odd hours.` };
+S_.roark3 = { set: 'camp', t: `
+@ roark
+roark: They offered me a desk in Alexandria. A nice one, with a window.
+* You should take it. => a
+* What did you say? => a ~ +roark 1
+= a
+roark: I said I'd have to ask my squad. So I'm asking.
+* We'd be lost without you. => b ~ +roark 2
+* Your daughter's in Alexandria. => c ~ +roark 2
+= b
+roark(smile): You'd be on time without me.
+-> end
+= c
+note: He doesn't say anything for a bit. He folds the end of the scarf over, and over again.
+roark(warm): When this is done. Not before. Then the window.` };
+S_.theo1 = { set: 'camp', t: `
+@ theo
+theo: Do you want to hear something? I collect them. Sounds. That's rain on a tin roof. That's my mum's kettle. That's a door in Alexandria that goes "eeeh".
+theo: I haven't got one for you. What did home sound like?
+* The relay, humming. All night. => a ~ set snd_hum, +theo 1
+* Geese. => b ~ set snd_geese, +theo 1
+* My brother talking in the dark. => c ~ set snd_eli, +theo 2
+= a
+theo: Mains hum. Lovely. Fifty a second. I can MAKE you that.
+-> z
+= b
+theo: Geese? Is that good or bad?
+* Bad. => z
+* Very bad. => z
+= c
+theo(sad): Oh. I can't make that one.
+theo: I'll leave a space for it.
+= z
+note: He writes your name on a tape and puts it at the end of the row.` };
+S_.theo2 = { set: 'camp', t: `
+@ theo
+theo: Can I ask you something and you won't tell Cas?
+* Go on. => a
+* Cas already knows. => b
+= b
+theo: Cas ALWAYS already knows. Fine.
+= a
+theo: How do you stop being scared? I keep waiting for it to stop. Everyone says it stops.
+* It doesn't. You just get busy. => c ~ +theo 2
+* Stay close to me. => d ~ +theo 1
+* I'm not scared. => e
+= c
+theo(smile): That's so much better than what Roark said. Roark said "tie your boots".
+-> end
+= d
+theo(warm): I do. I thought you'd noticed. I step on your heels.
+-> end
+= e
+theo: Your hand's shaking. It's okay. I recorded it.` };
+S_.theo3 = { set: 'camp', t: `
+@ theo
+theo: I worked out what makes the count drop. It's not days. It's grief.
+* What? => a
+= a
+theo: Not REALLY grief. But when a lot of people switch their radios on at once, all at once, all shouting. It hears that. It counts it. I think it thinks we're all calling for the same thing.
+theo: Which we are, I suppose.
+* Can it hear us now? => b ~ +theo 1
+* That's a horrible thought. => c
+= b
+theo(warm): I say good night to it. Just in case.
+-> end
+= c
+theo: Is it? I thought it was nice. Somebody listening.` };
+S_.theo4 = { set: 'camp', t: `
+@ theo
+theo(smile): I met ELI. I've been listening to him since I was twelve. Freeport's Night Desk, on a crystal set under the covers. I didn't know it was him! He read out a letter of mine once!
+* What did it say? => a
+* Did you tell him? => b
+= a
+theo: It said, "Dear Night Desk, what do you do when nobody answers." And he said, "Keep the desk open, kid."
+-> z
+= b
+theo: No! God, no. I'm going to be extremely normal about it.
+= z
+note: Across the fire, Eli gives him a small salute. Theo drops his soldering iron.
+~ +theo 1` };
+S_.doc1 = { set: 'camp', t: `
+@ doc
+doc: You're favouring your left. Sit. No, properly.
+note: He checks your shoulder with two fingers and no expression at all.
+doc: My first week as a vet I was called out to a cow in a ditch. Two in the morning. I'd read about cows. This one had not read about me.
+* What did you do? => a ~ +doc 1
+* Is this about my shoulder? => b
+= b
+doc: Everything is about your shoulder. Hold still.
+= a
+doc(warm): I climbed into the ditch. It turns out that's most of medicine. The rest is just being cold and wet and not leaving.
+note: Something in your shoulder goes click, and then it doesn't hurt.
+doc: There. That's four hundred credits, or say thank you.
+* Thank you. => end ~ +doc 1
+* The cow didn't pay either. => c ~ +doc 1
+= c
+doc(smile): The cow sent a card.` };
+S_.doc2 = { set: 'camp', t: `
+@ doc
+note: Doc is writing in a small black book. He doesn't hide it, but he doesn't turn it toward you either.
+doc: You can ask.
+* What's in the book? => a
+* (Sit down and don't ask.) => b ~ +doc 2
+= a
+doc: Names. Everyone I couldn't fix, and what the weather was doing. I don't know why the weather. I started, and then it would have been rude to stop.
+-> c
+= b
+note: You sit for a while. He finishes the line, blows on the ink, and closes it.
+doc(warm): Most people ask. Thank you.
+= c
+doc: Did you drink the major's tea?
+* Yes. => d
+* No. => e
+= d
+doc: So did I. It was very good tea. I've been trying to work out why that bothers me.
+-> end
+= e
+doc: No. Nor did {dog}. I took note of that.` };
+S_.doc3 = { set: 'camp', t: `
+@ doc
+doc: Thirty thousand. I tried to work out how many books that would be.
+* Don't. => a
+* How many? => b
+= b
+doc: A hundred and forty-two. I'd need a shelf.
+= a
+doc(sad): He knows their names. Did you notice? He told you he makes himself learn them. I do that. That's MY thing. I didn't care for finding it on him.
+* You're nothing like him. => c ~ +doc 2
+* Maybe that's where it starts. => d ~ +doc 1
+= c
+doc: I'd like to be sure. If I ever start doing sums, {nm}, you're to hit me with something.
+-> end
+= d
+doc: Yes. That's what I thought at four this morning.` };
+S_.cas1 = { set: 'camp', t: `
+@ cas
+cas: If you've come to bond, I'm busy.
+* You're sitting down. => a ~ +cas 1
+* I came for the fire. => b ~ +cas 1
+= a
+cas: I'm sitting down BUSILY.
+-> c
+= b
+cas: Then sit on that side. You're in my light.
+= c
+cas: You should know. I'm from Freeport. My lot were shooting at your lot before the Covenant ever turned up. Some of them still are. Roark knows. The rest pretend they don't.
+* Why switch sides? => d
+* I don't care where you're from. => e ~ +cas 1
+= d
+cas: I didn't switch. The sides moved. I was standing still and I'm a transfer now.
+-> end
+= e
+cas(smile): You should. It's much nicer than here.` };
+S_.cas2 = { set: 'camp', t: `
+@ cas
+cas: That major. He never once looked at my rifle.
+* So? => a
+* Maybe he trusts you. => b
+= b
+cas: Nobody trusts me. I've put work into it.
+= a
+cas: Everyone looks at the rifle. Generals look at the rifle. If you don't look, it's because you've already decided it isn't your problem. I've only ever met two people like that. The other one's got a street named after him on Freeport, and everyone crosses the road.
+* Keep an eye on him. => c ~ +cas 1
+* You're reading a lot into tea. => d
+= c
+cas(smile): I've had one on him since he sat down. That's what I'm for.
+-> end
+= d
+cas: I read a lot into everything, {nm}. It's why I'm still sitting here.` };
+S_.cas3 = { set: 'camp', t: `
+@ cas
+? parley -> p
+cas: Fourteen. That's how many I knew. I went and looked, after.
+* I made that call. Not you. => l1 ~ +cas 2
+* We needed to get through. => l2 ~ -cas 1
+= l1
+cas(sad): You did. And you came and sat here. That's... all right. That's something.
+-> end
+= l2
+cas(hard): Yeah. That's what it says on all of them.
+-> end
+= p
+cas: He kept my chair. Sands. Three years, same table, my chair, nobody allowed to sit in it. He said the leg was broken. The leg's not broken.
+* You could go back. => p1 ~ +cas 1
+* You've got a chair here too. => p2 ~ +cas 2
+= p1
+cas: I could. That's the thing. I didn't know I could.
+-> end
+= p2
+cas: It's a car seat, {nm}. It smells of dog.
+note: He doesn't get up, though.` };
+S_.sael1 = { set: 'camp', t: `
+@ sael
+sael: Your medic has given me a blanket. It has a bear on it. Is this an insult?
+* It's the only spare one. => a ~ +sael 1
+* It's a great honour. => b ~ +sael 1
+= a
+sael: Then he has given me the last of something. I will take care of it.
+-> c
+= b
+sael: I suspected so. I bowed. He bowed back.
+= c
+sael: Cas has not decided whether to shoot me. He tells me each morning. I find it restful. On our ships nobody tells you.
+* He won't. => d
+* He might. => d
+= d
+sael: He has started saving me a seat. I have not told him I noticed.` };
+S_.sael2 = { set: 'camp', t: `
+@ sael
+sael: You carry one of the five. May I tell you what it says? The true words, under the prayer?
+* Tell me. => a ~ +sael 1
+* I'm not sure I want to know. => b
+= b
+sael: That is the correct answer. I will tell you anyway.
+= a
+sael: "Left here for those who come after. It is warm. It is running. Be kind to it."
+sael: That is all. The rest is instructions for repair. We made a god out of a note left on a kitchen table.
+* That might be the best god there is. => c ~ +sael 2
+* Who left it? => d
+= c
+sael: ...I had not considered it from that side.
+-> end
+= d
+sael: They did not sign it. I think that is the part I love.` };
+S_.sael3 = { set: 'camp', t: `
+@ sael
+sael: At the bottom of the hole I watched your faces. When you learned who had done it. I know that face. I wore it in the archive.
+* What did you do, after? => a
+* Does it go away? => b
+= a
+sael: I finished the page. Then I walked out and told the first person I met. He was a guard. It was not well planned.
+-> c
+= b
+sael: No. But you become a person who has had it. There are worse people to be.
+= c
+sael: You have not asked me if I hate you. For the nineteen ships.
+* Do you? => d ~ +sael 1
+* Do you want me to? => d
+= d
+sael: My brother was on the sixth. He was unkind and he sang badly. I miss him every day. No, {nm}. I do not hate you. I am very tired of the sum.` };
+S_.eli1 = { set: 'camp', t: `
+@ eli
+eli: So. Three years. Give me the headlines.
+* I joined the Marines. => a
+* I got shot at. A lot. => a
+* You start. => b
+= b
+eli: I learned to cook lizard. Your turn.
+= a
+eli(sad): I know. I heard your number come up on the Aszod roster and I had to go and stand outside.
+eli: You were meant to be a boring person, {nm}. I had it all planned. You were going to fix boats.
+* Was that your plan or Mum's? => c ~ +eli 1
+* I'd have been terrible at boats. => d ~ +eli 1
+= c
+eli(smile): Mum wanted dentist.
+-> end
+= d
+eli(smile): You'd have been so bad at boats.` };
+S_.eli2 = { set: 'camp', t: `
+@ eli
+eli: You did the thing, you know. Down there. Everyone was looking at you and you just stood there and thought about it. I was so proud I nearly threw up.
+* I learned that from you. => a ~ +eli 1
+* I had no idea what I was doing. => b ~ +eli 1
+= a
+eli(smile): You did NOT. I'd have panicked and made a joke.
+-> end
+= b
+eli(smile): No, nobody does. That's the big secret. Don't put it on the radio.` };
+// ================================================================ what they say when there is nothing much to say
+TALE.idle = {
+  roark: [['', 'Four, five, and a dog. Good.'], ['', 'Eat something.'], ['', 'If you can hear Theo, he\u2019s fine. Worry when he\u2019s quiet.'], ['roark_hurt', 'Don\u2019t hover. I\u2019ve got a leg left.'], ['b_tea', 'I don\u2019t mind an officer who shouts. It\u2019s the ones who bring you things.'], ['', 'Tie your boots.']],
+  theo: [['', 'Mind the capacitor.'], ['', 'I\u2019ve got forty hours of rain now. Want to borrow some?'], ['b_relay', 'I named the big radio Gerald. Don\u2019t tell him I have a favourite.'], ['b_docks', 'It played again this morning. I said good morning back.'], ['snd_hum', 'I made you your hum. It\u2019s the third dial. Put it on if you can\u2019t sleep.'], ['', 'Do we have any more coffee? No? Then I\u2019m going to need you to talk to me.']],
+  doc: [['', 'Drink some water. No, more than that.'], ['', '{dog} has worms. He\u2019s being very brave about it.'], ['b_tea', 'Still thinking about that tea.'], ['', 'Horses sleep standing up, you know. So does Cas.'], ['roark_dead', 'I keep pouring five cups.']],
+  cas: [['', 'I\u2019m not asleep. I\u2019m listening to you walk badly.'], ['', 'You owe me a coffee. I\u2019ve decided.'], ['sael_in', 'The big fellow snores. In two notes. It\u2019s almost a tune.'], ['parley', 'Sands sent dates. The fruit. Take one before Theo finds them.'], ['', 'I could hit that weathercock from here. I\u2019m choosing not to.']],
+  sael: [['', 'Your dog has forgiven my people. He did it all at once. I am studying his method.'], ['', 'I have learned a card game. I have lost a boot.'], ['', 'It is a good fire.']],
+  eli: [['', 'This coffee is a war crime.'], ['', 'Theo keeps staring at me. Is he all right?'], ['', 'I keep reaching for a microphone. What do people do with their hands?']]
+};
+TALE.banter = [
+  ['!roark_dead', ['theo', 'What\u2019s the worst thing you\u2019ve ever eaten?'], ['roark', 'Your chilli.'], ['cas', 'His chilli.'], ['doc', 'I was going to say an eel, but yes.']],
+  ['', ['cas', 'Theo. If you hum that once more.'], ['theo', 'I wasn\u2019t humming.'], ['cas', 'Then what was it?'], ['theo', '...Nobody move.']],
+  ['', ['doc', 'Who gave {dog} a whole ration bar?'], ['theo', 'He said he hadn\u2019t eaten.'], ['doc', 'He SAID?']],
+  ['b_farm&!roark_dead', ['roark', 'Boots.'], ['theo', 'They\u2019re on.'], ['roark', 'The right feet, Theo.']],
+  ['b_tea', ['theo', 'He was nice, though. The major.'], ['cas', 'So\u2019s a cat. Ask a mouse.']],
+  ['sael_in', ['sael', 'What is a "knock-knock"?'], ['doc', 'Oh, no.'], ['theo', 'Okay. So. Knock, knock.'], ['sael', 'The tent has no door.']],
+  ['sael_in', ['cas', 'Today I\u2019ve decided not to shoot you.'], ['sael', 'I am glad. I have washed the cups.']],
+  ['roark_dead', ['theo', 'It\u2019s the hour. Somebody should count.'], ['cas', 'Four. And a dog.'], ['doc', 'Four, and a dog.']],
+  ['roark_hurt', ['theo', 'Does it hurt?'], ['roark', 'Only when you ask.'], ['theo', '...Does it hurt now?']],
+  ['eli_in', ['theo', 'So when you do the fade at the end...'], ['eli', 'I just turn the knob, mate.'], ['theo', 'You just turn the KNOB.']],
+  ['eli_in&!roark_dead&!roark_hurt|eli_in', ['eli', 'Is it always this loud?'], ['cas', 'This is quiet.'], ['doc', 'This is very quiet.']],
+  ['b_docks', ['doc', 'One of the children from the pier sent a drawing.'], ['cas', 'Is that meant to be me?'], ['doc', 'That\u2019s the dog, Cas.']],
+  ['', ['theo', 'If you could hear any sound right now, what would it be?'], ['cas', 'Less.']],
+  ['b_well', ['doc', 'Do you think it knows we\u2019re up here?'], ['theo', 'I wave, sometimes.']]
+];
+TALE.cards = {
+  open: ['Sit. Lose. It builds character.', 'I shuffle, you suffer.', 'House rules: I\u2019m the house.'], deal: ['Don\u2019t make that face. I can read that face.', 'Interesting. For me.', 'Take your time. Take someone else\u2019s.', 'Doc won\u2019t play me any more. Ask him why.'],
+  win: ['Thank you for your contribution.', 'You blinked. You always blink.', 'It\u2019s not luck. It\u2019s that you\u2019re bad.'], lose: ['...Huh. Do that again, I wasn\u2019t watching.', 'I let you have that.', 'Beginner\u2019s luck. For the third time.'], tie: ['Nobody\u2019s happy. My favourite.', 'We\u2019ll call that a truce.']
+};
+TALE.board = ['A plank wall, hung with tags. Somebody has nailed up three photographs and a candle stub. The candle is always lit, and nobody admits to lighting it.', 'Hargreave, P. "Could sleep anywhere."', 'Mbeki, J. "Owed everyone money. Paid most of it."', 'Two brothers called Lind, on one nail.', 'Costa, R. "Sang. Couldn\u2019t."', 'One tag is blank. Doc says that one is for whoever comes next, so that they know there\u2019s room.'];
+// ================================================================ recordings you find along the way
+TALE.logs = {
+  farm: { n: 'The farmhouse tape', t: 'tape: Testing. Is it... the light\u2019s on. Hello! This is Pim, and I am seven, and this is the news.\ntape: The cow had a calf. It is brown. Dad says the soldiers are coming to keep us safe. The end.\nnote: There\u2019s a noise at the end of the tape. Eleven seconds of it.\nnote: Forty names were on the farm\u2019s list. Pim\u2019s was on the one from the shelter, two miles down the road. Doc checked. Twice.' },
+  relay: { n: 'Visgrad, last shift', t: 'tape: Visgrad log, 02:10. All quiet. I\u2019ve got the tone again on forty. It\u2019s eleven seconds. I\u2019ve told Section Nine and they\u2019ve said thank you.\ntape: 02:40. I\u2019ve told them again. They\u2019ve said thank you again.\ntape: 03:05. There are lights over the ridge. I\u2019m going to leave the logs running. If you\u2019re listening to this, please, somebody, say something other than thank you.' },
+  court: { n: 'A prayer, mistranslated', t: 'tape: And the readers said, the heart of the world is a lamp, and it must be put out so that the way may be lit.\nnote: Under the voice, somebody has whispered a correction.\ntape: Not lamp. Hearth. The word is hearth.' },
+  pier: { n: 'Message left on a pier', t: 'tape: Hi, it\u2019s me. They say there\u2019s two boats and there\u2019s a lot of us, so. I\u2019ve put the little one on somebody\u2019s shoulders so she can see.\ntape: There\u2019s a man at the gate in a red scarf. He keeps counting us. Every time he gets to the end he smiles and starts again.\ntape: I think we\u2019re going to be all right.' },
+  dig: { n: 'What the reader wrote', t: 'tape: Day nine at the bottom. It does not feel like a god. It feels like a house where somebody has gone out for a moment.\ntape: Day ten. I have begun wiping my feet.\ntape: Day eleven. They have asked me to help them turn it off. I have said that I am unwell.' },
+  corrow: { n: 'Corrow, 4:11', t: 'eli: Major, there are still thirty thousand people up there.\nharrow: And nineteen ships above them, Eli. Open it all the way.\neli: No.\nharrow: Then step away from the desk, son.' },
+  geese: { n: 'Night Desk: geese', t: 'desk: So we\u2019re at the lake, and somebody, I won\u2019t say who, has a sandwich. And there\u2019s one goose. ONE. And I look round and there\u2019s a very small person running flat out, no sandwich, no shoes, screaming "it KNOWS".\ndesk: Anyway. If you\u2019re out there. It didn\u2019t know. It was just a goose. Keep going.' },
+  harrow: { n: 'Harrow, for nobody', t: 'harrow: Private note. Not for the file. The boy asked me today whether I sleep.\nharrow: I said yes. I do. That\u2019s the thing I would like somebody to be told, one day. I sleep perfectly well.\nharrow: I should have liked to be a person who didn\u2019t.' }
+};
+// ================================================================ the Night Desk: a voice on the radio that knows how your war is going
+const nHot = () => { try { return rFights().map(id => RAB[id].n); } catch (e) { return []; } }, nShare = () => { try { return rTotals().share; } catch (e) { return 0.5; } }, nLost = () => { try { return reachState().areas.filter(a => a.own === 'X').map(a => RAB[a.id].n); } catch (e) { return []; } }, nMine = () => { try { return reachState().areas.filter(a => a.own === 'U').map(a => RAB[a.id].n); } catch (e) { return []; } };
+TALE.desk = [
+  ['', 'open', () => 'This is the Night Desk. It\u2019s late. It\u2019s day ' + clockDay() + ', if anyone\u2019s still counting, and if you\u2019re awake then so am I.'], ['', 'open', 'Night Desk. If you can hear this, you\u2019ve got a radio, you\u2019ve got a battery, and you\u2019ve got ears. That\u2019s three things. Some people had a worse day than you.'], ['', 'open', 'Evening, all. This is the Night Desk, coming to you from somewhere with a very bad smell.'],
+  ['', 'war', () => { const h = nHot(), s = nShare(); return h.length ? 'There\u2019s fighting at ' + h.join(' and ') + ' tonight. If you live there, don\u2019t. If you\u2019re stuck there, find a cellar, and take your neighbour.' : s > 0.6 ? 'Some good news, which I\u2019m told is allowed. They\u2019re pulling back. I\u2019ve seen the maps. Somebody out there is doing something right.' : s < 0.4 ? 'I won\u2019t dress it up. It\u2019s going badly. But it was going badly yesterday too, and here you are.' : 'It\u2019s quiet on the lines. Quiet\u2019s good. Quiet\u2019s when you mend your socks.'; }],
+  ['', 'war', () => { const l = nLost(); return l.length ? 'We lost ' + l[l.length - 1] + '. I\u2019m going to say it again slowly, because somebody should. ' + l[l.length - 1] + '.' : 'No lights in the sky tonight that shouldn\u2019t be there. I checked. I\u2019ve got a chair on the roof.'; }],
+  ['', 'road', () => { const m = nMine(); return m.length ? 'If you\u2019re on the road, the gates are open at ' + m[clockDay() % m.length] + '. They\u2019ve got soup. I\u2019m not saying it\u2019s good soup.' : 'If you\u2019re on the road, stay off it.'; }], ['', 'road', 'For the lady who wrote in: yes, you can eat the blue ones. No, not the ones with the stripe.'], ['', 'road', 'Here\u2019s a tip. If the birds stop, you stop. If the birds start again, count ten, and then you can start again too.'],
+  ['!know', 'close', 'That\u2019s the lot. Somebody I used to share a room with is out there somewhere. If that\u2019s you: I\u2019ll keep the desk open. Night.'], ['know&!eli_in', 'close', 'That\u2019s the lot. Funny thing, my ears have been burning. If you\u2019re coming, bring coffee. I\u2019ll keep the desk open. Night.'], ['eli_in', 'close', 'That\u2019s the lot. This was recorded earlier, because my little sibling is making me go to bed. Desk\u2019s open. Night.'], ['eli_gone', 'close', 'That\u2019s the lot. It\u2019s a funny sort of studio, this. No walls. You can hear everybody. I can hear you, you know. Go to sleep. I\u2019ll keep the desk open.']
+];
+// ================================================================ things the script can make happen
+TALE.act = {
+  turn: ([k], SC) => { const w = SC.actors[k]; if (!w) return; const a0 = w.m.g.rotation.y, a1 = w.faceA = a0 + Math.PI + 0.15, t0 = performance.now(), f = now => { const u = clamp((now - t0) / 1100, 0, 1), e = u * u * (3 - 2 * u); w.m.g.rotation.y = a0 + (a1 - a0) * e; if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); },
+  shake: ([n], SC) => { SC.shk = +n || 1; }
+};
+TALE.fx = {
+  ending: () => {
+    const f = s => { const C = s.areas.filter(a => a.own === 'C');
+      if (tHas('end_close')) { for (const a of C) a.g = Math.round(a.g * 0.6); for (const b of s.bands) if (b.ex && !b.dead) b.troops = Math.round(b.troops * 0.5); }
+      if (tHas('end_burn')) { for (const a of s.areas) { if (['relay', 'flats', 'highpoint', 'lz'].includes(a.id)) { a.own = 'X'; a.g = 0; } else if (a.own === 'C') { a.own = ''; a.g = 0; } } for (const b of s.bands) if (b.f === 'C') { b.troops = 0; b.to = null; b.down = 9999; if (b.ex) b.dead = 1; } }
+      if (tHas('end_speak')) { for (const a of C) a.g = Math.round(a.g * 0.4); for (const b of s.bands) if (b.f === 'C') b.troops = Math.round(b.troops * 0.35); } };
+    try { if (camp.planet === 'reach' && camp.reach) f(camp.reach); else worldIn('reach', f); } catch (e) { oops(e); }
+    camp.cr += tHas('end_burn') ? 6000 : 3000; camp.xp += 800; addRenown(tHas('end_burn') ? 40 : 120); T_.st().f.end = 1; if (typeof warNews === 'function') warNews(tHas('end_burn') ? 'Sixty-one Covenant ships have fallen over Reach. The north is gone.' : tHas('end_speak') ? 'The Covenant fleet over Reach is firing on itself.' : 'The Exarchs have lost the Writ. Their captains have stopped answering.', true);
+  }
+};
+// ================================================================ the missions. R is this run; every step is one line on the screen
+// kinds: kill, go, use (hold X), hold (stand in the ring), wait, pick (two rings, time for one), task (its own test)
+const F_ = TALE.fights;
+F_.farm = { win: 'HARMONY FARMS HELD', fx: 'set dog, xp 150, cr 200', msg: 'The Strays are back at base, with a dog and a problem.', go(SM, R) {
+  const hs = SM.spot(12, 10, 2), bn = SM.spot(26, -26, 2.4); SM.foe(5, 28, 22); SM.foe(4, 34, -12); SM.foe(4, 54, 4); SM.prop('radio', hs[0], hs[1], -1.2, { r: 0.7 }); SM.prop('cart', bn[0], bn[1], 0.6, { r: 1.2 }); const d = SM.dog(bn[0] - 1.9, bn[1] + 1.1); d.stay = true; d.act = 'lie'; SM.tape('farm', hs[0] + 3, hs[1] + 5);
+  return [
+    { k: 'kill', n: 1, o: 'Clear the raiders off the farm', say: [[1, 'roark', 'Raiders. A dozen, maybe more. They\u2019re not here to hold it. They\u2019re here to burn it.'], [7, 'cas', 'Two tall ones by the road. The rest are short and nervous.'], [15, 'theo', 'There\u2019s a radio still on in the yard. I can hear it from here. Why can I hear it from here?'], [30, 'doc', 'Somebody left their washing out.']] },
+    { k: 'use', o: 'Find out what that sound is', at: () => [hs[0] - 1.3, hs[1]], m: 'The radio', l: 'switch it off', s: 1.8, say: [[1, 'theo', 'The radio. In the yard. Please, somebody, it\u2019s doing something horrible.']] },
+    { k: 'wait', o: 'Every radio at once', s: 11.6, on: () => T_.tone(11), say: [[1.5, 'theo', 'It won\u2019t switch off.'], [5, 'theo', 'It isn\u2019t the radio. It\u2019s ALL of them.']], off: () => SM.ask('farm_ask') },
+    { k: 'use', o: 'Something is moving by the cart', at: () => [bn[0] - 2.6, bn[1] + 1.9], m: 'The cart', l: 'hold out your hand', s: 2.2, say: [[1, 'doc', 'Easy. That\u2019s not a Grunt. Grunts don\u2019t whimper like that.'], [6, 'cas', 'They do, though.']] },
+    { k: 'wait', o: 'Easy, now', s: 5, on: () => { d.act = 'pet'; }, say: [[0.4, 'doc', 'There we are. Look at that. One ear\u2019s given up on him.']], off: () => { d.stay = false; d.act = ''; } },
+    { k: 'kill', o: 'Hold the farmyard', on: () => { SM.drop(6); SM.pool(7); }, say: [[0.5, 'cas', 'Company. Purple company.'], [6, 'roark', 'Backs to the house! Nobody goes anywhere!']], off: () => { SM.say('roark', 'That\u2019s it. Pack it up. And somebody carry that dog.', 0.6); SM.say('cas', 'He\u2019s walking fine.', 1); SM.say('roark', 'Then somebody tell him he\u2019s enlisted.', 1.4); } }]; } };
+F_.relay = { win: 'THE LOGS ARE OURS', fx: 'xp 180, cr 250', msg: 'You have a year of signals and a long night of listening ahead.', go(SM, R) {
+  const a = SM.spot(16, -28, 1.6), b = SM.spot(34, 26, 1.6), c = SM.spot(56, -4, 1.6), g = SM.spot(72, -30, 2), z = SM.spot(-14, 0, 5); SM.foe(4, 14, -12); SM.foe(5, 38, 8); SM.foe(4, 58, 18); SM.foe(4, 72, -16); for (const q of [a, b, c]) SM.prop('desk', q[0], q[1], -Math.PI / 2, { r: 1 }); const cg = SM.prop('cage', g[0], g[1], 0, { r: 1.5, h: 2.6 }), s = SM.person('sael', g[0], g[1], -Math.PI / 2, { idle: 'listen' }); SM.tape('relay', a[0] + 4, a[1] + 4);
+  const desk = (q, n, say, o) => Object.assign({ k: 'use', o: 'Pull the logs (' + n + ' of 3)', at: () => [q[0] - 1.5, q[1]], m: 'Log desk', l: 'pull the log', s: 2.6, say }, o);
+  return [desk(a, 1, [[1, 'roark', 'Three desks, three logs. Quiet as you like. It won\u2019t last.'], [8, 'theo', 'Nearest one first. I\u2019ll talk you through it. It\u2019s just the big button.']]), desk(b, 2, [[0.5, 'theo', 'Got it. That\u2019s January to April. It\u2019s mostly weather.'], [5, 'cas', 'They\u2019ve noticed the weather\u2019s gone.']]),
+    desk(c, 3, [[0.5, 'roark', 'That\u2019s torn it. They\u2019re coming in from the ridge. Keep moving.'], [9, 'theo', 'Last one! It\u2019s the good one! It\u2019s got the TONE in it!']], { on: () => { SM.pool(12); SM.drop(5); } }),
+    { k: 'use', o: 'Somebody is in that cage', at: () => [g[0] - 2.4, g[1]], m: 'The cage', l: 'look closer', s: 1.2, off: () => SM.ask('cage', () => { if (!tHas('sael_left')) { cg.userData.wall.visible = false; s.x = g[0] - 1.9; s.y = 0; s.to = [z[0] + 2, z[1] + 2]; s.spd = 4.6; } }) },
+    { k: 'hold', o: 'Hold until the Pelican is down', at: () => z, r: 9, m: 'Landing zone', s: 34, on: () => SM.pool(13), say: [[1, 'roark', 'Bird\u2019s two minutes out. Back to the road, all of you. I\u2019m counting.'], [14, 'doc', 'Is it me, or is it getting shorter? The sound?'], [22, 'theo', 'Ten. It was ten that time.']] }]; } };
+F_.column = { win: 'THE FIRST KEY', fx: 'set key1, xp 260, cr 300', msg: 'The key is in your pack. It is still warm.', done: (T, R) => { if (R.f.ex) try { exFall(R.f.ex); } catch (e) { oops(e); } }, go(SM, R) {
+  const id = T_.exAlive(), pos = R.f.pos = [46, 0]; R.f.ex = id; const ex = SM.exarch(id || 'quor', 50, 0), nm = id ? ex.def.name : 'the Exarch\u2019s herald'; SM.foe(6, 36, 16); SM.foe(6, 36, -16); SM.foe(4, 62, 14); SM.foe(4, 62, -14); SM.anim(() => { const s = ex.soldiers[0]; if (s && !s.dead) { R.f.pos = [s.x, s.z]; } else R.f.down = 1; }); const z = SM.spot(-24, 0, 4); SM.tape('court', 30, 34);
+  return [
+    { k: 'task', o: 'Bring down ' + nm, tick: () => !!R.f.down, say: [[1, 'cas', 'That\u2019s a lot of gold for a walk.'], [6, 'roark', 'Guards first. Then all of us on the big one. His shield comes back if you give him a minute, so don\u2019t give him a minute.'], [20, 'theo', 'The count just stuttered. I think it knows he\u2019s here.']] },
+    { k: 'use', o: 'Take the key', at: () => SM.spot(R.f.pos[0], R.f.pos[1], 0.5), m: 'The key', l: 'take the key', s: 1.8, say: [[0.6, 'doc', 'Don\u2019t touch it with your bare... well. All right.']] },
+    { k: 'hold', o: 'Get it back to the trucks', at: () => z, r: 9, m: 'The trucks', s: 18, on: () => { T_.tone(7); SM.pool(12); SM.drop(5); }, say: [[1, 'theo', 'Seven! It was nine and now it\u2019s SEVEN!'], [6, 'roark', 'Then we\u2019ve annoyed somebody. Good. Run.']] }]; } };
+F_.docks = { u: 14, win: 'SALTMARSH DOCKS', fx: 'xp 300, cr 300', msg: 'Go back to the Strays.', go(SM, R) {
+  const gt = SM.spot(16, 0, 1.4), p1 = SM.spot(-62, -24, 7), p2 = SM.spot(-60, 24, 7), S1 = SM.pelican(p1[0], p1[1]), S2 = SM.pelican(p2[0], p2[1]), cl = [p2[0] + 9.5, p2[1]], ro = R.f.ro = SM.hero('s_roark', gt[0] - 1, gt[1], { name: 'Roark', hp: 420 }); SM.foe(5, 60, 18); SM.foe(5, 62, -20); let nx = 0, n = 0, gone = 0; SM.tape('pier', p1[0] + 16, p1[1] + 4); const E = p => explode(p[0], p[1], 9, 0xffa040);
+  for (const x of [-3, 0, 3]) SM.prop('crate', gt[0] + 2, gt[1] + x * 1.1, 0.2 * x, { r: 0.6 }); SM.anim((dt, t) => { const s = ro.soldiers[0]; if (s && !s.dead && !R.f.over) { s.hp = Math.max(s.hp, 200); } if (R.f.stop || (nx -= dt) > 0 || R.folk.filter(w => !w.gone).length > 7) return; nx = 2.6; const q = n++ % 2 ? p1 : p2, w = SM.person('civ' + n % 4, -14 - Math.random() * 6, q[1] * 0.4 + Math.random() * 8 - 4, -1.57, {}); w.spd = 3.4 + Math.random(); w.to = [q[0] + 9, q[1] + Math.random() - 0.5]; w.way = [[q[0] + 3.5, q[1]]]; w.end = v => { v.gone = true; gone++; v.m.g.visible = false; }; });
+  return [
+    { k: 'hold', o: 'Hold the pier gate while they board', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 55, on: () => SM.pool(24), say: [[1, 'roark', 'Four hundred people behind us. Two boats. Nobody gets past this road.'], [12, 'doc', 'They\u2019re moving. Slowly. There\u2019s a woman back there carrying a goose.'], [24, 'cas', 'Do NOT let {nm} near the goose.'], [38, 'theo', 'First transport\u2019s nearly full! Second one\u2019s got room!']] },
+    { k: 'hold', o: 'Hold on. The second one is still loading', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 34, on: () => { SM.pool(18); SM.drop(6); SM.fly(S1); }, say: [[1, 'theo', 'First one\u2019s away! She\u2019s away!'], [10, 'roark', 'One down. Same again.'], [20, 'theo', 'Sarge, Command\u2019s calling. It\u2019s the major.']], off: () => { R.f.stop = 1; SM.ask('docks_call'); } },
+    { k: 'pick', o: 'You will not make it to both', t: 40, s: 2, a: { at: () => { const s = ro.soldiers[0]; return s && !s.dead ? [s.x, s.z] : gt; }, m: 'Roark', l: 'get him out of there', c: 0xe8c26a }, b: { at: () => cl, m: 'The clamps', l: 'pull the clamps', c: 0x7fd8ff }, on: () => SM.pool(16), say: [[1, 'roark', 'Go on! That\u2019s an order, {nm}. You can shout at me after.'], [12, 'doc', 'There are sixty people on that thing!'], [24, 'roark', 'Forty-one. Forty-two. Keep them moving. Forty-three.']] },
+    { k: 'wait', o: () => '', s: 9, on: () => { const k = R.f.pick, s = ro.soldiers[0]; R.f.over = 1; if (k === 'a') { T_.fx('set roark_hurt, set boat_lost'); E(p2); timers.push({ t: 0.7, fn: () => E([p2[0] + 4, p2[1] - 3]) }); S2.visible = false; SM.say('roark', 'What are you DOING? The boat! The... oh. Oh, no.', 0.5); SM.say('doc', 'I\u2019ve got him. I\u2019ve got him. Don\u2019t look at the leg, Abel. Look at me.', 3); } else { T_.fx('set roark_dead' + (k === 'b' ? '' : ', set boat_lost')); if (k === 'b') SM.fly(S2); else { E(p2); S2.visible = false; } SM.say('roark', k === 'b' ? 'Is she up? ...She\u2019s up. Seventy out of seventy. How about that.' : 'Count off, Strays. Count...', 0.5); timers.push({ t: 4.2, fn: () => { E(gt); if (s && !s.dead) { s.hp = 0; kill(s); } } }); SM.say('theo', 'Sarge? Sarge, come in. Sarge?', 6.5); } } }]; } };
+F_.dig = { win: 'THE RIM IS OURS', fx: 'xp 340, cr 400', msg: 'There are steps cut into the side of the hole. They go down for a long time.', go(SM, R) {
+  const w = SM.spot(54, 0, 7), W = SM.well(w[0], w[1], 0.95), rim = [w[0] - 6.6, w[1]]; W.userData.lev = 0.25; SM.foe(6, 26, -20); SM.foe(6, 30, 20); SM.foe(5, 66, 22); SM.foe(5, 70, -20); try { brutePack(46, 12, 3, 'Dig guards').ai.alert = true; } catch (e) { } SM.tape('dig', 40, -34);
+  return [
+    { k: 'kill', n: 3, o: 'Fight your way down to the pit', say: [[1, 'cas', 'That\u2019s a big hole. Has anyone asked what\u2019s in the hole?'], [8, 'doc', 'Watch the edges. It\u2019s all mud and good intentions.'], [22, 'theo', 'It\u2019s humming. Can you feel it in your teeth?']] },
+    { k: 'use', o: 'Put the key to it', at: () => rim, r: 2.6, m: 'The Well', l: 'hold up the key', s: 2.6, say: [[1, 'theo', 'It\u2019s the same shape. The gap, there. The key\u2019s the same SHAPE.']] },
+    { k: 'hold', o: 'It is waking up. Hold the rim', at: () => rim, r: 12, m: 'The Well', s: 38, on: () => { W.userData.lev = 1.5; T_.tone(5); SM.pool(18); SM.drop(6); }, tick: (r, dt) => { W.userData.lev += (1.1 - W.userData.lev) * dt * 0.3; }, say: [[1, 'theo', 'Five seconds! And it\u2019s LIGHT down there! There are STAIRS!'], [12, 'doc', 'They\u2019re not shooting at us. Look at them. They\u2019re shooting past us, at IT.'], [26, 'cas', 'I said if it hummed I was leaving. I want that written down.']] }]; } };
+F_.bazaar = { foe: () => tHas('parley') ? 'C' : 'R', win: 'THE BAZAAR', fx: 'xp 340, cr 350', msg: 'Sands has given you a name, a road, and a look you will remember.', go(SM, R) {
+  const m = SM.spot(20, 0, 2.2), s = SM.person('sands', m[0], m[1], -Math.PI / 2, {}); SM.prop('crate', m[0] + 1.6, m[1] + 0.4, 0.3, { r: 0.6 }); SM.prop('cart', m[0] + 3.4, m[1] - 3.2, 1.1, { r: 1.2 }); SM.tape('geese', m[0] + 8, m[1] + 9); const at = () => [m[0] - 1.6, m[1]];
+  if (tHas('parley')) { const L = [SM.rebs(5, 10, 18), SM.rebs(5, 12, -18), SM.rebs(4, 34, 4)]; return [
+    { k: 'use', o: 'Walk in with your gun down', at, m: 'Sands', l: 'say hello', s: 1, say: [[1, 'cas', 'Slowly. Smile. No, stop smiling, that\u2019s worse.'], [9, 'theo', 'There are SO many guns pointing at us.'], [15, 'cas', 'Half of those are my cousins.']], off: () => SM.ask('sands') },
+    { k: 'kill', o: 'The Covenant have come for lunch', on: () => { SM.foe(6, 74, 16, 1); SM.foe(6, 76, -18, 1); SM.pool(20); SM.drop(6); }, say: [[1, 'sands', 'To the roofs! And somebody move the melons!'], [12, 'cas', 'Been a while since I shot FROM this side.'], [30, 'sands', 'Still pulling to the left, boy! You always did!']], off: () => SM.say('sands', 'All right. All right, that\u2019ll do. Deepwell, past the pumps. Knock first. He\u2019s jumpy.', 0.6) }]; }
+  SM.foe(5, 24, 18); SM.foe(5, 24, -18); SM.foe(5, 44, 6); SM.foe(5, 52, -10); return [
+    { k: 'kill', n: 1, o: 'Break into the Bazaar', on: () => SM.pool(8), say: [[1, 'cas', 'That one\u2019s Marcus. Left roof. He\u2019s nineteen.'], [10, 'doc', 'If they run, let them run. Please.'], [24, 'cas', 'He\u2019s not up there any more.']] },
+    { k: 'use', o: 'Talk to Old Man Sands', at, m: 'Sands', l: 'lower your gun', s: 1.6, off: () => SM.ask('sands_loud') }]; } };
+F_.deepwell = { foe: 'R', name: 'Section Nine', win: 'ELI IS OUT', fx: 'set eli_in, xp 420, cr 500', msg: 'Your brother is asleep in the back of a Pelican with a microphone in his lap.', go(SM, R) {
+  const w = SM.spot(44, 0, 6), W = SM.well(w[0], w[1], 0.8), e = SM.spot(w[0] - 8, w[1] + 3, 1.2), E = SM.person('eli', e[0], e[1], Math.PI / 2, {}), z = SM.spot(-62, 0, 7), v = [SM.spot(20, -30, 1.4), SM.spot(56, 30, 1.4), SM.spot(62, -28, 1.4)], V = v.map(q => SM.prop('valve', q[0], q[1], 0, { r: 0.9 })); SM.pelican(z[0], z[1]); SM.prop('desk', e[0] + 1.6, e[1], -Math.PI / 2, { r: 0.9 }); SM.black(5, 74, 14); SM.black(5, 76, -16); let nx = 14, left = 6; SM.tape('harrow', 66, 6);
+  SM.anim((dt, t) => { if (!R.f.calm && left > 0 && (nx -= dt) <= 0 && SM.left() < 14) { nx = 17; left--; SM.black(4, HALF - 14, Math.random() * 90 - 45); } V.forEach((g, i) => { if (R.f['v' + i]) g.userData.wheel.rotation.y += dt * 0.6; }); if (R.f.go && !E.gone) { const c = SM.me(); if (c) { const d = Math.hypot(c.x - E.x, c.z - E.z); E.to = d > 2.6 ? [c.x, c.z] : null; E.spd = d > 9 ? 6.2 : 4.6; } } });
+  const val = (i, say) => ({ k: 'use', o: 'Shut the red valves (' + (i + 1) + ' of 3)', at: () => [v[i][0] - 1.5, v[i][1]], m: 'Valve', l: 'turn the wheel', s: 2.6, say, off: () => { R.f['v' + i] = 1; W.userData.lev = 1.0 - i * 0.25; snd('clang', v[i][0], v[i][1], 0.8); } });
+  return [
+    { k: 'hold', o: 'Keep them off Eli', at: () => e, r: 13, m: 'Eli', s: 26, say: [[1, 'eli', 'Hi. So. That\u2019s a lot of men in black. I need four minutes and three valves.'], [8, 'harrow', 'Nobody has to be hurt, {nm}. I only want to talk to him.'], [15, 'cas', 'He\u2019s brought twenty friends to talk.'], [21, 'eli', 'Red valves! Shut them and it can\u2019t be forced!']] },
+    val(0, [[1, 'eli', 'First one\u2019s by the pumps. Righty tighty.'], [10, 'theo', 'He said righty tighty about an ALIEN MACHINE.']]), val(1, [[1, 'harrow', 'He\u2019s told you it was my doing. It was. Did he tell you whose design it was?'], [9, 'eli', 'Yeah. I did, actually.']]), val(2, [[1, 'harrow', 'There are sixty-one ships gathering over Reach. What will you say to the people under them?'], [10, 'doc', 'Major, with respect. Do shut up.']]),
+    { k: 'hold', o: 'He is closing it. Stay with him', at: () => e, r: 13, m: 'Eli', s: 18, tick: (r, dt) => { W.userData.lev += (0.12 - W.userData.lev) * dt * 0.25; }, say: [[1, 'eli', 'Okay. Hello. It\u2019s me. I know, I know. Time for bed.'], [11, 'theo', 'It went UP. The note went UP!']] },
+    { k: 'go', o: 'Get Eli to the Pelican', at: () => [z[0] + 9, z[1]], r: 5.5, m: 'Pelican', on: () => { R.f.go = 1; }, tick: () => { const c = SM.me(); if (c && Math.hypot(c.x - z[0] - 9, c.z - z[1]) < 5.5 && Math.hypot(E.x - c.x, E.z - c.z) < 14) return true; }, say: [[1, 'eli', 'It\u2019s asleep. It\u2019s ASLEEP. Can we go? I\u2019d love to go.'], [8, 'eli', 'I haven\u2019t run anywhere in three years. This is awful.']], off: () => { R.f.calm = 1; } }]; } };
+F_.spire = { win: 'THE WAY DOWN', fx: 'xp 500, cr 600', msg: 'The lift takes four minutes. Nobody talks.', go(SM, R) {
+  const w = SM.spot(60, 0, 7), W = SM.well(w[0], w[1], 1), P = [SM.spot(38, -28, 1.6), SM.spot(38, 28, 1.6), SM.spot(84, 4, 1.6)], rim = [w[0] - 7, w[1]]; W.userData.lev = 0.7; for (const q of P) SM.prop(g => { const s = T_.wellMake(0.16, { dark: 1 }); g.add(s); SM.anim((dt, t) => s.userData.tick(dt, t)); }, q[0], q[1], 0, { r: 1, h: 1.2 }); SM.foe(6, 34, 18); SM.foe(6, 34, -18); SM.foe(6, 60, 26); SM.foe(6, 62, -26); try { brutePack(52, 10, 3, 'Spire guards').ai.alert = true; } catch (e) { } const E = SM.person('eli', -60, 4, 1.57, {}); SM.anim(() => { const c = SM.me(); if (c) { const d = Math.hypot(c.x - E.x, c.z - E.z); E.to = d > 5 ? [c.x - Math.sin(VW.hd) * 3.4, c.z - Math.cos(VW.hd) * 3.4] : null; E.spd = d > 14 ? 6.6 : 4.4; } });
+  const pil = (i, say, o) => Object.assign({ k: 'use', o: 'Set the keys (' + (i + 1) + ' of 3)', at: () => [P[i][0] - 1.6, P[i][1]], m: 'Pillar', l: 'set the key', s: T_.keysHeld() >= 3 ? 1.4 : 3, say }, o);
+  return [
+    { k: 'go', o: 'Reach the foot of the Spire', at: () => [rim[0] - 14, rim[1]], r: 9, m: 'The Spire', say: [[1, 'eli', 'Three pillars, then the shaft. I\u2019ll do the talking. To the machine. You do the other thing.'], [9, 'cas', 'The other thing\u2019s what I\u2019m good at.'], [16, 'doc', 'Everyone comes back up. That\u2019s not a request.']] },
+    pil(0, [[1, 'theo', 'First pillar, on the left! Your other left!']], { on: () => SM.pool(14) }), pil(1, [[1, 'eli', 'Good. It\u2019s listening. Next one.'], [9, 'theo', 'It played again. I nearly missed it. It\u2019s just a tick now.']], { on: () => { SM.pool(10); SM.drop(6); } }), pil(2, [[1, 'eli', 'Last one. Round the back.'], [8, 'doc', '{dog} would hate this. I\u2019m glad he\u2019s holding the fort.']]),
+    { k: 'kill', n: 0, o: 'Harrow left some people behind', on: () => { SM.black(5, rim[0] + 2, 18); SM.black(5, rim[0] + 2, -18); }, say: [[1, 'harrow', 'I would have preferred you to stay up there, {nm}. I\u2019ll wait as long as I can.'], [8, 'cas', 'There they are. No markings. Polite as anything.']] },
+    { k: 'hold', o: 'Get everyone onto the lift', at: () => rim, r: 8, m: 'The lift', s: 14, on: () => SM.pool(10), say: [[1, 'theo', 'Lift\u2019s coming up! It\u2019s very old! It\u2019s FINE!'], [8, 'doc', 'Four, five. And you. Good. Down we go.']] }]; } };

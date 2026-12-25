@@ -31,6 +31,11 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | guns | gun line-up from three sides: `node guns.js ranch,snp:x10+supp` (parts after the colon) |
 | gunfire | you fire every gun at frozen Brutes: what flies, damage a second, reloads |
 | feel | first-person controller feel in numbers: look and walk start and stop times, stick shape, run, slide, climbing over cover, aim assist (give it another copy of the game's folder to compare) |
+| saga `scenes` / `look <scene> <line> [base]` / `camp [base]` | the story: every scene played with random answers; a picture of any line; the squad's camp |
+| saga `fights [id,id] [flags]` / `see <id> <step> <distance>` | a robot plays the story missions to the end and checks the story moves on (`PICK=1` or `PICK=none` for the pier); first-person picture of any step |
+| saga `tour` | an old save meets the story with a pretend controller: opening, map marker, quest page, camp talks, cards, radio, names, dog |
+| people `out key,key [face]` | named people close up: `node people.js x s_roark,okoro face` |
+| dog | the dog from all sides |
 | room | the shops from inside: `node room.js armory,barracks` |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |

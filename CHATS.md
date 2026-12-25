@@ -7,7 +7,7 @@ Several Claude chats work on this same game. Read this first.
 - **Played on:** iPad with an Xbox controller. Claude can only test on a computer, and should say so.
 
 ## The one big rule
-Almost everything is in one file, `game.js` (about 14,000 lines). Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
+Almost everything is in one file, `game.js` (about 15,000 lines). The story sits beside it in `story.js`, `tale.js` and `cast.js`. Two chats changing it at the same time will overwrite each other. **Work in one chat at a time.** Finish, save to GitHub and update the game, then switch.
 
 ## Every chat, every time
 1. Before any work, get the newest `main`. Never work from an older copy.
@@ -34,6 +34,13 @@ Almost everything is in one file, `game.js` (about 14,000 lines). Two chats chan
 - Marines carry small arms, ODSTs more, Spartans nearly everything. Guns must also be bought and need skill.
 - Never remove a game feature without saying so.
 - Short, plain replies. "Go" means do the next step, ship it and report.
+
+## How the story works (Dec 24)
+- `story.js` is the engine (scenes, cameras, camp, missions). `tale.js` is only words and mission steps: change the story there. `cast.js` holds faces, clothes, the dog and the `HERO` entries that start with `s_`.
+- The order of events is `TALE.beats`. A beat is a `scene` (starts by itself), a `camp` talk (walk up to someone in a base) or a `fight`. What happened lives in `camp.st`: `i` where we are, `f` flags, `b` how much each man trusts you.
+- The top of `tale.js` explains how to write a scene. After changing one, run `node saga.js scenes`.
+- `game.js` only calls hooks named `SY.something`, and works without the story files.
+- It is our own story and our own people. Keep it that way: no characters or plots from the Halo games.
 
 ## How the planets work (Dec 24)
 - `WLD` in `game.js` holds the three planets you can walk on: places, commanders, captains, roads, colours. `worldUse(id)` points every planet-side system at one of them.
