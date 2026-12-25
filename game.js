@@ -302,6 +302,7 @@ const LSKIN = { reach_city: ['grass', 'grass', 'autumn'], reach_aszod: ['desert'
 const LOLD = { grass: 'earth', autumn: 'earth', desert: 'mars', ash: 'mars', snow: 'coldanchor', jungle: 'verdant' };
 const layId = (lay, skin, seed) => { const id = 'lay_' + lay + '_' + skin + '_' + seed; if (!MAPS[id]) { const S = SKIN[skin], T = THEMES[S.th]; MAPS[id] = { id, lay, skin, theme: S.th, mood: S.mood, urb: LURB[lay] ? 1 : 0, half: 210, name: LAYN[lay], amp: 1, tint: [1, 1, 1], gray: 0, fog: T.fog, gaps: [], hold: [-12, 0], sc: {}, seed, retry: 0 }; } return id; };
 function pickMap(site) {   // a fresh battlefield: suits the place, and never one you have just fought on
+  { const D = site.sm && typeof TALE !== 'undefined' && TALE.fights[site.sm]; if (D && D.lay) { for (const k in MAPS) if (k.startsWith('lay_') && k !== curMap && !MAPS[k].adm) delete MAPS[k]; return layId(D.lay, D.skin, 1 + Math.floor(Math.random() * 90000)); } }   // a story mission can ask for its own ground
   const id = String(site.id), area = id.replace(/_(convoy|crash|evac)$/, ''), rec = camp.maps || (camp.maps = []), road = !!(site.pat || site.rf || site.ev && !site.area); let S = kPick(LSKIN[id] || LSKIN[area] || (onReach() && wl().look.jungle ? ['jungle'] : onReach() && wl().look.desert ? ['desert'] : ['grass', 'autumn', 'desert', 'jungle']));
   if (RAB[area.slice(6)] && !LSKIN[area] && onReach()) S = wl().look.jungle ? (/_(burn|nest)$/.test(area) && Math.random() < 0.5 ? 'ash' : 'jungle') : wl().look.desert ? 'desert' : S;
   let L = road ? LRUR : LPLACE[id] || LPLACE[area] || LRUR.concat(['suburb', 'oldtown', 'works', 'classic']); if (!road && L !== LRUR && L.length < 5) L = L.concat(kPick(LRUR)); const fresh = L.filter(q => !rec.includes(q)), lay = kPick(fresh.length ? fresh : L); rec.unshift(lay); if (rec.length > 4) rec.length = 4;
@@ -5383,7 +5384,7 @@ function shipSpot(x, z, U) {   // a real ship needs real room: the clearest patc
   return best;
 }
 function rwDrop(side, n) {   // drop pods and dropships take turns
-  let [x, z] = rwSpot(side); const U = side === 'U', rb = !U && batR(), way = rw.way[side]++, pods = way % 2 === 0 && !rb, P = U || rb; rw.pend[side] += n;
+  let [x, z] = rwSpot(side); const U = side === 'U', rb = !U && batR(), way = rw.way[side]++, pods = way % 2 === 0 && !rb, P = U || rb; rw.pend[side] += n; if (!U && SY.pods && SY.pods(n)) return;
   if (rb && way % 3 !== 2) { x = HALF - 10; z = clamp(z + (rnd() - 0.5) * 60, -HALF + 14, HALF - 14); const c = nblocked(navI, x, z) ? nearestFree(navI, x, z) : -1; if (c >= 0) { x = (c % NN) * NC + NC / 2 - HALF; z = ((c / NN) | 0) * NC + NC / 2 - HALF; } rwLand(side, x, z, n); return; }
   if (!pods) [x, z] = shipSpot(x, z, P);
   const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: U ? 0x4fd0ff : 0xd07cff, transparent: true, opacity: 0.9 }));
@@ -15134,7 +15135,7 @@ function cineStep(rdt) {
 function startMission2() {
   if (SY.stop) SY.stop();
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? pickMap(camp.site) : (mm && mm.map) || 'valley'); }
-  applyTime(clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
+  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
   started = true; paused = false; refreshButtons(); if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack'; if (camp.site && camp.site.sm && !adm.on) $('hint').style.opacity = 0;
@@ -15536,7 +15537,7 @@ function frame(now) {
   if (shroudMesh && !cine && !deploy) shroudMesh.visible = !(started && VW.vb > 0.5);   // the fog of war is a sheet over the map: from eye height it would only be a black line
   const away = R3.on; roofHud(); vehTip(); if (!away) { viewStep(rdt); visuals(); updateCam(); fpTick(rdt); } lastTick(rdt); engTick(rdt); hudTick(rdt); sxToast(rdt); if (away) { if (HUB.tw && !HUB.room) perfTick(rdt); return; } atmoTick(paused && started && !deploy ? 0 : rdt); skyWar(paused && started ? 0 : rdt); grassTick(paused && started ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
-  prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw(); perfTick(rdt);
+  if (SY.pre) SY.pre(); prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw(); perfTick(rdt);
 }
 function perfTick(rdt) {   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;

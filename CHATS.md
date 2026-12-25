@@ -70,8 +70,8 @@ Pure game logic, no AI calls. One machine, many people.
 
 ## Eli and the ship (plan agreed with the user, Dec 25)
 1. DONE: The Mesa (`F_.mesa`): proof that Eli was alive four days ago, and the first run with charges and a clock (`k: 'go'` with `t:` seconds, `late:` what happens if you miss it). The seeds are planted: his tapes are dated ahead, the Covenant are collecting people, nine pairs of boots.
-2. NEXT: the stronghold with the gravity lift. The squad carries charges for the stronghold AND the ship from the start.
-3. The ship: corridors, the cell block, the room.
+2. DONE: The Tithe (`F_.tithe`): the desert fort under the prison ship. The ship, cages, drop pods, lift and pad are in `hold.js` (our own design, the user loves it: do not restyle it). Pods really leave the ship (`SY.pods`). It ends as you rise into the beam (`SY.pre` moves the view). Missions can now set `lay`, `skin` and `hour`.
+3. NEXT: the ship inside: corridors, the cell block, the room.
 4. The cutscene where Eli is found dead, then enemies closing in and a clock to get everyone out. The prisoners take rifles and hold the corridor (a last stand). Never show prisoners harming themselves. Keep the worst half seen.
 5. The player's own mind: rage against holding on.
 Until 4 is built, Eli is still alive in chapters 4 and 5, so the campaign can be finished. When it lands: the Night Desk turns out to be recorded ahead, and his tapes teach you to close the Well.

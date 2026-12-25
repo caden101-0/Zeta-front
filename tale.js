@@ -26,6 +26,7 @@ TALE.beats = [
   { id: 'mesa', ch: 4, k: 'fight', w: 'freeport', at: 'fp_mesa', t: 'The Mesa', d: 'The Night Desk has been going out from an old relay on Freeport. Fly there. Bring charges: if the Covenant want that mast, they do not get to keep it.', start: () => { try { reachState().pel = true; } catch (e) { } } },
   { id: 'dunes', ch: 4, k: 'camp', w: 'freeport', t: 'Sorry about the truck', d: 'Eli is on Freeport. Fly there and meet the Strays at any UNSC base.' },
   { id: 'bazaar', ch: 4, k: 'fight', w: 'freeport', at: 'fp_bazaar', t: 'The Bazaar', d: '{parley?Cas is going to walk in with his hands up. You said you would walk beside him.:Loud, then. Break into the Bazaar and make Old Man Sands talk.}' },
+  { id: 'tithe', ch: 4, k: 'fight', w: 'freeport', at: 'fp_redoubt', t: 'The Tithe', d: 'Every town on the road to Deepwell is empty. Sands says the Covenant are taking people to an old fort in the hills, and that something is hanging over it. Bring charges for the fort. Bring more for the something.' },
   { id: 'brother', ch: 4, k: 'scene', t: 'Keep the desk open' },
   { id: 'deepwell', ch: 4, k: 'fight', w: 'freeport', at: 'fp_well', t: 'Section Nine', d: 'Harrow has come for Eli. Close the Well under Deepwell before he can use it, and get your brother out.' },
   { id: 'eve', ch: 5, k: 'camp', w: 'reach', t: 'The last night', d: 'Go home to Reach. Sit with them for a while.' },
@@ -555,6 +556,38 @@ sands: You're the brother's kid. He said you might come. He told us not to shoot
 sands: Say it to them, not to me. After.
 = b
 sands: Past the pumps at Deepwell. He's been good to us. Whatever's following you, don't let it follow you there.` };
+
+S_.tithe_look = { set: 'radio', t: `
+note: Up close, the light makes no sound at all. What you can hear is the cages, turning a little on their chains.
+theo: There's people in those. {nm}, there's people IN those.
+doc(sad): Thirty that I can see. Some of them are moving.
+? sael_in -> sl
+theo: The Covenant have got a word for it. They keep saying it on the radio. It comes out as "tithe".
+-> q
+= sl
+sael(sad): The Tithe. I saw it pass over my home every spring. We were told it carried grain.
+= q
+* Eli could be up there. => a ~ set tithe_hope
+* How many of them are on that ship? => b
+* Nobody walks out of this fort. Not one of them. => c ~ set tithe_rage
+= a
+note: Nobody says he isn't. Nobody says anything, and you hear all of them not saying it.
+cas: Then we'll be careful where we put things. Fort first. Then we go up, and we get everyone off, and THEN I ruin it.
+-> z
+= b
+cas: All of them, I hope. I've carried enough up this hill for the fort AND for that. I'm not carrying it home again.
+-> z
+= c
+doc: {nm}. Some of the little ones get whipped into it. I've patched the marks.
+* Then they should have picked a side. => c1 ~ -doc 1, +cas 1, set hard
+* ...I know. I know they do. => c2 ~ +doc 1
+= c1
+note: Doc looks at you a moment too long. Then he goes back to checking a bag he has already checked.
+-> z
+= c2
+doc: I know you know. I'm only saying it so somebody has.
+= z
+cas: Two charges for the fort. West wall, then the tower house. After that it's straight up.` };
 
 S_.brother = { set: 'desk', who: { eli: [0.1, -1.2, Math.PI, {}], you: [-0.35, 0.75, Math.PI - 0.25, {}], cas: [-2.1, 1.5, 2.2, { idle: 'listen' }], sael: [1.35, 1.55, 3.6, { idle: 'listen', if: 'sael_in' }], theo: [-1.45, 0.55, 2.1, { if: '!sael_in' }] }, t: `
 @ set
@@ -1300,7 +1333,7 @@ const studio = g => {   // where he read the war to people: a table of radios, a
   bx(g, 0.012, 0.3, 0.4, 0xe8dcc0, 2.19, 1.75, 0.2); bx(g, 0.014, 0.18, 0.12, 0x5a7a9a, 2.18, 1.72, 0.12); bx(g, 0.014, 0.12, 0.1, 0x9a5a3a, 2.18, 1.69, 0.28); const L = new THREE.PointLight(0xffb870, 0.7, 7, 1.6); L.position.set(1.1, 2.2, 0); g.add(L); part(g, 0.1, 0.12, 0.1, glow(0xffd9a0), 1.1, 2.45, 0);
 };
 const mast = g => { const { bx, cy } = T_, mt = 0x8a5a44; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = cy(g, 0.09, 0.14, 17, mt, x * 0.75, 8.5, z * 0.75, 8); q.rotation.set(-z * 0.052, 0, x * 0.052); } for (let i = 0; i < 9; i++) { const y = 1 + i * 1.8, w = 1.0 - i * 0.092; for (let s = 0; s < 4; s++) { const a = s * Math.PI / 2, b = bx(g, w * 2 + 0.3, 0.07, 0.07, 0x74493a, Math.sin(a) * w, y, Math.cos(a) * w); b.rotation.y = a; const d = bx(g, w * 2.3, 0.05, 0.05, 0x74493a, Math.sin(a) * w, y + 0.9, Math.cos(a) * w); d.rotation.set(0, a, i % 2 ? 0.72 : -0.72, 'YXZ'); } } for (const [y, a] of [[11, 0.4], [13.4, 2.6], [15, 4.4]]) { const d = cy(g, 0.75, 0.2, 0.4, 0xc8c4b8, Math.sin(a) * 1.0, y, Math.cos(a) * 1.0, 18); d.rotation.set(Math.PI / 2, 0, 0); d.rotation.order = 'YXZ'; d.rotation.y = a; } part(g, 0.22, 0.22, 0.22, glow(0xff4a3a), 0, 17.2, 0); };
-const charge = g => { const { bx, cy } = T_; bx(g, 0.44, 0.26, 0.3, 0x4a5236, 0, 0.13, 0); for (let i = 0; i < 3; i++) cy(g, 0.055, 0.055, 0.4, 0xb8a878, -0.13 + i * 0.13, 0.32, 0, 10, { r: [Math.PI / 2, 0, 0] }); bx(g, 0.4, 0.03, 0.06, 0x23272b, 0, 0.375, 0); bx(g, 0.13, 0.08, 0.1, 0x23272b, 0, 0.42, 0); g.userData.led = part(g, 0.05, 0.05, 0.05, glow(0xff3a2a), 0, 0.48, 0); };
+const charge = T_.charge = g => { const { bx, cy } = T_; bx(g, 0.44, 0.26, 0.3, 0x4a5236, 0, 0.13, 0); for (let i = 0; i < 3; i++) cy(g, 0.055, 0.055, 0.4, 0xb8a878, -0.13 + i * 0.13, 0.32, 0, 10, { r: [Math.PI / 2, 0, 0] }); bx(g, 0.4, 0.03, 0.06, 0x23272b, 0, 0.375, 0); bx(g, 0.13, 0.08, 0.1, 0x23272b, 0, 0.42, 0); g.userData.led = part(g, 0.05, 0.05, 0.05, glow(0xff3a2a), 0, 0.48, 0); };
 F_.mesa = { win: 'THE MESA', fx: 'xp 340, cr 350', msg: 'He was there four days ago. Go and find the Strays.', go(SM, R) {
   const s = SM.room(30, 4, 4.2), m = SM.room(50, -14, 2.8), z = SM.spot(-34, 0, 5), c = [[m[0] - 1.9, m[1] + 1.1], [m[0] + 1.5, m[1] + 1.9]], MA = SM.prop(mast, m[0], m[1], 0.3, { r: 1.3, h: 14 }), CH = []; SM.prop(studio, s[0], s[1], 0, { r: 0 }).position.y += 0.2; SM.solid(s[0] + 1.9, s[1] - 0.8, 0.75, 1.2); SM.solid(s[0] + 1.9, s[1] + 0.8, 0.75, 1.2);
   for (let i = 0; i < 9; i++) SM.prop(g => { for (const q of [-1, 1]) { T_.bx(g, 0.1, 0.26, 0.13, 0x3a2c20, q * 0.08, 0.13, 0); T_.bx(g, 0.1, 0.08, 0.26, 0x2c2118, q * 0.08, 0.04, 0.06); } }, s[0] - 6, s[1] + 5 + i * 0.52, -Math.PI / 2 + Math.sin(i * 9) * 0.07, { r: 0 });
@@ -1322,6 +1355,36 @@ F_.bazaar = { foe: () => tHas('parley') ? 'C' : 'R', win: 'THE BAZAAR', fx: 'xp 
   SM.foe(5, 24, 18); SM.foe(5, 24, -18); SM.foe(5, 44, 6); SM.foe(5, 52, -10); return [
     { k: 'kill', n: 1, o: 'Break into the Bazaar', on: () => SM.pool(8), say: [[1, 'cas', 'That one\u2019s Marcus. Left roof. He\u2019s nineteen.'], [10, 'doc', 'If they run, let them run. Please.'], [24, 'cas', 'He\u2019s not up there any more.']] },
     { k: 'use', o: 'Talk to Old Man Sands', at, m: 'Sands', l: 'lower your gun', s: 1.6, off: () => SM.ask('sands_loud') }]; } };
+// ---- the Tithe: a prison ship over an old fort. You carry charges for both. The ship is in hold.js
+F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'THE TITHE', fx: 'xp 420, cr 450', msg: 'The light lets go of you, and there is a floor. (The inside of the ship is still being built. For now the story carries on at the Night Desk.)', go(SM, R) {
+  const f = MAP.L && MAP.L.cp ? MAP.L.cp[1] : SM.room(10, 0, 12), P = [f[0] - 1.5, f[1] + 1], y = H(P[0], P[1]), UP = 43, S = HOLD.ship(), yaw = Math.PI - 0.55, B = HOLD.beam(UP - 12), Q = HOLD.pad(), CH = [], fall = []; let up = 0; const vec = q => new THREE.Vector3(q[0], q[1], q[2]);
+  S.rotation.y = yaw; S.position.set(P[0] - Math.cos(yaw) * HOLD.LX, y + UP, P[1] + Math.sin(yaw) * HOLD.LX); B.position.set(P[0], y, P[1]); Q.position.set(P[0], y, P[1]); Q.scale.setScalar(0.62); battle.add(S, B, Q); for (const [h, i, d] of [[4, 0.75, 26], [UP - 17, 1.7, 44]]) { const l = new THREE.PointLight(0x9a78ff, i, d, 1.5); l.position.set(P[0], y + h, P[1]); battle.add(l); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.52; SM.solid(P[0] + Math.cos(a) * 6.8, P[1] + Math.sin(a) * 6.8, 0.6, 5); }
+  // a wave: pods let go of the ship and come down round you
+  SY.pods = n => {
+    const D = S.userData, c = SM.me(); if (D.left.length < 3) return false; const a = Math.random() * 6.28, t = SM.free0(clamp((c ? c.x : P[0]) + Math.cos(a) * 20, P[0] - 36, P[0] + 36), clamp((c ? c.z : P[1]) + Math.sin(a) * 20, P[1] - 36, P[1] + 36), 2.4);
+    for (let k = 0; k < Math.min(3, Math.ceil(n / 2)); k++) { D.left.sort((p, q) => { const w = i => { const v = vec(D.pods[i]).applyMatrix4(S.matrixWorld); return Math.hypot(v.x - t[0], v.z - t[1]); }; return w(p) - w(q); }); const i = D.left.shift(), g = D.pod(), from = vec(D.pods[i]).applyMatrix4(S.matrixWorld), p = k ? SM.free0(t[0] + Math.cos(k * 2.6) * 4.5, t[1] + Math.sin(k * 2.6) * 4.5, 1.5) : t; D.cut(i); g.position.copy(from); battle.add(g); fall.push({ g, from, x: p[0], z: p[1], t: -0.25 - k * 0.22, n: k ? 0 : n }); snd('clang', from.x, from.z, 0.7); }
+    return true; };
+  SM.anim((dt, t) => {
+    B.userData.tick(dt); S.position.y = y + UP + Math.sin(t * 0.35) * 0.35; for (const g of CH) g.userData.led.visible = Math.sin(t * 6) > 0;
+    for (const q of fall) { if (q.done) continue; q.t += dt; const u = clamp(q.t / 1.5, 0, 1), e = u * u, gy = H(q.x, q.z); if (q.t < 0) { q.g.position.x = q.from.x + Math.sin(q.t * 60) * 0.12; continue; } q.g.position.set(lerp(q.from.x, q.x, u), lerp(q.from.y, gy + 3.7, e), lerp(q.from.z, q.z, u)); q.g.rotation.z = (1 - u) * 0.25 * Math.sin(q.t * 5); if (u >= 1) { q.done = true; q.g.rotation.set(Math.sin(q.x) * 0.12, q.x, Math.cos(q.z) * 0.12); explode(q.x, q.z, 4, 0xff9a50); SM.solid(q.x, q.z, 1.1, 3); if (q.n) rwLand('C', q.x + 1.5, q.z + 1.5, q.n); } }
+    if (R.f.rise) { up += dt * Math.min(5.2, 0.5 + up * 0.55); const c = SM.me(); if (c) { if (R.f.hp === undefined) R.f.hp = c.hp; c.hp = Math.max(c.hp, R.f.hp); } }
+  });
+  const rise = () => { S.visible = !!cine || VW.vb > 0.5 || !!R.f.rise;   // from the commander's view it would only be in the way. Everyone standing in the light goes up with you, and so does your view
+    if (!R.f.rise) return; camera.position.y += up; for (const s of army.U) if (!s.dead && s.g && Math.hypot(s.x - P[0], s.z - P[1]) < 7.5) { s.g.position.y = H(s.x, s.z) + Math.max(0, up - 0.4 * Math.hypot(s.x - P[0], s.z - P[1])); }
+    let e = document.getElementById('smfade'); if (!e) { e = document.createElement('div'); e.id = 'smfade'; e.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none;background:#d9ccff;opacity:0'; document.body.appendChild(e); } e.style.opacity = clamp((up - 17) / 9, 0, 1);
+  };
+  SY.pre = rise;
+  SM.foe(5, f[0] - 30, f[1] + 12); SM.foe(5, f[0] - 28, f[1] - 14); SM.foe(5, f[0] + 2, f[1] + 12); SM.foe(4, f[0] - 8, f[1] - 9); SM.foe(4, f[0] + 28, f[1] + 6); const hill = SM.spot(f[0] - 52, f[1] + 6, 3), c = [SM.spot(f[0] - 14, f[1] + 3, 1.1), SM.spot(f[0] + 8, f[1] + 1, 1.1)];
+  const rig = (i, o, say, x) => Object.assign({ k: 'use', o, at: () => c[i], m: ['West wall', 'Tower house'][i], l: 'set the charge', s: 2.8, say, off: () => { CH.push(SM.prop(T_.charge, c[i][0], c[i][1], i * 1.7, { r: 0 })); snd('clang', c[i][0], c[i][1], 0.6); } }, x);
+  return [
+    { k: 'go', o: 'Get up the hill', at: () => hill, r: 7, m: 'The ridge', say: [[1.5, 'theo', 'Um.'], [4, 'theo', 'Um, there\u2019s a... is anyone else seeing the...'], [8.5, 'cas', 'We see it, Theo.'], [12, 'doc', 'What\u2019s it carrying? What are those, underneath?'], [18, 'cas', 'I\u2019ve got them in the scope. You don\u2019t want them in the scope.']] },
+    { k: 'kill', n: 4, o: 'Break into the fort', say: [[1, 'cas', 'Gates are east and west. I\u2019d not knock.'], [12, 'theo', 'They\u2019re not shooting at the cages. We shouldn\u2019t shoot at the cages!'], [24, 'doc', 'Somebody up there is waving. Oh, God. They\u2019re waving at us.']] },
+    { k: 'wait', o: () => '', s: 1.2, off: () => SM.ask('tithe_look') },
+    rig(0, 'Rig the fort (1 of 2)', [[0.6, 'cas', 'West wall. I\u2019ll watch your back. Mostly your back.'], [6, 'theo', 'Something\u2019s coming loose! Off the ship! Look UP!']], { on: () => { SM.pool(12); SM.drop(6); timers.push({ t: 6, fn: () => { if (SY.pods) SM.drop(4); } }); } }),
+    rig(1, 'Rig the fort (2 of 2)', [[1, 'doc', 'Pods! They\u2019re dropping them right on top of us!'], [9, 'cas', 'They\u2019ve got a whole ship of those. I\u2019ve got a whole pocket of these. We\u2019ll see.']], { on: () => { SM.drop(6); try { brutePack(f[0] + 30, f[1] + 4, 2, 'Fort wardens').ai.alert = true; } catch (e) { } } }),
+    { k: 'hold', o: 'Hold the lift until everyone is on it', at: () => P, r: 7.5, m: 'The lift', s: 22, on: () => { SM.drop(5); }, say: [[1, 'cas', 'Fort\u2019s dressed for dinner. Everybody in the light!'], [9, 'theo', 'How does it know when to go up? Is there a button? There\u2019s no button!'], [17, 'doc', 'It isn\u2019t made for people who want to go.'], [22, 'theo', 'My feet! My feet aren\u2019t on the...']] },
+    { k: 'wait', o: () => '', s: 9, on: () => { R.f.rise = 1; SY.pods = null; for (const r of regs) if (r.side === 'C' && !r.gone && !r.routing && !r.struct) startRout(r); }, say: [[0.8, 'cas', 'I hate this. I\u2019d like it written down that I hate this.'], [4.6, 'doc', 'Don\u2019t look at the cages. Look at me. Look at me, Theo.']] }]; } };
 F_.deepwell = { foe: 'R', name: 'Section Nine', win: 'ELI IS OUT', fx: 'set eli_in, xp 420, cr 500', msg: 'Your brother is asleep in the back of a Pelican with a microphone in his lap.', go(SM, R) {
   const w = SM.spot(44, 0, 6), W = SM.well(w[0], w[1], 0.8), e = SM.spot(w[0] - 8, w[1] + 3, 1.2), E = SM.person('eli', e[0], e[1], Math.PI / 2, {}), z = SM.spot(-62, 0, 7), v = [SM.spot(20, -30, 1.4), SM.spot(56, 30, 1.4), SM.spot(62, -28, 1.4)], V = v.map(q => SM.prop('valve', q[0], q[1], 0, { r: 0.9 })); SM.pelican(z[0], z[1]); SM.prop('desk', e[0] + 1.6, e[1], -Math.PI / 2, { r: 0.9 }); SM.black(5, 74, 14); SM.black(5, 76, -16); let nx = 14, left = 6; SM.tape('harrow', 66, 6);
   SM.anim((dt, t) => { if (!R.f.calm && left > 0 && (nx -= dt) <= 0 && SM.left() < 14) { nx = 17; left--; SM.black(4, HALF - 14, Math.random() * 90 - 45); } V.forEach((g, i) => { if (R.f['v' + i]) g.userData.wheel.rotation.y += dt * 0.6; }); if (R.f.go && !E.gone) { const c = SM.me(); if (c) { const d = Math.hypot(c.x - E.x, c.z - E.z); E.to = d > 2.6 ? [c.x, c.z] : null; E.spd = d > 9 ? 6.2 : 4.6; } } });

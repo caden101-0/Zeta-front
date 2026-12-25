@@ -571,6 +571,7 @@ vow | You said you'd kill everything that got near him. I heard. The dog heard. 
 jacket | (sad) It suits you. The jacket. // _He has one hand on the scarf. He doesn't seem to know.
 [t.eli.1]
 | (sad) You want the honest one? // I looked for eleven months. I had a map, with string on it. Every time I found something, a boot, a name on a list, I'd go up like a firework. And every time I came down there was a bit less to land on. // So find him. Please. But put something under you first. Put us under you. That's what we're for. >> trust+0.6, warm+1
+b_tithe | (sad) A ship, for carrying people. Somebody drew that. Somebody sat down with a pencil and worked out how many to a cage.
 [t.count]
 | Somebody has to. Theo thinks numbers are a kind of weather.
 | Habit. Some people bite their nails.
