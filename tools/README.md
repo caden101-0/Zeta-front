@@ -37,6 +37,7 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | looks, plants | every painted surface on one sheet; every plant, boulder and track |
 | world `out map,map [hour] [x,z,heading;...]` | what maps look like from eye height, four views each |
 | play `out map x,z,heading [hour]` | a real screenshot from the player's eyes with gun and HUD |
+| hands `out guns [map] [x,z,heading] [hour] [stage 0-4] [aim]` | your gun and gloves up close, a picture each. `lmg:2` adds a forearm piece, `ar@0.4` stops part way through a reload |
 | people `out key,key [face]` | named people close up: `node people.js x s_roark,okoro face` |
 | dog | the dog from all sides |
 | room | the shops from inside: `node room.js armory,barracks` |

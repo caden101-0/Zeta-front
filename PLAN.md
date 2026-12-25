@@ -27,6 +27,7 @@
 
 ## Done lately (Dec 24)
 - The look of the battlefields: 26 painted surfaces (plaster, brick, stone, planks, roof tiles, corrugated metal, concrete, sacking...) on everything that is built; village houses with timber, shutters, door frames, chimney pots and ivy; real windows and doors; barns, forts and churches redone. Grass that sways and parts around your boots, wheat fields, vines, leafy trees, pines, palms, ferns, bushes, craggy boulders, rutted tracks and cobbles. The fog of war no longer shows as a black line at eye height.
+- The gun in your hands: metal that reflects the sky you are under, chipped edges, glass in the scopes, a maker's plate with a serial number, its own shadow, and dark when you step into the shade. Sculpted gloves with seams, camouflage sleeves for Marines, ribbed suits and arm plates for Troopers and Spartans.
 - The story, "The Strays": our own tale in five chapters. A squad nobody wanted, a dog you name, a sound that counts down before planets burn, and a brother who might be alive. 17 story scenes at camp or on location, 8 story missions with their own goals (people to save, valves to close, choices against a clock), 18 squad talks, choices that are remembered, three endings that change the war on Reach.
 - The Strays' camp in every base: talk, cards for credits, a late-night radio show that follows your war, recordings you find in the field, a wall of names, the dog. The four of them fight beside you in every battle.
 - Faces: 26 named people have sculpted heads that blink, look and talk. Real clothes, hats, beards.

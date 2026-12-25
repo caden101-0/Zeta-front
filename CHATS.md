@@ -44,6 +44,7 @@ Almost everything is in one file, `game.js` (about 15,000 lines). The story sits
 
 ## How the look works (Dec 24)
 - `look.js` paints every surface and plant when the game starts. A thing gets its surface from its paint colour (the `say(...)` lists) or from a tag: `mesh.userData.tx = 'brick'`. `mergeStatic` does the rest, so new buildings only need `mat(colour)` and perhaps a tag.
+- The gun in your hands is the same `gunArt` model as everyone else's, built with `GHD` on (rounder tubes, marked bevels) and given metal, cloth and armour by `fpFinish` / `fpMat`. The gloves are sculpted in `LOOK.hand(pose)`: `grip`, `fist`, `hold`, `cup`. `fpGauge` finds where the left hand goes, `fpMark` stamps the maker's plate. A device that can't draw it gets the old plain gun.
 - If a device can't draw the new surfaces, `LOOK.test` switches them off at the start and the plain look comes back. `lookOn()` says which it is.
 
 ## How the planets work (Dec 24)
