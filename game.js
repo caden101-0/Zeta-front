@@ -6649,7 +6649,7 @@ function kill(s) {
   army[reg.side] = army[reg.side].filter(x => x !== s);
   if (reg.side === 'C' && !reg.rebel) lastKill = { x: s.x, z: s.z };
   if (s.lastBy && s.lastBy.reg && s.lastBy.reg.side !== reg.side) s.lastBy.kills = (s.lastBy.kills || 0) + 1; if (s.tag) s.tag.visible = false;
-  reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++; if (skv('iron') && reg.side === 'U' && !reg.ally) reg.morale = Math.max(reg.morale, 40);
+  reg.lastCas = simT; reg.morale -= reg.def.mLoss * (reg.fort ? 0.6 : 1) * (reg.side === 'U' && !reg.ally && SY.bond ? 1 - SY.bond().nerve : 1) * (reg.side === 'U' && !reg.ally ? 1 - 0.06 * skv('insp') : 1); reg.deaths++; if (!reg.ally) stats[reg.side]++; if (skv('iron') && reg.side === 'U' && !reg.ally) reg.morale = Math.max(reg.morale, 40);
   s.body.material.emissive.setRGB(0, 0, 0);
   if (!reg.def.veh && !reg.cmdr && (s.rag = ragNew(s))) { s.dp = null; }
   else if (!reg.def.veh && !reg.cmdr && s.rig.lU) {
@@ -10843,6 +10843,7 @@ function campEnd(win) {
   for (const r of regs) if (r.ri !== undefined && r.side === 'U') { (camp.vet = camp.vet || [])[r.ri] = r.gone ? 0 : (r.vet || 0); }
   const taken = win ? '' : capture(), loot = win ? takeLoot() : [];
   const vnews = vetEnd(win); vnews.forEach(t => warNews(t));
+  let sqNote = ''; try { const s = regs.find(r => r.strays); sqNote = SY.after ? SY.after(win, stats.U, s ? s.deaths : 0) : ''; } catch (e) { oops(e); }
   campSave();
   $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? ((camp.site && camp.site.title) || (camp.site ? camp.site.n : PLANETS[p].n) + ' LIBERATED').toUpperCase() + (soloRun ? ' - ALONE' : '') : 'DEFEAT') + '</h1>' +
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP &nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span></p>' +
@@ -10850,7 +10851,7 @@ function campEnd(win) {
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
     (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
     sxGains() + (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
-    vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') +
+    vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') + sqNote +
     (win && camp.done >= PLANETS.length ? '<p style="color:#ffd24a;font-size:18px">The campaign is won!</p>' : '') +
     '<button class="b" id="toMap">Back to the map</button>';
   $('ov').style.display = 'flex'; $('toMap').onclick = showHub;

@@ -58,3 +58,6 @@ Almost everything is in one file, `game.js` (about 15,000 lines). The story sits
 - `camp.planet` is where you are and `camp.reach` is that planet's war. The others wait in `camp.worlds` and move on by themselves (`worldsTick`). `worldIn(id, fn)` runs something as if you were there.
 - Side codes stay `U`, `C`, `R`. On Freeport `C` means the rebels and `R` means Covenant raiders, so use `foeRb()`, `foeA()` and `foeT()` for words and colours.
 - The flight between ground and space is `liftUp` / `liftDown` (`LFT`).
+
+## Squad trust (bond.js, Dec 24)
+Roark is the first one built: trust (the story's `b.roark`), a mood from the last battle, a talk after every battle, three secrets, and a bonus at trust 5 and 8 (`SY.bond()`). `campEnd` calls `SY.after`. Test: `node roark.js`. Theo, Doc and Cas are next, in the same shape, once the user has judged this one.
