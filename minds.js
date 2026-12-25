@@ -122,7 +122,7 @@ BRAIN.person('roark', {
     war: { ask: ['Do you think we can win this?'], cost: [] }, strays: { ask: ['How are the others holding up?'], cost: [] }, theo: { ask: ['What do you make of Theo?'], cost: [6.5] }, doc: { ask: ['You and Doc go back a way?'], cost: [6.5] }, cas: { ask: ['Do you trust Cas?'], cost: [6] }, dog: { ask: ['I saw you feeding {dog}.'], if: 'dog', cost: [] },
     past: { ask: ['What did you do before all this?', 'Tell me more about the old days.', 'So why did you come back?'], cost: [4, 7] }, brass: { ask: ['What have you got against officers?'], cost: [] }, harrow: { ask: ['What do you make of Harrow?'], if: 'b_tea', cost: [] }, sael: { ask: ['Can you live with Sael being here?'], if: 'sael_in', cost: [] },
     count: { ask: ['Why do you count us?'], cost: [5], wound: 1 }, letters: { ask: ['What are you writing?', 'Still writing those letters?'], if: 'n>=2', cost: [5], wound: 1 }, stims: { ask: ['Your hands are shaking.', 'How are the hands?'], if: 'n>=3', now: 'high>=6&!told_doc', cost: [7.2], wound: 1 },
-    scarf: { ask: ['What\u2019s with the scarf?', 'So who gave you the scarf? Really.', 'Tell me about Wen.'], cost: [6.5, 9], wound: 1 }, ramp: { ask: ['What happened on Corrow?'], if: 'lv_scarf>=2|trust>=6', cost: [10], wound: 1 }, lead: { ask: ['What happens to the Strays if you go down?', 'You still want me to take them?'], if: 'trust>=6', cost: [10.5] }, me: { ask: ['What do you think of me?'], if: 'n>=1', cost: [] }
+    scarf: { ask: ['What\u2019s with the scarf?', 'So who gave you the scarf? Really.', 'Tell me about Wen.'], cost: [6.5, 9], wound: 1 }, ramp: { ask: ['What happened on Corrow?'], if: 'lv_scarf>=2|trust>=6', cost: [10], wound: 1 }, lead: { ask: ['What happens to the Strays if you go down?', 'You still want me to take them?'], if: 'trust>=6', cost: [10.5] }, eli: { ask: ['Do you think my brother\u2019s really out there?', 'I found his jacket. Four days.'], if: 'b_mesa&!eli_in', now: 'b_mesa', cost: [7] }, me: { ask: ['What do you think of me?'], if: 'n>=1', cost: [] }
   },
   words: `
 [judge]
@@ -562,6 +562,15 @@ lv_past>=1 | I've told you. I was a very good thief and a very bad deserter.
 | I was in the army the first time. I believed all of it. I had the songs. // Then I walked off, and I stole things for a living for six years, from people who'd never have noticed. I was brilliant. I had a coat, you should have seen the coat. // Best I ever ate. Never slept better. I'm supposed to say I was empty inside. I wasn't. I was having a lovely time.
 [t.past.2]
 | (sad) Because somebody I knew came back first. Idiot. Packed a bag. Said it wasn't about winning, there were people on a list and somebody had to go and read it out. // I went along to talk sense. I was going to be a week. // That's nine years ago. >> grief+1
+[t.eli]
+| I think he was, four days ago. That's better than most people get. That's better than I got.
+| Theo's playing the tape again. I've asked him to stop. I asked him quietly, so he didn't hear.
+hope&trust>=3 | (sad) Look at your face. You look about nine. // Go on. Keep it. I'm not going to be the one who takes it off you.
+wary | You noticed the boots. Everybody else was looking at the mug. Hang on to that.
+vow | You said you'd kill everything that got near him. I heard. The dog heard. // It's a fine thing to say. It's no good as a plan.
+jacket | (sad) It suits you. The jacket. // _He has one hand on the scarf. He doesn't seem to know.
+[t.eli.1]
+| (sad) You want the honest one? // I looked for eleven months. I had a map, with string on it. Every time I found something, a boot, a name on a list, I'd go up like a firework. And every time I came down there was a bit less to land on. // So find him. Please. But put something under you first. Put us under you. That's what we're for. >> trust+0.6, warm+1
 [t.count]
 | Somebody has to. Theo thinks numbers are a kind of weather.
 | Habit. Some people bite their nails.

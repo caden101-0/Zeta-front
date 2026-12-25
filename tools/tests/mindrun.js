@@ -7,7 +7,7 @@ await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.
 const ev=(s,a)=>p.evaluate(s,a).catch(e=>'ERR '+e.message.slice(0,600));const W=t=>p.waitForTimeout(t);
 await ev(()=>{localStorage.clear()});await p.reload();await W(1500);
 await ev(()=>{camp=campNew();camp.intro=1;$('mmenu')&&($('mmenu').style.display='none');SY.arrive=()=>{};showHub();
- window.newSt=f=>({v:1,i:2,f:Object.assign({squad:1,dog:1,b_farm:1},f||{}),b:{roark:0,theo:0,doc:0,cas:0,eli:0,sael:0,harrow:0},nm:'Rook',dog:'Radar',logs:[],heard:{roark1:1,roark2:1,roark3:1},day:0,on:1});camp.st=newSt();hubEnter('aszod');
+ window.newSt=f=>({v:2,i:2,f:Object.assign({squad:1,dog:1,b_farm:1},f||{}),b:{roark:0,theo:0,doc:0,cas:0,eli:0,sael:0,harrow:0},nm:'Rook',dog:'Radar',logs:[],heard:{roark1:1,roark2:1,roark3:1},day:0,on:1});camp.st=newSt();hubEnter('aszod');
  window.FL=new Set();window.LV={};const D=BRAIN.P;
  window.runTalk=async(k,style,log)=>{const T=STORY;let lines=0,opts=0;const wait=t=>new Promise(r=>setTimeout(r,t));for(let i=0;i<120&&T.SC;i++){const S=T.SC;if(S.ops){S.opT=1;const O=BRAIN.T.ops;let c=O.map((o,i)=>[i,(style[o.act]||0)+(o.t?(style.ask||0):0)+Math.random()*1.5]).sort((a,b)=>b[1]-a[1])[0][0];if(log)log.push('     > '+S.ops.map((o,i)=>(i===c?'**'+o.x+'**':o.x)).join('  /  '));opts++;T.pick(c)}else{S.n=S.full.length;if(log)log.push('  '+(S.nar?'      ('+S.full+')':S.full));lines++;T.tap()}if(i%12===11)await wait(0)}return{lines,opts,stuck:!!T.SC}};
 });await W(2500);

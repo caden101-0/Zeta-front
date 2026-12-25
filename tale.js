@@ -23,6 +23,7 @@ TALE.beats = [
   { id: 'jungle', ch: 3, k: 'camp', w: 'arcadia', t: 'Rain', d: 'Climb to space and fly to Arcadia. The Strays will be at any UNSC base there.', start: () => { try { reachState().pel = true; } catch (e) { } } },
   { id: 'dig', ch: 3, k: 'fight', w: 'arcadia', at: 'ac_dig', t: 'The Great Dig', d: 'The Covenant have dug a hole two years deep. Something at the bottom is still running.' },
   { id: 'well', ch: 3, k: 'scene', t: 'The bottom of the hole' },
+  { id: 'mesa', ch: 4, k: 'fight', w: 'freeport', at: 'fp_mesa', t: 'The Mesa', d: 'The Night Desk has been going out from an old relay on Freeport. Fly there. Bring charges: if the Covenant want that mast, they do not get to keep it.', start: () => { try { reachState().pel = true; } catch (e) { } } },
   { id: 'dunes', ch: 4, k: 'camp', w: 'freeport', t: 'Sorry about the truck', d: 'Eli is on Freeport. Fly there and meet the Strays at any UNSC base.' },
   { id: 'bazaar', ch: 4, k: 'fight', w: 'freeport', at: 'fp_bazaar', t: 'The Bazaar', d: '{parley?Cas is going to walk in with his hands up. You said you would walk beside him.:Loud, then. Break into the Bazaar and make Old Man Sands talk.}' },
   { id: 'brother', ch: 4, k: 'scene', t: 'Keep the desk open' },
@@ -443,12 +444,70 @@ note: He closed every show the same way. I'll keep the desk open.
 theo: The mark on the count. It IS him. He's been riding on top of it this whole time, trying to warn people. And I can see where from.
 * Where? => f
 = f
-theo(smile): Freeport. He's on Freeport. {nm}, he's ALIVE.
+theo(smile): Freeport. There's an old relay on a mesa. {nm}, he's ALIVE.
 ~ log corrow, set know` };
+
+S_.mesa_mug = { set: 'radio', t: `
+note: A tin mug with a goose painted on it, badly. There's half an inch of coffee in the bottom. It hasn't dried.
+theo: Is that his? How do you know it's his?
+* I painted the goose. => a ~ +theo 1
+* He's never washed a cup in his life. => a
+= a
+doc: Coffee's four days old. Five at the outside. I've known a lot of old coffee.
+note: Four days. You have been carrying three years, and it was four days.` };
+S_.mesa_tape = { set: 'radio', t: `
+note: One tape sits apart from the others. The label says FOR THE SMALL FURIOUS ONE.
+eli: Is it... right, it's going. This one's for one person. If you're not small and furious, turn it off, it'll be embarrassing for both of us.
+eli: If you've found the mug, you've found me, near enough. I've had to shift. The Covenant are going house to house out here, and they aren't shooting people. They're collecting them. I don't know what for.
+eli(sad): I know what happened to home. I want to tell you that to your face. I practise it. It doesn't get any shorter.
+note: Behind him, a kettle starts to scream. He lets it.
+eli: Don't come looking for me. ...You're going to come looking for me. Fine. Bring socks.
+eli(warm): I've kept the desk open. Night.
+@ auto
+theo: He was HERE. He was standing right here.
+* He's alive. => a ~ set hope, +theo 1
+* What do they want with people? => b ~ set wary, +doc 1
+* I'll kill every one of them that gets near him. => c ~ set vow, +cas 1
+= a
+note: You say it again, quieter, to hear what it sounds like. It has been a long time since it was the sort of thing you could say.
+-> k
+= b
+doc(sad): There were boots by the pump house. Nine pairs, lined up neat. No blood. Nobody walks off across a desert without their boots, {nm}.
+-> k
+= c
+cas: I'll hold your coat.
+note: He's looking at you the way he looks at weather.
+= k
+theo: There's a whole shelf of these. They've all got dates on. This one's for next Tuesday. He's done them AHEAD. He's so organised!
+note: His jacket is on the back of the chair. The elbow is patched with a bit of your old curtains.
+* (Put it on.) => j ~ set jacket
+* (Fold it, and put it in your pack.) => p
+= j
+note: The sleeves are too long. They always were.
+-> z
+= p
+note: It weighs almost nothing. You keep checking it's there.
+= z
+cas: That's lovely. Now there's a lot of purple coming up the hill, so if we're blowing this mast, I'd like to be blowing it.` };
 
 S_.dunes = { set: 'camp', t: `
 @ wide
 cas: Home, sweet home. Don't drink the water. Don't drink anything.
+@ auto
+? roark_hurt -> rk
+-> h0
+= rk
+@ roark
+roark: Four days. Theo's told me eleven times. I had to be carried in here, and he told me on the stretcher.
+* We're close. I can feel it. => r1 ~ set hope
+* Say it. Whatever you're thinking. => r2 ~ +roark 1
+= r1
+roark(sad): Yeah. You will feel it. It's got a feel, hope. Like putting your foot down for a stair.
+-> h0
+= r2
+roark(sad): I'm thinking go and get him. I'm thinking go today. I'm thinking I'd have crawled there for four days, once.
+roark: And I'm thinking you should eat something first. It's a rotten thing to have on an empty stomach.
+= h0
 @ auto
 ? sly -> s1
 note: Harrow called this morning. He was very kind. He asked if you'd slept.
@@ -456,7 +515,7 @@ note: Harrow called this morning. He was very kind. He asked if you'd slept.
 = s1
 note: Harrow thinks you are still on Arcadia. Theo has been sending him rainfall reports.
 = p
-cas: Your brother's broadcasting from somewhere past the Bazaar. The man who runs the Bazaar is called Sands. Oldest rebel alive. He taught me to shoot.
+cas: If he's moved, he's gone out past the Bazaar. There's nowhere else with water. The man who runs the Bazaar is called Sands. Oldest rebel alive. He taught me to shoot.
 theo: That's good, isn't it?
 cas: I left with his truck. And his good rifle. And I left a note.
 doc: What did the note say?
@@ -1163,6 +1222,7 @@ TALE.logs = {
   court: { n: 'A prayer, mistranslated', t: 'tape: And the readers said, the heart of the world is a lamp, and it must be put out so that the way may be lit.\nnote: Under the voice, somebody has whispered a correction.\ntape: Not lamp. Hearth. The word is hearth.' },
   pier: { n: 'Message left on a pier', t: 'tape: Hi, it\u2019s me. They say there\u2019s two boats and there\u2019s a lot of us, so. I\u2019ve put the little one on somebody\u2019s shoulders so she can see.\ntape: There\u2019s a man at the gate in a red scarf. He keeps counting us. Every time he gets to the end he smiles and starts again.\ntape: I think we\u2019re going to be all right.' },
   dig: { n: 'What the reader wrote', t: 'tape: Day nine at the bottom. It does not feel like a god. It feels like a house where somebody has gone out for a moment.\ntape: Day ten. I have begun wiping my feet.\ntape: Day eleven. They have asked me to help them turn it off. I have said that I am unwell.' },
+  mesa: { n: 'The Mesa: a rehearsal', t: 'eli: So. Home. Right. The thing about home is... no.\neli: Hello! You look tall. No. You WON\u2019T look tall.\neli: I had my hand on the switch. That\u2019s the start of it. I had my hand on it, and I thought about you, and I was so glad you were on the boat.\nnote: A long time goes by with only the tape in it.\neli: ...I\u2019ll do it again tomorrow.' },
   corrow: { n: 'Corrow, 4:11', t: 'eli: Major, there are still thirty thousand people up there.\nharrow: And nineteen ships above them, Eli. Open it all the way.\neli: No.\nharrow: Then step away from the desk, son.' },
   geese: { n: 'Night Desk: geese', t: 'desk: So we\u2019re at the lake, and somebody, I won\u2019t say who, has a sandwich. And there\u2019s one goose. ONE. And I look round and there\u2019s a very small person running flat out, no sandwich, no shoes, screaming "it KNOWS".\ndesk: Anyway. If you\u2019re out there. It didn\u2019t know. It was just a goose. Keep going.' },
   harrow: { n: 'Harrow, for nobody', t: 'harrow: Private note. Not for the file. The boy asked me today whether I sleep.\nharrow: I said yes. I do. That\u2019s the thing I would like somebody to be told, one day. I sleep perfectly well.\nharrow: I should have liked to be a person who didn\u2019t.' }
@@ -1230,6 +1290,30 @@ F_.dig = { win: 'THE RIM IS OURS', fx: 'xp 340, cr 400', msg: 'There are steps c
     { k: 'kill', n: 3, o: 'Fight your way down to the pit', say: [[1, 'cas', 'That\u2019s a big hole. Has anyone asked what\u2019s in the hole?'], [8, 'doc', 'Watch the edges. It\u2019s all mud and good intentions.'], [22, 'theo', 'It\u2019s humming. Can you feel it in your teeth?']] },
     { k: 'use', o: 'Put the key to it', at: () => rim, r: 2.6, m: 'The Well', l: 'hold up the key', s: 2.6, say: [[1, 'theo', 'It\u2019s the same shape. The gap, there. The key\u2019s the same SHAPE.']] },
     { k: 'hold', o: 'It is waking up. Hold the rim', at: () => rim, r: 12, m: 'The Well', s: 38, on: () => { W.userData.lev = 1.5; T_.tone(5); SM.pool(18); SM.drop(6); }, tick: (r, dt) => { W.userData.lev += (1.1 - W.userData.lev) * dt * 0.3; }, say: [[1, 'theo', 'Five seconds! And it\u2019s LIGHT down there! There are STAIRS!'], [12, 'doc', 'They\u2019re not shooting at us. Look at them. They\u2019re shooting past us, at IT.'], [26, 'cas', 'I said if it hummed I was leaving. I want that written down.']] }]; } };
+// ---- the Mesa: his studio, his things, and the first time you carry charges
+const studio = g => {   // where he read the war to people: a table of radios, a chair, a shelf of tapes with dates on
+  const { bx, cy, sp } = T_, wd = 0x6b5038, dk = 0x23272b; bx(g, 4.6, 0.5, 3.6, 0x5a4a38, 0, -0.13, 0); for (const x of [-1.52, 0.32]) bx(g, 0.05, 1.95, 0.34, wd, x, 0.98, -1.55); for (const [x, z] of [[-2.2, -1.7], [2.2, -1.7], [-2.2, 1.7], [2.2, 1.7]]) cy(g, 0.06, 0.07, 2.7, wd, x, 1.35, z, 8); bx(g, 4.9, 0.06, 4.0, 0x8a7a5a, 0, 2.74, 0, { r: [0.05, 0, 0] }).userData.tx = 'cloth'; bx(g, 0.08, 2.4, 3.4, 0x7a664a, 2.24, 1.3, 0);
+  bx(g, 0.8, 0.07, 2.4, wd, 1.7, 0.82, 0); for (const z of [-1.05, 1.05]) bx(g, 0.7, 0.78, 0.07, 0x4a3828, 1.7, 0.42, z); for (let i = 0; i < 4; i++) { const z = -0.9 + i * 0.6, h = 0.3 + (i % 2) * 0.12; bx(g, 0.34, h, 0.5, i % 2 ? 0x5a6250 : 0x4a5058, 1.92, 0.86 + h / 2, z); part(g, 0.012, 0.07, 0.24, glow(0xffb347), 1.745, 0.96 + h / 2, z); for (const s of [-1, 1]) cy(g, 0.03, 0.03, 0.03, 0xc8c0b0, 1.74, 0.94, z + s * 0.13, 9, { r: [0, 0, Math.PI / 2] }); }
+  cy(g, 0.012, 0.012, 0.3, dk, 1.42, 1.0, 0.1, 6); sp(g, 0.05, 0x3a3e42, 1.4, 1.17, 0.1, [1, 1.25, 1]); cy(g, 0.05, 0.045, 0.11, 0xd8d8cc, 1.42, 0.91, 0.55, 14); bx(g, 0.005, 0.05, 0.05, 0xe08a3a, 1.368, 0.92, 0.55); bx(g, 0.24, 0.02, 0.32, 0xf0e8d4, 1.45, 0.865, -0.4);
+  bx(g, 0.5, 0.06, 0.5, 0x4a3828, 0.85, 0.48, 0.1); bx(g, 0.05, 0.6, 0.5, 0x4a3828, 0.6, 0.8, 0.1); for (const [x, z] of [[0.64, -0.1], [1.06, -0.1], [0.64, 0.3], [1.06, 0.3]]) bx(g, 0.04, 0.46, 0.04, 0x3a2c20, x, 0.24, z); bx(g, 0.1, 0.5, 0.6, 0x3e5a72, 0.56, 0.86, 0.1).userData.tx = 'cloth'; bx(g, 0.12, 0.42, 0.14, 0x3e5a72, 0.55, 0.66, 0.46).userData.tx = 'cloth'; bx(g, 0.125, 0.11, 0.145, 0xc8604a, 0.55, 0.66, 0.46);
+  for (let r = 0; r < 3; r++) { bx(g, 1.9, 0.05, 0.34, wd, -0.6, 0.7 + r * 0.5, -1.55); for (let i = 0; i < 11; i++) if ((i * 7 + r) % 9) bx(g, 0.11, 0.24, 0.2, [0x2a2e33, 0x3a3e46, 0x4a3a30][(i + r) % 3], -1.42 + i * 0.165, 0.85 + r * 0.5, -1.52); for (let i = 0; i < 11; i++) if ((i * 7 + r) % 9) bx(g, 0.08, 0.07, 0.005, 0xf0e8d4, -1.42 + i * 0.165, 0.88 + r * 0.5, -1.415); }
+  bx(g, 0.012, 0.3, 0.4, 0xe8dcc0, 2.19, 1.75, 0.2); bx(g, 0.014, 0.18, 0.12, 0x5a7a9a, 2.18, 1.72, 0.12); bx(g, 0.014, 0.12, 0.1, 0x9a5a3a, 2.18, 1.69, 0.28); const L = new THREE.PointLight(0xffb870, 0.7, 7, 1.6); L.position.set(1.1, 2.2, 0); g.add(L); part(g, 0.1, 0.12, 0.1, glow(0xffd9a0), 1.1, 2.45, 0);
+};
+const mast = g => { const { bx, cy } = T_, mt = 0x8a5a44; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = cy(g, 0.09, 0.14, 17, mt, x * 0.75, 8.5, z * 0.75, 8); q.rotation.set(-z * 0.052, 0, x * 0.052); } for (let i = 0; i < 9; i++) { const y = 1 + i * 1.8, w = 1.0 - i * 0.092; for (let s = 0; s < 4; s++) { const a = s * Math.PI / 2, b = bx(g, w * 2 + 0.3, 0.07, 0.07, 0x74493a, Math.sin(a) * w, y, Math.cos(a) * w); b.rotation.y = a; const d = bx(g, w * 2.3, 0.05, 0.05, 0x74493a, Math.sin(a) * w, y + 0.9, Math.cos(a) * w); d.rotation.set(0, a, i % 2 ? 0.72 : -0.72, 'YXZ'); } } for (const [y, a] of [[11, 0.4], [13.4, 2.6], [15, 4.4]]) { const d = cy(g, 0.75, 0.2, 0.4, 0xc8c4b8, Math.sin(a) * 1.0, y, Math.cos(a) * 1.0, 18); d.rotation.set(Math.PI / 2, 0, 0); d.rotation.order = 'YXZ'; d.rotation.y = a; } part(g, 0.22, 0.22, 0.22, glow(0xff4a3a), 0, 17.2, 0); };
+const charge = g => { const { bx, cy } = T_; bx(g, 0.44, 0.26, 0.3, 0x4a5236, 0, 0.13, 0); for (let i = 0; i < 3; i++) cy(g, 0.055, 0.055, 0.4, 0xb8a878, -0.13 + i * 0.13, 0.32, 0, 10, { r: [Math.PI / 2, 0, 0] }); bx(g, 0.4, 0.03, 0.06, 0x23272b, 0, 0.375, 0); bx(g, 0.13, 0.08, 0.1, 0x23272b, 0, 0.42, 0); g.userData.led = part(g, 0.05, 0.05, 0.05, glow(0xff3a2a), 0, 0.48, 0); };
+F_.mesa = { win: 'THE MESA', fx: 'xp 340, cr 350', msg: 'He was there four days ago. Go and find the Strays.', go(SM, R) {
+  const s = SM.room(30, 4, 4.2), m = SM.room(50, -14, 2.8), z = SM.spot(-34, 0, 5), c = [[m[0] - 1.9, m[1] + 1.1], [m[0] + 1.5, m[1] + 1.9]], MA = SM.prop(mast, m[0], m[1], 0.3, { r: 1.3, h: 14 }), CH = []; SM.prop(studio, s[0], s[1], 0, { r: 0 }).position.y += 0.2; SM.solid(s[0] + 1.9, s[1] - 0.8, 0.75, 1.2); SM.solid(s[0] + 1.9, s[1] + 0.8, 0.75, 1.2);
+  for (let i = 0; i < 9; i++) SM.prop(g => { for (const q of [-1, 1]) { T_.bx(g, 0.1, 0.26, 0.13, 0x3a2c20, q * 0.08, 0.13, 0); T_.bx(g, 0.1, 0.08, 0.26, 0x2c2118, q * 0.08, 0.04, 0.06); } }, s[0] - 6, s[1] + 5 + i * 0.52, -Math.PI / 2 + Math.sin(i * 9) * 0.07, { r: 0 });
+  SM.foe(5, 28, 20); SM.foe(5, 34, -14); SM.foe(5, 56, 12); SM.foe(4, 60, -20); SM.tape('mesa', m[0] + 6, m[1] - 5); let fall = 0; SM.anim((dt, t) => { for (const g of CH) g.userData.led.visible = Math.sin(t * (R.f.run ? 16 : 6)) > 0; if (R.f.boom) { fall += dt; MA.rotation.z = -Math.min(1.5, fall * fall * 0.42); } });
+  const at = (x, y) => () => [s[0] + x, s[1] + y], rig = (i, say, o) => Object.assign({ k: 'use', o: 'Rig the mast (' + (i + 1) + ' of 2)', at: () => c[i], m: 'Mast', l: 'set the charge', s: 2.6, say, off: () => { CH.push(SM.prop(charge, c[i][0], c[i][1], i * 1.3, { r: 0 })); snd('clang', c[i][0], c[i][1], 0.6); } }, o);
+  return [
+    { k: 'kill', n: 2, o: 'Take back the relay', say: [[1, 'cas', 'They\u2019re not burning it. Why aren\u2019t they burning it?'], [8, 'theo', 'They\u2019re LOOKING for something. They\u2019re going through the drawers!'], [18, 'doc', 'There\u2019s boots over there. By the pump house. Just boots.']] },
+    { k: 'use', o: 'Look round the studio', at: at(0.4, 1.2), m: 'The desk', l: 'pick up the mug', s: 1.4, say: [[0.6, 'theo', 'That\u2019s the desk. That\u2019s THE desk. Don\u2019t touch any... no, sorry. You touch it.']], off: () => SM.ask('mesa_mug') },
+    { k: 'use', o: 'He left something for you', at: at(-0.6, -0.4), m: 'The tapes', l: 'play the tape', s: 1.6, off: () => SM.ask('mesa_tape') },
+    rig(0, [[0.8, 'cas', 'Two charges, one each side. If they want to know who he\u2019s been talking to, they can read it in the crater.'], [11, 'theo', 'I\u2019ve got the shelf. I\u2019ve got ALL the shelf. I can\u2019t see over the shelf.']], { on: () => { SM.pool(16); SM.drop(5); } }),
+    rig(1, [[1, 'doc', 'Other side. Quick as you like, they\u2019re on the slope.']], { on: () => SM.foe(5, 70, 16, 1) }),
+    { k: 'go', t: 32, late: () => { R.f.boom = 1; explode(m[0], m[1], 10, 0xffa040); }, o: 'The charges are lit. Get off the hill', at: () => z, r: 7, m: 'The trucks', on: () => { R.f.run = 1; SM.foe(4, 6, 24, 1); }, say: [[0.4, 'cas', 'Lit! Go! Go, go, go!'], [9, 'doc', 'Don\u2019t look at it, just run!'], [18, 'theo', 'I dropped March! It\u2019s fine! NOTHING happened in March!']] },
+    { k: 'wait', o: () => '', s: 5, on: () => { explode(m[0], m[1], 10, 0xffa040); timers.push({ t: 0.25, fn: () => explode(m[0] + 2, m[1] + 2, 8, 0xffc060) }); R.f.boom = 1; }, say: [[2.2, 'cas', 'That\u2019s him off the air, then.'], [4.6, 'theo', 'No. He\u2019s got a spare. He\u2019d have a spare.']] }]; } };
 F_.bazaar = { foe: () => tHas('parley') ? 'C' : 'R', win: 'THE BAZAAR', fx: 'xp 340, cr 350', msg: 'Sands has given you a name, a road, and a look you will remember.', go(SM, R) {
   const m = SM.spot(20, 0, 2.2), s = SM.person('sands', m[0], m[1], -Math.PI / 2, {}); SM.prop('crate', m[0] + 1.6, m[1] + 0.4, 0.3, { r: 0.6 }); SM.prop('cart', m[0] + 3.4, m[1] - 3.2, 1.1, { r: 1.2 }); SM.tape('geese', m[0] + 8, m[1] + 9); const at = () => [m[0] - 1.6, m[1]];
   if (tHas('parley')) { const L = [SM.rebs(5, 10, 18), SM.rebs(5, 12, -18), SM.rebs(4, 34, 4)]; return [
