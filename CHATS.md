@@ -59,5 +59,11 @@ Almost everything is in one file, `game.js` (about 15,000 lines). The story sits
 - Side codes stay `U`, `C`, `R`. On Freeport `C` means the rebels and `R` means Covenant raiders, so use `foeRb()`, `foeA()` and `foeT()` for words and colours.
 - The flight between ground and space is `liftUp` / `liftDown` (`LFT`).
 
-## Squad trust (bond.js, Dec 24)
-Roark is the first one built: trust (the story's `b.roark`), a mood from the last battle, a talk after every battle, three secrets, and a bonus at trust 5 and 8 (`SY.bond()`). `campEnd` calls `SY.after`. Test: `node roark.js`. Theo, Doc and Cas are next, in the same shape, once the user has judged this one.
+## The brain (brain.js, minds.js, bond.js, Dec 24)
+Pure game logic, no AI calls. One machine, many people.
+- `brain.js` is the machine and knows nobody: notice (facts) -> feel (six feelings, 0 to 10) -> remember -> want -> answer (open up, dodge or bite) -> speak (closest line, least used) -> judge you (honest, kind, brash, steady, and trust).
+- `minds.js` is who is in it. A person is `BRAIN.person('key', {...})`: base and drift of feelings, what events do to him, what he goes after in a talk, topics with the trust each step of the truth costs, and his words. What the player can say is shared by everybody (`BRAIN.you`); each person's `[judge]` decides how it lands.
+- A line is `when | what he says // next line >> what it changes`. The more exactly it fits, the likelier it is. `say=...` answers one exact thing the player said.
+- `bond.js` plugs it in: `SY.after` runs at the end of every battle, trust 5 and 8 give a bonus, the journal shows his mood and what he thinks of you.
+- To add somebody: write his block in minds.js. No change to the machine. Then `node mindrun.js theo` plays 40 careers and lists transcripts (/tmp/arm/mind_*.txt), repeats and lines nobody ever reaches.
+- Roark: dry, bitter, clever, loyal against his will. He has no daughter. The scarf is a secret, and he lies about it until he trusts you.

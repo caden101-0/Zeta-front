@@ -6667,7 +6667,7 @@ function kill(s) {
     for (let i = 0; i < 6; i++) vsmoke(s.x + (rnd() - 0.5) * 2, H(s.x, s.z) + 1 + rnd(), s.z + (rnd() - 0.5) * 2, i < 3);
   }
   else { corpses.push(s); if (corpses.length > 70) battle.remove(corpses.shift().g); }   // each body costs drawing time on the iPad
-  if (reg.cmdr) { VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = 'all'; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
+  if (reg.cmdr) { SY.meDown = (SY.meDown || 0) + 1; VW.fol = null; reg.cmDown = true; reg.cmT = 20; reg.cmP = 0; if (VW.v === 'fp') { setView('table'); VW.padHold = 'all'; select(regs.filter(r => r.side === 'U' && !r.gone && !r.routing && !r.struct && r !== reg && r.alive.length)); say('You are down! Commanding from above.'); } }
 }
 
 // ---------------------------------------------------------------- projectiles + fx
