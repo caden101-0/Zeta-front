@@ -619,6 +619,7 @@ resize();
 
 // ---------------------------------------------------------------- first person: your own arms and gun, drawn over the world
 let fpOn = true; try { fpOn = localStorage.getItem('zeta.eye') !== '0'; } catch (e) {}
+const PCFG = {};   // controller settings, filled in further down
 const FPV = { S: null, cam: null, root: null, guns: {}, id: null, show: false, t: 0, bob: 0, draw: 0, kz: 0, kzv: 0, kr: 0, krv: 0, sx: 0, sy: 0, hd: 0, pit: 0, spr: 0, shots: 0, cas: [], flash: 0, pump: 9 };
 // per weapon: sight (iron, holo, scope) and how it reloads; the shapes come from gunArt
 const FPG = {
@@ -707,6 +708,7 @@ const feelOf = s => FEEL[s && s.wpn] || FEEL.ar;
 const BLOOD = { grunt: 0x55e0ff, jackal: 0xc468ff, elite: 0x8a5cff, brute: 0x8a2438, rebel: 0xd8382c, marine: 0xd8382c };
 const HEFT = { grunt: 1, jackal: 0.9, rebel: 0.85, elite: 0.4, brute: 0.2 };   // how easily each kind is shoved about
 function rumble(k, ms) {   // controller buzz, where the browser allows it
+  k *= PCFG.rumble; if (!(k > 0)) return;
   try { const p = [...navigator.getGamepads()].find(g => g && g.connected), a = p && p.vibrationActuator; if (a && a.playEffect) { const r = a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.6) }); r && r.catch && r.catch(() => {}); } } catch (e) {}
 }
 function playerHit(e, p, hadShield) {   // what your rounds do to whoever they hit
@@ -745,13 +747,14 @@ function fpTick(dt) {
   if (THREE.Sprite && glowTex && FPV.hot > 0.5 && (FPV.smk = (FPV.smk || 0) - dt) <= 0 && u.fl.getWorldPosition) { FPV.smk = 0.07; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9a948c, transparent: true, opacity: 0.22, depthWrite: false })); u.fl.getWorldPosition(m.position); FPV.S.add(m); FPV.puffs.push({ m, t: 0 }); }
   for (let i = FPV.puffs.length - 1; i >= 0; i--) { const p = FPV.puffs[i]; p.t += dt; const q = p.t / 0.7; p.m.position.y += dt * 0.09; p.m.scale.set(0.04 + q * 0.14, 0.04 + q * 0.14, 1); p.m.material.opacity = 0.22 * (1 - q); if (q >= 1) { FPV.S.remove(p.m); p.m.material.dispose && p.m.material.dispose(); FPV.puffs.splice(i, 1); } }
   FPV.kzv += (-170 * FPV.kz - 17 * FPV.kzv) * dt; FPV.kz += FPV.kzv * dt; FPV.krv += (-170 * FPV.kr - 16 * FPV.krv) * dt; FPV.kr += FPV.krv * dt;
-  const sp = Math.hypot(s.vx || 0, s.vz || 0), mf = Math.min(1, sp / 4.5); FPV.bob += dt * sp * 1.75; FPV.spr += ((VW.spr && sp > 4.5 && a < 0.2 && s.reloadT <= 0 ? 1 : 0) - FPV.spr) * Math.min(1, dt * 8);
+  const sp = Math.hypot(s.vx || 0, s.vz || 0), mf = Math.min(1, sp / 4.5) * (VW.sl ? 0 : s.jy > 0 ? 0.2 : 1) * (0.45 + 0.55 * PCFG.bob); FPV.bob += dt * sp * 1.75; FPV.spr += ((VW.spr && sp > 4.5 && a < 0.2 && s.reloadT <= 0 && !VW.sl ? 1 : 0) - FPV.spr) * Math.min(1, dt * (VW.spr ? 9 : 17)); FPV.sld = (FPV.sld || 0) + ((VW.sl ? 1 : 0) - (FPV.sld || 0)) * Math.min(1, dt * 11); FPV.vlt = (FPV.vlt || 0) + ((s.vt ? 1 : 0) - (FPV.vlt || 0)) * Math.min(1, dt * 14);
   const dh = Math.atan2(Math.sin(VW.hd - FPV.hd), Math.cos(VW.hd - FPV.hd)), dp = VW.fpPit - FPV.pit; FPV.hd = VW.hd; FPV.pit = VW.fpPit;
   const sk = Math.min(1, dt * 9); FPV.sx += (clamp(dh / Math.max(dt, 0.001) * 0.012, -0.05, 0.05) - FPV.sx) * sk; FPV.sy += (clamp(-dp / Math.max(dt, 0.001) * 0.012, -0.04, 0.04) - FPV.sy) * sk;
   const calm = 1 - 0.85 * a, bx = Math.cos(FPV.bob) * 0.012 * mf * calm * (1 + FPV.spr), by = -Math.abs(Math.sin(FPV.bob)) * 0.015 * mf * calm * (1 + FPV.spr) + Math.sin(FPV.t * 1.7) * 0.003 * calm;
   // where it sits: at the hip, or with the sights brought up to your eye
   const hx = q.small ? 0.12 : 0.125, hy = q.small ? -0.115 : -0.128, hz = q.small ? -0.42 : -0.34, px = hx * (1 - a), py = hy * (1 - a) + (-u.sy * FPK) * a, pz = hz * (1 - a) + (q.small ? (q.op ? -0.27 : -0.4) : q.op && q.sight !== 'scope' ? -0.17 : -0.27) * a;   // long guns sit in the shoulder, so the stock runs back past you
   let x = px + bx + FPV.sx * calm, y = py + by + FPV.sy * calm - FPV.draw * 0.25, z = pz + FPV.kz * 0.09, rx = FPV.kr * 0.11 + FPV.sy * calm - FPV.draw * 0.6, ry = 0.045 * (1 - a) + FPV.sx * 1.4 * calm, rz = -FPV.sx * calm;
+  rz += 0.3 * FPV.sld * calm; x -= 0.03 * FPV.sld * calm; y += 0.012 * FPV.sld * calm; y -= 0.13 * FPV.vlt; rx -= 0.45 * FPV.vlt; rz += 0.35 * FPV.vlt;
   x -= 0.05 * FPV.spr; y -= 0.05 * FPV.spr; rx -= 0.2 * FPV.spr; ry += 0.75 * FPV.spr; rz += 0.3 * FPV.spr;
   // reload: tip the gun, drop the old magazine, bring a fresh one up, rack it
   const K = s.reloadT > 0 && s.rlDur ? clamp(1 - s.reloadT / s.rlDur, 0, 1) : -1; let out = 0, take = 0, rack = 0;
@@ -808,11 +811,11 @@ function updateCam() {
   if (cs) {   // third-person: behind your Spartan's shoulder, looking where he aims
     const e = VW.vb * VW.vb * (3 - 2 * VW.vb), f = VW.man || VW.v === 'fp' ? VW.hd : cs.ang, p = VW.fpPit, RD = VW.ride || (cs.onVeh === 'enter' ? cs.ride : null), D = RD ? (CHASE[RD.def.key] || 10) * (1 - 0.25 * VW.ads) : (7.6 + (3.7 - 7.6) * VW.ads) * (1 - 0.18 * (VW.st === 2 ? 1 : 0)), cp2 = Math.cos(p), dx = Math.sin(f) * cp2, dy = Math.sin(p), dz = Math.cos(f) * cp2;
     const ck = Math.min(1, (VW.cdt || 0.016) * 14); if (VW.cx === undefined || Math.hypot(cs.x - VW.cx, cs.z - VW.cz) > 4) { VW.cx = cs.x; VW.cz = cs.z; } VW.cx += (cs.x - VW.cx) * ck; VW.cz += (cs.z - VW.cz) * ck;
-    const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads);
-    VW.fvs = (VW.fvs || 0) + ((spd > 6.2 && VW.spr ? 7 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
+    const spd = Math.hypot(cs.vx || 0, cs.vz || 0), bob = Math.abs(Math.sin(cs.ph || 0)) * 0.07 * Math.min(1, spd / 5) * (1 - VW.ads) * (fpOn && !(VW.ride) ? PCFG.bob * (VW.sl ? 0 : 1) : 1);
+    VW.fvs = (VW.fvs || 0) + ((VW.sl ? 8 : spd > 6.2 && VW.spr ? 6 : 0) - (VW.fvs || 0)) * Math.min(1, (VW.cdt || 0.016) * 6);
     const fy = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (RD ? (RD.def.fly ? 9 + (RD.elv || 0) + 1.6 : RD.def.key === 'hog' ? 3 : 2.6) : 2.1 * VW.stH + bob), so = RD ? 0 : 1.1 + 0.4 * VW.ads; let tx = VW.cx - dx * D - Math.cos(f) * so, ty = fy - dy * D + 0.5 + 0.2 * VW.ads + (RD ? 1.7 : 0), tz = VW.cz - dz * D + Math.sin(f) * so; const gh = H(tx, tz) + 0.9; if (ty < gh) ty = gh;
     const eye = fpOn && !RD;
-    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; }
+    if (eye) { const eh = 1.72 * (cs.def.scale || 1) * VW.stH, lo = leanOff(cs, f); tx = cs.x + Math.sin(f) * 0.2 + lo[0]; tz = cs.z + Math.cos(f) * 0.2 + lo[1]; ty = H(cs.x, cs.z) + (cs.elv || 0) + (cs.jy || 0) + (cs.vt && cs.vt.me ? cs.vcy || 0 : 0) + Math.max(0.55, eh) + bob * 1.2 * VW.stH; VW.gy = VW.gy === undefined || Math.abs(VW.gy - ty) > 1.4 || cs.jy > 0 || cs.vt ? ty : VW.gy + (ty - VW.gy) * (1 - Math.exp(-(VW.cdt || 0.016) * 26)); ty = VW.gy; }   // small steps and bumps in the ground are eased out
     if (!eye && MAP.boxes) for (let i = 1; i <= 16; i++) {   // don't let the camera sit inside a building: pull it in toward your Spartan
       const k = i / 16, x = VW.cx + (tx - VW.cx) * k, y = fy + (ty - fy) * k, z = VW.cz + (tz - VW.cz) * k;
       if (MAP.boxes.some(q => x > q[0] - 0.5 && x < q[1] + 0.5 && z > q[2] - 0.5 && z < q[3] + 0.5 && y < q[4] + 0.5)) { const b = (i - 1) / 16; tx = VW.cx + (tx - VW.cx) * b; ty = fy + (ty - fy) * b; tz = VW.cz + (tz - VW.cz) * b; break; }
@@ -820,8 +823,8 @@ function updateCam() {
     if (!!RD !== !!VW.rdP) { VW.rdP = !!RD; VW.cT = 0; VW.cP = [camera.position.x, camera.position.y, camera.position.z]; } if (VW.cT < 1) { VW.cT = Math.min(1, VW.cT + (VW.cdt || 0.016) * 2.4); const q = 1 - VW.cT, z = q * q * (3 - 2 * q), P = VW.cP; tx += (P[0] - tx) * z; ty += (P[1] - ty) * z; tz += (P[2] - tz) * z; }
     camera.position.set(px + (tx - px) * e, py + (ty - py) * e, pz + (tz - pz) * e);
     camera.lookAt(cam.x + (tx + dx * 30 - cam.x) * e, ly + (ty + dy * 30 - ly) * e, cam.z + (tz + dz * 30 - cam.z) * e);
-    const fv = 48 + ((eye ? 18 : 10) - ((eye ? 26 : 22) + (VW.zm || 0)) * VW.ads + (VW.fvs || 0) + 1.3 * (VW.punch || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? (eye ? 0.15 : 0.5) : 1; camera.updateProjectionMatrix(); }
-    if (camera.rotateZ) { const side = ((cs.vx || 0) * -Math.cos(f) + (cs.vz || 0) * Math.sin(f)) / 6; VW.lean = (VW.lean || 0) + (clamp(side, -1, 1) - (VW.lean || 0)) * Math.min(1, (VW.cdt || 0.016) * 6); camera.rotateZ(-VW.lean * 0.018 * e * (1 - VW.ads) - (eye ? (VW.ln || 0) * 0.13 * e : 0)); }
+    const fv = 48 + ((eye ? PCFG.fov - 48 : 10) - ((eye ? PCFG.fov - 40 : 22) + (VW.zm || 0)) * VW.ads + (VW.fvs || 0) + 1.3 * (VW.punch || 0)) * e; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.near = e > 0.5 ? (eye ? 0.15 : 0.5) : 1; camera.updateProjectionMatrix(); }
+    if (camera.rotateZ) { const side = ((cs.vx || 0) * -Math.cos(f) + (cs.vz || 0) * Math.sin(f)) / 6; VW.lean = (VW.lean || 0) + (clamp(side, -1, 1) - (VW.lean || 0)) * Math.min(1, (VW.cdt || 0.016) * 6); VW.slR = (VW.slR || 0) + ((VW.sl ? 1 : 0) - (VW.slR || 0)) * Math.min(1, (VW.cdt || 0.016) * 9); camera.rotateZ(-VW.lean * 0.018 * e * (1 - VW.ads) * (eye ? Math.max(0.3, PCFG.bob) : 1) - (eye ? (VW.ln || 0) * 0.13 * e + VW.slR * 0.045 : 0)); }
     cs.g.visible = !(eye && e > 0.75);
   } else {
     camera.position.set(px, py, pz); camera.lookAt(cam.x, ly, cam.z);
@@ -1360,7 +1363,7 @@ function paintVeh(b) {
 }
 const DECM = {};
 function vehDecal(g, txt, Q, col) {   // stencilled markings, all in one shape. Q: [x, y, z, turn, width, height, tilt]
-  if (!THREE.Float32BufferAttribute || !THREE.LatheGeometry) return; const k = txt + (col || ''), m = DECM[k] || (DECM[k] = new THREE.MeshLambertMaterial({ emissive: 0x3a392f, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: canvasTex(256, 128, (c, r) => { c.clearRect(0, 0, 256, 128); c.fillStyle = col || '#e6e4d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (txt[0] === '*') { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 24 : 58; c.lineTo(128 + Math.cos(a) * q, 64 + Math.sin(a) * q); } c.fill(); } else { let f = 104; do { c.font = '900 ' + f + 'px "Arial Narrow",Impact,sans-serif'; f -= 5; } while (c.measureText(txt).width > 236); c.fillText(txt, 128, 70); } c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) c.fillRect(r() * 256, 0, 3 + r() * 4, 128 * (i < 2 ? 1 : 0)); for (let i = 0; i < 260; i++) { c.globalAlpha = 0.3 + r() * 0.7; c.fillRect(r() * 256, r() * 128, 1 + r() * 6, 1 + r() * 3); } }) }));
+  if (typeof THREE.REVISION !== 'string') return; const k = txt + (col || ''), m = DECM[k] || (DECM[k] = new THREE.MeshLambertMaterial({ emissive: 0x3a392f, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: canvasTex(256, 128, (c, r) => { c.clearRect(0, 0, 256, 128); c.fillStyle = col || '#e6e4d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (txt[0] === '*') { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 24 : 58; c.lineTo(128 + Math.cos(a) * q, 64 + Math.sin(a) * q); } c.fill(); } else { let f = 104; do { c.font = '900 ' + f + 'px "Arial Narrow",Impact,sans-serif'; f -= 5; } while (c.measureText(txt).width > 236); c.fillText(txt, 128, 70); } c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) c.fillRect(r() * 256, 0, 3 + r() * 4, 128 * (i < 2 ? 1 : 0)); for (let i = 0; i < 260; i++) { c.globalAlpha = 0.3 + r() * 0.7; c.fillRect(r() * 256, r() * 128, 1 + r() * 6, 1 + r() * 3); } }) }));
   const P = [], N = [], U = [], E = new THREE.Euler(), a = new THREE.Vector3(), n = new THREE.Vector3(); for (const [x, y, z, ry, w, h, rx] of Q) { E.set(rx || 0, ry, 0, 'YXZ'); n.set(0, 0, 1).applyEuler(E); for (const [u, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { a.set((u - 0.5) * w, (t - 0.5) * h, 0).applyEuler(E); P.push(a.x + x, a.y + y, a.z + z); N.push(n.x, n.y, n.z); U.push(u, t); } }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const o = new THREE.Mesh(G, m); o.name = 'decal'; Object.defineProperty(o, 'castShadow', { get: () => false, set: () => { } }); g.add(o); return o;
 }
@@ -6060,13 +6063,15 @@ function meleeStrike() {
   for (const e of army.C) { if (e.dead || e.def.struct) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), reach = (e.def.veh ? 6 : 4.2) + pk('reach'); if (d < reach && d < bd && (d < 1.5 || (dx * fx + dz * fz) / d > 0.25)) { bd = d; best = e; } }
   snd('die', s.x, s.z, 0.25); if (!best) return;
   const dx = best.x - s.x, dz = best.z - s.z, l = Math.hypot(dx, dz) || 1;
-  if (!best.def.veh) { if (l > 1.6) { s.x += dx / l * (l - 1.6); s.z += dz / l * (l - 1.6); } best.ddx = dx / l * 14; best.ddz = dz / l * 14; best.dodgeT = 0.18; best.cd = Math.max(best.cd, 1.4); }
+  if (!best.def.veh) { if (l > 1.6) VW.lng = { e: best, t: 0.2 }; best.ddx = dx / l * 14; best.ddz = dz / l * 14; best.dodgeT = 0.18; best.cd = Math.max(best.cd, 1.4); }
   if (raidQuiet() && !best.def.veh) { const gd = raid.guards.find(q => q.r === best.reg); if (gd) { gd.taken = true; puff(best.x, best.z); best.sh = 0; best.hp = 0; kill(best); say('Silent takedown'); return; } }
   puff(best.x, best.z); SXW = 'melee'; hurt(best, (best.def.veh ? 14 : 70) * (1 + 0.2 * skv('melee') + pk('mel')), s.x, s.z, s); SXW = '';
 }
 function jumpPress() {   // a short hop: a Marine barely clears a step, shielded troops get a little more
   const s = cmdrSoldier(); if (!VW.man || !s || s.onVeh || s.crawl || over || s.jy > 0) return;
-  if (VW.st !== 0) { VW.st = 0; return; }   // from crouch or prone, A stands you up first
+  if (vaultPress(s)) return;
+  if (VW.st !== 0 && !VW.sl) { VW.st = 0; return; }   // from crouch or prone, A stands you up first
+  if (VW.sl) { VW.sl = null; VW.st = 0; }
   s.jv = s.def.shield ? 4.6 : 3.5; s.jy = 0.001;
 }
 function boardTarget() {   // the nearest vehicle you could climb on: theirs to hijack, ours to drive
@@ -6223,6 +6228,14 @@ const VAULT_K = [
   [0.50, 0.05, 0.98, -0.42, 0.42, -0.2, -1.70, 1.05, -1.25, 1.55, -0.5, -0.1, -0.1],
   [0.76, 0.02, 0.96, -0.18, 0.30, -0.1, -0.75, 0.45, -1.10, 1.30, 0.3, -0.3, -0.4],
   [1.00, 0.06, 0.88, 0.00, 0.22, 0.0, 0.10, 0.70, -0.70, 0.85, -0.4, 0.0, -0.9]];
+const SLIDE_K = [
+  [0.14, -0.34, 0.50, 0.10, 0.36, 0.10, -1.05, 0.55, -1.25, 1.85, 0.6, -0.5, -0.5],
+  [0.72, -0.52, 0.30, 0.14, 0.48, 0.16, -1.22, 0.22, -1.30, 2.05, 0.9, -0.6, -0.3],
+  [1.00, 0.02, 0.72, 0.00, 0.18, 0.0, -1.15, 1.35, -0.30, 1.90, -0.7, 0.1, -1.2]];
+function slidePose(s) {   // feet first, one leg tucked under, free hand trailing
+  const q = VW.sl; if (!q) { if (s.slP) { s.slP = false; poseEnd(s); } return; } const vx = s.vx, vz = s.vz; if (!s.slP) { s.slP = true; poseGrab(s); }
+  s.ang = Math.atan2(q.dx, q.dz); posePlay(s, SLIDE_K, clamp(q.t / q.T, 0, 1), 1, 0); s.vx = vx; s.vz = vz;
+}
 function poseGrab(s) { const r = s.rig, g = s.g; g.rotation.order = 'YXZ'; if (!r.lT || !r.hips) return; const b = r.baseY || 1, x = g.rotation.x; s.pg = [0, x, clamp((r.hips.position.y / b) * Math.cos(x) + (g.position.y - H(s.x, s.z)) / (b * (g.scale.y || 1)), 0.1, 1.6), g.rotation.z, r.torso.rotation.x, r.head.rotation.x, r.lT.rotation.x, r.lS.rotation.x, r.rT.rotation.x, r.rS.rotation.x, r.lU.rotation.x, r.lU.rotation.z, r.lL.rotation.x]; }   // start from however he stands now
 function posePlay(s, K, u, sd, lift) {
   const r = s.rig, g = s.g; if (!r.lT || !r.hips) { g.position.set(s.x, H(s.x, s.z) + lift, s.z); return; }
@@ -6245,8 +6258,8 @@ function poseEnd(s) { const g = s.g; g.rotation.x = g.rotation.z = 0; s.slp = s.
 function vaultStep(s, dt) {
   const V = s.vt; if (Math.hypot(s.x - V.px, s.z - V.pz) > 0.6 || s.reg.gone) { s.vt = null; return false; }   // moved by something else meanwhile
   if (!V.t) poseGrab(s); V.t += dt; const u = Math.min(1, V.t / V.T), m = u < 0.12 ? u * 0.7 : 0.084 + (u - 0.12) * 1.041; s.x = V.px = lerp(V.x0, V.x1, m); s.z = V.pz = lerp(V.z0, V.z1, m); s.px = s.x; s.pz = s.z;
-  const up = Math.max(0.12, V.h - 0.42 * (s.def.scale || 1)), y0 = lerp(H(V.x0, V.z0), H(V.x1, V.z1), u); posePlay(s, VAULT_K, u, V.sd, y0 - H(s.x, s.z) + Math.sin(Math.PI * clamp((u - 0.08) / 0.86, 0, 1)) ** 0.8 * up);
-  s.cd = Math.max(s.cd, 0.25); if (u >= 1) { s.vt = null; s.vtCd = simT + 0.5; s.g.rotation.x = s.g.rotation.z = 0; s.slp = s.roll = 0; s.ws = s.def.spd * 0.9; s.vsm = s.ws; s.cr = 0; s.dep = 0; s.via = null; s.viaT = 0; } return true;
+  const up = Math.max(0.12, V.h - 0.42 * (s.def.scale || 1)), y0 = lerp(H(V.x0, V.z0), H(V.x1, V.z1), u); if (V.me) s.vcy = y0 - H(s.x, s.z) + Math.sin(Math.PI * clamp((u - 0.05) / 0.9, 0, 1)) ** 0.9 * Math.max(0.35, up * 0.9); posePlay(s, VAULT_K, u, V.sd, y0 - H(s.x, s.z) + Math.sin(Math.PI * clamp((u - 0.08) / 0.86, 0, 1)) ** 0.8 * up);
+  s.cd = Math.max(s.cd, 0.25); if (u >= 1) { if (V.me && s.mvK) { const v = s.def.spd * 1.3 * Math.min(1, Math.hypot(VW.mv[0], VW.mv[1])); s.mv2 = [s.mvK[0] * v, s.mvK[1] * v]; s.vcy = 0; } s.vt = null; s.vtCd = simT + 0.5; s.g.rotation.x = s.g.rotation.z = 0; s.slp = s.roll = 0; s.ws = s.def.spd * 0.9; s.vsm = s.ws; s.cr = 0; s.dep = 0; s.via = null; s.viaT = 0; } return true;
 }
 function reactStep(s, dt) {   // true while he is in the air, diving or getting up
   const base0 = H(s.x, s.z);
@@ -6333,9 +6346,17 @@ function updateSoldier(s, dt) {
   }
   if (hbs.length && !d.veh && !d.fly && !reg.struct && !man && !s.rf && !s.hbS && !(d.melee && s.swordOn && !(s.near && Math.hypot(s.near.x - s.x, s.near.z - s.z) > 3))) { const w = doorFlow(s, reg, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.15; } } else s.dkT = 0;
   if (s.cvp) { if (!s.cov || reg.pin || simT > s.cvp.until || s.hp < s.cvp.hp - s.def.hp * 0.2 || s.reloadT > 0) { s.cvp = null; } else { tx = s.cvp.x; tz = s.cvp.z; stopD = 0.12; } }
-  const drv = VW.man && s === VW.ride; if (man || drv) { let m = VW.mv; if (man) {   // your Spartan builds up speed and eases to a stop
-    const sm = s.sm || (s.sm = [0, 0]), k = Math.min(1, dt * (Math.hypot(m[0], m[1]) > 0.12 ? 8 : 12)); sm[0] += (m[0] - sm[0]) * k; sm[1] += (m[1] - sm[1]) * k; m = sm; }
-    const mg = Math.min(1, Math.hypot(m[0], m[1])); if (mg > (man ? 0.07 : 0.12)) { const f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f); tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * (man ? VW.mvK || 1 : 1) * mg * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); stopD = 0.25; if (VW.spr && !VW.st && VW.ads < 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { sp *= 1.5; reg.sprT = simT; } } else { tx = s.x; tz = s.z; } reg.order = null; reg.q = []; reg.postTo = null; }
+  const drv = VW.man && s === VW.ride; if (man || drv) { const m = VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f);
+    if (man) {   // you: the same push up to speed whatever the frame rate, and a clean stop
+      let gx = 0, gz = 0; const V = s.mv2 || (s.mv2 = [0, 0]), run = d.spd * 1.3 * (VW.mvK || 1) * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); let fast = false;
+      if (mg > 0.02) { let v = run * mg; if (VW.spr && !VW.st && VW.ads < 0.3 && m[1] > 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { v = run * 1.5; reg.sprT = simT; fast = true; } gx = (fx * m[1] + rx * m[0]) / mg * v; gz = (fz * m[1] + rz * m[0]) / mg * v; }
+      const sv = slideStep(s, dt); if (sv !== null) { V[0] = VW.sl.dx * sv; V[1] = VW.sl.dz * sv; }
+      else { const ex = gx - V[0], ez = gz - V[1], el = Math.hypot(ex, ez), now = Math.hypot(V[0], V[1]), want2 = Math.hypot(gx, gz), acc = s.jy > 0 ? 9 : want2 < now - 0.05 ? 58 : fast && now > run * 0.9 ? 15 : 46, k = el > 1e-6 ? Math.min(1, acc * dt / el) : 1; V[0] += ex * k; V[1] += ez * k; }
+      const v = Math.hypot(V[0], V[1]); if (v > 0.04) { tx = s.x + V[0] / v * 10; tz = s.z + V[1] / v * 10; sp = v; stopD = 0.25; } else { tx = s.x; tz = s.z; }
+      if (fast && !s.vt && simT > (s.vtCd || 0)) { if (vaultPress(s, true)) return; }
+      const G = VW.lng; if (G) { G.t -= dt; const e = G.e, ax = e.x - s.x, az = e.z - s.z, l = Math.hypot(ax, az) || 1; if (G.t <= 0 || l < 1.7) VW.lng = null; else { tx = s.x + ax / l * 10; tz = s.z + az / l * 10; sp = Math.min(20, (l - 1.6) / Math.max(dt, 0.02)); V[0] = V[1] = 0; } VW.hd += clamp(angDiff(VW.hd, Math.atan2(ax, az)), -7 * dt, 7 * dt); }   // the last step into a punch
+    } else if (mg > 0.12) { tx = s.x + (fx * m[1] + rx * m[0]) * 10; tz = s.z + (fz * m[1] + rz * m[0]) * 10; sp = d.spd * 1.3 * mg; stopD = 0.25; } else { tx = s.x; tz = s.z; }
+    reg.order = null; reg.q = []; reg.postTo = null; }
   if (s.inj && !d.veh) { if (injTick(s, dt)) return; if (hurtLeg(s)) sp *= man ? 0.82 : s.inj.leg > 0.5 ? 0.5 : 0.66; }
   const dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
   let moving = false, want = s.ang;
@@ -6375,7 +6396,7 @@ function updateSoldier(s, dt) {
     if (Math.abs(ox) < rr && Math.abs(oz) < rr) { const dd = ox * ox + oz * oz; if (dd < rr * rr && dd > 1e-6) {
       if (!man && !drv && !d.veh && dist > 1.4 && vaultTry(s, o, dx / dist, dz / dist, dist)) break;
       const l = Math.sqrt(dd), nx = ox / l, nz = oz / l; s.x = o.x + nx * rr; s.z = o.z + nz * rr; hitSolid = true;
-      const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; let sg;
+      const dm = dist > 1e-6 ? (-nz * dx + nx * dz) / dist : 0; if (man) { if (Math.abs(dm) > 0.15) { s.x += -nz * dm * sp * dt * 0.45; s.z += nx * dm * sp * dt * 0.45; } continue; } let sg;   // you slide along things only as far as you lean that way
       if (s.stuck < 0.05 && Math.abs(dm) > 0.02) s.slide = dm > 0 ? 1 : -1;   // pick a side once, then stay committed along the whole rock line
       sg = Math.abs(dm) > 0.12 ? Math.sign(dm) : s.slide;   // brushing past a corner: slide the way he is going
       s.x += -nz * sg * sp * dt * 0.9; s.z += nx * sg * sp * dt * 0.9;
@@ -6387,9 +6408,10 @@ function updateSoldier(s, dt) {
   if (base && base.wall && !d.veh && !d.fly) wallMove(s, dt);
   if (s.rf) roofHold(s); else if (hbs.length && !d.veh && !d.fly) { hb = hbFor(s, reg); hbMove(s); }
   if (hitSolid && drv) { s.vs *= Math.exp(-dt * 5); s.stuck = 0; }
+  else if (hitSolid && man) s.stuck = 0;
   else if (hitSolid) { s.stuck += dt; if (s.stuck > 1.5) { s.slide = -s.slide; s.stuck = 0; s.ghost = 1.6; } } else s.stuck = Math.max(0, s.stuck - dt);
   s.vx = dt > 0 ? (s.x - s.px) / dt : 0; s.vz = dt > 0 ? (s.z - s.pz) / dt : 0;
-  s.moving = Math.hypot(s.vx, s.vz) > 0.8;
+  s.moving = Math.hypot(s.vx, s.vz) > 0.8; if (man && hitSolid && s.mv2) { s.mv2[0] = clamp(s.vx, -14, 14); s.mv2[1] = clamp(s.vz, -14, 14); }
   if (d.veh) { if (!moving) want = reg.facing; }
   else if (tg) want = Math.atan2(tg.x - s.x, tg.z - s.z);
   else if (reg.posted && reg.fort && reg.fort.bk) want = s.slotAng === undefined ? s.ang : s.slotAng;   // bunker: face outwards from the wall
@@ -6410,6 +6432,7 @@ function updateSoldier(s, dt) {
   const ddT = tg ? Math.hypot(tg.x - s.x, tg.z - s.z) : 1e9;
   if (d.veh) animVeh(s, dt, tg); else if (!s.off) animHuman(s, dt, (man && (VW.aim || VW.fire || VW.tfire || simT - reg.fireT < 1.5)) || (tg && !reg.routing && ddT <= d.range * 1.1) || (reg.posted && !reg.routing && (simT - reg.fireT < 3 || simT - (reg.alertT || -99) < 1.5)));   // a posted squad keeps the gun up only while it is shooting, then relaxes behind cover and scans
   if (s.inj && !s.off && !d.veh && !(man && fpOn)) limpPose(s, dt);
+  if (man && (VW.sl || s.slP)) slidePose(s);
   if (s.lost) woundPose(s);
   if (reg.crush && reg.boost > 0 && moving) {
     for (const e of enemiesOf(reg.side, reg)) {
@@ -8535,7 +8558,7 @@ function pmOpen(from) {
 function pmBattle(box) {   // speed, retreat, ship calls and screen options while a battle is paused
   const b = (k, t, s, on) => '<button data-bt="' + k + '"' + (on ? ' class="on"' : '') + '>' + t + (s ? '<small>' + s + '</small>' : '') + '</button>', g = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:16px';
   return '<div class="hd">Battle speed</div><div style="' + g + '">' + SPEEDS.map(v => b('sp' + v, v + 'x speed', '', speed === v)).join('') + '</div><div class="hd">Orders</div><div style="' + g + '">' + b('supply', 'Supply drop', 'Call it in from the ship') + b('patrol', 'Pelican patrol', 'Air cover for a while') + b('look', 'Look around', 'Hide this menu, stay paused') + b('retreat', pm.sure ? 'Sure?' : 'Retreat', 'Leave the battle') + '</div>' +
-    '<div class="hd">Screen and controls</div><div style="' + g + '">' + b('pad', 'Controller settings', 'Y opens this any time') + b('eye', 'View', fpOn ? 'First person' : 'Third person') + b('xh', 'Crosshair', XHN[xhStyle]) + b('as', 'Aim assist', assistOn ? 'On' : 'Off') + b('snd', 'Sound', SND.muted ? 'Off' : 'On') + b('btns', 'Touch buttons', VW.allBtns ? 'Shown' : 'Hidden while a controller is on') + '</div>';
+    '<div class="hd">Screen and controls</div><div style="' + g + '">' + b('pad', 'Controller settings', 'Y opens this any time') + b('eye', 'View', fpOn ? 'First person' : 'Third person') + b('xh', 'Crosshair', XHN[xhStyle]) + b('as', 'Aim assist', ASN[PCFG.assist]) + b('snd', 'Sound', SND.muted ? 'Off' : 'On') + b('btns', 'Touch buttons', VW.allBtns ? 'Shown' : 'Hidden while a controller is on') + '</div>';
 }
 function pmBattleDo(k) {
   if (k.startsWith('sp')) { speed = +k.slice(2); refreshButtons(); } else if (k === 'supply' || k === 'patrol') { pmClose(true); $('s_' + k).click(); return; } else if (k === 'look') { pmClose(false); return; }
@@ -10284,7 +10307,7 @@ $('bAuto').onclick = () => { autoSp = !autoSp; refreshButtons(); };
 for (const n in SHIP) $('s_' + n).onclick = () => armShip(n);
 let rotDir = 1;
 if ($('bView')) $('bView').onclick = cycleView;
-if ($('fpRun')) { const rb = $('fpRun'); rb.addEventListener('pointerdown', e => { VW.spr = true; e.stopPropagation(); e.preventDefault(); }); const ru = () => { VW.spr = false; }; rb.addEventListener('pointerup', ru); rb.addEventListener('pointerleave', ru); rb.addEventListener('pointercancel', ru); }
+if ($('fpRun')) { const rb = $('fpRun'); rb.addEventListener('pointerdown', e => { VW.spr = VW.sprK = true; e.stopPropagation(); e.preventDefault(); }); const ru = () => { VW.spr = VW.sprK = false; }; rb.addEventListener('pointerup', ru); rb.addEventListener('pointerleave', ru); rb.addEventListener('pointercancel', ru); }
 if ($('fpFire')) { const fb = $('fpFire'); fb.addEventListener('pointerdown', e => { VW.tfire = true; VW.fireB = simT + 0.22; e.stopPropagation(); e.preventDefault(); }); const up = () => { VW.tfire = false; }; fb.addEventListener('pointerup', up); fb.addEventListener('pointerleave', up); fb.addEventListener('pointercancel', up); }
 $('bRot').onclick = e => { const r = $('bRot').getBoundingClientRect(); rotDir = (e.clientY - r.top) > r.height / 2 ? 1 : -1; cam.yaw += rotDir * 0.5; };
 
@@ -10802,8 +10825,24 @@ const XH = ['arc', 'cross', 'dot', 'circle', 'bracket', 'scope'], XHN = { arc: '
 let xhStyle = 'arc'; try { const v = localStorage.getItem('zeta.xh'); if (XH.includes(v)) xhStyle = v; } catch (e) { }
 function stanceBtn(down) {   // tap: stand <-> crouch. hold: prone
   if (!VW.man) return;
-  if (down) { if (!VW.sbOn) { VW.sbOn = true; VW.sbT = 0; VW.sbHold = false; } }
+  if (down) { if (!VW.sbOn) { VW.sbOn = true; VW.sbT = 0; VW.sbHold = false; if (slideTry()) { VW.sbHold = true; VW.sbT = -9; } } }
   else if (VW.sbOn) { VW.sbOn = false; if (!VW.sbHold) VW.st = VW.st === 0 ? 1 : 0; VW.sbHold = false; }
+}
+function slideTry() {   // crouch at a run: drop and slide, then come up crouched
+  const s = cmdrSoldier(), r = s && s.reg; if (!s || !VW.spr || VW.st || VW.sl || s.jy > 0 || s.vt || simT < (VW.slCd || 0) || Math.hypot(s.vx || 0, s.vz || 0) < 5) return false;
+  const v = Math.hypot(s.vx, s.vz); VW.sl = { t: 0, T: 0.8, dx: s.vx / v, dz: s.vz / v, v0: Math.min(v * 1.24, 12), n: 0 }; VW.slCd = simT + 1.5; VW.st = 1; VW.sprT = false; if (r.stamMax) { r.stam = Math.max(0, r.stam - 12); r.stamT = simT; } snd('puff', undefined, undefined, 0.35); return true;
+}
+function slideStep(s, dt) {   // the speed to carry this step, or null when it is over
+  const q = VW.sl; if (!q) return null; q.t += dt; if (q.t >= q.T || VW.st !== 1 || s.vt || q.t > 0.15 && Math.hypot(s.vx || 0, s.vz || 0) < 1.2) { VW.sl = null; s.mv2 = [s.vx || 0, s.vz || 0]; return null; }
+  if ((q.n -= dt) <= 0) { q.n = 0.1; puff(s.x, s.z); } const f = VW.hd, m = VW.mv, side = m[0] * 0.9 * dt; { const c = Math.cos(side), n = Math.sin(side), x = q.dx * c - q.dz * n, z = q.dx * n + q.dz * c; q.dx = x; q.dz = z; }   // you can steer it a little
+  const u = q.t / q.T; return lerp(q.v0, s.def.spd * 0.75, u * u * (3 - 2 * u));
+}
+function vaultPress(s, auto) {   // something low right in front of you: over the top
+  if (!s || s.vt || s.onVeh || s.jy > 0 || VW.ride) return false; const m = VW.mv, f = VW.hd; if (m[1] < 0.3) return false;
+  let ux = Math.sin(f) * m[1] - Math.cos(f) * m[0], uz = Math.cos(f) * m[1] + Math.sin(f) * m[0]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; let best = null, bd = 1e9;
+  for (const L of [obsAt(s.x, s.z), obsAt(s.x + ux * 1.6, s.z + uz * 1.6)]) for (const o of L) { if (!vaultable(o)) continue; const rx = o.x - s.x, rz = o.z - s.z, al = rx * ux + rz * uz, gap = al - o.r; if (al < 0.2 || gap > (auto ? 0.75 : 1.5) || Math.abs(rx * uz - rz * ux) > o.r * 0.9) continue; if (al < bd) { bd = al; best = o; } }
+  if (!best) return false; const w = s.ws, st = VW.st; s.ws = Math.max(3, s.ws || 0); s.vtCd = 0; if (!vaultTry(s, best, ux, uz, 99)) { s.ws = w; return false; }
+  s.vt.T *= 0.82; s.vt.me = 1; VW.st = 0; VW.sl = null; s.mvK = [ux, uz]; snd('step', undefined, undefined, 1); return true;
 }
 function aimRay() { camera.updateMatrixWorld(); const o = camera.position.clone(), d = new THREE.Vector3(); camera.getWorldDirection(d); return { o, d }; }
 function aimCast(o, d, maxD, side, reg, spotted) {   // first thing the ray touches: an enemy, or the ground
@@ -10845,10 +10884,10 @@ function recoilKick(s, d) {
 }
 function recoilTick(dt, s) {   // the push is spread over a few frames so it feels like weight, then the gun settles back once you let go
   const k = 1 - Math.exp(-dt * 34), up = (VW.rkP || 0) * k, sd = (VW.rkY || 0) * k; VW.rkP = (VW.rkP || 0) - up; VW.rkY = (VW.rkY || 0) - sd;
-  const a = Math.min(0.7, VW.fpPit + up) - VW.fpPit; VW.fpPit += a; VW.hd += sd; const b = VW.rkB || 0.9; VW.kickAcc = Math.min(0.35, (VW.kickAcc || 0) + a * b); VW.kickYaw = clamp((VW.kickYaw || 0) + sd * b * 0.7, -0.12, 0.12);
+  const a = Math.min(0.95, VW.fpPit + up) - VW.fpPit; VW.fpPit += a; VW.hd += sd; const b = VW.rkB || 0.9; VW.kickAcc = Math.min(0.35, (VW.kickAcc || 0) + a * b); VW.kickYaw = clamp((VW.kickYaw || 0) + sd * b * 0.7, -0.12, 0.12);
   if (simT - (VW.rcT || 0) > Math.max(0.12, Math.min(0.2, (s.def.cd || 0) * 1.1))) { const q = 1 - Math.exp(-dt * 8.5); const u = VW.kickAcc * q, y = VW.kickYaw * q; VW.fpPit -= u; VW.kickAcc -= u; VW.hd -= y; VW.kickYaw -= y; }
 }
-const lookMag = () => { const b = fpOn ? 0.649 : 0.554, m = clamp(Math.tan(camera.fov * Math.PI / 360) / b, 0.16, 1); return lerp(1, m, clamp(VW.ads * 1.2, 0, 1)); };   // look speed follows the zoom, so a scope feels the same as the hip
+const lookMag = () => { const b = fpOn ? Math.tan(PCFG.fov * Math.PI / 360) : 0.554, m = clamp(Math.tan(camera.fov * Math.PI / 360) / b, 0.16, 1); return lerp(1, m, clamp(VW.ads * 1.2, 0, 1)); };   // look speed follows the zoom, so a scope feels the same as the hip
 function hurtFrom(s, by, fx, fz, amt) {   // remember which way you were hit from
   const L = VW.dirs || (VW.dirs = []), a = Math.atan2(fx - s.x, fz - s.z), o = L.find(q => Math.abs(angDiff(q.a, a)) < 0.35); if (o) { o.a = a; o.t = 1.3; o.w = Math.min(1, o.w + amt / 60); } else { L.push({ a, t: 1.3, w: clamp(0.35 + amt / 50, 0.35, 1) }); if (L.length > 5) L.shift(); }
 }
@@ -10885,21 +10924,29 @@ function railTrail(ax, ay, az, bx, by, bz, col) {
   fxs.push({ m, t: 0, life: 0.35, r: 0, upd: (f, u) => { const w = 0.14 * (1 - u) + 0.02; f.m.scale.set(w, w, len); f.m.material.opacity = 0.9 * (1 - u); } }); m.scale.set(0.16, 0.16, len);
 }
 // ---- aim assist: the crosshair drags a little over an enemy, and pressing Aim nudges you onto the closest one
-let assistOn = true; try { assistOn = localStorage.getItem('zeta.assist') !== '0'; } catch (e) {}
+const ASN = ['Off', 'Light', 'Standard', 'Strong'];
+const ASL = [null, { f: 0.28, t: 0.22, s: 0.45, c: 0.07 }, { f: 0.45, t: 0.42, s: 0.62, c: 0.1 }, { f: 0.6, t: 0.62, s: 0.78, c: 0.15 }];   // f: how much the look slows over an enemy, t: how much the view follows one who moves, s and c: how strong and how wide the pull is when you raise the sights
+function assistSee(s, e) {   // only people you could actually shoot count. Asked a few times a second, not every frame
+  if (e.asT > simT && e.asF === s) return e.asV; e.asF = s; e.asT = simT + 0.12 + (e.id || 0) % 0.05; return e.asV = !!e.def.fly || shotClear(s.x, s.z, e.x, e.z, !!s.rf || s.lv === 1, !!e.rf || e.lv === 1);
+}
 function aimAssist(dt, s, R) {
-  const press = VW.aim && !VW.wasAim; VW.wasAim = VW.aim; VW.slow = 1;
-  if (!assistOn) { VW.snap = 0; return; }
-  const yaw = Math.atan2(R.d.x, R.d.z), pit = Math.asin(clamp(R.d.y, -1, 1)); let best = null, bs = 1e9, ey = 0, ep = 0;
+  const press = VW.aim && !VW.wasAim, A = ASL[PCFG.assist], K = VW.trk || (VW.trk = {}); VW.wasAim = VW.aim; VW.slow = 1;
+  if (!A || VW.ride) { VW.snap = 0; K.e = null; return; }
+  const yaw = Math.atan2(R.d.x, R.d.z), pit = Math.asin(clamp(R.d.y, -1, 1)); let best = null, bs = 1e9, ey = 0, ep = 0, wy0 = 0, wp0 = 0;
   for (const e of enemiesOf('U', s.reg)) {
     if (e.dead || (e.reg.side === 'C' && !(visAt(e.x, e.z) && e.reg.spotU))) continue;
-    const dx = e.x - R.o.x, dz = e.z - R.o.z, fl = Math.hypot(dx, dz), far = Math.hypot(e.x - s.x, e.z - s.z); if (fl < 2 || far > 70) continue;
-    const dy = H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1.1) - R.o.y, a = Math.atan2(dx, dz) - yaw, wy = Math.atan2(Math.sin(a), Math.cos(a)), wp = Math.atan2(dy, fl) - pit, off = Math.hypot(wy, wp) - Math.atan((e.def.hr || 0.5) / fl);
-    if (off < bs && off < 0.16) { bs = off; best = e; ey = wy; ep = wp; }
+    const dx = e.x - R.o.x, dz = e.z - R.o.z, fl = Math.hypot(dx, dz), far = Math.hypot(e.x - s.x, e.z - s.z); if (fl < 1.5 || far > Math.min(110, Math.max(45, s.def.range * 1.15))) continue;
+    const a0 = Math.atan2(dx, dz), a = a0 - yaw, wy = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(wy) > 0.4) continue;
+    const gy = H(e.x, e.z) + (e.elv || 0), hh = (e.def.fly ? e.def.aimY + 1 : e.def.hh || 1.8) * (1 - 0.38 * (e.stc || 0)) * (1 - 0.74 * (e.stp || 0)), p1 = Math.atan2(gy + hh * 0.93 - R.o.y, fl), p2 = Math.atan2(gy + hh * 0.35 - R.o.y, fl), wp = clamp(pit, Math.min(p1, p2), Math.max(p1, p2)) - pit;   // anywhere from the hips to the head is on target: it never drags you off a headshot
+    const off = Math.max(0, Math.hypot(wy, wp) - Math.atan((e.def.hr || 0.5) * 0.8 / fl)); if (off < bs && off < 0.2) { if (!assistSee(s, e)) continue; bs = off; best = e; ey = wy; ep = wp; wy0 = a0; wp0 = Math.atan2(gy + hh * 0.62 - R.o.y, fl); }
   }
-  if (!best) { VW.snap = 0; return; }
-  if (bs < 0.035) VW.slow = 0.55;
-  if (press) VW.snap = 0.14;
-  if (VW.snap > 0) { const k = Math.min(1, dt / VW.snap * 0.75); VW.hd += ey * k; VW.fpPit = clamp(VW.fpPit + ep * k, -0.7, 0.7); VW.snap -= dt; }
+  if (!best) { VW.snap = 0; K.e = null; return; }
+  const zone = 0.05 + 0.03 * (1 - VW.ads), near = 1 - clamp(bs / zone, 0, 1), on = near * near * (3 - 2 * near), push = Math.min(1, Math.hypot(VW.lx || 0, VW.ly || 0)), mv = Math.min(1, Math.hypot(VW.mv[0], VW.mv[1]));
+  VW.slow = 1 - A.f * on * (1 - 0.55 * push * push * push);   // thick when you are settling on someone, thin when you are swinging past
+  if (K.e === best && dt > 0 && on > 0 && (push > 0.03 || mv > 0.2)) { const lim = 1.6 * dt, dy = clamp(angDiff(K.y, wy0), -lim, lim), dp = clamp(wp0 - K.p, -lim, lim), k = A.t * on * (0.75 + 0.25 * VW.ads); VW.hd += dy * k; VW.fpPit = clamp(VW.fpPit + dp * k * 0.6, -0.95, 0.95); }   // as you strafe, or they run, part of the turn is done for you
+  K.e = best; K.y = wy0; K.p = wp0;
+  if (press && bs < A.c) { VW.snap = 0.13; VW.snE = best; }
+  if (VW.snap > 0 && VW.snE === best) { const k = Math.min(1, dt / VW.snap * A.s); VW.hd += ey * k; VW.fpPit = clamp(VW.fpPit + ep * k, -0.95, 0.95); VW.snap -= dt; } else VW.snap = 0;
 }
 function killUI(dt) {
   let el = $('killTx');
@@ -10913,7 +10960,7 @@ function aimTick(dt) {
   if (VW.sbOn) { VW.sbT += dt; if (!VW.sbHold && VW.sbT > 0.4) { VW.sbHold = true; VW.st = 2; } }
   VW.aim = on && (VW.aimP || VW.aimM || VW.aimT);
   { const T = ((s && ADST[s.wpn]) || 0.24) * (VW.adsK || 1); VW.adsL = clamp((VW.adsL || 0) + (VW.aim && !(s && s.reloadT > 0 && fpOn) ? dt / T : -dt / (T * 0.8)), 0, 1); const u = 1 - VW.adsL; VW.ads = 1 - u * u * (0.35 + 0.65 * u); }   // light guns come up fast, heavy ones take a moment
-  VW.stH += ([1, 0.68, 0.34][VW.st] - VW.stH) * Math.min(1, dt * 6);
+  if (!on || VW.ride) VW.sl = VW.lng = null; VW.stH += ((VW.sl ? 0.5 : [1, 0.68, 0.34][VW.st]) - VW.stH) * (1 - Math.exp(-dt * (VW.sl ? 13 : VW.st === 2 ? 7 : 10)));
   if (!on || VW.ride || VW.spr || VW.st === 2) VW.lnT = 0;   // no leaning while sprinting, prone or aboard
   VW.ln = (VW.ln || 0) + ((VW.lnT || 0) - (VW.ln || 0)) * Math.min(1, dt * 11);
   VW.hitT = Math.max(0, VW.hitT - dt); VW.bloomX = Math.max(0, VW.bloomX - dt * 2); VW.punch = Math.max(0, (VW.punch || 0) - (VW.punch || 0) * Math.min(1, dt * 11));
@@ -11023,7 +11070,7 @@ function aimUI(on) {
     bd.addEventListener('pointerdown', e => { boardPress(); e.stopPropagation(); e.preventDefault(); });
     const ab = document.createElement('button'); ab.id = 'asBtn'; ab.style.cssText = 'display:none;position:fixed;right:max(8px,env(safe-area-inset-right));top:220px;z-index:7;font:600 12px system-ui;color:#fff;background:#0b1220cc;border:1px solid #4a5a7a;border-radius:8px;padding:6px 9px'; document.body.appendChild(ab);
     { const eb = document.createElement('button'); eb.id = 'eyeBtn'; eb.style.cssText = ab.style.cssText; eb.style.top = '256px'; const lab = () => { eb.textContent = fpOn ? 'View: First person' : 'View: Third person'; VNAME.fp = fpOn ? 'First person' : 'Third-person'; const b = $('bView'); if (b && VW.v === 'fp') b.querySelector('small').textContent = VNAME.fp; }; lab(); eb.addEventListener('pointerdown', e => { fpOn = !fpOn; try { localStorage.setItem('zeta.eye', fpOn ? '1' : '0'); } catch (x) {} lab(); e.stopPropagation(); e.preventDefault(); }); document.body.appendChild(eb); }
-    ab.textContent = 'Aim assist: ' + (assistOn ? 'On' : 'Off'); ab.onclick = () => { assistOn = !assistOn; ab.textContent = 'Aim assist: ' + (assistOn ? 'On' : 'Off'); try { localStorage.setItem('zeta.assist', assistOn ? '1' : '0'); } catch (e) {} };
+    ab.textContent = 'Aim assist: ' + ASN[PCFG.assist]; ab.onclick = () => { PCFG.assist = (PCFG.assist + 1) % 4; ab.textContent = 'Aim assist: ' + ASN[PCFG.assist]; try { localStorage.setItem('zeta.assist', PCFG.assist ? '1' : '0'); pcSave(); } catch (e) {} };
     const xb = document.createElement('button'); xb.id = 'xhBtn'; xb.style.cssText = 'display:none;position:fixed;right:max(8px,env(safe-area-inset-right));top:184px;z-index:7;font:600 12px system-ui;color:#fff;background:#0b1220cc;border:1px solid #4a5a7a;border-radius:8px;padding:6px 9px'; document.body.appendChild(xb);
     xb.onclick = e => { xhStyle = XH[(XH.indexOf(xhStyle) + 1) % XH.length]; try { localStorage.setItem('zeta.xh', xhStyle); } catch (er) { } xhBuild(); e.stopPropagation(); }; xb.addEventListener('pointerdown', e => e.stopPropagation());
     xhBuild();
@@ -12457,7 +12504,7 @@ function sAskShow() {
 // ---- the controller on the star map: left stick flies, right stick looks and zooms, A does the marked button or lands, B closes
 function gPad(dt) {
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!gp) return; const ask = $('kask') && $('kask').style.display === 'flex'; if (ask) { kAskPad(gp); gal.padA = gal.padB = true; return; } if (rBusy()) { gal.padA = gal.padB = gal.padS = true; return; }
-  const dz = v => Math.abs(v || 0) > 0.22 ? v : 0, x = dz(gp.axes[0]), y = dz(gp.axes[1]), rx = dz(gp.axes[2]), ry = dz(gp.axes[3]), dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), b = dn(1), s = dn(9);
+  const P2 = padSticks(gp), x = P2.lx, y = P2.ly, rx = P2.rx, ry = P2.ry, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), b = dn(1), s = dn(9);
   if (x || y) { camp.tg = { x: clamp(camp.gx + x * 90, 20, GW - 20), y: clamp(camp.gy + y * 90, 20, GH - 20), node: null, st: 1 }; gal.follow = true; if (gal.pause) { gal.pause = false; if (gal.sel && !gal.sel.auto) { gal.sel = null; gCard(''); } galHud(); } } else if (camp.tg && camp.tg.st) camp.tg = null;
   if (rx) { gal.cx += rx * 700 * dt / gal.z; gal.follow = false; } if (ry) galZoom(gal.z * Math.pow(2, -ry * dt), gal.W / 2, gal.H / 2);
   if (a && !gal.padA) { const q = $('galcard') && $('galcard').style.display !== 'none' && $('galcard').querySelector('.gb.on'); if (q) q.click(); else { const n = WN.filter(m => camp.disc[m.id]).sort((p, r) => sDist(p) - sDist(r))[0]; if (n && sDist(n) < gRad(n) + 80) { camp.tg = null; galArrive(n); } } } if (b && !gal.padB) { const q = $('galcard') && $('galcard').querySelector('.gcx'); if (q) q.click(); gal.pause = false; } if (s && !gal.padS) pmOpen('gal'); gal.padA = a; gal.padB = b; gal.padS = s;
@@ -12642,7 +12689,7 @@ function hubEnter(id) {
     $('reach').appendChild(el); const st = document.createElement('style'); st.textContent = '#reach.inhub>*:not(#reachc):not(#hubui){display:none!important}#hubui .sign{position:absolute;transform:translate(-50%,-100%);font:13px system-ui,sans-serif;color:#fff;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;white-space:nowrap}'; document.head.appendChild(st);
     const tc = $('htouch');
     tc.addEventListener('pointerdown', e => { tc.setPointerCapture && tc.setPointerCapture(e.pointerId); const p = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < window.innerWidth / 2 && !HUB.stick) HUB.stick = p; else HUB.look = p; });
-    tc.addEventListener('pointermove', e => { if (HUB.stick && HUB.stick.id === e.pointerId) { HUB.stick.x = e.clientX; HUB.stick.y = e.clientY; } else if (HUB.look && HUB.look.id === e.pointerId) { HUB.yaw -= (e.clientX - HUB.look.x) * 0.006; HUB.look.x = e.clientX; } });
+    tc.addEventListener('pointermove', e => { if (HUB.stick && HUB.stick.id === e.pointerId) { HUB.stick.x = e.clientX; HUB.stick.y = e.clientY; } else if (HUB.look && HUB.look.id === e.pointerId) { HUB.yaw -= (e.clientX - HUB.look.x) * 0.006; HUB.look.x = e.clientX; if (HUB.look.ly !== undefined) HUB.pit = clamp((HUB.pit || 0) - (e.clientY - HUB.look.ly) * 0.003, -0.5, 0.6); HUB.look.ly = e.clientY; } });
     const up = e => { if (HUB.stick && HUB.stick.id === e.pointerId) HUB.stick = null; if (HUB.look && HUB.look.id === e.pointerId) HUB.look = null; };
     tc.addEventListener('pointerup', up); tc.addEventListener('pointercancel', up);
   }
@@ -13131,7 +13178,7 @@ function fireOpen(k) {
 }
 function fireClose() { const F = HUB.fire; if (!F) return; HUB.cam.remove(F.H); HUB.fire = null; $('hfire').style.display = 'none'; HUB.me.g.visible = true; const k = 'g_' + F.k; if (HUB.room && HUB.room.items[k]) { HUB.x = HUB.room.at[k][0]; HUB.z = HUB.room.at[k][1]; HUB.yaw = 0; HUB.face = Math.PI; insOpen(k); } }
 function fireTick(dt, gp) {
-  const F = HUB.fire, R = HUB.room, c = HUB.cam, w = F.w, ax = i => gp && Math.abs(gp.axes[i] || 0) > 0.15 ? gp.axes[i] : 0, dn = i => !!(gp && gp.buttons[i] && (gp.buttons[i].value > 0.3 || gp.buttons[i].pressed)); F.yaw = clamp(F.yaw - ax(2) * 1.6 * dt, -0.32, 0.32); F.pit = clamp(F.pit - ax(3) * 1.2 * dt, -0.25, 0.3); if (dn(1) && !HUB.padB) { HUB.padB = true; fireClose(); return; }
+  const F = HUB.fire, R = HUB.room, c = HUB.cam, w = F.w, PS2 = gp ? padSticks(gp) : null, ax = i => PS2 ? (i === 2 ? PS2.rx : PS2.ry) : 0, dn = i => !!(gp && gp.buttons[i] && (gp.buttons[i].value > 0.3 || gp.buttons[i].pressed)); F.yaw = clamp(F.yaw - ax(2) * 1.6 * dt, -0.32, 0.32); F.pit = clamp(F.pit - ax(3) * 1.2 * dt, -0.25, 0.3); if (dn(1) && !HUB.padB) { HUB.padB = true; fireClose(); return; }
   const trig = F.hold || dn(7) || dn(0) && !HUB.padA; if (!dn(0)) HUB.padA = false; F.cd -= dt; F.kick *= Math.exp(-dt * 11); F.t = (F.t || 0) + dt; const auto = (w.cd || 0.3) < 0.2 || F.k === 'br';
   if (F.rl > 0) { F.rl -= dt; if (F.rl <= 0) { F.mag = F.max; snd('clack'); } }
   else if (trig && F.cd <= 0 && (auto || !F.was)) {
@@ -13158,12 +13205,19 @@ function roomUse(k) {
   if (k === 'juke') { snd('ui'); const t = rTotals(); hubPanel('Radio', '<div>&ldquo;This is ' + wl().n + ' Command. We hold ' + Math.round(t.share * 100) + ' percent of the line. ' + (rFights().length ? 'Fighting reported at ' + RAB[rFights()[0]].n + '.' : 'No contact in the last hour.') + ' Stay by your sets.&rdquo;</div>'); return; }
   hubUse('news');
 }
+function hubTurn(P, dt) {   // turning your head on the street and in the shops: quick to start, stops when you let go
+  const e = (v, t) => v + (t - v) * (1 - Math.exp(-dt * (Math.abs(t) > Math.abs(v) ? 22 : 40))); HUB.lkx = e(HUB.lkx || 0, P.rx); HUB.lky = e(HUB.lky || 0, P.ry); HUB.yaw -= HUB.lkx * 2.7 * PCFG.lookX * dt; HUB.pit = clamp((HUB.pit || 0) - HUB.lky * (PCFG.invert ? -1 : 1) * 1.3 * PCFG.lookY * dt, -0.5, 0.6);
+}
+function hubMove(mx, mz, V, dt, free) {   // walking: up to speed and to a stop in about a tenth of a second
+  const k = 1 - Math.exp(-dt * (Math.hypot(mx, mz) > 0.05 ? 13 : 18)); HUB.vx = (HUB.vx || 0) + (mx * V - (HUB.vx || 0)) * k; HUB.vz = (HUB.vz || 0) + (mz * V - (HUB.vz || 0)) * k; if (HUB.goal) { HUB.vx = mx * V; HUB.vz = mz * V; }
+  if (Math.hypot(HUB.vx, HUB.vz) < 0.05) { HUB.vx = HUB.vz = 0; return; } const nx = HUB.x + HUB.vx * dt, nz = HUB.z + HUB.vz * dt; if (free(nx, HUB.z)) HUB.x = nx; else HUB.vx = 0; if (free(HUB.x, nz)) HUB.z = nz; else HUB.vz = 0;
+}
 function roomTick(dt) {
   const W = window.innerWidth, H = window.innerHeight, c = HUB.cam, R = HUB.room; if (R3.w !== W || R3.h !== H || HUB.w !== W) { R3.w = HUB.w = W; R3.h = H; R3.R.setSize(W, H, false); c.aspect = W / H; c.updateProjectionMatrix(); }
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean), panel = $('hpan').style.display !== 'none' || rBusy(), I = HUB.ins; HUB.t += dt; if (HUB.stale && !I && !panel) { HUB.stale = false; const x = HUB.x, z = HUB.z, y = HUB.yaw, old = R; HUB.room = roomBuild(R.k); HUB.room.S.add(HUB.me.g); for (const w of HUB.crowd || []) wPut(w); old.S.traverse(o => { if (o.isMesh && o.material && o.material.map) { o.material.map.dispose(); } }); HUB.x = x; HUB.z = z; HUB.yaw = y; return; }   // refresh the price tags after buying
   const dz = v => Math.abs(v || 0) > 0.2 ? v : 0, dn = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), b = dn(1); let ix = 0, iz = 0;
   if (HUB.fire) { if (HUB.look || HUB.stick) { const q = HUB.look || HUB.stick; if (q.fx !== undefined) { HUB.fire.yaw = clamp(HUB.fire.yaw - (q.x - q.fx) * 0.0022, -0.32, 0.32); HUB.fire.pit = clamp(HUB.fire.pit - (q.y - q.fy) * 0.0022, -0.25, 0.3); } q.fx = q.x; q.fy = q.y; } fireTick(dt, gp); hubCrowdStep(dt); roomPeople(dt); if (!HUB.fire) return; $('hgo').style.display = 'none'; for (const k in HUB.signs) HUB.signs[k].style.display = 'none'; hubLabels(c, W, H, true); R3.R.render(R.S, c); return; }
-  if (gp && !I) { ix = dz(gp.axes[0]); iz = dz(gp.axes[1]); if (!panel) HUB.yaw -= dz(gp.axes[2]) * 2.2 * dt; if (a && !HUB.padA && !panel) { HUB.padA = true; roomUse(HUB.near); if (!HUB.room) return; } if (b && !HUB.padB && !rBusy()) { if (panel) $('hpan').style.display = 'none'; } }
+  if (gp && !I) { const P2 = padSticks(gp); ix = P2.lx; iz = P2.ly; if (!panel) hubTurn(P2, dt); if (a && !HUB.padA && !panel) { HUB.padA = true; roomUse(HUB.near); if (!HUB.room) return; } if (b && !HUB.padB && !rBusy()) { if (panel) $('hpan').style.display = 'none'; } }
   else if (gp && I) { I.ry += dz(gp.axes[2]) * 2.4 * dt + dz(gp.axes[0]) * 2.4 * dt; I.rx = clamp(I.rx + dz(gp.axes[3]) * 1.4 * dt, -0.7, 0.9); if (a && !HUB.padA) { const e = $('hins').querySelector('[data-i=buy],[data-i=equip],[data-i=hire]'); if (e && !e.disabled) insDo(e.dataset.i); } if (b && !HUB.padB) insDo('x'); if (dn(2) && !HUB.padX && HUB.ins && I.k[0] === 'g') insDo('test'); if ((dn(4) || dn(5)) && !HUB.padL && HUB.ins) insStep(dn(5) ? 1 : -1); }
   HUB.padA = a; HUB.padB = b; HUB.padX = dn(2); HUB.padL = dn(4) || dn(5);
   if (I && HUB.ins) { const q = HUB.look || HUB.stick; if (q) { if (q.fx !== undefined) { I.ry += (q.x - q.fx) * 0.011; I.rx = clamp(I.rx + (q.y - q.fy) * 0.007, -0.7, 0.9); } q.fx = q.x; q.fy = q.y; } else if (!gp || !dz(gp.axes[2])) I.ry += dt * 0.25; }
@@ -13172,7 +13226,7 @@ function roomTick(dt) {
   if (ix || iz) { HUB.goal = null; const l = Math.max(1, Math.hypot(ix, iz)); ix /= l; iz /= l; mx = ix * cs + iz * sn; mz = iz * cs - ix * sn; }
   else if (HUB.goal && R.at[HUB.goal]) { const P = R.at[HUB.goal], M = roomMid[R.k], direct = Math.abs(HUB.z - P[1]) < 1.2 || Math.hypot(HUB.x - M[0], HUB.z - M[1]) < 1.2 || HUB.gm; if (Math.hypot(HUB.x - M[0], HUB.z - M[1]) < 1) HUB.gm = true; const t = direct ? P : M, dx = t[0] - HUB.x, d2 = t[1] - HUB.z, d = Math.hypot(dx, d2); if (Math.hypot(P[0] - HUB.x, P[1] - HUB.z) < 0.35) { HUB.goal = null; HUB.gm = false; HUB.face = P[2]; } else if (d > 0.02) { mx = dx / d; mz = d2 / d; } }
   if (!HUB.goal) HUB.gm = false; if (panel || I) mx = mz = 0; const free = (x, z) => Math.abs(x) < R.hw - 0.45 && Math.abs(z) < R.hd - 0.3 && !R.walls.some(w => x > w[0] && x < w[1] && z > w[2] && z < w[3]), mag = Math.min(1, Math.hypot(mx, mz)), V = 4.6; HUB.sp += (mag * V - HUB.sp) * Math.min(1, dt * 9);
-  if (mag > 0.05) { HUB.face += angDiff(HUB.face, Math.atan2(mx, mz)) * Math.min(1, dt * 10); const nx = HUB.x + mx * V * dt, nz = HUB.z + mz * V * dt; if (free(nx, HUB.z)) HUB.x = nx; if (free(HUB.x, nz)) HUB.z = nz; }
+  if (mag > 0.05) { HUB.face += angDiff(HUB.face, Math.atan2(mx, mz)) * Math.min(1, dt * 10); } hubMove(mx, mz, V, dt, free);
   if (HUB.z > R.hd - 0.75 && Math.abs(HUB.x) < 1.3 && mz > 0.3) { roomExit(); return; }
   HUB.me.g.position.set(HUB.x, 0, HUB.z); HUB.me.g.rotation.y = HUB.face; if (HUB.me.rig.c && HUB.me.rig.c.fine && HUB.me.rig.lF) { if (!HUB.mw) HUB.mw = hubWalker(HUB.me, 50, { gun: false }); hubPose(HUB.mw, HUB.sp, dt); }
   hubCrowdStep(dt); roomPeople(dt); for (const f of R.anim) f(HUB.t, dt);
@@ -13180,7 +13234,7 @@ function roomTick(dt) {
   const port = H > W; let px, py, pz, lx, ly, lz, fov = 58;
   if (HUB.ins) { const J = HUB.ins, h = J.it.home; J.t = Math.min(1, J.t + dt * 3.2); HUB.me.g.visible = false; if (J.k[0] === 'g') { const o = J.it.o, big = (GUNFIT[J.k.slice(2)] || { tip: 1 }).tip, e = J.t * J.t * (3 - 2 * J.t); o.position.set(h[0], h[1], h[2] + 0.95 * e); o.rotation.set(J.rx, Math.PI / 2 + J.ry, 0, 'XYZ'); const d = (port ? 2.6 : 1.55) + big * 0.62; px = h[0] + (port ? 0 : d * 0.24); lx = px; py = h[1] + 0.05 - (port ? d * 0.2 : 0); ly = py; pz = h[2] + 0.95 + d; lz = h[2]; fov = 46; }
     else if (J.k[0] === 'v') { J.it.o.rotation.y = J.it.spin + J.ry; const d = port ? 13 : 9; px = h[0] + (port ? 0 : 1.9); lx = px; py = 2.6 + J.rx * 3; ly = port ? 0.2 : 1.5; pz = h[2] + d; lz = h[2]; fov = 50; } else { J.it.w.a = J.ry; const d = port ? 5.2 : 3.6; px = h[0] + (port ? 0 : 0.75); lx = px; py = 1.6 + J.rx * 0.8; ly = port ? 0.55 : 1.15; pz = h[2] + d; lz = h[2]; fov = 46; } }
-  else { HUB.me.g.visible = true; const bk = port ? 6.4 : 5.2, qx = clamp(HUB.x + sn * bk, -R.hw + 0.5, R.hw - 0.5), qz = clamp(HUB.z + cs * bk, -R.hd + 0.5, R.hd - 0.5), short = bk - Math.hypot(qx - HUB.x, qz - HUB.z); px = qx; pz = qz; py = Math.min(R.ht - 0.75, 2.7 + short * 0.05); const ah = 2.6 + short * 1.6; lx = HUB.x - sn * ah; lz = HUB.z - cs * ah; ly = 1.35; if (short > bk - 1.5) HUB.me.g.visible = false; }
+  else { HUB.me.g.visible = true; const bk = port ? 6.4 : 5.2, qx = clamp(HUB.x + sn * bk, -R.hw + 0.5, R.hw - 0.5), qz = clamp(HUB.z + cs * bk, -R.hd + 0.5, R.hd - 0.5), short = bk - Math.hypot(qx - HUB.x, qz - HUB.z); px = qx; pz = qz; const pu = HUB.pit || 0; py = clamp(2.7 + short * 0.05 - pu * 2.6, 0.5, R.ht - 0.75); const ah = 2.6 + short * 1.6; lx = HUB.x - sn * ah; lz = HUB.z - cs * ah; ly = 1.35 + pu * 2.6; if (short > bk - 1.5) HUB.me.g.visible = false; }
   if (!HUB.cx) HUB.cx = [px, py, pz, lx, ly, lz, fov]; { const T = [px, py, pz, lx, ly, lz, fov], k = 1 - Math.exp(-dt * (HUB.ins ? 7 : 11)); T.forEach((v, i) => { HUB.cx[i] += (v - HUB.cx[i]) * k; }); } c.position.set(HUB.cx[0], HUB.cx[1], HUB.cx[2]); c.up.set(0, 1, 0); c.lookAt(HUB.cx[3], HUB.cx[4], HUB.cx[5]); if (Math.abs(c.fov - HUB.cx[6]) > 0.05 || c.near !== 0.1) { c.fov = HUB.cx[6]; c.near = 0.1; c.updateProjectionMatrix(); }
   let near = null, bd = 1.7; for (const k in R.at) { const d = Math.hypot(HUB.x - R.at[k][0], HUB.z - R.at[k][1]); if (d < bd) { bd = d; near = k; } } let np = null; for (const w of HUB.crowd || []) if (w.key && w.in === R.k) { const d = Math.hypot(HUB.x - w.x, HUB.z - w.z); if (d < 1.7 && (!np || d < np.d)) np = { d, w }; } if (np && !(near && bd < 0.7)) near = 'p:' + np.w.key; else np = null; HUB.near = near;
   const go = $('hgo'); go.style.display = near && !panel && !HUB.ins ? 'block' : 'none'; if (near) { const t = np ? 'Talk to ' + np.w.name : near === 'door' ? 'Leave the ' + ROOMN[R.k].toLowerCase() : /^[gv]_/.test(near) ? 'Look at the ' + R.at[near][3] : /^m_/.test(near) ? 'Meet the ' + R.at[near][3] : R.at[near][3]; if (go.textContent !== t) go.textContent = t; }
@@ -13200,7 +13254,7 @@ function hubTick(dt) {
   const W = window.innerWidth, H = window.innerHeight, c = HUB.cam; if (R3.w !== W || R3.h !== H || HUB.w !== W) { R3.w = HUB.w = W; R3.h = H; R3.R.setSize(W, H, false); c.aspect = W / H; c.updateProjectionMatrix(); }
   const panel = $('hpan').style.display !== 'none' || rBusy(); HUB.t += dt;
   let ix = 0, iz = 0; const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
-  if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0, dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed); ix = dz(gp.axes[0]); iz = dz(gp.axes[1]); if (!panel) HUB.yaw -= dz(gp.axes[2]) * 2.4 * dt;
+  if (gp) { const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), P2 = padSticks(gp); ix = P2.lx; iz = P2.ly; if (!panel) hubTurn(P2, dt);
     const a = dn(0), b = dn(1); const go = a && !HUB.padA && !panel; if (b && !HUB.padB && !rBusy()) $('hpan').style.display = 'none'; HUB.padA = a; HUB.padB = b; if (go) hubUse(HUB.near); if (!HUB.on || HUB.room) return; }   // A can take you inside a shop: the street stops here for this frame
   if (HUB.stick) { const dx = (HUB.stick.x - HUB.stick.sx) / 50, dy = (HUB.stick.y - HUB.stick.sy) / 50; if (Math.hypot(dx, dy) > 0.2) { ix = dx; iz = dy; } }
   let mx = 0, mz = 0; const cs = Math.cos(HUB.yaw), sn = Math.sin(HUB.yaw);
@@ -13213,7 +13267,7 @@ function hubTick(dt) {
   if (panel) mx = mz = 0;
   const free = (x, z) => Math.abs(x) < 31 && z > -31 && z < 29 && !HUB.walls.some(w => x > w[0] && x < w[1] && z > w[2] && z < w[3]);
   const mag = Math.min(1, Math.hypot(mx, mz)); HUB.sp += (mag * 8 - HUB.sp) * Math.min(1, dt * 8);
-  if (mag > 0.05) { const want = Math.atan2(mx, mz); HUB.face += Math.atan2(Math.sin(want - HUB.face), Math.cos(want - HUB.face)) * Math.min(1, dt * 10); const nx = HUB.x + mx * 8 * dt, nz = HUB.z + mz * 8 * dt; if (free(nx, HUB.z)) HUB.x = nx; if (free(HUB.x, nz)) HUB.z = nz; }
+  if (mag > 0.05) { const want = Math.atan2(mx, mz); HUB.face += Math.atan2(Math.sin(want - HUB.face), Math.cos(want - HUB.face)) * Math.min(1, dt * 10); } hubMove(mx, mz, 8, dt, free);
   if (Math.abs(HUB.x) > 18.2 && mag > 0.1) for (const k of SHOPK) if (Math.abs(HUB.z - HUBAT[k][1]) < 1.5 && Math.sign(HUB.x) === Math.sign(HUBAT[k][0])) { roomEnter(k); return; }   // walk straight in
   HUB.ph += HUB.sp * dt * 1.35;
   const r = HUB.me.rig, a = Math.sin(HUB.ph) * 0.6 * Math.min(1, HUB.sp / 6);
@@ -13222,7 +13276,7 @@ function hubTick(dt) {
   HUB.folk.forEach((f, i) => { if (f.rig.torso) f.rig.torso.rotation.y = Math.sin(HUB.t * 0.6 + i * 2) * 0.12; if (f.rig.head) f.rig.head.rotation.y = Math.sin(HUB.t * 0.37 + i * 3) * 0.45; });
   hubCrowdStep(dt);
   if (c.fov !== 52) { c.fov = 52; c.near = 0.5; c.updateProjectionMatrix(); } HUB.cx = null; c.rotation.order = 'XYZ';
-  const back = H > W ? 13 : 10; c.position.set(HUB.x + sn * back, 6.4, HUB.z + cs * back); c.lookAt(HUB.x - sn * 3, 1.6, HUB.z - cs * 3);
+  const back = H > W ? 13 : 10; const pu = HUB.pit || 0; c.position.set(HUB.x + sn * back, Math.max(1, 6.4 - pu * 9), HUB.z + cs * back); c.lookAt(HUB.x - sn * 3, 1.6 + Math.max(0, pu) * 7, HUB.z - cs * 3);
   let near = null, bd = 4.6; for (const k in HUBAT) { const d = Math.hypot(HUB.x - HUBAT[k][0], HUB.z - HUBAT[k][1]); if (d < bd) { bd = d; near = k; } }
   let np = null; for (const w of HUB.crowd || []) if (w.key) { const d = Math.hypot(HUB.x - w.x, HUB.z - w.z); if (d < 2.6 && (!np || d < np.d)) np = { d, w }; } if (np) near = 'p:' + np.w.key;
   HUB.near = near; const go = $('hgo'); go.style.display = near && !panel ? 'block' : 'none'; if (np) go.textContent = 'Talk to ' + np.w.name; else if (near) go.textContent = near === 'gate' ? 'Leave ' + hubKind() : near === 'officer' ? (hubOfficer() ? 'Talk to ' + hubOfficer().n : 'Command post') : 'Go into the ' + ROOMN[near].toLowerCase();
@@ -14405,7 +14459,7 @@ function rHud() {
 function rTick(dt) {   // the planet's clock: your flight, the armies, the war
   const s = reachState(); if (rBusy()) { kAskPad(navigator.getGamepads && [...navigator.getGamepads()].find(Boolean)); return false; }
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); let px = 0, pz = 0, rx = 0, ry = 0;
-  if (gp) { const dz = v => Math.abs(v || 0) > 0.2 ? v : 0; px = dz(gp.axes[0]); pz = dz(gp.axes[1]); rx = dz(gp.axes[2]); ry = dz(gp.axes[3]);
+  if (gp) { const P2 = padSticks(gp); px = P2.lx; pz = P2.ly; rx = P2.rx; ry = P2.ry;
     const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), a = dn(0), st = dn(9); if (dn(3) || dn(11)) rCentre(); if (a && !R3.padA) { const b = $('rjoin') || $('rbase'); if (b) b.click(); } if (st && !R3.padS) pmOpen('gal'); R3.padA = a; R3.padS = st; const sw = dn(2); if (sw && !R3.padX) { rSwap(s.drive ? 'air' : 'hog'); R3.hud = 0; } R3.padX = sw; const du = dn(12); if (du && !R3.padU && canClimb()) { R3.padU = du; liftUp(); return false; } R3.padU = du; if (!R3.on) return false; }
   R3.yaw -= rx * 1.8 * dt; R3.zoom = clamp(R3.zoom * Math.pow(2, ry * dt), 0.55, 2.4);
   const V = (fleeing() ? 16 : rFlying() ? 30 : (rOnRoad(s.x, s.z) ? 28 : 19) * (rHt(s.x, s.z) < -0.3 ? 0.55 : clamp(1 - (rHt(s.x, s.z) - 5) / 18, 0.35, 1))) * (1 + pk(rFlying() ? 'fspd' : 'rspd')); { const m = Math.hypot(R3.vx || 0, R3.vz || 0); if (m > 3) { sxAdd(rFlying() ? 'fly' : 'drive', dt * 2.2); sxAdd('scout', dt * 1.8); } } let mx = 0, mz = 0;
@@ -14870,7 +14924,7 @@ function menuShow() {
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
     (prog ? '<button class="on" id="mmCont">Continue</button><div style="font-size:12px;opacity:.7;margin-top:-6px">Captain level ' + campLvl() + ' &middot; ' + camp.cr + ' credits &middot; Day ' + campDay() + ' &middot; ' + camp.done + '/' + PLANETS.length + ' planets liberated</div>' : '') +
     '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
-    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, Y swap weapon, right stick click melee, B crouch (hold: prone), A jump (or board a vehicle), L3 sprint, View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. (In the drop mission, right stick click calls the Pelican.) Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
+    '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, Y swap weapon, right stick click melee, B crouch (hold: prone), A jump (or board a vehicle, or climb over low cover in front of you), click the left stick to run and keep running, B while running to slide, View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. (In the drop mission, right stick click calls the Pelican.) Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
@@ -14958,7 +15012,7 @@ canvas.addEventListener('pointermove', e => {
     else if (p.moved && p.ord) { const l = $('oln'); l.setAttribute('x1', p.ord.sx); l.setAttribute('y1', p.ord.sy); l.setAttribute('x2', e.clientX); l.setAttribute('y2', e.clientY); l.setAttribute('visibility', 'visible'); const dt = $('odt'); dt.setAttribute('cx', p.ord.sx); dt.setAttribute('cy', p.ord.sy); dt.setAttribute('visibility', 'visible'); p.ord.ex = e.clientX; p.ord.ey = e.clientY; }
     else if (p.moved && p.line) { const g = ground(e.clientX, e.clientY); if (g) { p.line.b = g; setGhostW(p.line.a.x, p.line.a.z, true, g); } }
     else if (p.moved && p.dline) { const g = ground(e.clientX, e.clientY); if (g) { digA = p.dline.a; digHover = g; armedDig = 2; $('hint').textContent = 'Let go to start the sandbag wall'; } }
-    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { const sl = (VW.slow || 1) * lookMag(); VW.hd -= dx * 0.005 * sl; const p0 = VW.fpPit; VW.fpPit = clamp(VW.fpPit - dy * 0.004 * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); }
+    else if (p.moved && VW.v === 'fp' && VW.vb > 0.5 && p.btn !== 2 && !(base && base.armed)) { const sl = (VW.slow || 1) * lookMag(); VW.hd -= dx * 0.005 * sl; const p0 = VW.fpPit; VW.fpPit = clamp(VW.fpPit - dy * 0.004 * sl, -0.95, 0.95); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); }
     else if (p.moved) { if (p.btn === 2) cam.yaw -= dx * 0.006; else if (base && base.armed && !armed && !armedDig && !armedFollow && !armedBoard && !patrolMode) { const g = ground(e.clientX, e.clientY); if (g) setGhost(g.x, g.z, true); } else panCam(dx, dy); }   // while placing a building, one finger drags the ghost
   }
   p.x = e.clientX; p.y = e.clientY;
@@ -15098,25 +15152,40 @@ function padWheel(gp) {   // true while the wheel is open
   return false;
 }
 // ---------------------------------------------------------------- controller settings and leaning
-const PCFG = { lookX: 1, lookY: 1, adsSens: 1, dzL: 0.18, dzR: 0.18, curve: 'standard', invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
-try { Object.assign(PCFG, JSON.parse(localStorage.getItem('zeta.pad')) || {}); } catch (e) {}
-const PDEF = { lookX: 1, lookY: 1, adsSens: 1, dzL: 0.18, dzR: 0.18, curve: 'standard', invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
+const PDEF = { v: 2, lookX: 1, lookY: 1, adsSens: 1, dzL: 0.12, dzR: 0.1, curve: 'standard', boost: 1, assist: 2, sprint: 'click', aimMode: 'hold', fov: 66, bob: 0.4, rumble: 1, invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
+Object.assign(PCFG, PDEF);
+try { const j = JSON.parse(localStorage.getItem('zeta.pad')) || {}; if (j.v !== 2) { if (j.dzL === 0.18) delete j.dzL; if (j.dzR === 0.18) delete j.dzR; } Object.assign(PCFG, j, { v: 2 }); if (localStorage.getItem('zeta.assist') === '0') PCFG.assist = 0; } catch (e) {}   // the old square dead zones needed 18 percent; round ones do not
 const stepR = (a, b, d) => { const o = []; for (let v = a; v <= b + 1e-9; v += d) o.push(Math.round(v * 100) / 100); return o; };
-const PROWS = [
-  ['lookX', 'Look speed, side to side', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%'],
-  ['lookY', 'Look speed, up and down', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%'],
-  ['adsSens', 'Aim-down-sights speed', stepR(0.4, 1.8, 0.1), v => Math.round(v * 100) + '%'],
-  ['dzL', 'Left stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%'],
-  ['dzR', 'Right stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%'],
-  ['curve', 'Stick response', ['standard', 'linear', 'fine'], v => ({ standard: 'Standard', linear: 'Linear (direct)', fine: 'Fine (soft centre)' })[v]],
-  ['invert', 'Invert look up/down', [false, true], v => v ? 'On' : 'Off'],
-  ['swap', 'Swap sticks', [false, true], v => v ? 'On' : 'Off'],
-  ['layout', 'Button layout', ['siege', 'classic'], v => v === 'siege' ? 'Siege: LB / RB lean, LB+RB supply' : 'Classic: LB lean, hold RB lean, tap RB supply'],
-  ['leanMode', 'Lean', ['hold', 'toggle'], v => v === 'hold' ? 'Hold' : 'Tap to toggle']
+const PROWS = [   // key, name, choices, how to show one, group, what it does
+  ['lookX', 'Look speed, side to side', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%', 'Looking', 'How fast you turn left and right with the stick pushed all the way.'],
+  ['lookY', 'Look speed, up and down', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%', 'Looking', 'How fast you look up and down. Most people keep this lower than side to side.'],
+  ['curve', 'Stick response', ['standard', 'dynamic', 'linear', 'fine'], v => ({ standard: 'Standard', dynamic: 'Dynamic', linear: 'Linear', fine: 'Fine' })[v], 'Looking', 'Standard: gentle near the middle, quick at the edge. Dynamic: quick through the middle, slow at both ends. Linear: exactly as far as you push. Fine: very soft middle.'],
+  ['dzR', 'Look stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%', 'Looking', 'If the view drifts with your thumb off the stick, raise this. If it feels slow to start, lower it.'],
+  ['boost', 'Turn boost', [0, 1, 2], v => ['Off', 'Normal', 'High'][v], 'Looking', 'Extra turning speed when the stick is held right at the edge. Good for spinning around.'],
+  ['invert', 'Invert up and down', [false, true], v => v ? 'On' : 'Off', 'Looking', 'Push up to look down, like flying a plane.'],
+  ['aimMode', 'Aim down sights', ['hold', 'toggle'], v => v === 'hold' ? 'Hold LT' : 'Tap LT', 'Aiming', 'Hold LT to keep aiming, or tap it to aim and tap again to stop.'],
+  ['adsSens', 'Look speed while aiming', stepR(0.4, 1.8, 0.1), v => Math.round(v * 100) + '%', 'Aiming', 'Look speed with the sights up. Scopes already slow it to match their zoom.'],
+  ['assist', 'Aim assist', [0, 1, 2, 3], v => ['Off', 'Light', 'Standard', 'Strong'][v], 'Aiming', 'Slows your view over an enemy and helps you follow him while you move. It never works through walls.'],
+  ['sprint', 'Sprint', ['click', 'hold'], v => v === 'click' ? 'Click stick' : 'Hold stick in', 'Moving', 'Click the left stick once and keep running, or hold it in the whole time. Crouch while running to slide.'],
+  ['dzL', 'Walk stick dead zone', stepR(0.04, 0.34, 0.02), v => Math.round(v * 100) + '%', 'Moving', 'If you creep forward with your thumb off the stick, raise this.'],
+  ['leanMode', 'Lean', ['hold', 'toggle'], v => v === 'hold' ? 'Hold' : 'Tap', 'Moving', 'Hold a bumper to stay leaned out, or tap it to lean and tap again to come back.'],
+  ['layout', 'Button layout', ['siege', 'classic'], v => v === 'siege' ? 'Siege' : 'Classic', 'Moving', 'Siege: LB and RB lean, both together open supplies. Classic: LB leans, hold RB to lean, tap RB for supplies.'],
+  ['swap', 'Swap sticks', [false, true], v => v ? 'On' : 'Off', 'Moving', 'Look with the left stick and walk with the right.'],
+  ['fov', 'Field of view', [58, 62, 66, 70, 74, 78, 82], v => v + '\u00b0', 'View', 'How much you see at once. Wider shows more around you but makes far things smaller.'],
+  ['bob', 'Head movement', [0, 0.4, 1], v => v === 0 ? 'Off' : v === 1 ? 'Full' : 'Low', 'View', 'How much the view rocks as you walk. Turn it off if it makes you feel sick.'],
+  ['rumble', 'Vibration', [0, 0.5, 1], v => v === 0 ? 'Off' : v === 1 ? 'Full' : 'Low', 'View', 'Shakes the controller when you fire or get hit, if this device allows it.']
 ];
 function pcSave() { try { localStorage.setItem('zeta.pad', JSON.stringify(PCFG)); } catch (e) {} }
 function stickZ(v, d) { const a = Math.abs(v || 0); return a <= d ? 0 : Math.sign(v) * Math.min(1, (a - d) / (1 - d)); }
-const stickCurve = v => PCFG.curve === 'linear' ? v : PCFG.curve === 'fine' ? v * Math.abs(v) : v * (0.4 + 0.6 * Math.abs(v));
+const stickCurve = m => PCFG.curve === 'linear' ? m : PCFG.curve === 'fine' ? m * m : PCFG.curve === 'dynamic' ? 0.4 * m + 0.6 * m * m * (3 - 2 * m) : m * (0.4 + 0.6 * m);   // m: how far the stick is pushed, 0 to 1
+function stick2(x, y, dz) {   // one round dead zone for the whole stick, full speed just before the rim, the direction left exactly as you push it
+  x = x || 0; y = y || 0; const m = Math.hypot(x, y); if (m <= dz) return [0, 0]; const k = Math.min(1, (m - dz) / (0.96 - dz)) / m; return [x * k, y * k];
+}
+function lookStick(x, y, dz) {   // the look stick: same round dead zone, the chosen response, and a steady hand on level sweeps
+  const v = stick2(x, y, dz), ax = Math.abs(v[0]), ay = Math.abs(v[1]); if (ay < ax * 0.14) v[1] *= clamp((ay / (ax || 1) - 0.05) / 0.09, 0, 1); else if (ax < ay * 0.09) v[0] *= clamp((ax / (ay || 1) - 0.03) / 0.06, 0, 1);
+  const m = Math.hypot(v[0], v[1]); if (m < 1e-4) return [0, 0]; const k = stickCurve(Math.min(1, m)) / m; return [v[0] * k, v[1] * k];
+}
+function padSticks(gp) { const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2, a = stick2(gp.axes[L], gp.axes[L + 1], PCFG.dzL), b = lookStick(gp.axes[R], gp.axes[R + 1], PCFG.dzR); return { lx: a[0], ly: a[1], rx: b[0], ry: b[1] }; }   // walking and looking, everywhere outside a battle
 let PS = null;   // the settings panel, when open
 function psStep(i, dir, wrap) {
   const [k, , vals] = PROWS[i]; let j = 0, best = 1e9;
@@ -15124,13 +15193,26 @@ function psStep(i, dir, wrap) {
   j = wrap ? (j + dir + vals.length) % vals.length : clamp(j + dir, 0, vals.length - 1); PCFG[k] = vals[j]; VW.lnT = 0; pcSave(); psDraw();
 }
 function psDraw() {
-  if (!PS) return; const el = PS.el, n = PROWS.length;
-  el.innerHTML = '<div style="max-width:640px;margin:0 auto"><div style="font-weight:800;font-size:18px;letter-spacing:.08em;margin-bottom:8px">CONTROLLER SETTINGS</div>' +
-    PROWS.map((r, i) => '<div data-r="' + i + '" style="display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:10px;border:2px solid ' + (i === PS.i ? '#4fd0ff' : 'transparent') + ';background:' + (i === PS.i ? '#16324a' : 'transparent') + '"><span style="flex:1">' + r[1] + '</span><button data-d="-1">&#8249;</button><span style="min-width:120px;max-width:200px;text-align:center;font-weight:700">' + r[3](PCFG[r[0]]) + '</span><button data-d="1">&#8250;</button></div>').join('') +
-    '<div style="display:flex;gap:8px;margin-top:10px"><button data-reset="1" style="border-color:' + (PS.i === n ? '#4fd0ff' : '#2b3a5a') + '">Reset to defaults</button><button data-done="1" style="border-color:' + (PS.i === n + 1 ? '#4fd0ff' : '#2b3a5a') + '">Done</button></div>' +
-    '<div style="opacity:.7;font-size:12px;margin-top:8px">D-pad or left stick: pick and change &middot; A: select &middot; B: close</div></div>';
-  for (const b of el.querySelectorAll('button')) { b.style.cssText += ';font:inherit;color:#fff;background:#111a2b;border-width:2px;border-style:solid;border-radius:10px;min-width:46px;min-height:40px;padding:4px 12px'; if (!b.style.borderColor) b.style.borderColor = '#2b3a5a';
+  if (!PS) return; const el = PS.el, n = PROWS.length, wide = window.innerWidth > 820, cur = PROWS[PS.i], top = el.scrollTop || 0; let g = '';
+  const row = (r, i) => (r[4] !== g ? '<div style="font-size:11px;font-weight:700;letter-spacing:.16em;color:#7fb7d8;margin:' + (g ? 9 : 0) + 'px 0 3px 10px">' + (g = r[4]).toUpperCase() + '</div>' : '') +
+    '<div data-r="' + i + '" style="display:flex;align-items:center;gap:6px;padding:1px 4px 1px 10px;border-radius:7px;border-left:3px solid ' + (i === PS.i ? '#4fd0ff' : 'transparent') + ';background:' + (i === PS.i ? '#16324a' : i % 2 ? '#0c1524' : 'transparent') + '"><span style="flex:1">' + r[1] + '</span><button data-d="-1" aria-label="Less">&#8249;</button><span style="width:104px;text-align:center;font-weight:700">' + r[3](PCFG[r[0]]) + '</span><button data-d="1" aria-label="More">&#8250;</button></div>';
+  el.innerHTML = '<div style="max-width:' + (wide ? 1040 : 640) + 'px;margin:0 auto;display:' + (wide ? 'grid;grid-template-columns:minmax(0,1fr) 330px;gap:26px;align-items:start' : 'block') + '"><div><div style="font-weight:800;font-size:18px;letter-spacing:.08em;margin-bottom:8px">CONTROLLER SETTINGS</div>' + PROWS.map(row).join('') + '</div>' +
+    '<div style="' + (wide ? 'position:sticky;top:0;' : 'margin-top:12px;') + '"><div style="font-size:11px;font-weight:700;letter-spacing:.16em;color:#7fb7d8;margin:' + (wide ? 34 : 0) + 'px 0 6px">TRY YOUR STICKS</div><canvas id="pstk" width="660" height="400" style="width:100%;max-width:330px;display:block;background:#0a1220;border-radius:10px"></canvas>' +
+    '<div style="min-height:84px;margin-top:10px;font-size:14px;line-height:1.45;color:#cfe3f2">' + (cur ? '<b style="color:#fff">' + cur[1] + '</b><br>' + cur[5] : PS.i === n ? 'Puts every setting on this page back to how it came.' : 'Your changes are already saved.') + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px"><button data-reset="1" style="border-color:' + (PS.i === n ? '#4fd0ff' : '#2b3a5a') + '">Reset to defaults</button><button data-done="1" style="border-color:' + (PS.i === n + 1 ? '#4fd0ff' : '#2b3a5a') + '">Done</button></div>' +
+    '<div style="opacity:.7;font-size:12px;margin-top:8px">D-pad: pick and change &middot; A: select &middot; B: close</div></div></div>';
+  for (const b of el.querySelectorAll('button')) { b.style.cssText += ';font:inherit;color:#fff;background:#111a2b;border-width:2px;border-style:solid;border-radius:8px;min-width:46px;min-height:' + (b.dataset.d ? 34 : 42) + 'px;padding:2px 12px'; if (!b.style.borderColor) b.style.borderColor = '#2b3a5a';
     b.onclick = () => { if (b.dataset.done) return psClose(); if (b.dataset.reset) { Object.assign(PCFG, PDEF); pcSave(); return psDraw(); } PS.i = +b.parentNode.dataset.r; psStep(PS.i, +b.dataset.d); }; }
+  el.scrollTop = top; psSticks(PS.ax || [0, 0, 0, 0]);
+}
+function psSticks(ax) {   // both sticks drawn live: the dead zone, where your thumb is, what the game makes of it, and the response line
+  const c = $('pstk'), g = c && c.getContext && c.getContext('2d'); if (!g) return; const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2; g.clearRect(0, 0, 660, 400); g.textAlign = 'center'; g.font = '600 22px system-ui,sans-serif';
+  for (const [cx, name, k, dz, out] of [[170, 'Walk', L, PCFG.dzL, stick2(ax[L], ax[L + 1], PCFG.dzL)], [490, 'Look', R, PCFG.dzR, lookStick(ax[R], ax[R + 1], PCFG.dzR)]]) {
+    const q = 112, cy = 142, x = ax[k] || 0, y = ax[k + 1] || 0; g.lineWidth = 3; g.strokeStyle = '#2b4a66'; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.stroke(); g.fillStyle = '#13263a'; g.beginPath(); g.arc(cx, cy, q * dz, 0, 7); g.fill(); g.strokeStyle = '#3f6d8f'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = '#4fd0ff'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + out[0] * q, cy + out[1] * q); g.stroke(); g.fillStyle = '#4fd0ff'; g.beginPath(); g.arc(cx + out[0] * q, cy + out[1] * q, 8, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + x * q, cy + y * q, 13, 0, 7); g.fill(); g.fillStyle = '#9fc4dc'; g.fillText(name, cx, 290);
+  }
+  g.strokeStyle = '#22364d'; g.lineWidth = 2; g.strokeRect(395, 306, 190, 80); g.strokeStyle = '#4fd0ff'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i <= 40; i++) { const m = i / 40, v = m <= PCFG.dzR ? 0 : stickCurve(Math.min(1, (m - PCFG.dzR) / (0.96 - PCFG.dzR))); g.lineTo(395 + m * 190, 386 - v * 80); } g.stroke();
+  g.textAlign = 'right'; g.font = '500 19px system-ui,sans-serif'; g.fillStyle = '#7fa3bb'; g.fillText('push', 380, 384); g.fillText('turn speed', 380, 324);
 }
 function padSettings() {
   if (!document.body || !document.body.appendChild) return;
@@ -15140,10 +15222,10 @@ function padSettings() {
 }
 function psClose() { if (PS) PS.el.style.display = 'none'; PS = null; VW.padHold = true; }
 function psPad(gp, dt) {   // the panel is driven by the controller while it is open
-  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), n = PROWS.length;
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), n = PROWS.length; PS.ax = [...gp.axes]; psSticks(PS.ax);
   const rep = (name, on) => { const h = PS.hold; if (!on) { h[name] = undefined; return false; } if (h[name] === undefined) { h[name] = 0.35; return true; } h[name] -= dt; if (h[name] <= 0) { h[name] = 0.11; return true; } return false; };
   const edge = i => { const v = b(i), o = padPrev[i]; padPrev[i] = v; return v && !o; };
-  const up = rep('u', b(12) || gp.axes[1] < -0.6), dn = rep('d', b(13) || gp.axes[1] > 0.6), lf = rep('l', b(14) || gp.axes[0] < -0.6), rt = rep('r', b(15) || gp.axes[0] > 0.6), a = edge(0), back = edge(1), start = edge(9);
+  const up = rep('u', b(12)), dn = rep('d', b(13)), lf = rep('l', b(14)), rt = rep('r', b(15)), a = edge(0), back = edge(1), start = edge(9);   // the sticks are free to try out
   if (PS.hold.first === undefined) { PS.hold.first = 1; return; }   // the button that opened it does not also press something
   if (back || start) return psClose();
   if (up || dn) { PS.i = (PS.i + (dn ? 1 : -1) + n + 2) % (n + 2); psDraw(); const row = PS.el.querySelector && PS.el.querySelector('[data-r="' + PS.i + '"]'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); return; }
@@ -15160,6 +15242,13 @@ function leanOff(s, f) {   // how far your head and gun move sideways, stopping 
   let d = (VW.ln || 0) * 0.62; const rx = -Math.cos(f), rz = Math.sin(f);
   if (MAP.boxes && d) for (let i = 0; i < 6; i++) { const x = s.x + rx * d * 1.25, z = s.z + rz * d * 1.25; if (!MAP.boxes.some(q => x > q[0] && x < q[1] && z > q[2] && z < q[3] && q[4] > 1.2)) break; d *= 0.6; }
   return [rx * d, rz * d];
+}
+function padSprint(held, click) {   // click once to run and keep running: easing off, aiming, firing or running out of breath ends it
+  VW.l3e = click; const m = VW.mv, s = VW.man ? cmdrSoldier() : null, fwd = !!s && m[1] > 0.45 && Math.hypot(m[0], m[1]) > 0.7;
+  if (PCFG.sprint === 'hold') VW.sprT = !!held && fwd; else { if (click) { VW.sprT = !VW.sprT || !fwd; VW.sprA = 0.35; } VW.sprA = Math.max(0, (VW.sprA || 0) - (VW.cdt || 0.016)); if (!fwd && !(VW.sprA > 0)) VW.sprT = false; }   // clicked a moment before pushing forward still counts
+  if (!s || VW.ride) VW.sprT = false; if (VW.sprT && fwd && (VW.fire || VW.aimP || VW.aimT)) { VW.sprT = false; if (VW.fire) s.cd = Math.max(s.cd || 0, 0.11); }   // the gun has to come up first
+  if (s && s.reg.stamLock) VW.sprT = false; if (VW.sprT && fwd && VW.st && !VW.sl) VW.st = 0;
+  VW.spr = !!(VW.sprT && fwd) || !!VW.sprK || !!keys['shift'];
 }
 function pollPad(dt) {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -15182,15 +15271,21 @@ function pollPad(dt) {
   }
   const wheel = padWheel(gp);
   if (gp) {
-    const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2, lsx = stickZ(gp.axes[L], PCFG.dzL), lsy = stickZ(gp.axes[L + 1], PCFG.dzL), rsx = stickZ(gp.axes[R], PCFG.dzR), rsy = stickZ(gp.axes[R + 1], PCFG.dzR);
-    if (VW.man) { VW.mv = [lsx, -lsy];
-      const sk = Math.min(1, dt * 26); VW.tb = Math.abs(rsx) > 0.93 && VW.ads < 0.2 ? Math.min(1, (VW.tb || 0) + dt * 3.2) : Math.max(0, (VW.tb || 0) - dt * 9); VW.lx = (VW.lx || 0) + (stickCurve(rsx) - (VW.lx || 0)) * sk; VW.ly = (VW.ly || 0) + (stickCurve(rsy) - (VW.ly || 0)) * sk;
-      const sl = VW.slow || 1, p0 = VW.fpPit, am = lookMag() * lerp(1, PCFG.adsSens, VW.ads); { const hx = VW.lx * 2.8 * (1 + 0.45 * VW.tb) * PCFG.lookX * dt * am * sl; VW.hd -= hx; if (VW.kickYaw * hx < 0) VW.kickYaw *= 0.6; } VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.7 * PCFG.lookY * dt * am * sl, -0.7, 0.7); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit)); { const f = !!(gp.buttons[7] && gp.buttons[7].value > 0.2); if (f && !VW.fire) VW.fireB = simT + 0.22; VW.fire = f; } }
+    const L = PCFG.swap ? 2 : 0, R = PCFG.swap ? 0 : 2;
+    if (VW.man) {
+      const ls = stick2(gp.axes[L], gp.axes[L + 1], PCFG.dzL), rs = lookStick(gp.axes[R], gp.axes[R + 1], PCFG.dzR), full = Math.abs(gp.axes[R] || 0) > 0.93 && VW.ads < 0.25; VW.mv = [ls[0], -ls[1]];
+      VW.tbT = full ? (VW.tbT || 0) + dt : 0; VW.tb = full ? (VW.tbT > 0.07 ? Math.min(1, (VW.tb || 0) + dt * 4) : VW.tb || 0) : Math.max(0, (VW.tb || 0) - dt * 14);
+      const ease = (v, t) => v + (t - v) * (1 - Math.exp(-dt * (Math.abs(t) > Math.abs(v) && t * v >= 0 ? 48 : 95)));   // a touch of smoothing going in, next to none coming out: let go and it stops
+      VW.lx = ease(VW.lx || 0, rs[0]); VW.ly = ease(VW.ly || 0, rs[1]); if (!rs[0] && Math.abs(VW.lx) < 0.004) VW.lx = 0; if (!rs[1] && Math.abs(VW.ly) < 0.004) VW.ly = 0;
+      const sl = VW.slow === undefined ? 1 : VW.slow, p0 = VW.fpPit, am = lookMag() * lerp(1, PCFG.adsSens, VW.ads);
+      { const hx = VW.lx * 2.9 * (1 + 0.45 * PCFG.boost * VW.tb) * PCFG.lookX * dt * am * sl; VW.hd -= hx; if (VW.kickYaw * hx < 0) VW.kickYaw *= 0.6; }
+      VW.fpPit = clamp(VW.fpPit - VW.ly * (PCFG.invert ? -1 : 1) * 1.85 * PCFG.lookY * dt * am * (1 - (1 - sl) * 0.8), -0.95, 0.95); if (VW.fpPit < p0) VW.kickAcc = Math.max(0, (VW.kickAcc || 0) - (p0 - VW.fpPit));
+      { const t = gp.buttons[7], f = !!t && (t.value > (VW.fire ? 0.08 : 0.14) || t.pressed && !(t.value > 0)); if (f && !VW.fire) VW.fireB = simT + 0.22; VW.fire = f; } }
     else { mx += stickZ(gp.axes[0], PCFG.dzL); mz += stickZ(gp.axes[1], PCFG.dzL);
     if (!wheel) { cam.yaw -= stickZ(gp.axes[2], PCFG.dzR) * 1.8 * dt; if (VW.tilt && !VW.man) cam.pitch = clamp(cam.pitch + stickZ(gp.axes[3], PCFG.dzR) * 1.1 * dt, 0.3, 1.5); else cam.dist = clamp(cam.dist + stickZ(gp.axes[3], PCFG.dzR) * 60 * dt, 22, 130); } }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed;
     const edge = i => { const n = b(i), o = padPrev[i]; padPrev[i] = n; return n && !o; };
-    if (edge(8)) cycleView(); VW.spr = VW.man && b(10) || !!keys['shift']; if (VW.man) { if (edge(2)) { if (b(5) && skv('frag')) { skUse('frag'); VW.rbUsed = true; } else VW.rl = true; } if (edge(3)) swapWeapon(); }
+    if (edge(8)) cycleView(); padSprint(b(10), edge(10) && VW.man); if (VW.man) { if (edge(2)) { if (b(5) && skv('frag')) { skUse('frag'); VW.rbUsed = true; } else VW.rl = true; } if (edge(3)) swapWeapon(); }
     const ret = VW.man ? aimPoint() : ground(window.innerWidth / 2, window.innerHeight / 2);
     if (VW.man) VW.tilt = false;
     if (!VW.man) padTop(dt, gp, b, edge, ret);
@@ -15202,7 +15297,8 @@ function pollPad(dt) {
     const cyc = dir => { if (!U.length) return; const i = sel.length ? U.indexOf(sel[0]) : -1; select([U[(i + dir + U.length) % U.length]]); };
     if (edge(9)) $('bPause').click();
     if (VW.man) {   // controlling your Spartan: D-pad commands your squads, bumpers call the ship
-      VW.aimP = !!(gp.buttons[6] && gp.buttons[6].value > 0.3); stanceBtn(b(1));
+      { const t = gp.buttons[6], v = t ? t.value : 0, dn = v > (VW.ltOn ? 0.12 : 0.22) || !!t && t.pressed && !(v > 0); if (PCFG.aimMode === 'toggle') { if (dn && !VW.ltOn) VW.aimTg = !VW.aimTg; if (VW.spr || VW.ride) VW.aimTg = false; } else VW.aimTg = dn; VW.ltOn = dn; VW.aimP = !!VW.aimTg; }
+      stanceBtn(b(1));
       const siege = PCFG.layout === 'siege', lb = !!b(4), rb = !!b(5), r3 = !!b(11);
       if (rb && !VW.rbOn) VW.rbUsed = false;
       if (rb) { if (edge(14)) { cyclePick(-1); VW.rbUsed = true; } if (edge(15)) { cyclePick(1); VW.rbUsed = true; } if (edge(12)) { setRole('assault'); VW.rbUsed = true; } if (edge(13)) { setRole('defend'); VW.rbUsed = true; } }
@@ -15225,7 +15321,7 @@ function pollPad(dt) {
       if (edge(13)) cmdSquads('follow');
       if (edge(14)) { const me = cmdrSoldier(); if (me) { VW.goal = null; cam.x = me.x; cam.z = me.z; } }
       if (edge(15)) { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(speed + 'x speed'); refreshButtons(); }
-      if (edge(10) && tut) shipCall('pod', ret);   // only the drop mission needs the pod
+      if (VW.l3e && tut) shipCall('pod', ret);   // only the drop mission needs the pod
     }
   }
   if (mx || mz) moveCamInput(mx, mz, dt);

@@ -30,6 +30,7 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | ride | you at the wheel of each vehicle, seen from outside; wheels, tracks, handlebars and rider checked |
 | guns | gun line-up from three sides: `node guns.js ranch,snp:x10+supp` (parts after the colon) |
 | gunfire | you fire every gun at frozen Brutes: what flies, damage a second, reloads |
+| feel | first-person controller feel in numbers: look and walk start and stop times, stick shape, run, slide, climbing over cover, aim assist (give it another copy of the game's folder to compare) |
 | room | the shops from inside: `node room.js armory,barracks` |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
