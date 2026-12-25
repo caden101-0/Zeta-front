@@ -623,7 +623,8 @@ const FPV = { S: null, cam: null, root: null, guns: {}, id: null, show: false, t
 // per weapon: sight (iron, holo, scope) and how it reloads; the shapes come from gunArt
 const FPG = {
   ar: { sight: 'holo' }, br: { sight: 'scope' }, dmr: { sight: 'scope' }, pistol: { sight: 'iron', small: 1 }, smg: { sight: 'holo' }, shotgun: { sight: 'iron', pump: 1 }, rail: { sight: 'scope' }, rl: { sight: 'iron', tube: 1 },
-  mg: { sight: 'iron' }, magnum: { mag: 'cyl', sight: 'iron', small: 1 }, plasma: { mag: 'vent', sight: 'iron' }, gl: { mag: 'rotor', sight: 'iron' }
+  mg: { sight: 'iron' }, magnum: { mag: 'cyl', sight: 'iron', small: 1 }, plasma: { mag: 'vent', sight: 'iron' }, gl: { mag: 'rotor', sight: 'iron' },
+  ranch: { sight: 'iron', pump: 1 }, carb: { sight: 'holo' }, hbr: { sight: 'scope' }, lmg: { sight: 'iron' }, ash: { sight: 'iron' }, snp: { sight: 'scope', bolt: 1 }, pdw: { sight: 'iron', small: 1 }, lance: { mag: 'vent', sight: 'scope' }, swarm: { mag: 'vent', sight: 'iron' }, masher: { mag: 'rotor', sight: 'iron' }, furnace: { mag: 'vent', sight: 'iron', tube: 1 }
 };
 function fpBox(p, w, h, d, c, x, y, z, rx) { return part(p, w, h, d, mat(c), x, y, z, rx); }
 function fpCyl(p, r, len, c, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat(c)); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); p.add(m); return m; }
@@ -656,13 +657,13 @@ function fpGun(id, cf) {
   if (mv) { const p = mv.position.clone(); mag.position.copy(at([p.x, p.y, p.z])); art.remove(mv); mv.position.set(0, 0, 0); mergeStatic(mv, null, 1e5); const turn = new THREE.Group(); turn.add(lay(mv, new THREE.Vector3())); mag.add(turn); mag.userData.rotor = turn; } else mag.position.copy(at([0, -0.05, 0.2]));
   g.add(mag);
   if (A.pane) { const pm = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.13, depthWrite: false }); A.pane.material = pm; const p = A.pane.position, dot = part(art, 0.012, 0.012, 0.004, glow(0xff4a3a), p.x, fit.sy, p.z + 0.004); dot.castShadow = false; if (cf && cf.op === 'holo') for (const [w, h, x, y] of [[0.002, 0.012, 0.022, 0], [0.002, 0.012, -0.022, 0], [0.012, 0.002, 0, 0.022], [0.012, 0.002, 0, -0.022]]) part(art, w * 1.4, h * 1.4, 0.003, glow(0xff4a3a), x, fit.sy + y, p.z + 0.004).castShadow = false; }
-  if (q.sight === 'iron') { const z = fit.tip * (q.tube ? 0.9 : 0.82), top = fit.sy - 0.006, lo = id === 'mg' ? 0.19 : top - 0.03; part(art, 0.007, top - lo, 0.012, mat(0x15181b), 0, (top + lo) / 2, z); const bd = part(art, 0.013, 0.013, 0.008, glow(id === 'plasma' ? 0x7ad8ff : 0xffa030), 0, fit.sy, z); bd.castShadow = false; }   // front post with a bright bead, dead on the line of fire
+  if (q.sight === 'iron') { const z = fit.tip * (q.tube ? 0.9 : 0.82), top = fit.sy - 0.006, lo = id === 'mg' ? 0.19 : id === 'swarm' ? 0.17 : id === 'lmg' ? 0.11 : id === 'furnace' ? 0.3 : top - 0.03; part(art, 0.007, top - lo, 0.012, mat(0x15181b), 0, (top + lo) / 2, z); const bd = part(art, 0.013, 0.013, 0.008, glow(id === 'plasma' ? 0x7ad8ff : id === 'swarm' ? 0x9dffe0 : id === 'furnace' ? 0xc8ff9a : 0xffa030), 0, fit.sy, z); bd.castShadow = false; }   // front post with a bright bead, dead on the line of fire
   const vents = []; if (id === 'plasma') { for (const x of [-0.04, 0.04]) { const v = new THREE.Group(); v.position.set(x * gk, FPO[1] * (1 - gk), 0.1 - 0.05 * gk); v.scale.setScalar(gk); g.add(v); part(v, 0.007, 0.05, 0.16, mat(0x43291f), 0, 0, 0); part(v, 0.009, 0.01, 0.12, glow(0x5ab8ff), 0, 0.006, 0); vents.push(v); } vents.core = A.core; }
   mergeStatic(art, new Set([A.pane, A.core, A.fore].filter(Boolean)), 1e5); if (A.fore) mergeStatic(A.fore, null, 1e5);
   const sy = fit.sy * FPS_ + FPO[1], bolt = fpBox(g, 0.014 * gk, 0.012 * gk, 0.024 * gk, 0x969ca0, (q.tube ? 0.09 : 0.03) * gk, FPO[1] + 0.022 * gk, 0.1 - 0.07 * gk); if (q.tube || q.small) bolt.visible = false;
   const rh = fpHand(g, K, 0.006, FPO[1] - 0.063 * gk, 0.1 + 0.012 * gk, false);
   const hp = at(fit.hold), lh = fpHand(g, K, hp.x - 0.012, hp.y - 0.02, hp.z, true); if (!q.small) lh.rotation.z = -0.25;
-  const fl = new THREE.Group(); fl.position.copy(at([0, q.tube ? 0.13 : 0.03, fit.tip + 0.06])); const fm = new THREE.MeshBasicMaterial({ color: id === 'plasma' ? 0x7ac8ff : id === 'smg' ? 0xb8ff9a : id === 'rail' ? 0x9af0ff : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fl = new THREE.Group(); fl.position.copy(at([0, q.tube ? 0.13 : 0.03, fit.tip + 0.06])); const fm = new THREE.MeshBasicMaterial({ color: id === 'plasma' ? 0x7ac8ff : id === 'smg' ? 0xb8ff9a : id === 'rail' ? 0x9af0ff : id === 'lance' ? 0xc4b0ff : id === 'swarm' ? 0x9dffe0 : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
   for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); if (glowTex) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: fm.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); fl.add(sp); }
   fl.visible = false; g.add(fl);
   g.userData = { q, k: FPS_, gk, sy, vents, side: fit.side, fore: A.fore, rh, mag, magP: mag.position.clone(), lh, lhP: lh.position.clone(), bolt, boltP: bolt.position.clone(), fl };
@@ -689,7 +690,18 @@ const FEEL = {
   magnum:  { kz: 1.8, kr: 2.6, roll: 0.9, shake: 0.34, push: 2.2, stag: 0.22, flash: 1.5, thump: 1.2, rumble: 0.8 },
   plasma:  { kz: 0.8, kr: 0.65, roll: 0.35, shake: 0.09, push: 0.55, stag: 0.05, flash: 0.9, thump: 0.4, rumble: 0.2 },
   gl:      { kz: 1.9, kr: 1.7, roll: 0.9, shake: 0.4,  push: 2,   stag: 0.3,  flash: 1.2, thump: 1.4, rumble: 0.9 },
-  mg:      { kz: 0.95, kr: 0.75, roll: 0.6, shake: 0.13, push: 0.8, stag: 0.07, flash: 1.2, thump: 0.75, rumble: 0.35 }
+  mg:      { kz: 0.95, kr: 0.75, roll: 0.6, shake: 0.13, push: 0.8, stag: 0.07, flash: 1.2, thump: 0.75, rumble: 0.35 },
+  ranch:   { kz: 1.6, kr: 2.0, roll: 0.8, shake: 0.28, push: 2.2, stag: 0.2,  flash: 1.4, thump: 1.1, rumble: 0.65 },
+  carb:    { kz: 1.0, kr: 0.9, roll: 0.45, shake: 0.11, push: 0.8, stag: 0.07, flash: 0.95, thump: 0.6, rumble: 0.28 },
+  pdw:     { kz: 0.8, kr: 0.9, roll: 0.6, shake: 0.08, push: 0.4, stag: 0.04, flash: 0.75, thump: 0.4, rumble: 0.2 },
+  hbr:     { kz: 1.6, kr: 1.5, roll: 0.7, shake: 0.24, push: 1.7, stag: 0.16, flash: 1.35, thump: 1.05, rumble: 0.6 },
+  lmg:     { kz: 0.95, kr: 0.8, roll: 0.6, shake: 0.12, push: 0.7, stag: 0.06, flash: 1.1, thump: 0.7, rumble: 0.32 },
+  ash:     { kz: 1.45, kr: 1.4, roll: 0.9, shake: 0.32, push: 1.0, stag: 0.09, flash: 1.6, thump: 1.15, rumble: 0.75 },
+  snp:     { kz: 1.9, kr: 2.1, roll: 1.0, shake: 0.6,  push: 4,   stag: 0.5,  flash: 1.9, thump: 1.5, rumble: 1 },
+  lance:   { kz: 1.2, kr: 1.1, roll: 0.5, shake: 0.18, push: 1.6, stag: 0.16, flash: 1.1, thump: 0.8, rumble: 0.45 },
+  masher:  { kz: 2.0, kr: 1.8, roll: 1.0, shake: 0.45, push: 2.2, stag: 0.32, flash: 1.3, thump: 1.5, rumble: 0.95 },
+  furnace: { kz: 1.9, kr: 1.7, roll: 0.9, shake: 0.55, push: 3,   stag: 0.4,  flash: 1.7, thump: 1.4, rumble: 1 },
+  swarm:   { kz: 0.9, kr: 0.7, roll: 0.5, shake: 0.1,  push: 0.7, stag: 0.08, flash: 0.9, thump: 0.5, rumble: 0.25 }
 };
 const feelOf = s => FEEL[s && s.wpn] || FEEL.ar;
 const BLOOD = { grunt: 0x55e0ff, jackal: 0xc468ff, elite: 0x8a5cff, brute: 0x8a2438, rebel: 0xd8382c, marine: 0xd8382c };
@@ -718,7 +730,7 @@ function fpTick(dt) {
   const g = FPV.guns[key], u = g.userData, q = u.q, a = VW.ads;
   FPV.t += dt; FPV.draw = Math.max(0, FPV.draw - dt * 3.2);
   if ((VW.shots || 0) !== FPV.shots) {   // a round went off: kick the gun, flash, throw the casing
-    FPV.shots = VW.shots || 0; const heavy = q.pump || q.tube || id === 'rail' || id === 'dmr', k = (heavy ? 1.9 : 1) * (1 - 0.55 * a);
+    FPV.shots = VW.shots || 0; const heavy = q.pump || q.tube || id === 'rail' || id === 'dmr' || id === 'snp', k = (heavy ? 1.9 : 1) * (1 - 0.55 * a);
     const F = feelOf(s), calmK = 1 - 0.55 * a;
     FPV.kzv += 1.6 * F.kz * calmK; FPV.krv += 2.7 * F.kr * calmK; FPV.kxv = (FPV.kxv || 0) + (Math.random() - 0.5) * 6 * F.roll * calmK; FPV.flash = 0.06; u.fl.rotation.z = Math.random() * 3; u.fl.scale.setScalar((0.8 + Math.random() * 0.5) * F.flash); FPV.pump = 0;
     FPV.hot = Math.min(3, (FPV.hot || 0) + 0.35 * F.flash); jolt(F.shake * (1 - 0.5 * a)); rumble(F.rumble, 70 + F.rumble * 80);
@@ -2207,7 +2219,8 @@ const SWK = [[[0.3, -2.6, 0.62, -1.2, 0.8, -0.2, -1.0, -0.5, -0.9, -0.35, 0], [0
   [[0.32, 0.6, 0.36, -1.85, 0.75, -0.1, -1.3, -0.25, -0.5, 0.35, 0.05], [0.48, -1.5, -0.12, -0.06, -0.65, 0.46, 0.7, -0.5, -0.6, 1.3, 0.18], [0.7, -1.45, -0.1, -0.1, -0.6, 0.42, 0.65, -0.5, -0.6, 1.25, 0.16]]];
 function kpose(K, k) { let i = 1; while (i < K.length - 1 && k > K[i][0]) i++; const A = K[i - 1], B = K[i], u = clamp((k - A[0]) / Math.max(1e-4, B[0] - A[0]), 0, 1), e = u * u * (3 - 2 * u), o = []; for (let j = 1; j < A.length; j++) o.push(A[j] + (B[j] - A[j]) * e); return o; }
 // how hard each gun kicks the shooter
-const KICKB = { shotgun: 1.9, dmr: 1.35, sniper: 1.9, rail: 1.9, longbeak: 1.5, magnum: 1.5, gl: 1.6, rl: 1.9, br: 0.75, ar: 0.55, mg: 0.6, pistol: 0.85, smg: 0.38, plasma: 0.32, repeater: 0.3, gpistol: 0.45, scrapper: 0.9 };
+const NOMAG = { rl: 1, plasma: 1, gl: 1, ranch: 1, lance: 1, swarm: 1, masher: 1, furnace: 1 };   // nothing to pull out and drop
+const KICKB = { shotgun: 1.9, dmr: 1.35, sniper: 1.9, rail: 1.9, longbeak: 1.5, magnum: 1.5, gl: 1.6, rl: 1.9, br: 0.75, ar: 0.55, mg: 0.6, pistol: 0.85, smg: 0.38, plasma: 0.32, repeater: 0.3, gpistol: 0.45, scrapper: 0.9, ranch: 1.35, carb: 0.45, pdw: 0.45, hbr: 1.1, lmg: 0.55, ash: 1.3, snp: 1.9, lance: 0.9, swarm: 0.4, furnace: 1.7, masher: 1.6 };
 // small things people do when nothing is shooting at them. [seconds, needs both feet still]
 const FIDG = { marine: ['chk', 'ear', 'roll', 'look', 'wipe', 'chk'], odst: ['chk', 'ear', 'look', 'roll'], spartan: ['chk', 'look', 'roll'], rebel: ['look', 'wipe', 'roll', 'chk'], grunt: ['scr', 'hop', 'peer', 'scr', 'peer'], jackal: ['peck', 'peer', 'peck'], elite: ['flex', 'look', 'survey'], brute: ['sniff', 'beat', 'look'] };
 const FIDT = { chk: 2.8, ear: 2.6, roll: 1.8, look: 3.2, wipe: 1.9, sig: 1.25, cheer: 1.5, scr: 1.7, hop: 1.1, peer: 2, peck: 1.6, flex: 2.2, survey: 3.4, sniff: 2.2, beat: 1.8 };
@@ -2261,7 +2274,7 @@ function animHuman(s, dt, aimOn) {
   let lowTh = still ? 0.95 : 0.7, q = s.rl, th = lerp(lerp(lowTh, 1.0, q), -(s.pitch + (s.aimPit || 0)), k * (1 - q)) + sway, ph2 = lerp(-0.6, -0.45, k) + Math.sin(simT * 2.1 + s.id) * 0.008 * (1 + mf);
   let wx = c.chestW * lerp(0.44, 0.46, k), wy = lerp(still ? 0.3 : 0.36, c.torsoH * 0.86, k) - q * 0.08 + Math.sin(2 * s.ph) * 0.025 * mf * (1 - k * 0.7), wz = c.chestD / 2 + lerp(0.2, 0.18, k) - rk * 0.085 + Math.cos(s.ph) * 0.015 * mf;
   { const sp = s.stp || 0; if (sp > 0.01) { th = lerp(th, -1.4 - (s.aimPit || 0) * 0.4, sp); wy = lerp(wy, c.torsoH + 0.5, sp); wz = lerp(wz, 0.28, sp); wx = lerp(wx, 0.08, sp); } }   // prone: rifle out in front of the head
-  const pist = s.wpn === 'pistol' || s.wpn === 'magnum'; if (pist) { const flat0 = 1 - (s.stp || 0); wx = lerp(wx, 0.1, k * flat0); wz += 0.2 * flat0; wy += 0.04 * k; }
+  const pist = s.wpn === 'pistol' || s.wpn === 'magnum' || s.wpn === 'pdw'; if (pist) { const flat0 = 1 - (s.stp || 0); wx = lerp(wx, 0.1, k * flat0); wz += 0.2 * flat0; wy += 0.04 * k; }
   if (s.drawT > 0) { s.drawT = Math.max(0, s.drawT - dt * 4); th += 0.9 * s.drawT; wy -= 0.22 * s.drawT; }
   const rp = s.reloadT > 0 && s.rlDur > 0 ? clamp(1 - s.reloadT / s.rlDur, 0, 1) : -1, vent = rp >= 0 && (r.sp === 'elite' || r.sp === 'jackal' || r.sp === 'grunt'), tight = q * (1 - (s.stp || 0));
   let roll = 0; if (tight > 0.01 && !vent) { th = lerp(th, -0.42, tight); wx = lerp(wx, c.chestW * 0.3, tight); wy = lerp(wy, c.torsoH * 0.66, tight); wz = lerp(wz, c.chestD / 2 + 0.24, tight); roll = -0.62 * tight; }
@@ -2314,8 +2327,8 @@ function animHuman(s, dt, aimOn) {
   }
   if (mine || (s.lod && !vent && rp >= 0) || (r.magM && r.magM.visible)) {   // a magazine you can see: pulled out in the off hand, a fresh one brought back up
     if (!r.magM) { r.magM = part(r.wp, 0.07, 0.18, 0.09, mat(0x252b2c), 0, 0, 0); r.magM.visible = false; const lit = part(r.magM, 0.074, 0.02, 0.094, glow(0x48e0d0), 0, 0.05, 0); lit.castShadow = false; }
-    r.magM.visible = rp >= 0.42 && rp <= 0.74 && !vent && !(s.wpn === 'rl' || s.wpn === 'plasma' || s.wpn === 'gl'); if (r.magM.visible) { if (beltW > 0.02) { const Q = r.wp, l = [lerp(hand(off)[0], -0.2, beltW) - wx, lerp(hand(off)[1], 0.02, beltW) - wy, lerp(hand(off)[2], c.chestD / 2 + 0.06, beltW) - wz], ct = Math.cos(th), st = Math.sin(th), cy = Math.cos(ph2), sy = Math.sin(ph2), cr = Math.cos(roll), sr = Math.sin(roll), y1 = l[1] * ct + l[2] * st, z1 = -l[1] * st + l[2] * ct, x2 = l[0] * cy - z1 * sy, z2 = l[0] * sy + z1 * cy; r.magM.position.set(x2 * cr + y1 * sr, -x2 * sr + y1 * cr + 0.07, z2); } else r.magM.position.set(off[0], off[1] + 0.07, off[2]); }
-    if (rp >= 0.27 && rp < 0.5 && !s.magD && s.lod && !vent && !(s.wpn === 'rl' || s.wpn === 'plasma' || s.wpn === 'gl' || s.wpn === 'shotgun')) { s.magD = 1; magDrop(s); } if (rp < 0 || rp > 0.9) s.magD = 0;
+    r.magM.visible = rp >= 0.42 && rp <= 0.74 && !vent && !NOMAG[s.wpn]; if (r.magM.visible) { if (beltW > 0.02) { const Q = r.wp, l = [lerp(hand(off)[0], -0.2, beltW) - wx, lerp(hand(off)[1], 0.02, beltW) - wy, lerp(hand(off)[2], c.chestD / 2 + 0.06, beltW) - wz], ct = Math.cos(th), st = Math.sin(th), cy = Math.cos(ph2), sy = Math.sin(ph2), cr = Math.cos(roll), sr = Math.sin(roll), y1 = l[1] * ct + l[2] * st, z1 = -l[1] * st + l[2] * ct, x2 = l[0] * cy - z1 * sy, z2 = l[0] * sy + z1 * cy; r.magM.position.set(x2 * cr + y1 * sr, -x2 * sr + y1 * cr + 0.07, z2); } else r.magM.position.set(off[0], off[1] + 0.07, off[2]); }
+    if (rp >= 0.27 && rp < 0.5 && !s.magD && s.lod && !vent && !(NOMAG[s.wpn] || s.wpn === 'shotgun')) { s.magD = 1; magDrop(s); } if (rp < 0 || rp > 0.9) s.magD = 0;
     if (mine && rp >= 0) { const was = s.rpWas === undefined ? 0 : s.rpWas, my = VW.man && s.reg.cmdr; if (my && was === 0 && rp > 0) s.rlSnd = sndReload(s); if (my && s.rlSnd); else if (was < 0.22 && rp >= 0.22) snd('click', s.x, s.z); if (!(my && s.rlSnd)) { if (was < 0.68 && rp >= 0.68) snd('clack', s.x, s.z); if (was < 0.88 && rp >= 0.88) snd('click', s.x, s.z); } } s.rpWas = rp < 0 ? 0 : rp;
   }
   const hl = hand(off); if (beltW > 0) { hl[0] = lerp(hl[0], -0.2, beltW); hl[1] = lerp(hl[1], 0.02, beltW); hl[2] = lerp(hl[2], c.chestD / 2 + 0.06, beltW); } if (LT && !one) for (let i = 0; i < 3; i++) hl[i] = lerp(hl[i], LT[i], Lw); s.lhF = Math.max(LT ? Lw : 0, beltW);
@@ -2623,7 +2636,7 @@ function bloodSquirt(s, amt, fx, fz) {   // a pumping jet out of the hole, back 
   bloodSplat(s.x + jx * (0.9 + rnd() * 0.5), s.z + jz * (0.9 + rnd() * 0.5), col, 0.25 + rnd() * 0.25);
 }
 // ---- where a round lands matters: heads take far more, arms and legs less, and hurt parts stay hurt
-const HEADX = { sniper: 3.5, rail: 3.5, dmr: 2.6, br: 2.3, magnum: 2.6, pistol: 2, smg: 1.6, ar: 1.8, mg: 1.6, shotgun: 1.4 };
+const HEADX = { sniper: 3.5, rail: 3.5, dmr: 2.6, br: 2.3, magnum: 2.6, pistol: 2, smg: 1.6, ar: 1.8, mg: 1.6, shotgun: 1.4, ranch: 2.8, carb: 2, pdw: 1.6, hbr: 2.4, lmg: 1.6, ash: 1.3, snp: 3.6, lance: 2.6, swarm: 1.2 };
 function zoneMul(e, z, p) { if (e.def.veh || e.def.struct) return 1; if (z === 'head') { if (e.reg.cmdr) return 1; const w = p.from && p.from.reg && p.from.reg.cmdr ? p.from.wpn : null; const m = ((w && HEADX[w]) || 1.8) + (w ? pk('head') : 0); return e.sh > 0 ? Math.min(m, 1.3) : m; } return e.sh > 0 ? 1 : z === 'arm' ? 0.8 : z === 'leg' ? 0.75 : 1; }
 const hurtLeg = s => s.inj && s.inj.leg > 0.2, hurtArm = s => s.inj && s.inj.arm > 0.2;
 function injure(s, z, amt, side) {   // adds up per part, as a share of his health
@@ -6624,7 +6637,7 @@ function snd(kind, x, z, vol, own) {
   const out = c.createGain(); out.gain.value = att; out.connect(SND.master);
   const nz = (dur, ftype, f0, f1, g0, q) => { const s = c.createBufferSource(); s.buffer = SND.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; const f = c.createBiquadFilter(); f.type = ftype; f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur); if (q) f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); f.connect(g); g.connect(out); s.start(now, Math.random()); s.stop(now + dur + 0.05); };
   const tone = (type, f0, f1, dur, g0, delay) => { const t = now + (delay || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); };
-  switch (kind) {
+  switch (SALT[kind] || kind) {
     case 'rifle': nz(0.09, 'bandpass', 2400, 900, 0.5, 0.8); tone('square', 180, 60, 0.06, 0.12); tone('sine', 120, 45, 0.1, 0.35); nz(0.22, 'lowpass', 900, 200, 0.14); break;
     case 'pistol': nz(0.07, 'bandpass', 2000, 800, 0.55, 0.9); tone('square', 320, 90, 0.05, 0.14); tone('sine', 160, 70, 0.07, 0.2); break;
     case 'br': nz(0.08, 'bandpass', 2700, 1000, 0.55, 0.9); tone('square', 210, 70, 0.05, 0.13); tone('sine', 130, 50, 0.09, 0.32); break;
@@ -6667,9 +6680,12 @@ const SMP = {
   rifle: { n: ['ar1', 'ar2', 'ar3'], f: ['arf'], v: 0.75 }, br: { n: ['br1', 'br2'], f: ['arf'], v: 1 }, smg: { n: ['pi1'], v: 0.7, r: 1.12 }, pistol: { n: ['pi2', 'pi3', 'pi1'], v: 0.8 }, magnum: { n: ['rv1', 'rv2'], f: ['srf'], v: 1 },
   sniper: { n: ['sr1', 'sr2'], f: ['srf'], v: 1.05 }, shotgun: { n: ['sg1', 'sg2'], v: 1.1 }, rail: { n: ['lsn', 'lr1'], p: ['sr1'], v: 1, one: 1 }, gl: { n: ['gl1'], v: 1, r: 0.85 }, rocket: { n: ['rk1'], v: 1, r: 0.62 }, shell: { n: ['ex3'], p: ['srf'], v: 1, r: 0.85 },
   boom: { n: ['ex1', 'ex2', 'ex3'], f: ['exf'], p: ['sub'], v: 1.1 }, plasma: { n: ['lp1', 'lp2', 'lp3', 'pls'], v: 0.6 }, hitsh: { n: ['sh1'], v: 0.5 }, pop: { n: ['emp'], p: ['sh2'], v: 0.8 }, hurt: { n: ['im1'], v: 0.9 }, hurtsh: { n: ['sh2', 'sh1'], v: 0.8 }, ric: { n: ['ric'], v: 0.5 }, clang: { n: ['met'], v: 0.9 }, hitar: { n: ['met'], v: 0.55 },
-  shup: { n: ['shu'], v: 0.5 }, done: { n: ['pwr'], v: 0.5 }, lance: { n: ['lb1'], v: 0.7 }, bigboom: { n: ['fla', 'ex1'], p: ['sub'], v: 1.3, one: 1 }, warn: { n: ['war'], v: 0.7 }, slam: { n: ['slm'], v: 0.9 }, puff: { n: ['pex', 'ex2'], v: 0.8, one: 1 }
+  shup: { n: ['shu'], v: 0.5 }, done: { n: ['pwr'], v: 0.5 }, lance: { n: ['lb1'], v: 0.7 }, bigboom: { n: ['fla', 'ex1'], p: ['sub'], v: 1.3, one: 1 }, warn: { n: ['war'], v: 0.7 }, slam: { n: ['slm'], v: 0.9 }, puff: { n: ['pex', 'ex2'], v: 0.8, one: 1 },
+  ranch: { n: ['sr2', 'rv1'], f: ['srf'], v: 0.95, r: 1.16 }, carb: { n: ['ar2', 'ar1'], f: ['arf'], v: 0.68, r: 1.14 }, pdw: { n: ['pi1', 'pi3'], v: 0.62, r: 1.22 }, hbr: { n: ['br1', 'sr1'], f: ['srf'], v: 1.02, r: 0.9 }, lmg: { n: ['ar3', 'ar1', 'ar2'], f: ['arf'], v: 0.8, r: 0.88 }, ash: { n: ['sg2', 'sg1'], v: 1, r: 1.12 }, snp: { n: ['sr1', 'sr2'], f: ['srf'], p: ['sub'], v: 1.15, r: 0.82 },
+  vlance: { n: ['lsn', 'pls'], v: 0.62, r: 1.18 }, mote: { n: ['lp3', 'pls'], v: 0.5, r: 1.4 }, glob: { n: ['gl1'], p: ['pls'], v: 0.85, r: 0.7 }, mash: { n: ['gl1'], v: 0.95, r: 0.72 }
 };
-const RLSND = { ar: 'rar', br: 'rar2', smg: 'rar2', dmr: 'rsr', pistol: 'rpi', magnum: 'rpi', shotgun: 'rsg', gl: 'rsg', mg: 'rmg', rail: 'rsr', rl: 'rmg', plasma: 'ven' };
+const SALT = { ranch: 'magnum', carb: 'rifle', pdw: 'smg', hbr: 'br', lmg: 'rifle', ash: 'shotgun', snp: 'sniper', vlance: 'plasma', mote: 'plasma', glob: 'gl', mash: 'gl' };   // which made-up sound stands in where there is no recording
+const RLSND = { ar: 'rar', br: 'rar2', smg: 'rar2', dmr: 'rsr', pistol: 'rpi', magnum: 'rpi', shotgun: 'rsg', gl: 'rsg', mg: 'rmg', rail: 'rsr', rl: 'rmg', plasma: 'ven', ranch: 'rsg', carb: 'rar', pdw: 'rpi', hbr: 'rar2', lmg: 'rmg', ash: 'rar', snp: 'rsr', lance: 'ven', swarm: 'ven', masher: 'rsg', furnace: 'ven' };
 SND.buf = {}; SND.rr = {};
 function smpLoad() {   // unpack the recordings a few at a time once sound is allowed
   const D = window.SFXD, c = SND.ctx; if (!D || !c || SND.ld) return; SND.ld = true; const L = Object.keys(D); let i = 0;
@@ -6708,7 +6724,7 @@ function engTick(dt) {
   for (const k in ENG) if (!want[k]) engStop(k);
 }
 function engStop(k) { const e = ENG[k], t = SND.ctx.currentTime; delete ENG[k]; e.g.gain.setTargetAtTime(0, t, 0.12); for (const n of e.N) n.s.stop(t + 0.8); }
-const SNDK = { bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell', mortar: 'shell', grenade: 'boom', rocket: 'rocket' };
+const SNDK = { mote: 'mote', glob: 'glob', bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell', mortar: 'shell', grenade: 'boom', rocket: 'rocket' };
 function sndToggle() { SND.muted = !SND.muted; try { localStorage.setItem('zeta.mute', SND.muted ? '1' : '0'); } catch (e) {} if (SND.master) SND.master.gain.value = SND.muted ? 0 : 0.55; const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sndInit(); }
 if (typeof document !== 'undefined' && document.addEventListener) { for (const ev of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(ev, () => sndInit(), true); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
 const PK = {
@@ -6718,9 +6734,11 @@ const PK = {
   shell:   { spd: 62,  g: 15,  hit: true },
   mortar:  { spd: 26,  g: 30 },
   grenade: { spd: 22,  g: 25 },
-  rocket:  { spd: 46,  g: 6,  hit: true }
+  rocket:  { spd: 46,  g: 6,  hit: true },
+  mote:    { spd: 36,  g: 0,  hit: true },   // bends toward whoever it was fired at
+  glob:    { spd: 30,  g: 11, hit: true }    // a heavy ball of burning plasma
 };
-const LINEAR = { plasma: 1 };   // plasma flies dead straight
+const LINEAR = { plasma: 1, mote: 1 };   // plasma flies dead straight
 const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 2;
 const pool = {};
 const sphereG = new THREE.SphereGeometry(1, 8, 6);
@@ -6755,15 +6773,19 @@ function projMesh(kind, col) {
       m = new THREE.Group();
       const body = new THREE.Mesh(geo(0.2, 0.2, 1.1), new THREE.MeshBasicMaterial({ color: 0xcfa040 })); m.add(body);
       const tip = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); tip.scale.set(0.3, 0.3, 0.55); tip.position.z = 0.6; m.add(tip);
+    } else if (kind === 'mote' || kind === 'glob') {   // a bright seed in a soft glow, with a short tail
+      m = new THREE.Group(); const b = kind === 'glob', soft = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), c0 = new THREE.Mesh(sphereG, new THREE.MeshBasicMaterial({ color: 0xf4fff8 })), h = new THREE.Mesh(sphereG, soft), t = new THREE.Mesh(sphereG, soft);
+      c0.scale.setScalar(b ? 0.22 : 0.09); h.scale.setScalar(b ? 0.46 : 0.2); t.scale.set(b ? 0.3 : 0.1, b ? 0.3 : 0.1, b ? 1.1 : 0.7); t.position.z = b ? -0.7 : -0.5; m.add(c0); m.add(h); m.add(t);
     } else { m = new THREE.Mesh(sphereG, bm); m.scale.setScalar({ plasma: 0.28, shell: 0.35, mortar: 0.6, grenade: 0.25, flame: 0.4 }[kind]); }
     m.userData.key = key; battle.add(m);
   }
   m.visible = true; return m;
 }
 function releaseMesh(m) { m.visible = false; pool[m.userData.key].push(m); }
+const LAUNCH = { gl: 1, rl: 1, masher: 1, furnace: 1 };   // these throw the round for you
 function launch(o) { // o: kind,col,from(soldier),sx,sz,sy,tx,tz,ty,dmg,splash,side,wait
   const p = Object.assign({ wait: 0, ty: 0.9, sy: 1.3 }, o);
-  if (o.kind === 'grenade' && o.from && o.from.reg && !o.from.reg.cmdr && o.from.wpn !== 'gl' && o.from.rig && o.from.rig.lU && !(o.from.throwT > 0)) { p.wait = Math.max(p.wait, 0.35); o.from.thIn = p.wait - 0.35; p.sy += 0.35; }
+  if (o.kind === 'grenade' && o.from && o.from.reg && !o.from.reg.cmdr && o.from.wpn !== 'gl' && !LAUNCH[o.from.wk] && o.from.rig && o.from.rig.lU && !(o.from.throwT > 0)) { p.wait = Math.max(p.wait, 0.35); o.from.thIn = p.wait - 0.35; p.sy += 0.35; }
   { const own = !!(VW.man && o.from && o.from.reg && o.from.reg.cmdr); snd(o.from && o.from.quiet && own ? 'supp' : o.from && o.from.def.snd ? o.from.def.snd : o.kind === 'bullet' && o.from && o.from.def.key === 'sniper' ? 'sniper' : SNDK[o.kind] || 'rifle', o.sx, o.sz, undefined, own); }
   if (VW.man && o.from && o.from.reg && o.from.reg.cmdr) snd('kick', undefined, undefined, feelOf(o.from).thump * (o.from.quiet ? 0.45 : 1));
   p.col = o.col || ({ bullet: 0xffe9a0, shell: 0xffa040, mortar: 0xc070ff, grenade: 0xb8ff9a, rocket: 0xffa060 }[o.kind] || 0xffffff);
@@ -6777,8 +6799,8 @@ function prep(p) { // work out the real launch velocity so the path arrives at t
   const mine = fpOn && VW.man && !VW.ride && p.from && p.from.reg && p.from.reg.cmdr && !p.lob;
   if (mine) { const r = 0.24 * (1 - VW.ads), fx = Math.sin(VW.hd), fz = Math.cos(VW.hd); p.sx += fx * 1.1 - fz * r; p.sz += fz * 1.1 + fx * r; p.sy -= 0.12 * (1 - VW.ads) - 0.1; }
   if (p.mesh && p.mesh.scale && (p.kind === 'bullet' || p.kind === 'plasma')) p.mesh.scale.set(mine ? 1.3 : 1, mine ? 1.3 : 1, mine ? 1.8 : 1);
-  if (mine && p.mesh && p.mesh.scale && p.from.wpn === 'plasma') p.mesh.scale.set(0.3, 0.3, 0.5);   // your own bolts start right in front of your eye, so keep them slim
-  if (mine && p.mesh && p.mesh.scale && p.from.wpn === 'gl') p.mesh.scale.set(0.45, 0.45, 0.45);
+  if (mine && p.mesh && p.mesh.scale && (p.from.wpn === 'plasma' || p.from.wpn === 'lance')) p.mesh.scale.set(0.3, 0.3, 0.5); if (p.kind === 'mote' && p.mesh.scale) p.mesh.scale.setScalar(mine ? 0.6 : 1);   // your own bolts start right in front of your eye, so keep them slim
+  if (p.mesh && p.mesh.scale && (p.kind === 'glob' || p.kind === 'grenade')) p.mesh.scale.setScalar(mine && (p.from.wpn === 'gl' || p.from.wpn === 'masher') ? 0.45 : mine && p.from.wpn === 'furnace' ? 0.6 : 1);
   const k = p.lob ? { spd: 19, g: 30 } : PK[p.kind], h = Math.hypot(p.tx - p.sx, p.tz - p.sz) || 0.01, T = Math.max(0.05, h / k.spd);
   p.vx = (p.tx - p.sx) / T; p.vz = (p.tz - p.sz) / T; p.vy = (p.ty - p.sy + 0.5 * k.g * T * T) / T; p.g = k.g; if (p.flat || (!p.lob && LINEAR[p.kind])) { p.vy = (p.ty - p.sy) / T; p.g = 0; }   // your own shots fly straight to the crosshair
   p.x = p.sx; p.y = p.sy; p.z = p.sz; p.t = 0; p.ox = p.sx; p.oz = p.sz;
@@ -6787,7 +6809,7 @@ function prep(p) { // work out the real launch velocity so the path arrives at t
     return d < o.r + 3.2 || Math.hypot(p.tx - o.x, p.tz - o.z) < o.r + 2.2; });   // ...and the cover in front of the target only trims damage (fort rule), it does not eat the bullets
   p.mesh.visible = true; p.mesh.position.set(p.x, p.y, p.z);
   if (p.kind === 'grenade' || p.kind === 'mortar') diveWarn(p);
-  if ((p.kind === 'rocket' || p.kind === 'grenade' && p.from && p.from.reg && p.from.reg.cmdr) && p.from && !p.from.dead && p.from.wpn !== 'gl') { p.from.thTot = 0.38; p.from.throwT = p.kind === 'rocket' ? 0.5 : 0.38; p.from.rocketT = p.kind === 'rocket'; }
+  if ((p.kind === 'rocket' || p.kind === 'grenade' && p.from && p.from.reg && p.from.reg.cmdr) && p.from && !p.from.dead && p.from.wpn !== 'gl' && p.from.wpn !== 'masher' && !LAUNCH[p.from.wk]) { p.from.thTot = 0.38; p.from.throwT = p.kind === 'rocket' ? 0.5 : 0.38; p.from.rocketT = p.kind === 'rocket'; }
 }
 // where a round crossing this step meets a body: the first point inside the body's cylinder, and which part that is
 function hitZone(e, ox, oy, oz, ex, ey, ez, r) {
@@ -6840,11 +6862,14 @@ function updateProjs(dt) {
     const p = projs[i];
     if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) prep(p); continue; }
     const ox = p.x, oy = p.y, oz = p.z;
+    if (p.seek && p.t > 0.06) {   // motes turn after their mark until it dies or slips behind them
+      const e = p.seek; if (e.dead || e.reg.gone) p.seek = null; else { const ax = e.x - p.x, ay = H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1) - p.y, az = e.z - p.z, al = Math.hypot(ax, ay, az) || 1, v = Math.hypot(p.vx, p.vy, p.vz) || 1, k = Math.min(1, (p.turn || 2.4) * dt); if ((ax * p.vx + ay * p.vy + az * p.vz) / al / v < -0.2) p.seek = null; else { p.vx += (ax / al * v - p.vx) * k; p.vy += (ay / al * v - p.vy) * k; p.vz += (az / al * v - p.vz) * k; const n = v / (Math.hypot(p.vx, p.vy, p.vz) || 1); p.vx *= n; p.vy *= n; p.vz *= n; } }
+    }
     p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.t += dt;
     let done = false;
     if (PK[p.kind].hit) {  // swept hit test against every enemy along this step
       const ex = p.x - ox, ez = p.z - oz, L2 = ex * ex + ez * ez; let best = null, bt = 2, zone = null;
-      if (p.kind === 'bullet' || p.kind === 'plasma') suppress(p, ox, oz, ex, ez, L2);
+      if (p.kind === 'bullet' || p.kind === 'plasma' || p.kind === 'mote') suppress(p, ox, oz, ex, ez, L2);
       for (const e of enemiesOf(p.side, p.from && p.from.reg)) {
         if (e === p.dg) continue;
         const t = L2 > 1e-6 ? clamp(((e.x - ox) * ex + (e.z - oz) * ez) / L2, 0, 1) : 0;
@@ -6871,7 +6896,7 @@ function updateProjs(dt) {
     if (done && p.flak) flakPop(p);
     if (done) { releaseMesh(p.mesh); projs.splice(i, 1); continue; }
     p.mesh.position.set(p.x, p.y, p.z);
-    if (p.kind === 'bullet' || p.kind === 'plasma' || p.kind === 'rocket' || p.kind === 'mortar' || p.kind === 'shell') p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+    if (p.kind === 'bullet' || p.kind === 'plasma' || p.kind === 'rocket' || p.kind === 'mortar' || p.kind === 'shell' || p.kind === 'mote' || p.kind === 'glob') p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
     else if (p.kind === 'grenade') { p.mesh.rotation.x += 13 * dt; p.mesh.rotation.z += 7 * dt; }
     if ((p.kind === 'rocket' || p.kind === 'mortar') && simT - (p.trT || 0) > 0.045) { p.trT = simT; trailPuff(p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02, p.kind === 'rocket'); }
     if (p.kind === 'rocket') { const fl = p.mesh.children[p.mesh.children.length - 1]; if (fl && fl.userData.flame) fl.scale.set(0.2 + rnd() * 0.08, 0.2 + rnd() * 0.08, 0.7 + rnd() * 0.5); }
@@ -6885,7 +6910,7 @@ function nearMiss(p, x, z) {   // bullets cracking past keep heads down
   for (const e of enemiesOf(p.side, p.from && p.from.reg)) { const dx = e.x - x, dz = e.z - z; if (dx * dx + dz * dz < 16) e.reg.supp = Math.min(14, (e.reg.supp || 0) + 0.3); }
 }
 function detonate(p, x, z) {
-  explode(x, z, p.splash, p.kind === 'mortar' && p.side === 'C' ? 0xc070ff : p.kind === 'shell' && p.side === 'C' ? 0x5ae0ff : 0xffa040);
+  explode(x, z, p.splash, p.kind === 'glob' ? p.col : p.kind === 'mortar' && p.side === 'C' ? 0xc070ff : p.kind === 'shell' && p.side === 'C' ? 0x5ae0ff : 0xffa040);
   if (base && base.wall && p.side === 'C') for (const c of base.wall.secs) { if (c.dead) continue; const wx = clamp(x, base.wall.cx + c.x0, base.wall.cx + c.x1) - x, wz = clamp(z, base.wall.cz + c.z0, base.wall.cz + c.z1) - z; if (Math.hypot(wx, wz) < p.splash) hitWall(c, p.dmg * 0.9); }
   for (const e of enemiesOf(p.side, p.from && p.from.reg).slice()) {
     const dd = Math.hypot(e.x - x, e.z - z); if (dd >= p.splash) continue;
@@ -7009,7 +7034,7 @@ function shoot(s, tg, dd) {
     const ux = (ax - s.x) / h, uz = (az - s.z) / h;
     ax += -uz * g1 * h * sig; az += ux * g1 * h * sig; ay = tg.def.aimY + H(tg.x, tg.z) + (tg.elv || 0) + g2 * h * sig * 0.8;
   }
-  launch({ kind: d.proj, col: d.pcol, from: s, sx: s.x, sz: s.z, sy, tx: ax, tz: az, ty: ay, dmg: d.dmg * (d.pellets ? d.pellets * 0.5 : 1) * (base && base.fu && base.fu.dmg && s.reg.side === 'U' ? 1 + 0.1 * base.fu.dmg : 1) * (base && base.turUp && d.key === 'auto' ? 1 + 0.25 * base.turUp : 1), splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, flak: d.flak && tg.def.fly ? d.flak : 0, lim: d.flak && tg.def.fly ? dd / 260 + 0.12 : 0 });
+  launch({ kind: d.proj, col: d.pcol, from: s, sx: s.x, sz: s.z, sy, tx: ax, tz: az, ty: ay, dmg: d.dmg * (d.pellets ? d.pellets * 0.5 : 1) * (base && base.fu && base.fu.dmg && s.reg.side === 'U' ? 1 + 0.1 * base.fu.dmg : 1) * (base && base.turUp && d.key === 'auto' ? 1 + 0.25 * base.turUp : 1), splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, seek: d.proj === 'mote' ? tg : null, turn: s.reg.side === 'C' ? 1.5 : 2.2, flak: d.flak && tg.def.fly ? d.flak : 0, lim: d.flak && tg.def.fly ? dd / 260 + 0.12 : 0 });
   if (d.dep) for (let i = 0; i < 4; i++) trailPuff(s.x + (rnd() - 0.5), sy + 1.4, s.z + (rnd() - 0.5), i < 2);
   if (d.lob) { for (let i = 0; i < 4; i++) trailPuff(s.x + (rnd() - 0.5) * 0.8, sy, s.z + (rnd() - 0.5) * 0.8, i < 2); }   // a thump of smoke from the tube
 }
@@ -8060,9 +8085,20 @@ const WPN = {
   plasma: { n: 'Arc plasma rifle', rank: 5, d: 'Fires blue bolts, vents heat instead of loading', bar: [3, 3, 4], dmg: 0.75, range: 0.85, cd: 0.13, burst: 0, mag: 40, reload: 2.2, kick: 0.12, spread: 1.2, recoil: 0.004, snd: 'plasma', col: 0x5ab8ff, proj: 'plasma' },
   gl: { n: 'Thumper grenade launcher', rank: 5, d: 'Lobs grenades where you aim, clears cover', bar: [5, 3, 2], dmg: 6, range: 0.9, cd: 0.9, burst: 0, mag: 6, reload: 3.2, kick: 1.0, spread: 1, recoil: 0.05, snd: 'gl', proj: 'grenade', splash: 4.5 },
   rl: { n: 'Rocket launcher', rank: 7, d: 'Blows up vehicles and groups', bar: [5, 4, 1], dmg: 11, range: 1.1, cd: 1.6, burst: 0, mag: 2, reload: 3.4, kick: 1.6, spread: 1, recoil: 0.07, proj: 'rocket', splash: 5 },
-  mg: { n: 'Machine gun', rank: 7, d: 'Holds back a rush', bar: [3, 2, 5], dmg: 0.85, range: 0.9, cd: 0.11, burst: 0, mag: 90, reload: 3.6, kick: 0.12, spread: 2, recoil: 0.004 }
+  mg: { n: 'Machine gun', rank: 7, d: 'Holds back a rush', bar: [3, 2, 5], dmg: 0.85, range: 0.9, cd: 0.11, burst: 0, mag: 90, reload: 3.6, kick: 0.12, spread: 2, recoil: 0.004 },
+  ranch: { n: 'Rancher lever rifle', rank: 0, d: 'Old colonial hunting rifle. Slow, honest, hits hard', bar: [4, 4, 2], dmg: 2.2, range: 1.15, cd: 0.62, burst: 0, mag: 8, reload: 2.6, kick: 0.7, spread: 0.5, recoil: 0.024, snd: 'ranch' },
+  carb: { n: 'Hornet carbine', rank: 1, d: 'Short, light and steady on full auto', bar: [3, 3, 4], dmg: 0.62, range: 1.0, cd: 0.13, burst: 0, mag: 28, reload: 1.5, kick: 0.16, spread: 0.95, recoil: 0.006, snd: 'carb' },
+  pdw: { n: 'Sparrow machine pistol', rank: 2, d: 'Empties fast. A sidearm for when things get close', bar: [2, 1, 5], dmg: 0.26, range: 0.55, cd: 0.065, burst: 0, mag: 24, reload: 1.3, kick: 0.1, spread: 2.3, recoil: 0.006, snd: 'pdw' },
+  hbr: { n: 'Mauler heavy rifle', rank: 4, d: 'Big rounds, one at a time, through armour and nerves', bar: [4, 4, 3], dmg: 1.75, range: 1.25, cd: 0.32, burst: 0, mag: 15, reload: 2.0, kick: 0.45, spread: 0.5, recoil: 0.018, zoom: 8, snd: 'hbr' },
+  lmg: { n: 'Ripsaw light machine gun', rank: 4, d: 'Seventy-round drum you can still run with', bar: [3, 3, 4], dmg: 0.62, range: 1.0, cd: 0.105, burst: 0, mag: 70, reload: 3.0, kick: 0.14, spread: 1.7, recoil: 0.005, snd: 'lmg' },
+  ash: { n: 'Gale auto shotgun', rank: 6, d: 'Six pellets, ten shells, no pauses', bar: [5, 1, 4], dmg: 0.42, range: 0.4, cd: 0.36, burst: 0, mag: 10, reload: 2.7, kick: 0.8, spread: 2.4, recoil: 0.032, pellets: 6, snd: 'ash', col: 0xffb050 },
+  snp: { n: 'Longreach sniper rifle', rank: 7, d: 'Bolt action. One round, one very long way off', bar: [5, 5, 1], dmg: 6.6, range: 1.9, cd: 1.7, burst: 0, mag: 5, reload: 3.0, kick: 1.3, spread: 0.06, recoil: 0.05, zoom: 20, snd: 'snp' },
+  lance: { n: 'Vael long lance', rank: 6, d: 'Captured officer\u2019s rifle. Violet bolts, very straight', bar: [4, 5, 3], dmg: 2.0, range: 1.35, cd: 0.42, burst: 0, mag: 14, reload: 2.1, kick: 0.5, spread: 0.35, recoil: 0.014, zoom: 12, snd: 'vlance', col: 0xa58aff, proj: 'plasma' },
+  swarm: { n: 'Hive caster', rank: 7, d: 'Captured. Glowing motes that bend toward whoever you aim at', bar: [4, 2, 4], dmg: 0.95, range: 0.85, cd: 0.2, burst: 0, mag: 21, reload: 2.5, kick: 0.2, spread: 2.6, recoil: 0.006, snd: 'mote', col: 0x5affc0, proj: 'mote' },
+  masher: { n: 'Brute masher', rank: 6, d: 'Captured. Four fat shells in a drum, and a blade for good measure', bar: [5, 2, 3], dmg: 7.5, range: 0.8, cd: 1.1, burst: 0, mag: 4, reload: 2.8, kick: 1.2, spread: 1.2, recoil: 0.055, snd: 'mash', proj: 'grenade', splash: 4 },
+  furnace: { n: 'Furnace cannon', rank: 8, d: 'Captured. Throws balls of burning green plasma', bar: [5, 4, 1], dmg: 9.5, range: 1.05, cd: 1.3, burst: 0, mag: 3, reload: 3.4, kick: 1.4, spread: 1, recoil: 0.06, snd: 'glob', col: 0x7dff5a, proj: 'glob', splash: 4.6 }
 };
-const WSLOT = { p: ['Primary', ['br', 'ar', 'smg', 'shotgun', 'dmr', 'plasma', 'rail']], s: ['Secondary', ['pistol', 'magnum']], h: ['Heavy', ['none', 'gl', 'rl', 'mg']] };
+const WSLOT = { p: ['Primary', ['br', 'ar', 'ranch', 'carb', 'smg', 'hbr', 'lmg', 'shotgun', 'ash', 'dmr', 'snp', 'plasma', 'lance', 'swarm', 'rail']], s: ['Secondary', ['pistol', 'magnum', 'pdw']], h: ['Heavy', ['none', 'gl', 'masher', 'mg', 'rl', 'furnace']] };
 const loadPick = () => Object.assign({ p: 'br', s: 'pistol', h: 'none' }, camp.load);
 // ---------------------------------------------------------------- gun models: one set, used in every soldier's hands and in first person. z runs to the muzzle, the grip sits near z 0
 // tip: where the muzzle is. hold: where the off hand goes. sy: the height your eye lines up with when aiming. side: the magazine pulls out sideways
@@ -8096,12 +8132,16 @@ const GSL = [['mz', 'Muzzle'], ['br', 'Barrel'], ['op', 'Sight'], ['ub', 'Under 
 const GFIT = {   // which parts each gun takes
   ar: { mz: MZ3, br: ['long', 'heavy'], op: ['iron', 'dot', 'holo', 'x3'], ub: ['vgrip', 'agrip', 'laser'], st: ST3, mg: MG2 }, br: { mz: MZ3, br: ['long', 'heavy'], op: ['iron', 'dot', 'holo', 'x3', 'x6'], ub: ['vgrip', 'agrip', 'laser', 'bipod'], st: ST3, mg: MG2 },
   smg: { mz: MZ3, br: ['long'], op: ['iron', 'dot', 'holo'], ub: ['laser'], st: ST3, mg: MG2 }, dmr: { mz: MZ3, br: ['long', 'heavy'], op: ['dot', 'holo', 'x3', 'x6', 'x10'], ub: ['vgrip', 'agrip', 'laser'], mg: MG2 }, shotgun: { mz: ['supp', 'choke'], op: ['dot', 'holo'], ub: ['laser'], st: ST3 },
-  pistol: { mz: ['supp', 'comp'], op: ['dot'], ub: ['laser'], mg: MG2 }, magnum: { mz: ['comp', 'brake'], op: ['dot', 'x3'], ub: ['laser'] }, mg: { mz: ['comp', 'brake'], br: ['long', 'heavy'], op: ['dot', 'holo', 'x3'], ub: ['vgrip', 'bipod'], st: ST3, mg: MG2 }, rail: { op: ['holo', 'x3', 'x10'], mg: ['ext'] }, gl: { op: ['dot'] }, rl: {}
+  pistol: { mz: ['supp', 'comp'], op: ['dot'], ub: ['laser'], mg: MG2 }, magnum: { mz: ['comp', 'brake'], op: ['dot', 'x3'], ub: ['laser'] }, mg: { mz: ['comp', 'brake'], br: ['long', 'heavy'], op: ['dot', 'holo', 'x3'], ub: ['vgrip', 'bipod'], st: ST3, mg: MG2 }, rail: { op: ['holo', 'x3', 'x10'], mg: ['ext'] }, gl: { op: ['dot'] }, rl: {},
+  ranch: { mz: ['supp', 'comp'], op: ['dot', 'x3', 'x6'], ub: ['laser'] }, carb: { mz: MZ3, br: ['long'], op: ['iron', 'dot', 'holo', 'x3'], ub: ['vgrip', 'agrip', 'laser'], mg: MG2 }, hbr: { mz: MZ3, br: ['long', 'heavy'], op: ['iron', 'dot', 'holo', 'x3', 'x6'], ub: ['vgrip', 'agrip', 'laser', 'bipod'], st: ST3, mg: MG2 }, lmg: { mz: MZ3, br: ['long', 'heavy'], op: ['dot', 'holo', 'x3'], ub: ['vgrip', 'agrip', 'laser'], st: ST3 },
+  ash: { op: ['dot', 'holo'], ub: ['laser'], st: ST3, mg: MG2 }, snp: { mz: ['supp'], op: ['x3', 'x6', 'x10'], ub: ['bipod', 'laser'], mg: MG2 }, pdw: { mz: ['supp', 'comp'], op: ['dot'], ub: ['laser'], mg: MG2 }
 };
 for (const k in GFIT) GFIT[k].pt = PTS;
 const GANC = {   // where parts go. mz: height and depth of the muzzle. op: rail depth and top. ub: height and depth under the barrel. st: where a stock starts
   ar: { mz: [0.03, 1.08], op: [0.1, 0.13], ub: [-0.072, 0.7], st: [-0.2, 0.02] }, br: { mz: [0.01, 1.32], op: [0.14, 0.118], ub: [-0.07, 0.74], st: [-0.25, 0.0] }, smg: { mz: [0.02, 0.675], op: [0.08, 0.105], ub: [-0.01, 0.47], st: [-0.14, 0.02] }, dmr: { mz: [0.02, 1.505], op: [0.16, 0.115], ub: [-0.09, 0.48] },
-  shotgun: { mz: [0.03, 0.985], op: [0.06, 0.092], ub: [-0.02, 0.8], st: [-0.21, 0.0] }, pistol: { mz: [0.015, 0.48], op: [-0.01, 0.078], ub: [-0.062, 0.3] }, magnum: { mz: [-0.022, 0.71], op: [0.12, 0.102], ub: [-0.05, 0.42] }, mg: { mz: [0.02, 1.43], op: [0.06, 0.142], ub: [-0.08, 0.66], st: [-0.27, 0.0] }, rail: { op: [0.12, 0.155] }, gl: { op: [0.0, 0.135] }
+  shotgun: { mz: [0.03, 0.985], op: [0.06, 0.092], ub: [-0.02, 0.8], st: [-0.21, 0.0] }, pistol: { mz: [0.015, 0.48], op: [-0.01, 0.078], ub: [-0.062, 0.3] }, magnum: { mz: [-0.022, 0.71], op: [0.12, 0.102], ub: [-0.05, 0.42] }, mg: { mz: [0.02, 1.43], op: [0.06, 0.142], ub: [-0.08, 0.66], st: [-0.27, 0.0] }, rail: { op: [0.12, 0.155] }, gl: { op: [0.0, 0.135] },
+  ranch: { mz: [0.04, 1.29], op: [0.1, 0.07], ub: [-0.045, 0.6] }, carb: { mz: [0.01, 0.875], op: [0.06, 0.158], ub: [-0.06, 0.38] }, hbr: { mz: [0.012, 1.41], op: [0.14, 0.128], ub: [-0.085, 0.76], st: [-0.25, 0.0] }, lmg: { mz: [0.02, 1.25], op: [0.1, 0.127], ub: [-0.08, 0.68], st: [-0.25, 0.0] },
+  ash: { op: [0.08, 0.13], ub: [-0.035, 0.74], st: [-0.22, 0.0] }, snp: { mz: [0.045, 1.91], op: [0.12, 0.104], ub: [-0.075, 0.62] }, pdw: { mz: [0.03, 0.45], op: [0.06, 0.086], ub: [-0.055, 0.29] }
 };
 const OPH = { iron: 0.058, dot: 0.068, holo: 0.066, x3: 0.075, x6: 0.082, x10: 0.09 }, MZL = { supp: 0.36, comp: 0.13, brake: 0.14, choke: 0.08 };
 const cfKey = c => c ? GSL.map(q => c[q[0]] || '').join('.').replace(/\.+$/, '') : '';
@@ -8115,7 +8155,7 @@ function gunFit(k, c) {   // the longer barrel and taller sight move where the m
 }
 function gunParts(G, k, c, M) {   // everything bolted on
   const { B, S, R, O, T, P } = gunKit(G), { ST, DK, OL, SV, OR, RB } = M, a = GANC[k] || {}, RL = glow(0xff3a2a);
-  if (a.mz) { let [y, z] = a.mz; const w = k === 'pistol' || k === 'smg' ? 0.85 : k === 'mg' ? 1.25 : 1, tw = k === 'shotgun';
+  if (a.mz) { let [y, z] = a.mz; const w = k === 'pistol' || k === 'smg' || k === 'pdw' || k === 'ranch' ? 0.85 : k === 'mg' || k === 'snp' ? 1.25 : k === 'hbr' ? 1.1 : 1, tw = k === 'shotgun';
     if (c.br === 'long') { R(ST, 0.032 * w, 0.032 * w, 0.03, 0, y, z + 0.005); R(DK, 0.022 * w, 0.02 * w, 0.21, 0, y, z + 0.1); for (let i = 0; i < 3; i++) R(SV, 0.0245 * w, 0.0245 * w, 0.008, 0, y, z + 0.06 + i * 0.045); z += 0.2; }
     if (c.br === 'heavy') { R(ST, 0.047 * w, 0.044 * w, 0.32, 0, y, z - 0.21, 'z', 8); for (let i = 0; i < 5; i++) R(DK, 0.049 * w, 0.049 * w, 0.014, 0, y, z - 0.33 + i * 0.058, 'z', 8); R(OR, 0.0485 * w, 0.0485 * w, 0.01, 0, y, z - 0.055, 'z', 8); }
     if (c.mz === 'supp') { if (tw) { B(DK, 0.17, 0.1, 0.36, 0, y, z + 0.18, 0.04); for (const u of [0.03, 0.12, 0.33]) B(ST, 0.176, 0.106, 0.016, 0, y, z + u, 0.042); for (const x of [-0.036, 0.036]) R(ST, 0.026, 0.026, 0.006, x, y, z + 0.362); }
@@ -8125,14 +8165,14 @@ function gunParts(G, k, c, M) {   // everything bolted on
     if (c.mz === 'choke') for (const x of [-0.036, 0.036]) { R(SV, 0.044, 0.038, 0.08, x, y, z + 0.035, 'z', 16); for (let i = 0; i < 3; i++) R(DK, 0.0455, 0.0445, 0.006, x, y, z + 0.015 + i * 0.02, 'z', 16); }
   }
   if (c.op && a.op) { const [z, y] = a.op, h = y + OPH[c.op], sc = (l, r) => { R(DK, r, r, l, 0, h, z); R(DK, r * 1.05, r * 1.5, l * 0.28, 0, h, z + l * 0.5); R(DK, r * 1.3, r * 1.05, l * 0.2, 0, h, z - l * 0.5); R(glow(0x6ab4ff), r * 1.25, r * 1.25, 0.008, 0, h, z + l * 0.64); R(ST, r * 0.5, r * 0.5, r * 1.4, 0, h + r * 1.2, z, ''); R(ST, r * 0.5, r * 0.5, r * 1.4, r * 1.2, h, z, 'x'); for (const u of [-0.24, 0.24]) { R(ST, r * 1.18, r * 1.18, 0.03, 0, h, z + l * u); B(ST, 0.045, Math.max(0.02, h - r - y + 0.02), 0.032, 0, (h - r + y) / 2, z + l * u, 0.004); } };
-    if (k === 'shotgun' || k === 'pistol' || k === 'magnum') { B(DK, 0.046, 0.018, k === 'shotgun' ? 0.2 : 0.13, 0, y - 0.004, z, 0.004); }
+    if (k === 'shotgun' || k === 'pistol' || k === 'magnum' || k === 'ranch' || k === 'pdw') { B(DK, 0.046, 0.018, k === 'shotgun' ? 0.2 : 0.13, 0, y - 0.004, z, 0.004); }
     if (c.op === 'iron') { B(DK, 0.05, 0.02, 0.05, 0, y + 0.01, z - 0.12, 0.004); T(DK, 0.016, 0.0055, 0, h, z - 0.12); B(DK, 0.012, h - y - 0.02, 0.012, 0, (h + y) / 2 - 0.008, z - 0.12, 0.002); }
     if (c.op === 'dot') { B(ST, 0.045, 0.024, 0.09, 0, y + 0.012, z, 0.005); for (const u of [-0.045, 0.045]) T(DK, 0.036, 0.0085, 0, h, z + u); for (const v of [0.78, 2.36, 3.93, 5.5]) { const q = P(DK, 0.024, 0.009, 0.09, Math.cos(v) * 0.041, h + Math.sin(v) * 0.041, z); q.rotation.z = v + 1.571; } R(ST, 0.012, 0.012, 0.022, 0.05, h, z, 'x', 10); R(ST, 0.012, 0.012, 0.018, 0, h + 0.05, z, '', 10); G.userData.pane = P(glow(0x9fd8ff), 0.058, 0.058, 0.004, 0, h, z + 0.04); }
     if (c.op === 'holo') { B(DK, 0.082, 0.032, 0.13, 0, y + 0.014, z, 0.008); for (const x of [-0.045, 0.045]) S(DK, [[z - 0.035, y + 0.02], [z + 0.05, y + 0.02], [z + 0.04, h + 0.046], [z - 0.01, h + 0.046]], 0.009, x, null, 0); B(DK, 0.1, 0.012, 0.055, 0, h + 0.046, z + 0.014, 0.004); P(OR, 0.084, 0.006, 0.02, 0, y + 0.018, z - 0.05); for (const x of [-0.02, 0.02]) R(ST, 0.008, 0.008, 0.006, x, y + 0.018, z - 0.067, 'z', 8); G.userData.pane = P(glow(0x9fd8ff), 0.08, 0.078, 0.004, 0, h + 0.002, z + 0.03); }
     if (c.op === 'x3') { B(OL, 0.075, 0.06, 0.17, 0, h, z, 0.018); R(DK, 0.034, 0.042, 0.05, 0, h, z + 0.1, 'z', 18); R(DK, 0.036, 0.031, 0.05, 0, h, z - 0.1, 'z', 18); R(glow(0x6ab4ff), 0.036, 0.036, 0.006, 0, h, z + 0.125, 'z', 18); B(DK, 0.05, Math.max(0.02, h - 0.03 - y), 0.1, 0, (h - 0.03 + y) / 2, z, 0.005); P(OR, 0.012, 0.008, 0.11, 0, h + 0.032, z); }
     if (c.op === 'x6') sc(0.36, 0.04); if (c.op === 'x10') { sc(0.5, 0.046); R(DK, 0.07, 0.07, 0.1, 0, h, z + 0.36, 'z', 20); R(ST, 0.03, 0.03, 0.035, 0, h + 0.07, z, '', 14); }
   }
-  if (c.ub && a.ub) { const [y, z] = a.ub, sd = k === 'smg' || k === 'shotgun' ? 0.075 : 0;
+  if (c.ub && a.ub) { const [y, z] = a.ub, sd = k === 'smg' || k === 'shotgun' ? 0.075 : k === 'ranch' ? 0.045 : 0;
     if (c.ub === 'vgrip') { B(DK, 0.055, 0.024, 0.1, 0, y - 0.006, z, 0.005); const q = R(RB, 0.028, 0.032, 0.15, 0, y - 0.09, z, '', 14); q.rotation.x = -0.08; for (let i = 0; i < 4; i++) R(DK, 0.0335, 0.0335, 0.008, 0, y - 0.045 - i * 0.03, z, '', 14); R(ST, 0.034, 0.028, 0.02, 0, y - 0.172, z, '', 14); }
     if (c.ub === 'agrip') { B(DK, 0.055, 0.02, 0.2, 0, y - 0.004, z, 0.005); S(RB, [[z - 0.1, y - 0.012], [z + 0.1, y - 0.012], [z + 0.085, y - 0.035], [z - 0.045, y - 0.095], [z - 0.09, y - 0.085]], 0.05); P(OR, 0.053, 0.008, 0.05, 0, y - 0.03, z + 0.02); }
     if (c.ub === 'laser') { B(DK, 0.042, 0.042, 0.13, sd, y - 0.022, z, 0.007); P(ST, 0.046, 0.012, 0.05, sd, y - 0.018, z - 0.02); R(RL, 0.011, 0.011, 0.01, sd, y - 0.022, z + 0.068, 'z', 12); R(RB, 0.006, 0.006, 0.012, sd + 0.022, y - 0.02, z - 0.045, 'x', 8); }
@@ -8143,8 +8183,8 @@ function gunParts(G, k, c, M) {   // everything bolted on
     if (c.st === 'pad') { S(OL, [[z - 0.42, y - 0.18], [z - 0.4, y + 0.05], [z, y + 0.06], [z + 0.02, y - 0.05], [z - 0.16, y - 0.075], [z - 0.32, y - 0.175]], 0.085); B(DK, 0.07, 0.045, 0.22, 0, y + 0.075, z - 0.24, 0.014); B(RB, 0.095, 0.25, 0.06, 0, y - 0.065, z - 0.45, 0.022); for (let i = 0; i < 4; i++) B(DK, 0.098, 0.012, 0.062, 0, y - 0.14 + i * 0.05, z - 0.45, 0.004); R(SV, 0.012, 0.012, 0.09, 0, y - 0.03, z - 0.34, 'x', 10); P(OR, 0.088, 0.018, 0.04, 0, y + 0.03, z - 0.08); }
     if (c.st === 'stub') { B(DK, 0.085, 0.12, 0.03, 0, y, z - 0.005, 0.02); T(SV, 0.022, 0.006, 0, y - 0.03, z - 0.03).rotation.y = 1.571; }
   }
-  if (c.mg && G.userData.mag) { const q = G.userData.mag, side = (GUNFIT[k] || {}).side; if (c.mg === 'ext') { if (k === 'mg') q.scale.set(1.3, 1.25, 1.12); else if (k === 'rail') q.scale.set(1, 1, 1.4); else if (side) q.scale.set(1.5, 1, 1); else { const kq = gunKit(q); kq.B(ST, 0.066, 0.1, 0.09, 0, -0.17, -0.025, 0.012); kq.B(RB, 0.076, 0.02, 0.105, 0, -0.225, -0.028, 0.008); } }
-    else { const kq = gunKit(q); if (side && k !== 'rail') { kq.B(OR, 0.02, 0.05, 0.1, k === 'smg' ? -0.35 : k === 'ar' ? -0.255 : -0.2, 0, 0, 0.008); kq.T(RB, 0.028, 0.007, k === 'smg' ? -0.385 : k === 'ar' ? -0.285 : -0.23, 0, 0).rotation.y = 0; } else if (k === 'mg') { kq.T(OR, 0.045, 0.01, 0, 0.15, 0).rotation.y = 1.571; } else { kq.B(OR, 0.07, 0.018, 0.1, 0, -0.14, -0.02, 0.006); kq.T(RB, 0.022, 0.006, 0, -0.165, -0.02); } } }
+  if (c.mg && G.userData.mag) { const q = G.userData.mag, side = (GUNFIT[k] || {}).side; if (c.mg === 'ext') { if (k === 'mg') q.scale.set(1.3, 1.25, 1.12); else if (k === 'rail') q.scale.set(1, 1, 1.4); else if (side) q.scale.set(1.5, 1, 1); else if (k === 'ash' || k === 'hbr' || k === 'carb' || k === 'snp') q.scale.set(1.08, 1.35, 1.06); else { const kq = gunKit(q); kq.B(ST, 0.066, 0.1, 0.09, 0, -0.17, -0.025, 0.012); kq.B(RB, 0.076, 0.02, 0.105, 0, -0.225, -0.028, 0.008); } }
+    else { const kq = gunKit(q); if (side && k !== 'rail') { kq.B(OR, 0.02, 0.05, 0.1, k === 'smg' ? -0.35 : k === 'ar' ? -0.255 : -0.2, 0, 0, 0.008); kq.T(RB, 0.028, 0.007, k === 'smg' ? -0.385 : k === 'ar' ? -0.285 : -0.23, 0, 0).rotation.y = 0; } else if (k === 'mg') { kq.T(OR, 0.045, 0.01, 0, 0.15, 0).rotation.y = 1.571; } else if (k === 'pdw') { kq.B(OR, 0.07, 0.018, 0.1, 0, -0.212, -0.035, 0.006); } else if (k !== 'pistol') { kq.B(OR, 0.074, 0.03, 0.12, 0, k === 'snp' ? -0.05 : -0.1, 0.02, 0.008); kq.T(RB, 0.026, 0.007, 0, k === 'snp' ? -0.085 : -0.145, 0.03); } else { kq.B(OR, 0.07, 0.018, 0.1, 0, -0.14, -0.02, 0.006); kq.T(RB, 0.022, 0.006, 0, -0.165, -0.02); } } }
 }
 function gunArt(k, cf) {
   const G = new THREE.Group(), K = gunKit(G), { B, S, R, O, T, P } = K, PC = (cf && PAINT[cf.pt] || [0, {}])[1], ST = mat(PC.st || GP.st), DK = mat(GP.dk), OL = mat(PC.ol || GP.ol), SV = mat(GP.sv), OR = mat(GP.or), RB = mat(GP.rb), TN = mat(PC.tn || GP.tn), LN = glow(0x6ab4ff); cf = cf || {};
@@ -8212,6 +8252,47 @@ function gunArt(k, cf) {
     for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.571, x = Math.cos(a) * 0.062, y = 0.02 + Math.sin(a) * 0.062; const b = B(DK, 0.034, 0.034, 1.12, x, y, 0.98, 0.008); b.rotation.z = a; } for (let i = 0; i < 6; i++) { T(OL, 0.088, 0.014, 0, 0.02, 0.5 + i * 0.19); T(C, 0.036, 0.01, 0, 0.02, 0.59 + i * 0.17); } R(SV, 0.012, 0.012, 1.0, 0, 0.02, 0.94, 'z', 8); R(DK, 0.1, 0.1, 0.05, 0, 0.02, 1.54, 'z', 18); R(C, 0.03, 0.03, 0.056, 0, 0.02, 1.54);
     { const q = new THREE.Group(); q.position.set(-0.13, -0.01, 0.14); G.add(q); const kq = gunKit(q); kq.R(DK, 0.062, 0.062, 0.26, 0, 0, 0, 'z', 16); kq.R(C, 0.064, 0.064, 0.05, 0, 0, 0.03, 'z', 16); kq.R(C, 0.064, 0.064, 0.02, 0, 0, -0.05, 'z', 16); kq.R(ST, 0.068, 0.068, 0.03, 0, 0, 0.13, 'z', 16); kq.R(ST, 0.068, 0.068, 0.03, 0, 0, -0.13, 'z', 16); G.userData.mag = q; }
     P(OR, 0.154, 0.018, 0.16, 0, 0.08, 0.3); if (!cf.op) scope(0.12, 0.225, 0.36, 0.042); grip(0.0); S(ST, [[-0.64, -0.14], [-0.6, 0.08], [-0.24, 0.1], [-0.22, -0.04], [-0.44, -0.07]], 0.08, 0, [[[-0.52, -0.02], [-0.5, 0.05], [-0.32, 0.06], [-0.3, 0.0]]]); B(RB, 0.1, 0.24, 0.045, 0, -0.03, -0.65); for (const x of [-0.05, 0.05]) { const h = R(RB, 0.014, 0.014, 0.3, x, -0.06, 0.52, 'z', 8); h.rotation.x = -0.2; }
+  } else if (k === 'ranch') {   // colonial hunting rifle: wood, brass and a lever
+    const WD = mat(cf.pt ? PC.tn || 0x6a4426 : 0x6a4426), WD2 = mat(0x4a2e1a), BR = mat(0xb08a44);
+    S(BR, [[-0.13, -0.05], [0.3, -0.055], [0.33, -0.01], [0.31, 0.068], [-0.06, 0.068], [-0.15, 0.015]], 0.066); P(ST, 0.07, 0.05, 0.15, 0, 0.035, 0.12); P(DK, 0.01, 0.022, 0.07, 0.034, -0.012, 0.2); screws(-0.02, [-0.06, 0.05, 0.27], 0.068); for (const z of [-0.02, 0.25]) P(ST, 0.069, 0.075, 0.006, 0, 0.01, z);
+    R(DK, 0.025, 0.02, 0.98, 0, 0.04, 0.8, 'z', 8); R(DK, 0.0185, 0.0185, 0.84, 0, -0.008, 0.72); R(SV, 0.013, 0.013, 0.012, 0, 0.04, 1.29); S(WD, [[0.31, -0.052], [0.72, -0.045], [0.75, -0.012], [0.72, 0.03], [0.31, 0.045]], 0.068); for (let i = 0; i < 5; i++) P(WD2, 0.071, 0.05, 0.008, 0, -0.012, 0.42 + i * 0.05); for (const z of [0.75, 1.1]) B(BR, 0.056, 0.092, 0.024, 0, 0.016, z, 0.018);
+    S(WD, [[-0.76, -0.215], [-0.735, -0.02], [-0.42, 0.018], [-0.14, 0.045], [-0.09, -0.05], [-0.2, -0.085], [-0.36, -0.095], [-0.56, -0.17]], 0.062); B(BR, 0.066, 0.205, 0.022, 0, -0.118, -0.755, 0.01); for (let i = 0; i < 4; i++) { R(mat(0xc9a24a), 0.0125, 0.0125, 0.06, 0.036, -0.055 - i * 0.004, -0.47 + i * 0.034, '', 8); R(SV, 0.0132, 0.0132, 0.012, 0.036, -0.086 - i * 0.004, -0.47 + i * 0.034, '', 8); } P(WD2, 0.012, 0.032, 0.17, 0.034, -0.055, -0.42);
+    { const q = new THREE.Group(); G.add(q); const kq = gunKit(q); kq.S(ST, [[0.09, -0.045], [0.12, -0.05], [0.115, -0.13], [0.06, -0.185], [-0.13, -0.225], [-0.2, -0.2], [-0.2, -0.13], [-0.05, -0.055]], 0.022, 0, [[[0.09, -0.07], [0.088, -0.12], [0.045, -0.158], [-0.12, -0.198], [-0.172, -0.182], [-0.172, -0.142], [-0.03, -0.075]]], 0.004); G.userData.fore = q; }   // the loop lever works the action
+    P(SV, 0.012, 0.042, 0.012, 0, -0.082, 0.06).rotation.x = -0.25; P(DK, 0.018, 0.05, 0.022, 0, 0.085, -0.1).rotation.x = -0.6; if (!cf.op) { B(DK, 0.05, 0.016, 0.03, 0, 0.076, 0.36, 0.004); for (const x of [-0.016, 0.016]) P(DK, 0.01, 0.026, 0.012, x, 0.092, 0.36); B(DK, 0.014, 0.04, 0.03, 0, 0.078, 1.24, 0.004); }
+  } else if (k === 'carb') {   // stubby carbine with the magazine behind the grip and a bridge over the top
+    S(OL, [[-0.46, -0.13], [-0.45, 0.055], [-0.12, 0.085], [0.3, 0.085], [0.5, 0.045], [0.5, -0.03], [0.24, -0.06], [-0.1, -0.06], [-0.16, -0.12], [-0.34, -0.12]], 0.09); S(ST, [[-0.42, 0.0], [-0.12, 0.012], [0.34, 0.012], [0.47, 0.0], [0.46, 0.03], [0.32, 0.055], [-0.1, 0.055], [-0.41, 0.03]], 0.1); B(RB, 0.085, 0.215, 0.035, 0, -0.035, -0.475, 0.014);
+    S(DK, [[-0.2, 0.08], [0.36, 0.08], [0.3, 0.135], [-0.14, 0.135]], 0.04, 0, [[[-0.11, 0.092], [0.02, 0.092], [0.02, 0.124], [-0.09, 0.124]], [[0.06, 0.092], [0.29, 0.092], [0.27, 0.124], [0.06, 0.124]]], 0.004); rail(-0.12, 0.29, 0.142); if (!cf.op) reflex(0.05, 0.165);
+    R(DK, 0.024, 0.024, 0.34, 0, 0.01, 0.64); for (let i = 0; i < 4; i++) B(ST, 0.062, 0.062, 0.014, 0, 0.01, 0.55 + i * 0.042, 0.018); B(DK, 0.052, 0.052, 0.09, 0, 0.01, 0.83, 0.016); for (const u of [0, 0.03]) P(SV, 0.056, 0.014, 0.012, 0, 0.012, 0.815 + u);
+    P(DK, 0.004, 0.032, 0.12, 0.051, 0.03, -0.24); P(SV, 0.03, 0.016, 0.03, 0.06, 0.05, 0.12); P(OR, 0.104, 0.05, 0.012, 0, 0.03, 0.2); P(OR, 0.104, 0.05, 0.006, 0, 0.03, 0.225); screws(-0.03, [-0.38, -0.2, 0.18], 0.092); grip(0.02); S(RB, [[0.26, -0.055], [0.44, -0.03], [0.42, -0.06], [0.36, -0.115], [0.29, -0.11]], 0.058);
+    { const q = new THREE.Group(); q.position.set(0, -0.19, -0.26); G.add(q); const kq = gunKit(q); kq.S(ST, [[-0.055, 0.1], [0.045, 0.1], [0.05, 0.0], [0.075, -0.1], [-0.03, -0.12], [-0.055, 0.0]], 0.05); for (let i = 0; i < 3; i++) kq.P(DK, 0.054, 0.01, 0.09, 0, 0.03 - i * 0.045, 0.004 + i * 0.008); kq.B(RB, 0.062, 0.022, 0.115, 0, -0.112, 0.024, 0.006); G.userData.mag = q; }
+  } else if (k === 'lmg') {   // squad machine gun: vented jacket, drum, top handle, short legs folded forward
+    S(ST, [[-0.24, -0.06], [0.46, -0.06], [0.5, 0.0], [0.46, 0.09], [-0.18, 0.09], [-0.26, 0.03]], 0.12); S(OL, [[-0.14, 0.085], [0.38, 0.085], [0.34, 0.125], [-0.1, 0.125]], 0.1); P(DK, 0.004, 0.04, 0.15, 0.062, 0.04, 0.22); P(SV, 0.03, 0.018, 0.035, 0.072, 0.05, 0.12); screws(-0.01, [-0.17, 0.03, 0.4], 0.122); P(OR, 0.124, 0.045, 0.018, 0, 0.02, -0.15); P(OR, 0.124, 0.045, 0.008, 0, 0.02, -0.125);
+    R(DK, 0.026, 0.026, 0.72, 0, 0.02, 0.84); R(ST, 0.05, 0.05, 0.46, 0, 0.02, 0.73, 'z', 8); for (let i = 0; i < 5; i++) for (let a = 0; a < 4; a++) { const t = a * 1.571 + 0.785, h = R(RB, 0.014, 0.014, 0.012, Math.cos(t) * 0.047, 0.02 + Math.sin(t) * 0.047, 0.56 + i * 0.085, 'x', 8); h.rotation.z = t; } B(DK, 0.1, 0.1, 0.03, 0, 0.02, 0.97, 0.03); R(DK, 0.034, 0.042, 0.1, 0, 0.02, 1.2, 'z', 8); for (let i = 0; i < 3; i++) P(SV, 0.075, 0.016, 0.012, 0, 0.02, 1.175 + i * 0.026); B(OL, 0.07, 0.05, 0.36, 0, -0.055, 0.64, 0.014);
+    { const q = new THREE.Group(); q.position.set(0, -0.165, 0.24); G.add(q); const kq = gunKit(q); kq.R(ST, 0.125, 0.125, 0.095, 0, 0, 0, 'x', 22); kq.R(DK, 0.13, 0.13, 0.02, -0.032, 0, 0, 'x', 22); kq.R(DK, 0.13, 0.13, 0.02, 0.032, 0, 0, 'x', 22); for (const x of [-1, 1]) { kq.R(OL, 0.06, 0.06, 0.012, x * 0.05, 0, 0, 'x', 16); kq.R(SV, 0.018, 0.018, 0.018, x * 0.052, 0, 0, 'x', 8); for (let i = 0; i < 6; i++) kq.R(DK, 0.012, 0.012, 0.012, x * 0.05, Math.cos(i * 1.047) * 0.088, Math.sin(i * 1.047) * 0.088, 'x', 6); } kq.B(ST, 0.07, 0.07, 0.11, 0, 0.115, 0, 0.012); G.userData.mag = q; }
+    if (!cf.op) { S(DK, [[0.2, 0.12], [0.44, 0.12], [0.43, 0.21], [0.24, 0.21]], 0.032, 0, [[[0.235, 0.135], [0.415, 0.135], [0.408, 0.186], [0.252, 0.186]]]); B(DK, 0.05, 0.05, 0.05, 0, 0.145, -0.06, 0.008); B(DK, 0.014, 0.1, 0.024, 0, 0.1, 0.97, 0.004); } grip(-0.02); for (const x of [-1, 1]) { const l = R(DK, 0.011, 0.009, 0.32, x * 0.05, -0.05, 0.84); l.rotation.y = x * 0.05; R(RB, 0.017, 0.017, 0.035, x * 0.058, -0.05, 1.01); }
+    if (!cf.st) { S(ST, [[-0.64, -0.15], [-0.62, 0.05], [-0.25, 0.065], [-0.23, -0.045], [-0.36, -0.06], [-0.52, -0.14]], 0.07, 0, [[[-0.545, -0.075], [-0.54, 0.012], [-0.34, 0.022], [-0.33, -0.022], [-0.42, -0.035]]]); B(RB, 0.085, 0.21, 0.04, 0, -0.05, -0.65, 0.014); }
+  } else if (k === 'hbr') {   // heavy rifle: square shroud with long slots, big straight magazine, tan furniture
+    S(ST, [[-0.24, -0.07], [0.44, -0.07], [0.48, -0.01], [0.46, 0.1], [-0.1, 0.105], [-0.26, 0.04]], 0.115); S(TN, [[-0.2, -0.082], [0.12, -0.082], [0.1, -0.045], [-0.22, -0.045]], 0.12); S(DK, [[0.46, -0.075], [1.02, -0.06], [1.06, -0.01], [1.02, 0.085], [0.46, 0.095]], 0.092, 0, [[[0.52, -0.03], [0.68, -0.028], [0.71, 0.045], [0.55, 0.045]], [[0.75, -0.027], [0.91, -0.025], [0.94, 0.045], [0.78, 0.045]]]); B(TN, 0.098, 0.034, 0.5, 0, -0.068, 0.74, 0.01);
+    R(SV, 0.03, 0.03, 0.8, 0, 0.012, 0.86); R(DK, 0.026, 0.026, 0.3, 0, 0.012, 1.18); B(DK, 0.085, 0.07, 0.16, 0, 0.012, 1.33, 0.02); for (let i = 0; i < 3; i++) P(RB, 0.09, 0.036, 0.018, 0, 0.012, 1.285 + i * 0.044); P(DK, 0.004, 0.05, 0.17, 0.06, 0.045, 0.2); { const h = R(SV, 0.012, 0.012, 0.09, 0.09, 0.06, 0.13, 'x', 8); h.rotation.z = 1.571 - 0.2; O(DK, 0.02, 0.135, 0.068, 0.13); }
+    { const q = new THREE.Group(); q.position.set(0, -0.19, 0.27); G.add(q); const kq = gunKit(q); kq.S(ST, [[-0.075, 0.13], [0.075, 0.13], [0.085, -0.1], [-0.055, -0.115]], 0.062); for (let i = 0; i < 4; i++) kq.P(DK, 0.067, 0.012, 0.12, 0, 0.055 - i * 0.042, 0.006 + i * 0.003); kq.B(RB, 0.076, 0.026, 0.165, 0, -0.112, 0.015, 0.008); kq.P(OR, 0.066, 0.02, 0.04, 0, 0.085, 0.035); G.userData.mag = q; }
+    rail(-0.08, 0.98, 0.112); if (!cf.op) { R(DK, 0.034, 0.034, 0.2, 0, 0.18, 0.16, 'z', 16); R(DK, 0.034, 0.044, 0.05, 0, 0.18, 0.28, 'z', 16); R(DK, 0.04, 0.034, 0.05, 0, 0.18, 0.05, 'z', 16); R(LN, 0.038, 0.038, 0.006, 0, 0.18, 0.305, 'z', 16); B(ST, 0.05, 0.05, 0.12, 0, 0.142, 0.16, 0.008); P(OR, 0.012, 0.008, 0.1, 0, 0.216, 0.16); } grip(0.0, TN); P(OR, 0.119, 0.018, 0.1, 0, 0.075, 0.34); screws(0.0, [-0.16, 0.06, 0.4], 0.118);
+    if (!cf.st) { S(TN, [[-0.7, -0.17], [-0.68, 0.07], [-0.46, 0.08], [-0.25, 0.07], [-0.23, -0.05], [-0.4, -0.075], [-0.58, -0.165]], 0.08); B(DK, 0.07, 0.03, 0.2, 0, 0.092, -0.5, 0.01); B(RB, 0.09, 0.25, 0.045, 0, -0.05, -0.715, 0.018); for (let i = 0; i < 3; i++) P(DK, 0.084, 0.014, 0.08, 0, -0.02 - i * 0.034, -0.56); }
+  } else if (k === 'ash') {   // magazine-fed shotgun: one wide barrel in a slotted sleeve, hooked foregrip
+    S(ST, [[-0.22, -0.075], [0.34, -0.075], [0.38, 0.0], [0.34, 0.1], [-0.12, 0.1], [-0.24, 0.04]], 0.135); S(OL, [[-0.1, 0.095], [0.28, 0.095], [0.24, 0.128], [-0.06, 0.128]], 0.1); R(DK, 0.046, 0.044, 0.62, 0, 0.03, 0.66, 'z', 18); R(RB, 0.036, 0.036, 0.008, 0, 0.03, 0.972, 'z', 16); R(ST, 0.062, 0.062, 0.36, 0, 0.03, 0.56, 'z', 8); for (let i = 0; i < 4; i++) for (const x of [-1, 1]) { const q = P(RB, 0.012, 0.03, 0.052, x * 0.057, 0.03, 0.44 + i * 0.078); q.rotation.x = 0.35; } for (let i = 0; i < 4; i++) P(RB, 0.034, 0.012, 0.052, 0, 0.087, 0.44 + i * 0.078);
+    B(DK, 0.12, 0.115, 0.055, 0, 0.03, 0.93, 0.03); for (let a = 0; a < 6; a++) { const t = a * 1.047; const q = R(SV, 0.007, 0.004, 0.02, Math.cos(t) * 0.05, 0.03 + Math.sin(t) * 0.05, 0.966, 'z', 5); q.name = ''; } S(RB, [[0.42, -0.03], [0.62, -0.03], [0.62, -0.055], [0.56, -0.07], [0.53, -0.18], [0.45, -0.18], [0.46, -0.07], [0.42, -0.05]], 0.064); P(DK, 0.004, 0.055, 0.15, 0.07, 0.045, 0.14); P(SV, 0.035, 0.02, 0.04, 0.08, 0.055, 0.06);
+    { const q = new THREE.Group(); q.position.set(0, -0.18, 0.22); G.add(q); const kq = gunKit(q); kq.S(mat(0x5a2a22), [[-0.07, 0.11], [0.07, 0.11], [0.09, -0.02], [0.13, -0.13], [-0.01, -0.165], [-0.06, -0.03]], 0.074); for (let i = 0; i < 4; i++) kq.P(DK, 0.079, 0.014, 0.12, 0, 0.05 - i * 0.045, 0.006 + i * 0.016).rotation.x = -0.18; kq.B(RB, 0.086, 0.026, 0.16, 0, -0.15, 0.06, 0.008).rotation.x = -0.24; G.userData.mag = q; }
+    P(OR, 0.139, 0.05, 0.018, 0, 0.02, -0.12); P(OR, 0.139, 0.05, 0.008, 0, 0.02, -0.095); screws(0.0, [-0.16, 0.02, 0.3], 0.137); grip(0.0); if (!cf.op) { B(DK, 0.02, 0.07, 0.03, 0, 0.115, 0.92, 0.005); B(DK, 0.03, 0.02, 0.05, 0, 0.13, -0.04, 0.005); T(DK, 0.02, 0.006, 0, 0.155, -0.04); } if (!cf.st) { S(ST, [[-0.6, -0.16], [-0.58, 0.05], [-0.23, 0.075], [-0.21, -0.05], [-0.34, -0.065], [-0.48, -0.15]], 0.08, 0, [[[-0.5, -0.08], [-0.49, 0.008], [-0.32, 0.02], [-0.31, -0.03], [-0.4, -0.045]]]); B(RB, 0.095, 0.22, 0.045, 0, -0.055, -0.61, 0.016); }
+  } else if (k === 'snp') {   // bolt-action giant: bare metal spine, long free barrel, clam brake, tall scope
+    S(ST, [[-0.3, -0.045], [0.5, -0.045], [0.54, 0.0], [0.5, 0.075], [-0.24, 0.075], [-0.32, 0.03]], 0.088); S(OL, [[0.36, -0.075], [0.98, -0.05], [1.0, 0.0], [0.94, 0.028], [0.36, 0.03]], 0.074, 0, [[[0.5, -0.045], [0.6, -0.042], [0.62, 0.0], [0.52, 0.0]], [[0.67, -0.04], [0.77, -0.037], [0.79, 0.002], [0.69, 0.002]], [[0.84, -0.034], [0.91, -0.032], [0.91, 0.004], [0.86, 0.004]]]); R(DK, 0.033, 0.024, 1.3, 0, 0.045, 1.14); for (let a = 0; a < 6; a++) P(SV, 0.006, 0.006, 0.6, Math.cos(a * 1.047) * 0.0275, 0.045 + Math.sin(a * 1.047) * 0.0275, 1.05);
+    B(DK, 0.13, 0.07, 0.11, 0, 0.045, 1.78, 0.03); B(DK, 0.1, 0.06, 0.07, 0, 0.045, 1.88, 0.024); for (const z of [1.755, 1.805]) P(RB, 0.135, 0.034, 0.02, 0, 0.045, z); P(RB, 0.105, 0.03, 0.018, 0, 0.045, 1.88); R(RB, 0.016, 0.016, 0.006, 0, 0.045, 1.917);
+    { const h = R(SV, 0.012, 0.012, 0.12, 0.09, 0.03, -0.1, 'x', 8); h.rotation.z = 1.571 + 0.5; O(DK, 0.024, 0.142, 0.0, -0.1); } R(SV, 0.02, 0.02, 0.2, 0, 0.055, -0.14, 'z', 12); P(DK, 0.004, 0.04, 0.15, 0.046, 0.045, 0.18); rail(-0.18, 0.46, 0.088); if (!cf.op) { scope(0.12, 0.2, 0.56, 0.044); R(DK, 0.066, 0.066, 0.11, 0, 0.2, 0.52, 'z', 20); R(ST, 0.026, 0.026, 0.04, 0, 0.262, 0.12, '', 14); }
+    { const q = new THREE.Group(); q.position.set(0, -0.12, 0.2); G.add(q); const kq = gunKit(q); kq.S(ST, [[-0.08, 0.08], [0.08, 0.08], [0.085, -0.05], [-0.07, -0.06]], 0.056); kq.B(RB, 0.066, 0.02, 0.17, 0, -0.056, 0.005, 0.006); kq.P(OR, 0.06, 0.03, 0.02, 0, 0.01, 0.055); G.userData.mag = q; }
+    grip(-0.06, TN); S(OL, [[-0.8, -0.13], [-0.78, 0.02], [-0.3, 0.035], [-0.3, -0.03], [-0.58, -0.055], [-0.66, -0.125]], 0.05, 0, [[[-0.72, -0.075], [-0.71, -0.01], [-0.6, -0.008], [-0.6, -0.03], [-0.66, -0.07]]]); B(TN, 0.062, 0.034, 0.24, 0, 0.066, -0.56, 0.014); for (const z of [-0.5, -0.62]) R(SV, 0.01, 0.01, 0.05, 0, 0.036, z, '', 8); B(RB, 0.08, 0.24, 0.045, 0, -0.045, -0.82, 0.016); R(DK, 0.014, 0.01, 0.16, 0, -0.16, -0.7, '', 8); R(RB, 0.022, 0.022, 0.02, 0, -0.245, -0.7, '', 10);
+    for (const x of [-1, 1]) { const l = R(DK, 0.012, 0.01, 0.4, x * 0.042, -0.07, 0.74); l.rotation.y = x * 0.03; R(RB, 0.018, 0.018, 0.04, x * 0.048, -0.07, 0.95); } B(DK, 0.09, 0.04, 0.06, 0, -0.065, 0.94, 0.008); P(OR, 0.092, 0.014, 0.12, 0, 0.06, 0.38);
+  } else if (k === 'pdw') {   // machine pistol: slab upper, long magazine up the grip, wire stock along the side
+    S(ST, [[-0.13, -0.02], [0.33, -0.02], [0.37, 0.015], [0.35, 0.085], [-0.1, 0.085], [-0.15, 0.04]], 0.08); S(OL, [[-0.1, -0.055], [0.3, -0.055], [0.33, -0.018], [-0.12, -0.016]], 0.072); R(DK, 0.02, 0.02, 0.1, 0, 0.03, 0.4); R(DK, 0.03, 0.03, 0.055, 0, 0.03, 0.425, 'z', 8); for (let i = 0; i < 5; i++) P(DK, 0.086, 0.03, 0.01, 0, 0.05, 0.12 + i * 0.032); P(SV, 0.028, 0.014, 0.026, 0, 0.095, 0.02); P(OR, 0.084, 0.018, 0.05, 0, -0.036, 0.24); for (const z of [-0.08, 0.3]) R(SV, 0.009, 0.009, 0.084, 0, 0.0, z, 'x', 6);
+    if (!cf.op) { P(DK, 0.044, 0.02, 0.016, 0, 0.096, -0.09); P(DK, 0.012, 0.024, 0.016, 0, 0.096, 0.3); P(OR, 0.013, 0.009, 0.005, 0, 0.102, 0.291); } for (const x of [-0.047, 0.047]) { R(SV, 0.0065, 0.0065, 0.36, x, 0.03, 0.05, 'z', 6); } R(SV, 0.0065, 0.0065, 0.1, 0, 0.03, -0.13, 'x', 6); B(RB, 0.1, 0.05, 0.018, 0, 0.03, -0.15, 0.008);
+    S(RB, [[0.18, -0.055], [0.28, -0.055], [0.27, -0.09], [0.25, -0.15], [0.19, -0.15]], 0.05); grip(0.0); { const q = new THREE.Group(); q.position.set(0, -0.16, -0.03); G.add(q); const kq = gunKit(q); kq.B(RB, 0.066, 0.02, 0.095, 0, -0.2, -0.035, 0.006); const b = kq.B(ST, 0.046, 0.36, 0.064, 0, -0.04, 0); b.rotation.x = 0.2; G.userData.mag = q; }
   } else {   // ---- alien: bone and copper shells grown round a glowing core
     const BN = mat(0x9a8c6c), CP = mat(0x6b3f26), CP2 = mat(0x43291f), HD = mat(0x211b20), HD2 = mat(0x352c33), core = c => glow(c);
     // one overlapping plate: flares toward the back like a lobster's tail, with a pale worn lip
@@ -8240,6 +8321,24 @@ function gunArt(k, cf) {
       R(IR2, 0.085, 0.085, 0.16, 0, 0.17, 0.06, 'x', 14); R(ED, 0.03, 0.03, 0.17, 0, 0.17, 0.06, 'x', 10); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; P(C, 0.165, 0.014, 0.014, 0, 0.17 + Math.sin(a) * 0.06, 0.06 + Math.cos(a) * 0.06); }
       for (const x of [-0.045, 0.045]) { S(ED, [[0.06, -0.09], [0.5, -0.05], [0.78, -0.09], [0.94, -0.2], [0.7, -0.2], [0.4, -0.25], [0.12, -0.2]], 0.022, x, [[[0.2, -0.11], [0.36, -0.1], [0.34, -0.16], [0.22, -0.16]]], 0.008); } B(IR2, 0.13, 0.05, 0.06, 0, -0.1, 0.14, 0.01); B(IR2, 0.13, 0.05, 0.06, 0, -0.08, 0.46, 0.01);
       hold(-0.02); S(IR2, [[-0.6, -0.17], [-0.56, 0.06], [-0.32, 0.08], [-0.32, -0.03], [-0.46, -0.05], [-0.5, -0.16]], 0.1, 0, null, 0.02);
+    } else if (k === 'lance') {   // officer's long rifle: a bowed spine over a bare beam channel, blade-shaped shoulder rest
+      const C = core(0xa58aff); S(HD, [[-0.34, -0.05], [-0.26, 0.085], [0.1, 0.1], [0.5, 0.075], [0.62, 0.03], [0.4, -0.02], [0.1, -0.06]], 0.095, 0, null, 0.025); plate(-0.2, 0.17, 0.105, 0.085, 0.04, 0.72); plate(-0.06, 0.18, 0.12, 0.095, 0.045, 0.72, 1, CP2); plate(0.1, 0.18, 0.115, 0.085, 0.045, 0.72);
+      S(CP, [[0.2, 0.08], [0.5, 0.135], [0.86, 0.13], [1.2, 0.07], [1.24, 0.05], [0.86, 0.092], [0.5, 0.092], [0.24, 0.03]], 0.05, 0, null, 0.014); S(BN, [[0.34, 0.112], [0.52, 0.142], [0.86, 0.138], [1.14, 0.088], [0.86, 0.118], [0.52, 0.118]], 0.022, 0, null, 0.004); for (const x of [-1, 1]) { S(CP2, [[0.3, -0.03], [0.6, -0.055], [1.0, -0.03], [1.26, 0.03], [1.0, -0.006], [0.6, -0.02], [0.32, 0.01]], 0.016, x * 0.034, null, 0.005); S(BN, [[-0.12, -0.03], [0.24, -0.035], [0.32, -0.015], [-0.08, -0.006]], 0.012, x * 0.05, null, 0.003); }
+      R(C, 0.017, 0.012, 0.92, 0, 0.03, 0.78, 'z', 10); for (let i = 0; i < 6; i++) { const t = T(i % 2 ? BN : HD2, 0.036 - i * 0.002, 0.007, 0, 0.03, 0.42 + i * 0.14); t.name = ''; } R(C, 0.026, 0.026, 0.03, 0, 0.032, 1.24, 'z', 12); R(CP2, 0.036, 0.03, 0.06, 0, 0.032, 1.2, 'z', 12); for (const x of [-1, 1]) { R(C, 0.022, 0.022, 0.01, x * 0.052, 0.06, 0.02, 'x', 12); R(BN, 0.031, 0.031, 0.007, x * 0.05, 0.06, 0.02, 'x', 12); }
+      S(HD2, [[-0.06, 0.13], [0.14, 0.13], [0.12, 0.16], [-0.04, 0.16]], 0.03); R(CP2, 0.026, 0.036, 0.26, 0, 0.19, 0.06, 'z', 12); R(C, 0.03, 0.03, 0.008, 0, 0.19, 0.192, 'z', 12); R(BN, 0.039, 0.039, 0.012, 0, 0.19, 0.178, 'z', 12); hold(0.0); S(CP2, [[-0.72, -0.2], [-0.66, 0.02], [-0.32, 0.075], [-0.3, -0.03], [-0.48, -0.045], [-0.6, -0.12]], 0.06, 0, [[[-0.6, -0.055], [-0.57, -0.01], [-0.4, 0.02], [-0.4, -0.012], [-0.5, -0.02]]], 0.014); S(BN, [[-0.77, -0.24], [-0.725, -0.23], [-0.66, 0.03], [-0.69, 0.035]], 0.066, 0, null, 0.012);
+    } else if (k === 'swarm') {   // hive caster: a fat shell with a comb of glowing cells in its open mouth
+      const C = core(0x5affc0), C2 = core(0xb8ffe4); S(HD, [[-0.4, -0.07], [-0.34, 0.1], [0.1, 0.16], [0.42, 0.13], [0.46, -0.08], [0.1, -0.13], [-0.2, -0.09]], 0.16, 0, null, 0.035); plate(-0.26, 0.18, 0.125, 0.105, 0.03, 0.9); plate(-0.1, 0.2, 0.15, 0.125, 0.03, 0.9, 1, CP2); plate(0.07, 0.21, 0.17, 0.145, 0.028, 0.9); plate(0.25, 0.22, 0.185, 0.17, 0.026, 0.9, 1, CP2);
+      R(CP, 0.175, 0.15, 0.1, 0, 0.026, 0.42, 'z', 18).scale.set(0.92, 1, 1); R(BN, 0.158, 0.158, 0.018, 0, 0.026, 0.474, 'z', 18).scale.set(0.92, 1, 1); R(HD, 0.14, 0.14, 0.02, 0, 0.026, 0.472, 'z', 18).scale.set(0.92, 1, 1); for (let i = 0; i < 7; i++) { const a = i * 1.047, q = i < 6 ? 0.084 : 0, x = Math.cos(a) * q, y = 0.026 + Math.sin(a) * q; R(HD2, 0.038, 0.038, 0.05, x, y, 0.475, 'z', 6); R(i % 2 ? C : C2, 0.028, 0.02, 0.03, x, y, 0.492, 'z', 10); }
+      G.userData.core = R(C, 0.05, 0.05, 0.1, 0, 0.17, -0.02, 'x', 12); for (const x of [-1, 1]) { claw(CP2, x * 0.13, 0.05, 0.56, 0.3, -x * 0.3, 0, 0.034); claw(BN, x * 0.09, -0.09, 0.54, 0.24, -x * 0.22, -0.2, 0.024); for (let i = 0; i < 3; i++) { const v = P(C, 0.01, 0.05, 0.022, x * (0.14 + i * 0.012), 0.05, -0.05 + i * 0.12); v.rotation.x = 0.4; } } claw(CP2, 0, 0.17, 0.55, 0.28, 0, 0.3, 0.032);
+      S(CP, [[-0.1, 0.15], [0.02, 0.215], [0.2, 0.205], [0.3, 0.17], [0.1, 0.18]], 0.05, 0, null, 0.014); hold(-0.04); S(CP2, [[-0.56, -0.13], [-0.52, 0.06], [-0.36, 0.09], [-0.36, -0.05]], 0.1, 0, null, 0.028); S(HD, [[0.22, -0.12], [0.33, -0.12], [0.3, -0.24], [0.22, -0.23]], 0.06, 0, null, 0.018);
+    } else if (k === 'furnace') {   // shoulder cannon: a banded pressure bulb behind the shoulder feeding a flared mouth
+      const C = core(0x6dff5a), C2 = core(0xd8ff9a); R(HD, 0.105, 0.09, 0.9, 0, 0.16, 0.2, 'z', 16); O(CP2, 0.16, 0, 0.115, -0.42, 0.95, 0.95, 1.4); for (const z of [-0.56, -0.42, -0.28]) R(BN, z === -0.42 ? 0.16 : 0.145, z === -0.42 ? 0.16 : 0.145, 0.026, 0, 0.115, z, 'z', 18); for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.52; O(C, 0.038, Math.cos(a) * 0.124, 0.115 + Math.sin(a) * 0.124, -0.35, 1, 1, 1.4); }
+      for (let i = 0; i < 4; i++) { plate(0.0 + i * 0.16, 0.17, 0.14 - i * 0.004, 0.115 - i * 0.003, 0.16, 1, 1, i % 2 ? CP2 : CP); } R(CP, 0.1, 0.16, 0.16, 0, 0.16, 0.72, 'z', 18); R(BN, 0.163, 0.163, 0.02, 0, 0.16, 0.8, 'z', 18); R(C, 0.13, 0.13, 0.01, 0, 0.16, 0.806, 'z', 18); R(C2, 0.07, 0.07, 0.012, 0, 0.16, 0.812, 'z', 14); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; claw(CP2, Math.cos(a) * 0.15, 0.16 + Math.sin(a) * 0.15, 0.88, 0.24, -Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.028); }
+      for (const x of [-1, 1]) for (let i = 0; i < 4; i++) P(C, 0.012, 0.03, 0.05, x * 0.128, 0.18, 0.08 + i * 0.12); S(CP2, [[-0.1, 0.05], [0.3, 0.05], [0.26, -0.02], [-0.06, -0.02]], 0.07, 0, null, 0.014); hold(0.02); S(HD, [[0.36, 0.06], [0.46, 0.06], [0.43, -0.13], [0.35, -0.13]], 0.06, 0, null, 0.018); S(HD2, [[-0.22, 0.02], [-0.06, 0.03], [-0.1, -0.05], [-0.24, -0.06]], 0.16, 0, null, 0.02); S(HD2, [[0.1, 0.27], [0.26, 0.27], [0.21, 0.36], [0.15, 0.36]], 0.03, 0, null, 0.006); T(BN, 0.034, 0.008, 0, 0.395, 0.18);
+    } else if (k === 'masher') {   // brute's drum launcher: four fat shells, a slab barrel and a hooked blade over the muzzle
+      const C = core(0xff5a28), IR = mat(0x4b4f52), IR2 = mat(0x2c2f32), ED = mat(0xa9b0b4), RD = mat(0x7a2a1e); S(IR, [[-0.4, -0.08], [-0.34, 0.12], [0.04, 0.14], [0.06, -0.1], [-0.2, -0.1]], 0.15, 0, null, 0.02); const c = new THREE.Group(); c.position.set(0, 0.0, 0.2); G.add(c); const kc = gunKit(c); kc.R(IR2, 0.17, 0.17, 0.22, 0, 0, 0, 'z', 16); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; kc.R(RD, 0.062, 0.062, 0.26, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.01, 'z', 14); kc.R(ED, 0.064, 0.064, 0.03, Math.cos(a) * 0.1, Math.sin(a) * 0.1, -0.1, 'z', 14); kc.R(C, 0.034, 0.034, 0.012, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.142, 'z', 12); } kc.R(ED, 0.175, 0.175, 0.03, 0, 0, 0.06, 'z', 16); G.userData.cyl = c;
+      B(IR, 0.09, 0.05, 0.44, 0, 0.19, 0.2, 0.012); B(IR, 0.09, 0.05, 0.44, 0, -0.19, 0.2, 0.012); B(IR, 0.2, 0.42, 0.05, 0, 0, 0.4, 0.05); B(IR2, 0.17, 0.17, 0.42, 0, 0.09, 0.62, 0.035); R(RB, 0.066, 0.066, 0.012, 0, 0.09, 0.832, 'z', 16); B(ED, 0.186, 0.186, 0.04, 0, 0.09, 0.8, 0.035); for (let i = 0; i < 3; i++) for (const x of [-1, 1]) P(C, 0.012, 0.07, 0.026, x * 0.086, 0.09, 0.52 + i * 0.08);
+      S(ED, [[0.5, 0.18], [0.86, 0.19], [1.06, 0.3], [1.0, 0.36], [0.84, 0.29], [0.6, 0.3], [0.48, 0.24]], 0.03, 0, [[[0.6, 0.215], [0.74, 0.218], [0.74, 0.255], [0.6, 0.258]]], 0.01); for (const x of [-0.05, 0.05]) B(IR2, 0.03, 0.08, 0.08, x, 0.2, 0.6, 0.006); hold(-0.08); S(IR2, [[-0.66, -0.18], [-0.62, 0.08], [-0.36, 0.1], [-0.36, -0.04], [-0.52, -0.06], [-0.56, -0.17]], 0.1, 0, null, 0.02); S(HD, [[0.5, 0.01], [0.62, 0.01], [0.6, -0.14], [0.5, -0.14]], 0.07, 0, null, 0.016); for (let i = 0; i < 3; i++) R(mat(0x6a4a32), 0.055, 0.055, 0.02, 0, -0.02 - i * 0.045, 0.555, '', 10);
     } else {   // 'longbeak': a spine rifle for the bird-like marksmen
       const C = core(0x4ae8c0); S(HD, [[-0.3, -0.06], [-0.24, 0.07], [0.12, 0.08], [1.1, 0.02], [1.14, 0.0], [0.2, -0.06]], 0.06, 0, null, 0.016); for (let i = 0; i < 9; i++) { const q = 0.075 - i * 0.0045; plate(0.2 + i * 0.1, 0.1, q, q * 0.72, 0.022 - i * 0.0012, 0.62, 1, i % 2 ? CP2 : CP); const f = S(BN, [[0, 0], [0.05, 0], [-0.025, 0.07 - i * 0.004], [-0.035, 0.066 - i * 0.004]], 0.014, 0, null, 0.003); f.position.set(0, 0.022 + q * 0.92, 0.17 + i * 0.1); }
       P(C, 0.03, 0.014, 0.82, 0, -0.038, 0.6).rotation.x = -0.064; plate(-0.17, 0.14, 0.095, 0.075, 0.02, 0.65); plate(-0.06, 0.15, 0.105, 0.08, 0.02, 0.65, 1, CP2); plate(0.06, 0.15, 0.1, 0.075, 0.02, 0.65); for (const x of [-1, 1]) claw(BN, x * 0.026, 0.005, 1.24, 0.28, -x * 0.09, 0, 0.018); R(C, 0.014, 0.014, 0.05, 0, 0.005, 1.14, 'z', 8);
@@ -8252,7 +8351,9 @@ const GUNFIT = {
   ar: { tip: 1.09, hold: [0, -0.08, 0.6], sy: 0.198, side: 1 }, br: { tip: 1.33, hold: [0, -0.085, 0.66], sy: 0.19, side: 1 }, dmr: { tip: 1.52, hold: [0, -0.1, 0.48], sy: 0.2, side: 1 }, smg: { tip: 0.69, hold: [0, -0.13, 0.31], sy: 0.163, side: 1 },
   shotgun: { tip: 0.99, hold: [0, -0.1, 0.56], sy: 0.128 }, pistol: { tip: 0.48, hold: [-0.05, -0.2, 0.03], sy: 0.108 }, magnum: { tip: 0.72, hold: [-0.05, -0.2, 0.02], sy: 0.128 }, mg: { tip: 1.44, hold: [0, -0.08, 0.6], sy: 0.272 },
   gl: { tip: 0.79, hold: [0, -0.16, 0.52], sy: 0.292 }, rl: { tip: 0.88, hold: [0, -0.1, 0.32], sy: 0.375 }, rail: { tip: 1.57, hold: [0, -0.1, 0.52], sy: 0.225, side: 1 },
-  plasma: { tip: 0.93, hold: [0, -0.09, 0.34], sy: 0.185 }, gpistol: { tip: 0.48 }, repeater: { tip: 0.94 }, longbeak: { tip: 1.38 }, scrapper: { tip: 0.8 }
+  plasma: { tip: 0.93, hold: [0, -0.09, 0.34], sy: 0.185 }, gpistol: { tip: 0.48 }, repeater: { tip: 0.94 }, longbeak: { tip: 1.38 }, scrapper: { tip: 0.8 },
+  ranch: { tip: 1.3, hold: [0, -0.07, 0.52], sy: 0.104 }, carb: { tip: 0.88, hold: [0, -0.1, 0.36], sy: 0.223 }, lmg: { tip: 1.26, hold: [0, -0.09, 0.64], sy: 0.17 }, hbr: { tip: 1.42, hold: [0, -0.1, 0.7], sy: 0.18 }, ash: { tip: 0.98, hold: [0, -0.13, 0.49], sy: 0.155 }, snp: { tip: 1.92, hold: [0, -0.09, 0.56], sy: 0.2 }, pdw: { tip: 0.46, hold: [0, -0.12, 0.23], sy: 0.106 },
+  lance: { tip: 1.27, hold: [0, -0.07, 0.5], sy: 0.19 }, swarm: { tip: 0.52, hold: [0, -0.2, 0.27], sy: 0.24 }, furnace: { tip: 0.84, hold: [0, -0.07, 0.4], sy: 0.395 }, masher: { tip: 0.86, hold: [0, -0.08, 0.55], sy: 0.3 }
 };
 // a finished gun for a soldier: painted into one shape, with a plainer version for when he is far away
 const GUNS = {};
@@ -8302,7 +8403,7 @@ function swapWeapon() {
   equip(s, ring[(ring.indexOf(s.wpn) + 1) % ring.length]); s.cd = Math.max(s.cd || 0, s.wpn === l.s ? 0.25 : 0.5); s.drawT = 1; say(WPN[s.wpn].n); snd('clack');
 }
 // ---------------------------------------------------------------- pause menu: your squads and their gear, inventory, quests and player in one place
-const SQW = ['ar', 'plasma', 'smg', 'shotgun', 'dmr', 'rail', 'mg'];   // what a squad can carry instead of its default weapons
+const SQW = ['ar', 'ranch', 'carb', 'smg', 'hbr', 'lmg', 'shotgun', 'ash', 'dmr', 'snp', 'plasma', 'lance', 'swarm', 'rail', 'mg'];   // what a squad can carry instead of its default weapons
 const squadGear = () => camp.gear || (camp.gear = {});
 function applyGear(reg) {   // swap the guns (model and numbers) of every soldier in a squad; no choice means the default kit
   const k = squadGear()[reg.sqId], w = SQW.includes(k) ? WPN[k] : null;
@@ -10416,7 +10517,7 @@ function recStock(key) {   // each world keeps its own troop reserve and prices;
   return st;
 }
 // ---- the armory: rank puts gear on sale, credits buy it
-const GEAR_W = [['ar', 200], ['magnum', 350], ['plasma', 600], ['gl', 650], ['smg', 250], ['dmr', 300], ['shotgun', 400], ['rl', 500], ['mg', 700], ['rail', 900]];
+const GEAR_W = [['ar', 200], ['magnum', 350], ['plasma', 600], ['gl', 650], ['smg', 250], ['dmr', 300], ['shotgun', 400], ['rl', 500], ['mg', 700], ['rail', 900], ['ranch', 120], ['carb', 280], ['pdw', 220], ['hbr', 450], ['lmg', 520], ['ash', 620], ['snp', 800], ['lance', 750], ['swarm', 850], ['masher', 780], ['furnace', 1100]];
 const MODS = [['mag', 'Extended mags', 'Half again more rounds', 250, 1], ['brl', 'Match barrel', '+10% weapon damage', 350, 3], ['grip', 'Quick grips', 'Reload 20% faster', 250, 1], ['shb', 'Shield booster', '+25 shield', 300, 3], ['plt', 'Armor plating', '+20 health', 250, 3]];
 const ARM_C = { h: [0, 200, 450], c: [0, 300, 500], s: [0, 250, 250], col: [0, 0, 0, 0, 0], gold: [0, 600], v: [0, 120, 120, 180, 220, 280, 380, 450], f: [0, 180, 220, 320, 400], k: [0, 140, 260, 340, 420] };
 const modLv = k => (camp.mods && camp.mods[k]) || 0;
@@ -10726,9 +10827,17 @@ const RCL = {
   br:      { v: 0.0082, h: [0, 0.14, 0.24], fade: 1, back: 0.95 },
   pistol:  { v: 0.015, h: [0.1, -0.12, 0.16, -0.08], fade: 0.8, back: 0.9 },
   magnum:  { v: 0.045, h: [0.12, -0.1, 0.16], fade: 1, back: 0.95 },
-  dmr:     { v: 0.022, h: [0.1, -0.1, 0.14, -0.08], fade: 1, back: 0.95 }
+  dmr:     { v: 0.022, h: [0.1, -0.1, 0.14, -0.08], fade: 1, back: 0.95 },
+  ranch:   { v: 0.028, h: [0.12, -0.08, 0.1], fade: 1, back: 0.95 },
+  carb:    { v: 0.0074, h: [0, -0.08, 0.06, 0.18, 0.3, 0.2, 0, -0.2, -0.32, -0.2, 0.05, 0.2], fade: 0.45, back: 0.88 },
+  pdw:     { v: 0.0085, h: [0, 0.2, 0.35, 0.3, 0.1, -0.2, -0.4, -0.35, -0.1], fade: 0.55, back: 0.8 },
+  hbr:     { v: 0.019, h: [0.1, 0.16, -0.12, -0.06, 0.12], fade: 0.9, back: 0.92 },
+  lmg:     { v: 0.0066, h: [0, -0.15, -0.3, -0.4, -0.3, -0.05, 0.2, 0.4, 0.45, 0.3, 0.05, -0.1], fade: 0.38, back: 0.75 },
+  ash:     { v: 0.026, h: [0.1, -0.14, 0.18, -0.1], fade: 0.8, back: 0.85 },
+  lance:   { v: 0.014, h: [0.05, -0.05], fade: 1, back: 0.95 },
+  swarm:   { v: 0.006, h: [0.1, -0.1, 0.15, -0.15], fade: 0.7, back: 0.9 }
 };
-const ADST = { pistol: 0.13, smg: 0.16, magnum: 0.17, ar: 0.2, plasma: 0.2, shotgun: 0.2, br: 0.23, dmr: 0.27, gl: 0.28, mg: 0.36, rail: 0.34, rl: 0.36 };   // seconds to bring the sights up
+const ADST = { pistol: 0.13, smg: 0.16, magnum: 0.17, ar: 0.2, plasma: 0.2, shotgun: 0.2, br: 0.23, dmr: 0.27, gl: 0.28, mg: 0.36, rail: 0.34, rl: 0.36, ranch: 0.22, carb: 0.18, pdw: 0.14, hbr: 0.26, lmg: 0.3, ash: 0.23, snp: 0.36, lance: 0.26, swarm: 0.27, masher: 0.32, furnace: 0.38 };   // seconds to bring the sights up
 function recoilKick(s, d) {
   const P = RCL[s.wpn] || { v: d.recoil || 0, h: [0.12, -0.12, 0.08], fade: 1, back: 0.95 }, base0 = WPN[s.wpn] && WPN[s.wpn].recoil, k = (base0 ? clamp((d.recoil || 0) / base0, 0.4, 1.2) : 1) * (1 - 0.35 * VW.ads) * [1, 0.85, 0.65][VW.st] * (VW.st ? 1 - (VW.brace || 0) : 1), i = VW.rcN = simT - (VW.rcT === undefined ? -9 : VW.rcT) > Math.max(0.24, (d.cd || 0) * 1.4) ? 0 : (VW.rcN || 0) + 1; VW.rcT = simT;
   const up = P.v * k * Math.max(P.fade, 1 - i * 0.07) * (i === 0 && P.h.length > 6 ? 0.7 : 1), sd = P.v * k * P.h[i % P.h.length] * 1.1 + (rnd() - 0.5) * P.v * k * 0.12;
@@ -10762,10 +10871,11 @@ function aimShot(s) {
   const lo = fpOn ? leanOff(s, VW.hd) : [0, 0], mx = s.x + lo[0], mz = s.z + lo[1]; let vx = hit.x - mx, vy = hit.y - sy, vz = hit.z - mz; const L = Math.hypot(vx, vy, vz) || 1, ext = Math.max(L, 80) / L; vx *= ext; vy *= ext; vz *= ext;
   const len = Math.hypot(vx, vy, vz), oy0 = fpOn ? Math.max(sy, R.o.y - 0.18) : sy;
   if (fpOn) { vy = hit.y - oy0; vy *= ext; }
-  const lobbed = d.proj === 'grenade'; if (lobbed) { const h = Math.hypot(hit.x - mx, hit.z - mz) || 1, k = Math.min(1, 55 / h); vx = (hit.x - mx) * k; vz = (hit.z - mz) * k; vy = (hit.y - oy0) * k; }
+  const lobbed = d.proj === 'grenade' || d.proj === 'glob'; if (lobbed) { const h = Math.hypot(hit.x - mx, hit.z - mz) || 1, k = Math.min(1, 55 / h); vx = (hit.x - mx) * k; vz = (hit.z - mz) * k; vy = (hit.y - oy0) * k; }
+  let seek = null; if (d.proj === 'mote') { seek = hit.en; if (!seek) { let ba = 0.16; for (const e of enemiesOf('U', s.reg)) { if (e.dead || e.reg.side === 'C' && !(visAt(e.x, e.z) && e.reg.spotU)) continue; const ex = e.x - R.o.x, ey = H(e.x, e.z) + (e.elv || 0) + (e.def.aimY || 1) - R.o.y, ez = e.z - R.o.z, el = Math.hypot(ex, ey, ez); if (el < 3 || el > d.range * 1.4) continue; const a = Math.acos(clamp((ex * R.d.x + ey * R.d.y + ez * R.d.z) / el, -1, 1)); if (a < ba) { ba = a; seek = e; } } } }   // the caster locks on to whoever is nearest the crosshair
   for (let i = 0; i < (d.pellets || 1); i++) {   // a shotgun throws a cone of pellets
     const c = d.pellets ? len * 0.04 : 0;
-    launch({ kind: d.proj, col: d.pcol, from: s, sx: mx, sz: mz, sy: oy0, tx: mx + vx + gauss() * c, tz: mz + vz + gauss() * c, ty: oy0 + vy + gauss() * c * 0.6, dmg: d.dmg, splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, flat: !lobbed, lim: lobbed ? 0 : Math.max(d.range * 1.6, 70) / PK[d.proj].spd });
+    launch({ kind: d.proj, col: d.pcol, from: s, sx: mx, sz: mz, sy: oy0, tx: mx + vx + gauss() * c, tz: mz + vz + gauss() * c, ty: oy0 + vy + gauss() * c * 0.6, dmg: d.dmg, splash: d.splash || 0, side: s.reg.side, burn: d.burn || 0, lob: d.lob || 0, seek, turn: 3, flat: !lobbed, lim: lobbed ? 0 : Math.max(d.range * 1.6, 70) / PK[d.proj].spd });
   }
   if (d.beam) railTrail(mx + Math.sin(s.ang) * 1.4, sy, mz + Math.cos(s.ang) * 1.4, hit.x, hit.y, hit.z, d.pcol);
 }
@@ -11044,8 +11154,8 @@ const ATR = [
 ];
 const SXL = [], SXI = {}; for (const a of ATR) for (const q of a.sk) { q.a = a.id; q.col = a.col; SXL.push(q); SXI[q.id] = q; }
 const PKT = [25, 60];   // skill levels where you choose one of two perks
-const GCL = { ar: 'rifle', br: 'rifle', smg: 'rifle', plasma: 'rifle', pistol: 'pistol', magnum: 'pistol', dmr: 'prec', rail: 'prec', sniper: 'prec', shotgun: 'heavy', mg: 'heavy', gl: 'expl', rl: 'expl' }, GCD = { rifle: 'dR', pistol: 'dP', prec: 'dS', heavy: 'dH', expl: 'dE' };
-const GREQ = { smg: ['rifle', 12], magnum: ['pistol', 18], shotgun: ['rifle', 20], dmr: ['prec', 25], plasma: ['rifle', 35], gl: ['expl', 25], mg: ['heavy', 30], rl: ['expl', 40], rail: ['prec', 55] };   // on top of the rank each gun needs
+const GCL = { ar: 'rifle', br: 'rifle', smg: 'rifle', plasma: 'rifle', pistol: 'pistol', magnum: 'pistol', dmr: 'prec', rail: 'prec', sniper: 'prec', shotgun: 'heavy', mg: 'heavy', gl: 'expl', rl: 'expl', ranch: 'rifle', carb: 'rifle', hbr: 'rifle', pdw: 'pistol', snp: 'prec', lance: 'prec', lmg: 'heavy', ash: 'heavy', swarm: 'heavy', masher: 'expl', furnace: 'expl' }, GCD = { rifle: 'dR', pistol: 'dP', prec: 'dS', heavy: 'dH', expl: 'dE' };
+const GREQ = { smg: ['rifle', 12], magnum: ['pistol', 18], shotgun: ['rifle', 20], dmr: ['prec', 25], plasma: ['rifle', 35], gl: ['expl', 25], mg: ['heavy', 30], rl: ['expl', 40], rail: ['prec', 55], ranch: ['rifle', 5], carb: ['rifle', 15], pdw: ['pistol', 12], hbr: ['rifle', 28], lmg: ['heavy', 15], ash: ['heavy', 24], snp: ['prec', 40], lance: ['prec', 32], swarm: ['heavy', 36], masher: ['expl', 32], furnace: ['expl', 48] };   // on top of the rank each gun needs
 function sxGet() {   // older saves start further along, and keep every gun they already own
   if (camp.sx && camp.sx.l) return camp.sx; const old = camp.xp > 0 || (camp.t || 0) > 5, L = old ? Math.min(45, 6 + campLvl() * 3) : 5, X = camp.sx = { r: 1, l: {}, x: {}, a: {}, f: {}, p: {}, gf: [] };
   for (const q of SXL) X.l[q.id] = L; if (!old) X.l.rifle = 10; for (const a of ATR) X.a[a.id] = 2; if (old) X.gf = Object.keys(WPN).filter(k => wpnHas(k) || ownGun(k)); return X;
@@ -12850,12 +12960,12 @@ function hubLabels(c, W, H, panel) {
 }
 // ================================================================ shops you walk into: an armory with a firing range, a vehicle bay, a barracks and a canteen. Everything on show is the real thing you can buy
 const ROOMN = { armory: 'Armory', motor: 'Motor pool', barracks: 'Barracks', locals: 'Canteen' }, SHOPK = Object.keys(ROOMN);
-const ROOMSZ = { armory: [12, 8, 4.6], motor: [29.4, 10, 7.4], barracks: [11, 8, 4.2], locals: [11, 8, 4.2] };   // half width, half depth, height
-const GUNROW = ['pistol', 'magnum', 'smg', 'ar', 'br', 'dmr', 'shotgun', 'plasma', 'rail', 'mg', 'gl', 'rl'], VEHROW = ['hog', 'anvil', 'scorpion', 'hail', 'falcon', 'petrel'], MANROW = ['marines', 'medics', 'snipers', 'flame', 'spartan'];
+const ROOMSZ = { armory: [19, 8, 4.6], motor: [29.4, 10, 7.4], barracks: [11, 8, 4.2], locals: [11, 8, 4.2] };   // half width, half depth, height
+const GUNROW = ['pistol', 'magnum', 'pdw', 'smg', 'carb', 'ar', 'br', 'hbr', 'ranch', 'dmr', 'snp', 'shotgun', 'ash', 'lmg', 'mg', 'gl', 'masher', 'rl', 'furnace', 'plasma', 'lance', 'swarm', 'rail'], VEHROW = ['hog', 'anvil', 'scorpion', 'hail', 'falcon', 'petrel'], MANROW = ['marines', 'medics', 'snipers', 'flame', 'spartan'];
 const roomMid = { armory: [0, -1.6], motor: [0, 3.4], barracks: [0, 1], locals: [0, 1.4] };
-const gunX = i => -9.9 + i * 1.8, vehX = i => -24 + i * 9.6, manX = i => -6 + i * 3;
+const gunX = i => -17.6 + i * 1.6, vehX = i => -24 + i * 9.6, manX = i => -6 + i * 3;
 const SPOTS = {   // key: [x, z, which way you face, label]
-  armory: Object.assign({ door: [0, 6.9, 0, 'Way out'], counter: [-8.2, 2.6, -Math.PI / 2, 'Quartermaster'], bench: [7.6, 4.6, Math.PI / 2, 'Weapon upgrades'], suit: [-8.4, 6.0, -Math.PI / 2, 'Armour'], range: [10.4, 0.4, Math.PI / 2, 'Firing range'] }, Object.fromEntries(GUNROW.map((k, i) => ['g_' + k, [gunX(i), -5.4, Math.PI, WPN[k].n]]))),
+  armory: Object.assign({ door: [0, 6.9, 0, 'Way out'], counter: [-15.2, 2.6, -Math.PI / 2, 'Quartermaster'], bench: [14.6, 4.6, Math.PI / 2, 'Weapon upgrades'], suit: [-15.4, 6.0, -Math.PI / 2, 'Armour'], range: [17.4, 0.4, Math.PI / 2, 'Firing range'] }, Object.fromEntries(GUNROW.map((k, i) => ['g_' + k, [gunX(i), -5.4, Math.PI, WPN[k].n]]))),
   motor: Object.assign({ door: [0, 8.9, 0, 'Way out'], counter: [-25.8, 5.4, -Math.PI / 2, 'Pelicans and pilots'], bench: [25.8, 5.6, Math.PI / 2, 'Workbench'] }, Object.fromEntries(VEHROW.map((k, i) => ['v_' + k, [vehX(i), 1.6, Math.PI, SQ[k].n]]))),
   barracks: Object.assign({ door: [0, 6.9, 0, 'Way out'], counter: [-7.6, 4.2, -Math.PI / 2, 'Your army'], board: [8.2, 3.0, Math.PI / 2, 'Notice board'] }, Object.fromEntries(MANROW.map((k, i) => ['m_' + k, [manX(i), -2.6, Math.PI, SQ[k].n]]))),
   locals: { door: [0, 6.9, 0, 'Way out'], bar: [0.8, -3.6, Math.PI, 'Bar: hear the news'], tableA: [-5.4, 0.2, -Math.PI / 2, 'Table'], tableB: [5.2, 1.0, Math.PI / 2, 'Table'], juke: [8.6, -4.6, Math.PI / 2, 'Radio'] }
@@ -12896,25 +13006,26 @@ function roomBuild(k) {
   if (k === 'armory') {
     // the gun wall: slatted backing, a lamp over every gun, name and price under it
     const own = loadPick(), rk = rankIx(); box(hw * 2 - 0.6, 2.7, 0.14, 0x23282f, 0, 1.75, -hd + 0.1); for (let i = 0; i < 9; i++) box(hw * 2 - 0.7, 0.04, 0.05, 0x3a424c, 0, 0.6 + i * 0.29, -hd + 0.19); box(hw * 2 - 0.6, 0.5, 0.7, 0x343b44, 0, 0.25, -hd + 0.45); lit(hw * 2 - 0.8, 0.04, 0.04, 0x4fd0ff, 0, 0.53, -hd + 0.82);
-    GUNROW.forEach((gk, i) => { const x = gunX(i), G = gunShow(gk, gk === 'rail' || gk === 'mg' || gk === 'dmr' ? 0.92 : gk === 'pistol' || gk === 'magnum' ? 1.35 : 1.08); G.rotation.y = Math.PI / 2; G.position.set(x, 1.86, -hd + 0.42); S.add(G); items['g_' + gk] = { o: G, home: [x, 1.86, -hd + 0.42] }; for (const s of [-0.28, 0.28]) box(0.05, 0.05, 0.26, 0x8d959c, x + s, 1.72, -hd + 0.28);
-      box(1.5, 0.08, 0.26, 0x15181c, x, 2.98, -hd + 0.32); lit(1.3, 0.03, 0.14, 0xfff2d8, x, 2.93, -hd + 0.34); if (i) box(0.05, 2.4, 0.3, 0x3a424c, x - 0.9, 1.75, -hd + 0.28);
-      const c = GEAR_W.find(q => q[0] === gk), has = wpnHas(gk), on = own.p === gk || own.s === gk || own.h === gk; rTag(S, 1.5, 0.42, x, 1.05, -hd + 0.36, 0, [[WPN[gk].n, '#eef4ff', 0.9], [on ? 'EQUIPPED' : has ? 'YOURS' : rk < WPN[gk].rank ? 'LOCKED \u00b7 ' + CRANK[WPN[gk].rank][0] : Math.round((c ? c[1] : 0) * shopK()) + ' CR', on || has ? '#6bff9a' : rk < WPN[gk].rank ? '#8a93a0' : '#ffd98a', 0.95]], { bg: '#161c25', edge: '#3a4a62' }); });
+    GUNROW.forEach((gk, i) => { const x = gunX(i), G = gunShow(gk, { rail: 0.86, mg: 0.86, dmr: 0.84, snp: 0.68, hbr: 0.86, br: 0.92, ranch: 0.88, lance: 0.9, lmg: 0.94, rl: 0.95, pistol: 1.35, magnum: 1.35, pdw: 1.35 }[gk] || 1.02); G.rotation.y = Math.PI / 2; G.position.set(x, 1.86, -hd + 0.42); S.add(G); items['g_' + gk] = { o: G, home: [x, 1.86, -hd + 0.42] }; for (const s of [-0.28, 0.28]) box(0.05, 0.05, 0.26, 0x8d959c, x + s, 1.72, -hd + 0.28);
+      box(1.4, 0.08, 0.26, 0x15181c, x, 2.98, -hd + 0.32); lit(1.3, 0.03, 0.14, 0xfff2d8, x, 2.93, -hd + 0.34); if (i) box(0.05, 2.4, 0.3, 0x3a424c, x - 0.8, 1.75, -hd + 0.28);
+      const c = GEAR_W.find(q => q[0] === gk), has = wpnHas(gk), on = own.p === gk || own.s === gk || own.h === gk; rTag(S, 1.44, 0.42, x, 1.05, -hd + 0.36, 0, [[WPN[gk].n, '#eef4ff', 0.9], [on ? 'EQUIPPED' : has ? 'YOURS' : rk < WPN[gk].rank ? 'LOCKED \u00b7 ' + CRANK[WPN[gk].rank][0] : Math.round((c ? c[1] : 0) * shopK()) + ' CR', on || has ? '#6bff9a' : rk < WPN[gk].rank ? '#8a93a0' : '#ffd98a', 0.95]], { bg: '#161c25', edge: '#3a4a62' }); });
     // counter and quartermaster, shelves of ammo behind
-    desk(-9.6, 2.6, 1.1, 4.4, 0x3c4650); lit(0.04, 0.05, 4.3, 0x3ee0c0, -9.02, 0.86, 2.6); staff(-11, 2.6, Math.PI / 2, 'talk', ['Try before you buy. Range is on your right.', 'No refunds on grenades.', 'Every one of these is test fired.']); screen(-9.7, 1.4, 4.1, 1.2); for (let y = 0; y < 3; y++) { box(0.5, 0.05, 4.6, 0x55606a, -11.7, 1.1 + y * 0.75, 2.6); for (let i = 0; i < 6; i++) { box(0.3, 0.3, 0.5, [0x5b6148, 0x6a5a3a, 0x4a5a66][(i + y) % 3], -11.68, 1.28 + y * 0.75, 0.75 + i * 0.75); } } for (let i = 0; i < 5; i++) cyl(0.035, 0.035, 0.16, 0xc9a24a, -9.5 + (i % 2) * 0.1, 1.12, 1.2 + i * 0.12);
+    desk(-16.6, 2.6, 1.1, 4.4, 0x3c4650); lit(0.04, 0.05, 4.3, 0x3ee0c0, -16.02, 0.86, 2.6); staff(-18, 2.6, Math.PI / 2, 'talk', ['Try before you buy. Range is on your right.', 'No refunds on grenades.', 'Every one of these is test fired.']); screen(-16.7, 1.4, 4.1, 1.2); for (let y = 0; y < 3; y++) { box(0.5, 0.05, 4.6, 0x55606a, -18.7, 1.1 + y * 0.75, 2.6); for (let i = 0; i < 6; i++) { box(0.3, 0.3, 0.5, [0x5b6148, 0x6a5a3a, 0x4a5a66][(i + y) % 3], -18.68, 1.28 + y * 0.75, 0.75 + i * 0.75); } } for (let i = 0; i < 5; i++) cyl(0.035, 0.035, 0.16, 0xc9a24a, -16.5 + (i % 2) * 0.1, 1.12, 1.2 + i * 0.12);
     // upgrade bench: vice, half-stripped rifle, tool board
-    desk(9.4, 5.2, 1.3, 3.4, 0x54483a, 0x6b5a44); { const G = gunShow('ar', 0.9); G.rotation.set(0, 0, Math.PI / 2); G.position.set(9.3, 1.12, 5.3); S.add(G); } box(0.24, 0.26, 0.2, 0x7a3a2a, 9.2, 1.16, 4.0); cyl(0.03, 0.03, 0.4, 0xa0a8b0, 8.98, 1.18, 4.0, 'x'); box(0.06, 1.3, 2.8, 0x3a3026, hw - 0.08, 2.1, 5.2); for (let i = 0; i < 7; i++) { box(0.05, 0.42 - (i % 3) * 0.1, 0.06, i % 2 ? 0xa0a8b0 : 0xc0502a, hw - 0.14, 2.1 + (i % 2) * 0.3, 4.1 + i * 0.36); } lit(0.3, 0.05, 1.6, 0xfff2d8, 9.4, 2.6, 5.2); box(0.04, 1.4, 0.04, 0x22262c, 9.4, 3.3, 5.2);
+    desk(16.4, 5.2, 1.3, 3.4, 0x54483a, 0x6b5a44); { const G = gunShow('ar', 0.9); G.rotation.set(0, 0, Math.PI / 2); G.position.set(16.3, 1.12, 5.3); S.add(G); } box(0.24, 0.26, 0.2, 0x7a3a2a, 16.2, 1.16, 4.0); cyl(0.03, 0.03, 0.4, 0xa0a8b0, 15.98, 1.18, 4.0, 'x'); box(0.06, 1.3, 2.8, 0x3a3026, hw - 0.08, 2.1, 5.2); for (let i = 0; i < 7; i++) { box(0.05, 0.42 - (i % 3) * 0.1, 0.06, i % 2 ? 0xa0a8b0 : 0xc0502a, hw - 0.14, 2.1 + (i % 2) * 0.3, 4.1 + i * 0.36); } lit(0.3, 0.05, 1.6, 0xfff2d8, 16.4, 2.6, 5.2); box(0.04, 1.4, 0.04, 0x22262c, 16.4, 3.3, 5.2);
     // armour stands
-    [[-10.6, 6.6, 'odst'], [-9.0, 7.1, 'spartan']].forEach(([x, z, m]) => { box(1.2, 0.18, 1.2, 0x2a2f36, x, 0.09, z); lit(1.24, 0.03, 1.24, 0xffb347, x, 0.17, z); try { const b = person(x, z, 2.6, m); b.g.position.y = 0.18; if (m === 'spartan') b.g.scale.setScalar(1.12); } catch (e) { } solid(x - 0.7, x + 0.7, z - 0.7, z + 0.7); });
+    [[-17.6, 6.6, 'odst'], [-16.0, 7.1, 'spartan']].forEach(([x, z, m]) => { box(1.2, 0.18, 1.2, 0x2a2f36, x, 0.09, z); lit(1.24, 0.03, 1.24, 0xffb347, x, 0.17, z); try { const b = person(x, z, 2.6, m); b.g.position.y = 0.18; if (m === 'spartan') b.g.scale.setScalar(1.12); } catch (e) { } solid(x - 0.7, x + 0.7, z - 0.7, z + 0.7); });
     // glass cases with the small arms, crates
-    { for (const s of [-1, 1]) { box(18, 0.012, 0.1, 0xd8a62c, 0, 0.008, -3.9 + (s + 1) * 0.12); box(0.5, ht, 0.5, 0x5a636c, s * 5.6, ht / 2, 0.4); box(0.56, 0.9, 0.56, 0xd8a62c, s * 5.6, 0.45, 0.4); solid(s * 5.6 - 0.45, s * 5.6 + 0.45, -0.05, 0.85); rTag(S, 0.46, 0.62, s * 5.6, 1.7, 0.66, 0, [['CLEAR', '#fff', 0.6], ['YOUR', '#fff', 0.6], ['WEAPON', '#ffd98a', 0.6]], { bg: '#5a2a2a' }); } for (let i = 0; i < 3; i++) { crate(-6.4 + i * 1.0, 7.1, 0.85, [0x5b6148, 0x6a5a3a, 0x4a5a66][i]); } const q = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.62, 40).rotateX(-Math.PI / 2), glow(0x3f6f88)); q.position.set(0, 0.012, 0.6); S.add(q); box(4.4, 0.02, 1.7, 0x2f3b46, 0, 0.006, 5.9); }
-    for (const x of [-3.1, 3.1]) { box(2.6, 0.8, 1.1, 0x343b44, x, 0.4, 2.4); lit(2.4, 0.02, 0.95, 0xdfeaff, x, 0.82, 2.4); const gl = new THREE.Mesh(geo(2.5, 0.42, 1.0), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.13, depthWrite: false })); gl.position.set(x, 1.05, 2.4); S.add(gl); ['pistol', 'smg', 'magnum'].forEach((q, i) => { const G = gunShow(x < 0 ? q : ['gl', 'plasma', 'pistol'][i], 0.62); G.rotation.set(0, 0.5, Math.PI / 2); G.position.set(x - 0.75 + i * 0.75, 0.92, 2.4); S.add(G); }); solid(x - 1.55, x + 1.55, 1.6, 3.2); }
+    { for (const s of [-1, 1]) { box(33, 0.012, 0.1, 0xd8a62c, 0, 0.008, -3.9 + (s + 1) * 0.12); box(0.5, ht, 0.5, 0x5a636c, s * 5.6, ht / 2, 0.4); box(0.56, 0.9, 0.56, 0xd8a62c, s * 5.6, 0.45, 0.4); solid(s * 5.6 - 0.45, s * 5.6 + 0.45, -0.05, 0.85); rTag(S, 0.46, 0.62, s * 5.6, 1.7, 0.66, 0, [['CLEAR', '#fff', 0.6], ['YOUR', '#fff', 0.6], ['WEAPON', '#ffd98a', 0.6]], { bg: '#5a2a2a' }); } for (let i = 0; i < 3; i++) { crate(-6.4 + i * 1.0, 7.1, 0.85, [0x5b6148, 0x6a5a3a, 0x4a5a66][i]); } const q = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.62, 40).rotateX(-Math.PI / 2), glow(0x3f6f88)); q.position.set(0, 0.012, 0.6); S.add(q); box(4.4, 0.02, 1.7, 0x2f3b46, 0, 0.006, 5.9); }
+    for (const x of [-3.1, 3.1]) { box(2.6, 0.8, 1.1, 0x343b44, x, 0.4, 2.4); lit(2.4, 0.02, 0.95, 0xdfeaff, x, 0.82, 2.4); const gl = new THREE.Mesh(geo(2.5, 0.42, 1.0), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.13, depthWrite: false })); gl.position.set(x, 1.05, 2.4); S.add(gl); ['pistol', 'pdw', 'magnum'].forEach((q, i) => { const G = gunShow(x < 0 ? q : ['swarm', 'plasma', 'gpistol'][i], 0.62); G.rotation.set(0, 0.5, Math.PI / 2); G.position.set(x - 0.75 + i * 0.75, 0.92, 2.4); S.add(G); }); solid(x - 1.55, x + 1.55, 1.6, 3.2); }
+    for (const [x, l] of [[-9.4, ['ar', 'carb', 'br', 'ar']], [9.4, ['ranch', 'hbr', 'dmr', 'lmg']]]) { box(2.5, 0.12, 0.8, 0x2a2f36, x, 0.12, 1.4); for (const s of [-1.15, 1.15]) { box(0.08, 1.3, 0.08, 0x3a424c, x + s, 0.78, 1.4); for (const z of [-0.3, 0.3]) cyl(0.07, 0.07, 0.06, 0x16181b, x + s, 0.07, 1.4 + z, 'x'); } box(2.38, 0.06, 0.3, 0x3a424c, x, 0.34, 1.4); box(2.38, 0.06, 0.12, 0x3a424c, x, 1.12, 1.33); l.forEach((q, i) => { const G = gunShow(q, 0.78); G.rotation.set(-Math.PI / 2 + 0.06, 0, Math.PI / 2); G.position.set(x - 0.84 + i * 0.56, 0.96, 1.44); S.add(G); }); solid(x - 1.45, x + 1.45, 0.85, 1.95); }
     crate(-3.4, 7.1, 1); crate(-4.5, 7.0, 0.9, 0x6a5a3a); crate(-3.9, 7.05, 0.7, 0x4a5a66, 0.8); crate(3.6, 7.1, 1.05, 0x6a5a3a); crate(6.6, -0.6, 0.0001);
     // firing range through the right-hand wall
     const L = 34; box(L, 0.1, 5, 0x3c4046, hw + L / 2, -0.05, 0); box(L, 0.1, 5, 0x7c858e, hw + L / 2, 3.6, 0); for (let i = 0; i < 9; i++) box(0.25, 0.25, 5, 0x4a525a, hw + 2 + i * 3.9, 3.45, 0); for (const s of [-1, 1]) { box(L, 3.6, 0.2, 0x4a5058, hw + L / 2, 1.8, s * 2.5); for (let i = 0; i < 8; i++) lit(1.6, 0.06, 0.05, 0xf4f8ff, hw + 3 + i * 4.2, 3.2, s * 2.36); } box(0.3, 3.6, 5, 0x5a4634, hw + L, 1.8, 0); for (let i = 0; i < 9; i++) box(0.1, 3.4, 0.06, 0x3a2c20, hw + L - 0.2, 1.8, -2 + i * 0.5); box(0.6, 0.95, 4.8, 0x343b44, hw + 0.1, 0.47, 0); box(0.7, 0.08, 4.9, 0x22262c, hw + 0.1, 0.98, 0); solid(hw - 0.5, hw + 1, -8, 8); for (const d of [10, 20, 30]) { box(0.08, 0.02, 4.6, 0xd8a62c, hw + d, 0.02, 0); }
     rTag(S, 3.4, 0.6, hw - 0.05, 3.9, 0, -Math.PI / 2, [['FIRING RANGE', '#ffd98a']], { px: 512, bg: '#1b2430', edge: '#ffd98a' });
     const tt = canvasTex ? canvasTex(128, 192, c => { c.clearRect && c.clearRect(0, 0, 128, 192); c.fillStyle = '#c9c2ae'; c.fillRect(0, 0, 128, 192); c.fillStyle = '#3a3050'; c.beginPath && c.beginPath(); if (c.arc) { c.arc(64, 38, 24, 0, 7); c.fill(); } c.fillRect(26, 62, 76, 130); if (c.arc) for (const [q, a] of [[34, '#8a5cc8'], [24, '#c9c2ae'], [14, '#8a5cc8'], [6, '#ff5a4a']]) { c.fillStyle = a; c.beginPath(); c.arc(64, 112, q, 0, 7); c.fill(); } }) : null;
     items.targets = [[10, -1.3], [20, 0.9], [30, -0.4]].map(([d, z]) => { const q = grp(S, hw + d, 0, z), pv = grp(q, 0, 0.35, 0); part(q, 0.3, 0.35, 0.9, mat(0x2a2f36), 0, 0.17, 0); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.6), new THREE.MeshLambertMaterial(tt ? { map: tt, side: THREE.DoubleSide } : { color: 0xc9c2ae, side: THREE.DoubleSide })); m.rotation.y = -Math.PI / 2; m.position.y = 0.85; pv.add(m); return { q, pv, x: hw + d, z, d, hp: 100, down: 0, wob: 0 }; });
-    pl(0, -4, 0xfff0d8, 0.55, 16); pl(-9, 4, 0xffd9a0, 0.4, 10); pl(8, 4, 0xdfeaff, 0.35, 10);
+    pl(0, -4, 0xfff0d8, 0.55, 16); pl(-11, -3, 0xfff0d8, 0.5, 15); pl(11, -3, 0xfff0d8, 0.5, 15); pl(-15, 4, 0xffd9a0, 0.4, 10); pl(14, 4, 0xdfeaff, 0.35, 10);
   } else if (k === 'motor') {
     VEHROW.forEach((v, i) => { const x = vehX(i), z = -4.4; const d = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 4.1, 0.22, 28), mat(0x33383f)); d.position.set(x, 0.11, z); T.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.05, 6, 40).rotateX(Math.PI / 2), glow(0x3ee0c0)); r.position.set(x, 0.23, z); S.add(r); solid(x - 3.6, x + 3.6, z - 3.6, z + 3.8);
       try { const b = joinVeh(BUILD[v]()), h = grp(S, x, 0.22, z); h.add(b.g); if (THREE.Box3) { const bx = new THREE.Box3().setFromObject(b.g), sx = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z), f = Math.min(1.25, 6.6 / sx); b.g.scale.multiplyScalar(f); b.g.position.y = -bx.min.y * f; } h.rotation.y = 0.5 - i * 0.2; items['v_' + v] = { o: h, home: [x, 1.4, z], spin: h.rotation.y, rig: b.rig }; } catch (e) { }

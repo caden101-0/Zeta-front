@@ -1,0 +1,9 @@
+// the shops, seen from inside: node room.js armory,barracks -> /tmp/arm/room_NAME.jpg (left, middle, right of the back wall, and the whole room)
+const names=(process.argv[2]||'armory,barracks').split(',');
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const fs=require('fs');(async()=>{
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:900,height:700}});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+e.stack.split('\n')[1]));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(1500);
+for(const n of names){const u=await p.evaluate(n=>{try{camp=campNew();camp.intro=1;reachState();if(!HUB.id)HUB.id=Object.keys(RAB)[0];const R0=roomBuild(n),S=R0.S||R0.scene,[hw,hd,ht]=ROOMSZ[n],W=900,H=430,cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d'),R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);S.updateMatrixWorld(true);
+[[[-hw*.62,1.9,1.5],[-hw*.62,1.5,-hd]],[[0,1.9,1.5],[0,1.5,-hd]],[[hw*.62,1.9,1.5],[hw*.62,1.5,-hd]],[[hw*.55,ht-1,hd-.6],[-hw*.35,.6,-hd*.6]]].forEach(([a,c],i)=>{const C=new THREE.PerspectiveCamera(i===3?70:62,W/H,.05,120);C.position.set(...a);C.lookAt(...c);R.render(S,C);g.drawImage(R.domElement,(i%2)*W,(i>>1)*H)});return cv.toDataURL('image/jpeg',.9)}catch(e){return 'ERR '+e.message+e.stack}},n);if(!u.startsWith('data'))console.log(n,u.slice(0,600));else fs.writeFileSync('/tmp/arm/room_'+n+'.jpg',Buffer.from(u.split(',')[1],'base64'))}
+console.log('errs',JSON.stringify(errs));await b.close()})();

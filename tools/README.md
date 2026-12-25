@@ -28,6 +28,9 @@ Computer tests only: nothing here runs on an iPad or with a real controller, and
 | an | film strips of a soldier or alien doing a move: `node an.js marine,elite melee,reload near zoom` (`zoom`: hands and gun up close); pictures in /tmp/arm/an_KIND.jpg |
 | veh | vehicle line-up, four sides each: `node veh.js mongoose,falcon`; add `x,y,z,distance` for a close-up |
 | ride | you at the wheel of each vehicle, seen from outside; wheels, tracks, handlebars and rider checked |
+| guns | gun line-up from three sides: `node guns.js ranch,snp:x10+supp` (parts after the colon) |
+| gunfire | you fire every gun at frozen Brutes: what flies, damage a second, reloads |
+| room | the shops from inside: `node room.js armory,barracks` |
 | sh, se | guns, trigger, engine and space sounds |
 | sc, fpg, le | star map sizes, first-person guns, last enemies |
 
