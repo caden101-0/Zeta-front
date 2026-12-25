@@ -12831,7 +12831,7 @@ const hubSun = g => g.traverse(o => { if (o.isMesh && o.material && !Array.isArr
 function hubDraw(c, dt) {
   if (!HUB.tw) { R3.R.render(HUB.S, c); return; }
   TOWN.face(true); TOWN.tick(dt, HUB.x, HUB.z, c); camera.position.copy(c.position); camera.quaternion.copy(c.quaternion); if (Math.abs(camera.fov - c.fov) > 0.01 || camera.near !== c.near || Math.abs(camera.aspect - c.aspect) > 0.001) { camera.fov = c.fov; camera.near = c.near; camera.aspect = c.aspect; camera.updateProjectionMatrix(); }
-  atmoTick(dt); skyWar(dt); grassTick(dt); PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = PERF.f % (PERF.lo ? 3 : 2) === 0; renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true;
+  atmoTick(dt); skyWar(dt); grassTick(dt); PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = PERF.f % (PERF.lo ? 3 : 2) === 0; prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true;
 }
 function hubEnter(id) {
   if (SY.stop) SY.stop();
@@ -15498,7 +15498,8 @@ function pollPad(dt) {
 // ---------------------------------------------------------------- main loop
 let last = performance.now();
 const PERF = { acc: 0, n: 0, max: Math.min(window.devicePixelRatio || 1, 2), pr: Math.min(window.devicePixelRatio || 1, 2) };
-function setPR(v) { PERF.pr = Math.max(0.75, Math.min(PERF.max, v)); renderer.setPixelRatio(PERF.pr); renderer.setSize(window.innerWidth, window.innerHeight, false); }
+function setPR(v) { PERF.pr = Math.max(0.75, Math.min(PERF.max, v)); PERF.re = true; }   // changing the size wipes the picture, so it waits until just before the next one is drawn
+function prNow() { if (!PERF.re) return; PERF.re = false; renderer.setPixelRatio(PERF.pr); renderer.setSize(window.innerWidth, window.innerHeight, false); }
 // ---------------------------------------------------------------- the last few enemies: once nobody else is coming, whoever is left gets a marker and a distance
 const LASTN = 8; let lastL = [], lastT = 0, lastOn = false;
 function lastFind() {   // the squads still standing, or nothing while there are plenty of them or more on the way
@@ -15535,7 +15536,7 @@ function frame(now) {
   if (shroudMesh && !cine && !deploy) shroudMesh.visible = !(started && VW.vb > 0.5);   // the fog of war is a sheet over the map: from eye height it would only be a black line
   const away = R3.on; roofHud(); vehTip(); if (!away) { viewStep(rdt); visuals(); updateCam(); fpTick(rdt); } lastTick(rdt); engTick(rdt); hudTick(rdt); sxToast(rdt); if (away) { if (HUB.tw && !HUB.room) perfTick(rdt); return; } atmoTick(paused && started && !deploy ? 0 : rdt); skyWar(paused && started ? 0 : rdt); grassTick(paused && started ? 0 : rdt);
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
-  renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw(); perfTick(rdt);
+  prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw(); perfTick(rdt);
 }
 function perfTick(rdt) {   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;
