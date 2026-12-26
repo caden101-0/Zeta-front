@@ -156,3 +156,12 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 The user asked to park the ship work and go back to the **early game**. Do not carry on with it until he says so. What is in the game works and stays in.
 - Stopped before: the shipyard (room drafted as `SHIPROOM.yard`, nothing in it works), side guns 2 to 5 (she has 4 today), the Pelican flight down from the hangar, medbay, armory and trophies, brig, crew room, using the frigate in campaign fights, the top-down command view, tiers 3 and 4.
 - Also still open: squad screen part two (promotions, prisoners).
+
+## Starting as a nobody (early.js)
+
+A **new game only** hands you things one at a time. The marker is `camp.st.f.nu` (set by `EARLY.fresh()` from the New campaign buttons). Without it `EARLY.st()` is 9 and everything is open: old saves and Admin are untouched.
+- `EARLY.st()` comes from the story flags: 0 hill, 1 farm (rifle only, no squad, no credits, no loot on the hill), 2 after the farm (first pay, armory, cargo), 3 after `tone` (two Marines), 4 after the relay (Squads page, barracks), 5 after `key` (squad filled to five), 6 after the boats (second squad, Warthog, motor pool, jobs, any fight on the map), 7 after `after` (Pelican).
+- `GIVE` = the hand-over cards and what they give. `TAB`/`ROOM`/`WHY` = what is shut and the reason shown. `CUT` = fewer enemies at the farm, relay and column.
+- The Strays have their own mind (`freeUnit`) until stage 6, then they take your orders. They are always patched up for the next mission until then, and losing costs no squad or credits.
+- New games start with the MA-9 (`EARLY.gun()`); the BR-7 is 250 credits in the armory. Old saves keep it for free.
+- Test: `tools/tests/newgame.js [stop at beat] [beat to lose once]`.

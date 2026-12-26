@@ -14,7 +14,7 @@
   };
   S.count = () => S.sync().reduce((t, q) => t + (foot(q.id) ? live(q) : 1), 0);
   // ---- going down: most are injured, not dead. Anybody with a name of his own is only ever injured
-  const FIT = 0.5, inj = m => !!(m && m.i && m.h < FIT), HEAL = 1, hrs = m => { const h = Math.max(1, Math.ceil((FIT - m.h) / HEAL * 24)); return h > 1 ? h + ' hours' : 'an hour'; }; S.inj = inj;
+  S.man = man; const FIT = 0.5, inj = m => !!(m && m.i && m.h < FIT), HEAL = 1, hrs = m => { const h = Math.max(1, Math.ceil((FIT - m.h) / HEAL * 24)); return h > 1 ? h + ' hours' : 'an hour'; }; S.inj = inj;
   S.out = who => { const t = (camp.sInj || {})[who]; return !!t && t > (camp.t || 0); };
   const cross = () => { const g = new THREE.Group(), w = new THREE.MeshBasicMaterial({ color: 0xffffff }), r = new THREE.MeshBasicMaterial({ color: 0x35d07a }), b = (a, h, d, m, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, h, d), m); o.position.z = z; g.add(o); }; b(0.42, 0.42, 0.07, r, 0); b(0.3, 0.09, 0.09, w, 0); b(0.09, 0.3, 0.09, w, 0); g.position.y = 0.55; const o = new THREE.Group(); o.add(g); return o; };
   const kill0 = kill; kill = function (s) {
@@ -29,7 +29,7 @@
   const end0 = campEnd; campEnd = function (win) {
     const mine = regs.filter(r => r.sqM), real = !adm.on && !adm.sm, r0 = end0.apply(this, arguments); if (real) for (const r of regs) if (r.side === 'U') for (const s of r.soldiers) if (s.dead && s.hurtIn && (s.who || r.def.hero === 's_sael')) (camp.sInj || (camp.sInj = {}))[s.who || 'sael'] = (camp.t || 0) + DAY * (s.patched ? 0.17 : 0.4); if (!real) return r0; if (!mine.length) { campSave(); return r0; } if (!win && !(camp.roster || []).length) { S.sync(); campSave(); return r0; }
     const kia = [], wnd = []; for (const r of mine) r.soldiers.forEach((s, j) => { const m = s.man, q = r.sqM.q, i = r.sqM.ix[j]; if (!m || q.m[i] !== m) return; m.x += s.kills || 0; if (!s.dead) { m.h = clamp(s.hp / s.def.hp, 0.1, 1); return; } if (s.hurtIn) { m.h = s.patched ? 0.33 : 0.1; m.i = 1; wnd.push(m.n); } else { q.was[i] = m.k; q.m[i] = null; kia.push(m.n); } });
-    let extra = ''; const a = S.sync(); if (a.reduce((t, q) => t + live(q), 0) + bench().length < 3) { for (let i = 0; i < 3; i++) bench().push(man('marine')); extra = 'Three volunteers have joined your reserves.'; } campSave();
+    let extra = ''; const a = S.sync(); if (a.reduce((t, q) => t + live(q), 0) + bench().length < 3 && !(window.EARLY && EARLY.st() < 6)) { for (let i = 0; i < 3; i++) bench().push(man('marine')); extra = 'Three volunteers have joined your reserves.'; } campSave();
     const list = L => L.slice(0, 6).join(', ') + (L.length > 6 ? ' and ' + (L.length - 6) + ' more' : ''), b = document.getElementById('toMap'), h = (kia.length ? '<p style="color:#ff9a8a;margin:5px 0">Killed: ' + list(kia) + '</p>' : '<p style="color:#6bff9a;margin:5px 0">Nobody was killed</p>') + (wnd.length ? '<p style="color:#ffd9a0;margin:5px 0">Injured: ' + list(wnd) + '. They sit out until they heal.</p>' : '') + (kia.length ? '<p style="opacity:.85;margin:5px 0">Fill the gaps on the Squads page before your next fight.</p>' : '') + (extra ? '<p style="margin:5px 0">' + extra + '</p>' : ''); if (b) { const e = document.createElement('div'); e.innerHTML = h; b.parentNode.insertBefore(e, b); } return r0;
   };
   // ---- hiring a whole squad when there is no room for one: they wait in your reserves

@@ -8788,7 +8788,7 @@ function pmBody() {
     (pad ? hint('A', '#7be36a', two ? 'Equip, press again to take off' : 'Select') + hint('B', '#ff6b5e', 'Back') + (pm.from === 'battle' ? hint('Y', '#ffd24a', 'Controller settings') : '') + (tab === 'armory' ? hint('RS', '#cfe6f2', 'Turn') : '') : '<button class="nopad on" data-go="resume">Resume</button>') + '<em>' + camp.cr + ' cr</em><span>Day ' + clockDay() + ', ' + clockText() + '</span></div>';
   const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
   on('[data-bt]', b => pmBattleDo(b.dataset.bt)); on('[data-tab]', b => { pm.tab = b.dataset.tab; pm.sure = false; pmDraw(); }); on('[data-lks]', b => { LK.sl = b.dataset.lks; pmDraw(); });
-  on('[data-gs]', b => gsOpen(b.dataset.gs, HUB.on)); on('[data-gun]', b => { const id = b.dataset.slot, k = b.dataset.gun, eq = loadPick()[lkWs(id)] === k; pm.gun = k; lkPick(id, eq ? (id === 'hv' ? 'none' : id === 'p' ? 'br' : 'pistol') : k); });
+  on('[data-gs]', b => gsOpen(b.dataset.gs, HUB.on)); on('[data-gun]', b => { const id = b.dataset.slot, k = b.dataset.gun, eq = loadPick()[lkWs(id)] === k; pm.gun = k; lkPick(id, eq ? (id === 'hv' ? 'none' : id === 'p' ? (window.EARLY ? EARLY.gun() : 'br') : 'pistol') : k); });
   on('[data-lkv]', b => { const v = +b.dataset.lkv; lkPick(LK.sl, armorPick()[LK.sl] === v ? 0 : v); });
   on('[data-cls]', b => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); }); on('[data-who]', b => { pm.who = b.dataset.who; pmDraw(); }); on('[data-sq]', b => { pm.pick = b.dataset.sq; pmDraw(); });
   on('[data-w]', b => {
@@ -10670,7 +10670,7 @@ let camp = campNew(), campP = 0;
 try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
 const campSave = () => { if (adm.sm) return; try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
-const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit') + pk('slot') + (window.LIFE && LIFE.has('slot') ? 1 : 0);
+const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => { const n = fleetSeats() + skv('recruit') + pk('slot') + (window.LIFE && LIFE.has('slot') ? 1 : 0); return window.EARLY ? EARLY.slots(n) : n; };
 // ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
 const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
 const BIG = [['f3', 'Frigate', 5000, 6], ['ds', 'Destroyer', 12000, 10], ['cv', 'Carrier', 30000, 16]], PILOT_C = 100;
@@ -10708,7 +10708,7 @@ function recStock(key) {   // each world keeps its own troop reserve and prices;
   return st;
 }
 // ---- the armory: rank puts gear on sale, credits buy it
-const GEAR_W = [['ar', 200], ['magnum', 350], ['plasma', 600], ['gl', 650], ['smg', 250], ['dmr', 300], ['shotgun', 400], ['rl', 500], ['mg', 700], ['rail', 900], ['ranch', 120], ['carb', 280], ['pdw', 220], ['hbr', 450], ['lmg', 520], ['ash', 620], ['snp', 800], ['lance', 750], ['swarm', 850], ['masher', 780], ['furnace', 1100]];
+const GEAR_W = [['ar', 200], ['br', 250], ['magnum', 350], ['plasma', 600], ['gl', 650], ['smg', 250], ['dmr', 300], ['shotgun', 400], ['rl', 500], ['mg', 700], ['rail', 900], ['ranch', 120], ['carb', 280], ['pdw', 220], ['hbr', 450], ['lmg', 520], ['ash', 620], ['snp', 800], ['lance', 750], ['swarm', 850], ['masher', 780], ['furnace', 1100]];
 const MODS = [['mag', 'Extended mags', 'Half again more rounds', 250, 1], ['brl', 'Match barrel', '+10% weapon damage', 350, 3], ['grip', 'Quick grips', 'Reload 20% faster', 250, 1], ['shb', 'Shield booster', '+25 shield', 300, 3], ['plt', 'Armor plating', '+20 health', 250, 3]];
 const ARM_C = { h: [0, 200, 450], c: [0, 300, 500], s: [0, 250, 250], col: [0, 0, 0, 0, 0], gold: [0, 600], v: [0, 120, 120, 180, 220, 280, 380, 450], f: [0, 180, 220, 320, 400], k: [0, 140, 260, 340, 420] };
 const modLv = k => (camp.mods && camp.mods[k]) || 0;
@@ -10716,7 +10716,7 @@ function gearOwn() {   // anything already equipped before the shop existed stay
   if (!camp.own) { camp.own = {}; const l = loadPick(), a = armorPick(); camp.own['w_' + l.p] = 1; camp.own['w_' + l.h] = 1; for (const k in a) camp.own['a_' + k + a[k]] = 1; }
   return camp.own;
 }
-const wpnHas = k => k === 'br' || k === 'pistol' || k === 'none' || !!gearOwn()['w_' + k], armHas = (k, i) => !ARM_C[k][i] || !!gearOwn()['a_' + k + i];
+const wpnHas = k => k === (window.EARLY ? EARLY.gun() : 'br') || k === 'pistol' || k === 'none' || !!gearOwn()['w_' + k], armHas = (k, i) => !ARM_C[k][i] || !!gearOwn()['a_' + k + i];
 // ---- trade: every port has its own prices; buy low, fly, sell high
 const GOODS = [['food', 'Food', 30], ['fuel', 'Fuel', 50], ['med', 'Medical supplies', 70], ['ore', 'Titanium', 90], ['tech', 'Salvaged alien tech', 130]];
 const HOLD_C = [300, 450, 600], holdMax = () => 10 + 5 * modLv('hold') + pk('hold'), holdUsed = () => GOODS.reduce((s, [k]) => s + ((camp.cargo && camp.cargo[k]) || 0), 0);
@@ -10810,7 +10810,7 @@ function campShow(stn) {
   el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (camp.roster.length > 1) { if (window.SQM) SQM.sync(); const id = camp.roster.splice(+b.dataset.sell, 1)[0], sm = window.SQM && camp.sqm.splice(+b.dataset.sell, 1)[0]; if (camp.vet) camp.vet.splice(+b.dataset.sell, 1); camp.cr += Math.floor((sm && sm.m.length ? sm.m.reduce((t, m) => t + (m ? SQM.T[m.k][1] : 0), 0) : SQ[id].c) / 2); campSave(); campShow(stn); } });
   shipWire(el, pr, () => campShow(stn));
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const [k, , c, mx] = FUP.find(u => u[0] === b.dataset.up), cost = pr(Math.round(c * (1 + camp.f[k] * 0.5))); if (fupOpen(k) && camp.f[k] < mx && camp.cr >= cost) { camp.cr -= cost; camp.f[k]++; campSave(); campShow(stn); } });
-  let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); campSave(); campShow(); };
+  let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); if (window.EARLY) EARLY.fresh(); campSave(); campShow(); };
   $('cExit').onclick = () => { el.style.display = 'none'; if (stn && stn.back) stn.back(); else galShow(); };
   if (!stn && $('cLaunch')) $('cLaunch').onclick = () => { el.style.display = 'none'; soloRun = !!camp.solo && md !== 'space'; if (md === 'invasion') { campP = camp.sel; fleetRes = 'inv'; startMission2(); } else campLaunch(); };
 }
@@ -10871,7 +10871,7 @@ function campEnd(win) {
   let sqNote = ''; try { const s = regs.find(r => r.strays); sqNote = SY.after ? SY.after(win, stats.U, s ? s.deaths : 0) : ''; } catch (e) { oops(e); }
   campSave();
   $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? ((camp.site && camp.site.title) || (camp.site ? camp.site.n : PLANETS[p].n) + ' LIBERATED').toUpperCase() + (soloRun ? ' - ALONE' : '') : 'DEFEAT') + '</h1>' +
-    '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP &nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span></p>' +
+    '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP ' + (window.EARLY && EARLY.st() < 2 ? '' : '&nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span>') + '</p>' +
     (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (loot.length ? '<p style="color:#ffd24a;margin:4px 0">Loot: ' + loot.join(', ') + '</p>' : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
     (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
@@ -12214,7 +12214,7 @@ function warOverlay() {
   el.dataset.k = w.lost ? 'l' : 'w'; el.style.display = 'flex';
   el.innerHTML = w.lost ? '<h1 style="color:#ff5a7a">EARTH HAS FALLEN</h1><p>The war is over. Humanity lost on day ' + campDay() + '.</p><button class="gb on" id="woNew">Start a new campaign</button><button class="gb" id="woMenu">Main menu</button>' : '<h1 style="color:#6bff9a">THE COVENANT ARE BROKEN</h1><p>Earth is safe.</p><button class="gb on" id="woMenu">Keep exploring</button>';
   el.querySelectorAll('button').forEach(b => { b.style.cssText = 'font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:10px;padding:12px 18px;min-width:240px'; });
-  if ($('woNew')) $('woNew').onclick = () => { camp = campNew(); campSave(); el.style.display = 'none'; el.dataset.k = ''; galShow(); };
+  if ($('woNew')) $('woNew').onclick = () => { camp = campNew(); if (window.EARLY) EARLY.fresh(); campSave(); el.style.display = 'none'; el.dataset.k = ''; galShow(); };
   $('woMenu').onclick = () => { el.style.display = 'none'; el.dataset.k = ''; if (w.lost) { galHide(); menuShow(); } else { w.warned.won = 1; campSave(); } };
 }
 function gCounts() {
@@ -14125,7 +14125,7 @@ function reachLeave(won) {   // off the planet at once, with no climb: only for 
 }
 function liftOff(id) {   // the moment you belong to space again
   const n = WNB[id], first = !camp.orb || !camp.trail; camp.escape = null; worldLeave(); if (camp.gv !== 3) { camp.gv = 3; camp.lib = PLANETS.map((_, i) => i < camp.done); camp.disc = {}; camp.sel = 0; camp.trail = []; } warInit(); camp.war.scool = Math.max(camp.war.scool || 0, 40); camp.orb = camp.orb || clockDay(); camp.intro = 1; camp.gx = n.x + n.r + 60; camp.gy = n.y; camp.hd = 0; camp.tg = null; camp.mv = 0; if (first) camp.trail = [[camp.gx, camp.gy]]; else { camp.trail.push([camp.gx, camp.gy]); } (camp.disc = camp.disc || {})[id] = 1;
-  if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } campSave();
+  if (!camp.roster.length && !(window.EARLY && EARLY.alone())) { camp.roster = ['marines']; camp.vet = [0]; } campSave();
 }
 function reachCheck() {   // true when you have to leave
   const id = camp.planet, r = worldJudge(id); if (!r || r === 'U') return false; const s = camp.reach; s.pel = true; s.drive = false; R3.alt = R3.alt || 12; liftUp(WLD[id].n.toUpperCase() + ' HAS FALLEN. You evacuate to orbit in your Pelican.'); return true;
@@ -14705,7 +14705,7 @@ function rDraw(t) {
     g.position.set(x, gy + u.lift, z); if (moving && !rf) u.face = face; else if (rf) u.face = face; else face = u.face || (b.f === 'U' ? 1.57 : -1.57); g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, dt * 6); mapGroup(g, x, z, g.rotation.y, t, dt);
     if (R3.war) R3.war.dust[b.id].forEach((o, i) => { const k = (t * 1.3 + i / 5) % 1; o.visible = moving && !b.down && !fly && !rf; if (o.visible) { o.position.set(x - Math.sin(face) * (3 + k * 9) + Math.sin(i * 9) * 1.5, Math.max(0, rHt(x, z)) + 0.8 + k * 2, z - Math.cos(face) * (3 + k * 9)); o.scale.setScalar(0.7 + k * 2); o.material.opacity = 0.45 * (1 - k); } });
     if (moving && !rf && !b.down && R3.zoom <= 1.45) labs.push(['b_' + b.id, x, g.position.y + 9, z, '<span class="tag ' + b.f + '">' + b.n + ' \u00b7 ' + rRideName(b) + ' <span class="' + (b.f === 'U' ? 'u' : 'c') + '">' + Math.round(b.troops) + '</span></span>', () => rFlyTo(x, z)]); }
-  labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
+  labs.push(['me', s.x, R3.pel.position.y + 6, s.z, '<span class="tag" style="border-color:#6bff9a;color:#6bff9a">' + (fleeing() ? 'Transport' : R3.zoom > 1.45 ? 'You' : air ? 'Your Pelican' : window.EARLY && EARLY.st() < 6 ? 'The Strays\u2019 truck' : 'Your Warthog') + ' \u00b7 ' + myTroops() + '</span>', null]);
   const roads = rfList();
   for (const f of roads) labs.push(['rf_' + f.u.id, f.x, Math.max(0, rHt(f.x, f.z)) + 13, f.z, '<span class="tag F">\u2694 ' + (R3.zoom > 1.45 ? '' : f.u.n + ' vs ' + f.c.n + '<br>') + '<span class="u">' + Math.ceil(f.u.troops) + '</span> vs <span class="c">' + Math.ceil(f.c.troops) + '</span></span>', () => rFlyTo(f.x, f.z)]);
   rWar(t, fights, s, roads); evDraw(t, labs); pfDraw(t, labs); kDraw(t, labs); wrDraw(t); sky3(t);
@@ -15153,7 +15153,7 @@ function menuShow() {
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
-  $('mmNew').onclick = e => { if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase your campaign'; return; } camp = campNew(); if (SY.fresh) SY.fresh(); campSave(); go(); };
+  $('mmNew').onclick = e => { if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase your campaign'; return; } camp = campNew(); if (SY.fresh) SY.fresh(); if (window.EARLY) EARLY.fresh(); campSave(); go(); };
   $('mmAdm').onclick = admShow;
   if ($('mmPad')) $('mmPad').onclick = padSettings;
   $('mmCtl').onclick = () => { const t = $('mmCtlTxt'); t.style.display = t.style.display === 'none' ? 'block' : 'none'; };
