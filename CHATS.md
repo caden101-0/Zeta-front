@@ -150,3 +150,9 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
   - Done: bridge (map table to the star map, helm = free flight in the frigate, Night Desk radio, talk to Theo, Doc, Cas), hangar (crates, Pelican uses the OLD landing for now).
   - Crates: `camp.hcr` = tiers 0 to 2, three as a gift, then one per won battle, up to 9 waiting.
   - Next, agreed: shipyard (`yard` room is drafted but not reachable): colour, look, upgrades; side guns start at 2 a side and go up to 5. Then the flight down in the Pelican. Then medbay, armory and trophies, brig, crew room.
+
+## PARKED, Dec 26: the big ship
+
+The user asked to park the ship work and go back to the **early game**. Do not carry on with it until he says so. What is in the game works and stays in.
+- Stopped before: the shipyard (room drafted as `SHIPROOM.yard`, nothing in it works), side guns 2 to 5 (she has 4 today), the Pelican flight down from the hangar, medbay, armory and trophies, brig, crew room, using the frigate in campaign fights, the top-down command view, tiers 3 and 4.
+- Also still open: squad screen part two (promotions, prisoners).
