@@ -115,7 +115,7 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - Missions are in `TALE.trials`: The Long Fall (opens after Visgrad Relay), Four Crates (after The Great Dig, you pick your branch by opening a crate), The Same Hill (after Section Nine). They have a gold star on the planet map, a button in the pause menu's Rebirth page, and are in Admin > Story missions.
 - `camp.life` 0 to 3 decides your body (`LIFE.body`, used by `stageIx`). XP rank still opens guns, armor and squads, and the ranks above Gunnery Sergeant were renamed so they do not clash. Frigates and fighter wings need ODST; destroyer, carrier and Spartan squads need Spartan. Things already owned stay. Old saves keep the body they had, with 3 stars for each life.
 - A rebirth gives 3 stars (`camp.sp` = perks bought, list in `LIFE.perks`) and gives back talent, attribute and focus points plus extra. Skill levels, guns, squads, ships and story stay.
-- Not built: rebirths after Spartan. Next: squad screen, then trophy room and hangar crates.
+- Not built: rebirths after Spartan. Next: trophy room and hangar crates.
 
 ## Squads, man by man (squad.js, Dec 26)
 - Every infantry squad is 5 slots of any mix. `camp.roster` still says how many squads; `camp.sqm` runs alongside with the men, `camp.bench` is the reserves. `SQM.sync()` keeps them in step, so buying or losing a squad elsewhere still works. (`camp.men` is something older: records for named veterans.)
@@ -123,3 +123,10 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - Hiring one at a time works at any UNSC base (or parked beside one). The barracks sends a whole squad to the reserves if there is no room. One Spartan to a squad. Squad weapons go by kind of soldier (`s.grp`).
 - Admin battles use the old fixed squads. Vehicles are unchanged: one entry each, and they come back after a battle.
 - NEXT, part two: promotions (kills are already counted per man in `x`) and prisoners (rebels can join, Covenant are traded or questioned).
+
+## Injuries and dead in space (Dec 26)
+
+- **Ground (`squad.js`)**: a squad soldier who goes down is injured 55% of the time (75% with a living medic in his squad), otherwise killed. Decided the moment he falls (`s.hurtIn`). The old roll after the battle is gone. Injured (`m.i`, health under 0.5) = sits out battles until he heals (1.0 health a day, medics 25% faster). The player can patch him up in the fight (loot item `aid`, follows the body): he heals much faster.
+- **Anybody with a name of his own is only ever injured**: the Strays, Sael and named veterans (`camp.sInj[who]` / `v.hurt` = time he is back, `SQM.out(who)`). Story deaths are untouched, and the opening hill is left out.
+- **Space (`flight.js`)**: your ship at zero hull goes dark (`s.adr`), never explodes. Hold A / Boost to restart: 100%, 70%, 45%, 25% by how often it has happened, +25% after each failed try, 24 s of life support, back with 40% hull. Run out = rescued, fight lost. UNSC wingmen drift 65% of the time, and flying close for 2.6 s has a 75% chance to restart them. Covenant fighters drift 20%, aces never.
+- **Agreed with the user, not built**: becoming an ODST moves to after the mission where you find Eli dead (the last mission as a Marine). Promotion for bravery, and a frigate is assigned to you.

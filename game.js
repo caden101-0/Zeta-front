@@ -11717,7 +11717,7 @@ function vetDeploy() {
   vetOut = []; if (adm.on || soloRun) return; const men = camp.men || (camp.men = {}), used = {};
   for (const reg of regs) {
     if (reg.ri === undefined || reg.side !== 'U' || !reg.sqId || reg.def.veh) continue;
-    const id = reg.sqId, u = used[id] || (used[id] = { named: vets().filter(v => !v.fallen && v.sqId === id), pool: (men[id] || []).slice().sort((a, b) => b.b * 3 + b.k - a.b * 3 - a.k) });
+    const id = reg.sqId, u = used[id] || (used[id] = { named: vets().filter(v => !v.fallen && !(v.hurt > (camp.t || 0)) && v.sqId === id), pool: (men[id] || []).slice().sort((a, b) => b.b * 3 + b.k - a.b * 3 - a.k) });
     for (const s of reg.soldiers) {
       if (s.def.veh) continue; const v = u.named.shift();
       if (v) { s.named = v.key; s.kills = 0; vetDress(s, v.key); vetTag(s, v.nick + ' ' + v.last); vetOut.push({ s, id, v }); }
@@ -11732,8 +11732,7 @@ function vetEnd(win) {
     const dead = o.s.dead, k = o.s.kills || 0, m = o.v && mindOf(o.v.key);
     if (o.v) {
       const v = o.v; v.battles++; v.kills += k;
-      if (dead && !win && !m.perks.includes('luck')) { v.fallen = clockDay(); mindMem(m, 'Fell in battle.'); news.push(v.name + ' was killed in action.'); continue; }
-      if (dead) { mindMem(m, 'Went down out there. Woke up on a stretcher. Not done yet.'); m.mood = Math.max(-3, m.mood - 2); news.push(v.name + ' was wounded but pulled through.'); }
+      if (dead) { mindMem(m, 'Went down out there. Woke up on a stretcher. Not done yet.'); m.mood = Math.max(-3, m.mood - 2); v.hurt = (camp.t || 0) + DAY * (o.s.patched ? 0.17 : 0.4); news.push(v.name + ' is injured and will miss a while.'); }   // people with names are only ever injured
       else if (win) { mindMem(m, k ? 'Dropped ' + k + ' of them and walked away.' : 'Another one survived. That counts.'); m.mood = Math.min(3, m.mood + 1); }
       else mindMem(m, 'We lost. I made it out. Not everyone did.');
       m.op = Math.max(-100, Math.min(100, m.op + (win ? 5 : -2))); mindProgress(m, 'kills', null, k); if (win) { mindProgress(m, 'wins'); mindProgress(m, 'with'); } mindXp(m, 30 + k * 10 + (win ? 20 : 0)); mindThink(m);
