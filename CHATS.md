@@ -87,3 +87,12 @@ Enemies within about 40 m are real squads (`real`, `think`); the light crowd sta
 4. NEXT: the room behind the last door. The cutscene where Eli is found dead, then enemies closing in and a clock to get everyone out. The prisoners take rifles and hold the corridor (a last stand). Never show prisoners harming themselves. Keep the worst half seen.
 5. The player's own mind: rage against holding on.
 Until 4 is built, Eli is still alive in chapters 4 and 5, so the campaign can be finished. When it lands: the Night Desk turns out to be recorded ahead, and his tapes teach you to close the Well.
+
+## Flying your own ship (flight.js, agreed with the user, Dec 26)
+Third person, every direction, whatever ship you own. The old top-down battles (`void.html`) stay until these replace them. Test it in Admin > Fly a ship.
+1. DONE, tier 1: Pelican, Fighter, and the Transport (the easy one, its turrets shoot by themselves). Fights: `dog` (three waves), `ship` (turrets, then the engines, then she breaks up), `free`.
+2. NEXT, tier 2: a frigate (quick, side guns, missiles, one heavy forward gun). Tier 3: a cruiser (slow, broadsides, shields, launches fighters). Tier 4: a capital ship (rail gun, fighter wings, orders to the fleet). One at a time, then the campaign uses the ship you own.
+- `FLY.start({ ship, fight, lv, world, god, done })`; while `FLY.on`, `frame()` hands over to `FLY.frame`. Numbers for each ship are in `DEF`, looks in `BUILDS`.
+- `skin()` is the painted metal and Covenant shell: a picture laid on from three sides, so any model can wear it without being unwrapped. The user wants this level of detail on every asset in the game; roll it out in pieces.
+- `world()` draws the planet once on the graphics card (land, sea, clouds, city lights).
+- The corvette sails a ring round the middle (`RING`); `roomy()` keeps rocks and wrecks off her course.

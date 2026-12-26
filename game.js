@@ -14988,15 +14988,15 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle'], ['tour', 'Space and planets']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
-    (adm.mode === 'tour' ? admTourHtml() : adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['fly', 'Fly a ship'], ['space', 'Space battle'], ['tour', 'Space and planets']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    (adm.mode === 'fly' ? admFlyHtml() : adm.mode === 'tour' ? admTourHtml() : adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + stp('cr', 'Carapaces', adm.cr || 0) + stp('sk', 'Shrike flyers', adm.sk || 0) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just you)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
     (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
-    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">' + (adm.mode === 'story' ? 'Play mission' : adm.mode === 'tour' ? 'Go' : 'Start battle') + '</button><button id="admX">Close</button></div>';
+    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">' + (adm.mode === 'story' ? 'Play mission' : adm.mode === 'fly' ? 'Launch' : adm.mode === 'tour' ? 'Go' : 'Start battle') + '</button><button id="admX">Close</button></div>';
   const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4], cr: [0, 4], sk: [0, 3] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], (adm[k] || 0) + d)); };
   el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
@@ -15044,6 +15044,11 @@ function admTour() {   // the travel side of the game on a copy of the campaign:
   let b = $('admHome'); if (!b) { b = document.createElement('button'); b.id = 'admHome'; b.textContent = 'Back to admin'; b.style.cssText = 'position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:9300;font:600 14px system-ui,sans-serif;color:#fff;background:#1d4a44ee;border:1px solid #6bff9a;border-radius:9px;padding:9px 16px;min-height:42px'; document.body.appendChild(b); b.onclick = () => { if (LFT.on) { LFT.done = true; lftEnd(); } if (HUB.on) hubLeave(); admBack(); }; }
   clearInterval(admTour.t); admTour.t = setInterval(() => { if (adm.sm !== 'tour') { clearInterval(admTour.t); b.style.display = 'none'; return; } b.style.display = started && !over && !gal.on && !R3.on || [...document.querySelectorAll('iframe')].some(f => +f.style.zIndex > 9300 && f.offsetWidth > 300) ? 'none' : 'block'; }, 300); b.style.display = 'block';
 }
+function admFlyHtml() {
+  const row = (key, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + key + ':' + o[0] + '"' + (String(adm[key] ?? d) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>', s = adm.fship || 'pelican', f = adm.ffight || 'dog', note = t => '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">' + t + '</div>';
+  return note('The new space battles: you fly the ship yourself, in every direction. Tier 1 is ready. Tiers 2 to 4 come next.') + '<h3>TIER 1 SHIP</h3>' + row('fship', 'pelican', ['pelican', 'fighter', 'hauler'].map(k => [k, FLY.DEF[k].n])) + note(FLY.DEF[s].d) + '<h3>FIGHT</h3>' + row('ffight', 'dog', Object.keys(FLY.FIGHTS).map(k => [k, FLY.FIGHTS[k][0]])) + note(FLY.FIGHTS[f][1]) +
+    '<h3>HOW HARD</h3>' + row('flv', 1, [[1, 'Easy'], [2, 'Normal'], [3, 'Hard']]) + '<h3>OVER</h3>' + row('fw', 'reach', Object.keys(WLD).map(w => [w, WLD[w].n])) + '<div class="row" style="margin-top:8px"><button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
+}
 function admRaidHtml() {
   const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Sneak in unseen. Melee takes a guard down quietly. Stand by the core to plant the charge, then get clear. Your squads hold fire until the alarm.</div>' +
@@ -15066,7 +15071,7 @@ function admSpace() {   // a Void Line fight that reports back to admin and leav
   window.addEventListener('message', done); document.body.appendChild(fr);
 }
 function admStart() {
-  if (adm.mode === 'space') { admSpace(); return; } if (adm.mode === 'story') { admStory(adm.pick || 'inside'); return; } if (adm.mode === 'tour') { admTour(); return; }
+  if (adm.mode === 'space') { admSpace(); return; } if (adm.mode === 'story') { admStory(adm.pick || 'inside'); return; } if (adm.mode === 'tour') { admTour(); return; } if (adm.mode === 'fly') { $('admin').style.display = 'none'; FLY.start({ ship: adm.fship || 'pelican', fight: adm.ffight || 'dog', lv: +(adm.flv || 1), world: adm.fw || 'reach', god: adm.god, done: () => admShow() }); return; }
   $('admin').style.display = 'none'; if (!adm.on) adm.snap = JSON.stringify(camp);
   const rd = adm.mode === 'raid', solo = rd ? adm.rsq === '0' : adm.solo;
   adm.on = true; camp.roster = rd ? (adm.rsq === '2' ? ['marines', 'marines'] : ['marines']) : solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = solo; soloRun = solo;
@@ -15568,6 +15573,7 @@ function lastTick(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (typeof FLY !== 'undefined' && FLY.on) { FLY.frame(rdt); return; }   // flying your own ship: flight.js draws everything
   pollPad(rdt); vehInput(paused ? 0 : rdt);
   if (cine) cineStep(rdt);
   if (deploy && (!started || over || document.body.classList.contains('hub'))) deployClear();
