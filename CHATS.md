@@ -68,6 +68,8 @@ Pure game logic, no AI calls. One machine, many people.
 - To add somebody: write his block in minds.js. No change to the machine. Then `node mindrun.js theo` plays 40 careers and lists transcripts (/tmp/arm/mind_*.txt), repeats and lines nobody ever reaches.
 - Roark: dry, bitter, clever, loyal against his will. He has no daughter. The scarf is a secret, and he lies about it until he trusts you.
 
+Testing story missions: Admin > Story missions plays any of them on a copy of the save (`admStory`, `adm.sm`; `campSave` does nothing while it is set). New `F_` missions show up there by themselves.
+
 ## Eli and the ship (plan agreed with the user, Dec 25)
 1. DONE: The Mesa (`F_.mesa`): proof that Eli was alive four days ago, and the first run with charges and a clock (`k: 'go'` with `t:` seconds, `late:` what happens if you miss it). The seeds are planted: his tapes are dated ahead, the Covenant are collecting people, nine pairs of boots.
 2. DONE: The Tithe (`F_.tithe`): the desert fort under the prison ship. The ship, cages, drop pods, lift and pad are in `hold.js` (our own design, the user loves it: do not restyle it). Pods really leave the ship (`SY.pods`). It ends as you rise into the beam (`SY.pre` moves the view). Missions can now set `lay`, `skin` and `hour`.

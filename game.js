@@ -6608,7 +6608,7 @@ function hurt(s, amt, fx, fz, by) {
   sxHit(s, amt, by);
   if (raid && s.reg === raid.core) return;
   if (by && by === VW.ride && VW.man && s.reg.side === 'C') { VW.hitT = 0.18; VW.hitS = s.sh > 0 ? 1 : 0; VW.hitK = 0; VW.hitD = 0.8; }
-  if (adm.on && adm.god && s.reg.side === 'U') return;   // admin: god mode
+  if ((adm.on || adm.sm) && adm.god && s.reg.side === 'U') return;   // admin: god mode
   if (by && by.reg && by.reg.led && by.reg.side === 'U') amt *= 1.15;   // fighting near you, your squads shoot better
   if (by && by.reg && by.reg.side !== s.reg.side) { s.lastBy = by; if (by.reg.rank) amt *= 1 + 0.06 * by.reg.rank; if (by.named) amt *= 1.15 * mCombat(by.named) * (mHas(by.named, 'eye') ? 1.2 : 1); }
   if (s.named) amt *= 0.85 / mCombat(s.named) * (mHas(s.named, 'grit') ? 0.8 : 1);   // veterans hit harder
@@ -10555,6 +10555,7 @@ function renderWar() {
   $('lastMis').innerHTML = l ? '<b>' + l.name + '</b> &nbsp; <span style="color:' + (l.win ? '#6bff9a' : '#ff5a7a') + '">' + (l.win ? 'Victory' : 'Defeat') + '</span><div style="font-size:13px;margin-top:6px">+' + l.xp + ' XP &nbsp; +' + l.cr + ' credits &nbsp; ' + l.kills + ' enemies down &nbsp; ' + l.surv + ' units left standing</div>' : '<span style="opacity:.75;font-size:13px">No missions flown yet.</span>';
 }
 function showHub() {   // the old ship screen is gone: this now just resets the battle state and shows the map
+  if (adm.sm) { rw = null; if (camp.site && SY.done) SY.done(camp.site, false); admBack(); return; }
   if (adm.on) { admBack(); return; }
   started = false; paused = true; over = false; armed = false; armedShip = null;
   $('ov').style.display = 'none'; document.body.classList.add('hub');
@@ -10652,7 +10653,7 @@ const SY = {};   // the story plugs in here: story.js fills this in, and everyth
 let camp = campNew(), campP = 0;
 try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
-const campSave = () => { try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
+const campSave = () => { if (adm.sm) return; try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
 const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => fleetSeats() + skv('recruit') + pk('slot');
 // ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
 const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
@@ -10830,6 +10831,7 @@ function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) yo
   return got;
 }
 function campEnd(win) {
+  if (adm.sm) { rw = null; if (SY.done) SY.done(camp.site, win); SY.then = null; admEnd(win); return; }
   if (adm.on) { admEnd(win); return; }
   camp.t = (camp.t || 0) + DAY / 12;   // a battle takes a couple of hours
   const p = campP, items = []; let bonus = 0;
@@ -14984,15 +14986,15 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<div class="row">' + [['ground', 'Ground battle'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
-    (adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    (adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + stp('cr', 'Carapaces', adm.cr || 0) + stp('sk', 'Shrike flyers', adm.sk || 0) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just you)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
     (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
-    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">Start battle</button><button id="admX">Close</button></div>';
+    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">' + (adm.mode === 'story' ? 'Play mission' : 'Start battle') + '</button><button id="admX">Close</button></div>';
   const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4], cr: [0, 4], sk: [0, 3] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], (adm[k] || 0) + d)); };
   el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
@@ -15009,6 +15011,20 @@ function admDraw() {
   el.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = b.dataset.pre; adm.us = p === 'camp' ? (camp.roster || []).slice(0, 10) : p === 'big' ? ['marines', 'marines', 'marines', 'medics', 'medics', 'snipers', 'snipers', 'spartan', 'spartan', 'flame'] : []; admDraw(); });
   $('admX').onclick = () => { el.style.display = 'none'; menuShow(); };
   $('admGo').onclick = admStart;
+}
+const admFights = () => TALE.beats.filter(b => b.k === 'fight' && TALE.fights[b.id]);
+function admStoryHtml() {
+  const L = admFights(), pick = adm.pick || (adm.pick = 'inside'); let ch = 0;
+  return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Play any story mission, in any order. It uses a copy of your save, so your story does not move.</div>' +
+    L.map(b => (b.ch !== ch ? (ch = b.ch, '<h3>CHAPTER ' + ch + '</h3>') : '') + '<button data-sp="pick:' + b.id + '"' + (pick === b.id ? ' class="on"' : '') + ' style="min-width:260px">' + b.t + '</button>').join('') +
+    '<div class="row" style="margin-top:8px"><button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
+}
+function admStory(id) {   // a copy of the campaign, as it would be when you reach this mission
+  const i = TALE.beats.findIndex(b => b.id === id), b = TALE.beats[i], real = JSON.stringify(camp); adm.snap = real; adm.sm = id; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide();
+  camp = Object.assign(campNew(), JSON.parse(real)); camp.escape = null; camp.solo = false; if (!camp.roster || !camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+  const o = camp.st || {}, S = camp.st = Object.assign({ v: 4, nm: '', dog: '', logs: [], heard: {}, day: 0 }, o, { i, on: 1, f: Object.assign({}, o.f), b: Object.assign({ roark: 0, theo: 0, doc: 0, cas: 0, eli: 0, sael: 0, harrow: 0 }, o.b) }), past = q => TALE.beats.findIndex(e => e.id === q) < i;
+  S.nm = S.nm || 'Rook'; S.dog = S.dog || 'Radar'; S.f.squad = S.f.dog = 1; TALE.beats.slice(0, i).forEach(q => { S.f['b_' + q.id] = 1; }); if (past('key')) S.f.key1 = 1; if (past('docks') && !S.f.roark_dead) S.f.roark_hurt = 1; if (!past('docks')) { delete S.f.roark_hurt; delete S.f.roark_dead; }
+  if (b.w && camp.planet !== b.w) worldLand(b.w); STORY.fight(id);
 }
 function admRaidHtml() {
   const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
@@ -15032,7 +15048,7 @@ function admSpace() {   // a Void Line fight that reports back to admin and leav
   window.addEventListener('message', done); document.body.appendChild(fr);
 }
 function admStart() {
-  if (adm.mode === 'space') { admSpace(); return; }
+  if (adm.mode === 'space') { admSpace(); return; } if (adm.mode === 'story') { admStory(adm.pick || 'inside'); return; }
   $('admin').style.display = 'none'; if (!adm.on) adm.snap = JSON.stringify(camp);
   const rd = adm.mode === 'raid', solo = rd ? adm.rsq === '0' : adm.solo;
   adm.on = true; camp.roster = rd ? (adm.rsq === '2' ? ['marines', 'marines'] : ['marines']) : solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = solo; soloRun = solo;
@@ -15047,6 +15063,7 @@ function admBack() {
   started = false; paused = true; over = false; armed = false; armedShip = null; $('ov').style.display = 'none'; document.body.classList.add('hub');
   adm.on = false; raid = null; raidHud(''); fleetSkip = false; soloRun = false; fleetRes = null;
   if (adm.snap) { camp = Object.assign(campNew(), JSON.parse(adm.snap)); adm.snap = null; }
+  if (adm.sm) { adm.sm = null; worldUse(camp.planet || 'reach'); reachHide(); }
   admUI(); admShow();
 }
 function admShrike(i) { const k = makeReg('shrike', HALF - 8, i % 2 ? 30 : -30), s = k.soldiers[0]; k.ai.cmd = true; k.ai.alert = true; Object.assign(s, { sa: -Math.PI / 2, sv: 14, wait: 0.5 + i * 4, outT: 0, scan: 0, cd: 0 }); return k; }
