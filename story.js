@@ -294,7 +294,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
   // ---------------------------------------------------------------- story missions, played on the same battlefields as everything else
   let SMR = null; const SM = {};
   function fight(id) {
-    const b = TALE.beats.find(q => q.id === id) || TALE.wip.find(q => q.id === id), D = TALE.fights[id]; if (!D || fleeing()) return; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+    const b = TALE.beats.find(q => q.id === id) || TALE.wip.find(q => q.id === id) || (TALE.trials || []).find(q => q.id === id), D = TALE.fights[id]; if (!D || fleeing()) return; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
     camp.site = Object.assign({ kind: 'reach', sm: id, u: D.u || 0, c: D.c || 0, area: null, id: 'reach_' + (D.map || b.at), n: b.t, title: D.win || b.t, tier: 0, foe: (typeof D.foe === 'function' ? D.foe() : D.foe) || 'C', fn: D.name || '', cn: 2, an: 0 }, D.site || {}); camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!D.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
   }
   let strays = null; const crew = () => ['roark', 'theo', 'doc', 'cas'].filter(k => k !== 'roark' || !has('roark_dead') && !has('roark_hurt') && !(camp.site && camp.site.sm === 'docks')).map(k => 's_' + k);

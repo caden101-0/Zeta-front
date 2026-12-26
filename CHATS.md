@@ -110,5 +110,9 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 - After a win the squad picks up what is left. The old random gun after a win is still there until the hangar crate replaces it.
 - `camp.rec` counts what you have done (kills, big, veh, boss, wins, crates, g_<gun class>). Rebirths will ask for these.
 
-## Rebirth (agreed in outline, Dec 26, not built)
-Four lives: Marine, ODST (first frigate), ODST Specialist (pick a branch), Spartan (capital ships). Gear, squads, ships and story stay; only skill points reset. Each rebirth gives permanent stars for big perks. The user wants it earned by stats you grind (field record and trained skills), not by player level alone. Then: squad screen, trophy room and hangar crates.
+## Rebirth (life.js, Dec 26)
+Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each one behind a MISSION, not behind XP or lists of kills. The field record is only for show.
+- Missions are in `TALE.trials`: The Long Fall (opens after Visgrad Relay), Four Crates (after The Great Dig, you pick your branch by opening a crate), The Same Hill (after Section Nine). They have a gold star on the planet map, a button in the pause menu's Rebirth page, and are in Admin > Story missions.
+- `camp.life` 0 to 3 decides your body (`LIFE.body`, used by `stageIx`). XP rank still opens guns, armor and squads, and the ranks above Gunnery Sergeant were renamed so they do not clash. Frigates and fighter wings need ODST; destroyer, carrier and Spartan squads need Spartan. Things already owned stay. Old saves keep the body they had, with 3 stars for each life.
+- A rebirth gives 3 stars (`camp.sp` = perks bought, list in `LIFE.perks`) and gives back talent, attribute and focus points plus extra. Skill levels, guns, squads, ships and story stay.
+- Not built: rebirths after Spartan. Next: squad screen, then trophy room and hangar crates.
