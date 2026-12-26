@@ -329,5 +329,10 @@ const FLY = (() => {
     ac += rdt; an++; if (ac > 1.5) { const ms = ac / an * 1000; ac = an = 0; if (ms > 25 && F.pr > 0.75) { F.pr -= 0.25; F.re = true; } else if (ms < 17 && F.pr < Math.min(1.5, devicePixelRatio || 1)) { F.pr += 0.25; F.re = true; } }
     const c = SND.ctx; if (c && c.state === 'running') { if (!ENG.fly) ENG.fly = engMake('jet'); const e = ENG.fly, k = F.paused || F.me.dead ? 0 : (0.1 + 0.16 * cl(F.me.spd / F.me.D.boost, 0, 1)) * (SND.muted ? 0 : 1), r = 0.7 + F.me.spd / F.me.D.boost * 0.7; e.g.gain.setTargetAtTime(k, c.currentTime, 0.1); for (const n of e.N) n.p.setTargetAtTime(n.f * r, c.currentTime, 0.15); }
   };
+  // for the rooms inside your ship: the drawing surface, and one still picture of the world outside
+  F.gl = () => { dom(); if (!RN) { RN = new THREE.WebGLRenderer({ canvas: CV, antialias: true, powerPreference: 'high-performance' }); RN.toneMapping = THREE.ACESFilmicToneMapping; RN.toneMappingExposure = 1.25; F.pr = Math.min(1.5, window.devicePixelRatio || 1); } return { RN, CV }; };
+  F.view = id => {
+    start({ ship: 'pelican', fight: 'free', world: id, god: true }); for (const s of F.ships) { s.g.visible = false; s.trail.m.visible = false; } S.children.forEach(o => { if (o.isInstancedMesh || o === F.dust || o.isPoints) o.visible = false; }); const c = V3(-3600, -4300, 6200), L = c.length(); F.pr = 1; F.re = true; RN.setPixelRatio(1); RN.setSize(1280, 800, false); cam.aspect = 1.6; cam.fov = 62; cam.near = 1; cam.up.set(0, 1, 0); cam.position.set(0, 0, 0); cam.updateProjectionMatrix(); cam.lookAt(c.x, c.y + L * 0.62, c.z); cam.updateMatrixWorld(true); RN.render(S, cam); const o = document.createElement('canvas'); o.width = 1280; o.height = 800; o.getContext('2d').drawImage(CV, 0, 0, 1280, 800); F.on = false; F.el.style.display = 'none'; engStop2(); wipe(); F.pr = Math.min(1.5, window.devicePixelRatio || 1); F.re = true; W = 0; return o;
+  };
   return Object.assign(F, { start, leave, step, chase, hud, DEF, FIGHTS, model, skin, squash, mats, targets, tpos, tvel, geoOf, los, think, down, hit });
 })();

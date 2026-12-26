@@ -146,8 +146,7 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - `frigate.js` (`FRIG(kit)` hull, `FRIG(kit, 1)` one turret) is our own design, approved by the user. Do not make it look like a Halo ship. Named after `camp.st.ship`.
 - `flight.js`: `DEF.frigate` has `big: 1`. `captain()` = turrets follow the look (`F.aim`), RT fires them, LT fires the side facing the target (`m.side` reload, `SIDE` seconds), X launches Vega and Moss (3 times). `heavy()` = bumping along her whole length and ramming. `sph` = the balls she is made of for hits.
 - Fight `duel`: against the `heavy` warship. Only in Admin > flying for now. The campaign does not use it yet.
-- **Inside your ship (picture shown Dec 26, not built)**: `tools/rooms-draft.js` has the bridge, hangar and shipyard as real rooms in the same shape `roomBuild()` returns. Agreed with the user:
-  - Bridge: the map table opens the star map, where you fly about the way you do on the planets.
-  - Hangar: board the Pelican, open reward crates by hand. With a big ship you land by flying the Pelican out above the planet and down through the clouds.
-  - Shipyard: change her colour and look, and upgrade her. Side guns start at 2 each side and go up to 5. She has 4 in Admin today.
-  - More rooms later: medbay, armory and trophies, brig, crew room with the Strays and the tray radio.
+- **Inside your ship**: `rooms.js` builds the rooms (`SHIPROOM.bridge/hangar/yard`), `aboard.js` (`ABOARD`) walks you round them with the space renderer (`FLY.gl()`; `FLY.view(id)` is the picture outside the window). Way in: "Board your ship" on the star map, or X; Admin > travel > Walk around your ship. Shown only when you own a frigate (`camp.f.f3`).
+  - Done: bridge (map table to the star map, helm = free flight in the frigate, Night Desk radio, talk to Theo, Doc, Cas), hangar (crates, Pelican uses the OLD landing for now).
+  - Crates: `camp.hcr` = tiers 0 to 2, three as a gift, then one per won battle, up to 9 waiting.
+  - Next, agreed: shipyard (`yard` room is drafted but not reachable): colour, look, upgrades; side guns start at 2 a side and go up to 5. Then the flight down in the Pelican. Then medbay, armory and trophies, brig, crew room.
