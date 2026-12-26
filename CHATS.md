@@ -175,5 +175,7 @@ A **new game only** hands you things one at a time. The marker is `camp.st.f.nu`
 Optional small jobs between the missions: `TALE.jobs` (open rule, where to ask), the mission itself in `TALE.fights`, listed on the Quests page and in Admin under JOBS. Losing one costs nothing (`capture` is skipped). `alone: 1` = the Strays stay home.
 - **Night watch** (done): open after `tone`, on Reach. Private Odell stands by the gate of every base (`SY.hubLive`). Map layout `gate` = `JOBS.plan` / `JOBS.build`. Teaches holding squads, cover, leaving your men to do something else. Lights go out, then the sky really gets light (`R.f.dawn`). Flag `j_watch`.
 - Odell then joins a squad: a man with `m.star` (a name in cast.js without the `s_`) keeps his own face in every fight, and is only ever injured, never killed.
-- Next, agreed: **Missing patrol** (follow tracks, revive), then **Supply run** (drive a truck, gunner seat).
+- **Missing patrol** (done): open after `relay`. Corporal Maddox by the gate. Map layout `trail` = `woods` / `woodsBuild` in jobs.js (`L.wood` crowds the trees along the trails). The dog leads (`follow(PATH.x)`), prints fade in as you come near. At the fork two men have their own clocks (step kind `both` in story.js); the squad can be sent to one. Saved men fight beside you, and Ansel (medic) and Wick (sniper) join if you reached them. Flags `j_patrol`, `saved_ansel`, `saved_wick`. Test: `tools/tests/patrol.js l|r|s [slow]`.
+- `J.join(star, role)` puts a named man in a squad. A new job = an entry in `TALE.jobs` (`who`, `at`, `ask`), a mission in `TALE.fights`, a line in `TOLD`.
+- Next, agreed: **Supply run** (drive a truck, gunner seat).
 - Test: `tools/tests/watch.js [marines] [lose]`.

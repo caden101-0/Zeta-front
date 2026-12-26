@@ -3,19 +3,20 @@
 (function () {
   const J = window.JOBS = {}, F = () => camp.st && camp.st.f || {}, F_ = TALE.fights, S_ = TALE.scenes;
   const pad = () => !!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean));
-  TALE.who.odell = { n: 'Odell', key: 's_odell', c: '#b8d8a0' };
-  TALE.jobs = [{ id: 'watch', ch: 'JOBS', k: 'fight', w: 'reach', at: 'aszod', t: 'Night watch', alone: 1, d: 'Private Odell has the gate tonight and nobody to share it with. Bring your Marines.', open: () => !!F().b_tone, where: 'Talk to Private Odell by the gate of any UNSC base on Reach.' }];
+  Object.assign(TALE.who, { odell: { n: 'Odell', key: 's_odell', c: '#b8d8a0' }, maddox: { n: 'Corporal Maddox', key: 's_maddox', c: '#e8c088' }, bray: { n: 'Bray', key: 's_bray', c: '#f0a878' }, ansel: { n: 'Ansel', key: 's_ansel', c: '#ff9f94' }, wick: { n: 'Wick', key: 's_wick', c: '#a8ccf0' }, dunmore: { n: 'Sergeant Dunmore', key: 's_dunmore', c: '#e0d080' } });
+  TALE.jobs = [{ id: 'watch', ch: 'JOBS', k: 'fight', w: 'reach', at: 'aszod', t: 'Night watch', alone: 1, d: 'Private Odell has the gate tonight and nobody to share it with. Bring your Marines.', open: () => !!F().b_tone, who: 'odell', at: [5.2, 23.6, -2.2], ask: 'watch_ask', where: 'Talk to Private Odell by the gate of any UNSC base on Reach.' },
+    { id: 'patrol', ch: 'JOBS', k: 'fight', w: 'reach', at: 'aszod', t: 'Missing patrol', alone: 1, d: 'Four Marines went into the woods north of the river yesterday. One corporal walked out to get help. He is still looking for some.', open: () => !!F().b_relay, who: 'maddox', at: [-3.7, 19.4, 1.6], ask: 'patrol_ask', where: 'Talk to Corporal Maddox by the gate of any UNSC base on Reach.' }];
   J.has = id => TALE.jobs.find(j => j.id === id); J.on = () => { const j = camp.site && J.has(camp.site.sm); return j || null; };
   J.list = () => !camp.st || !camp.st.on ? [] : TALE.jobs.filter(j => j.open() && !F()['j_' + j.id]);
 
   // ---------------------------------------------------------------- the ground: a wall across the road, a yard behind it and bare earth in front
   const WX = -60, GZ = 5.2, END = 47, GEN = [-84, -27], POST = [-56.2, 6.2];
-  J.plan = (M, L, K) => {
+  J.plan = (M, L, K) => { if (M.lay === 'trail') { woods(M, L, K); return; }
     const f0 = K.roll(0.9), E = (x, z) => { const a = sstep(-34, 14, x), b = sstep(52, 92, Math.abs(z)); return Math.max(a, b); };
     L.f = (x, z) => 2 + (f0(x, z) - 2) * E(x, z) + 3.2 * sstep(70, 150, x) * (0.6 + 0.4 * Math.sin(z / 30)); K.road([[-190, 0], [-60, 0], [30, 3], [90, -8], [190, 4]], 7);
     K.road([[-100, 0], [-34, 0]], 58); L.sc = { rocks: 18, trees: 190, bush: 150, tufts: 1500, rub: 40 }; L.cp = [[20, -80], [10, 0], [20, 80]];
   };
-  J.build = K => {
+  J.build = K => { if (MAP.lay === 'trail') { woodsBuild(K); return; }
     const { T, addObs, bagLine, bagArc } = K, B = (x, y, z, w, h, d, c, ry, tx) => { const m = part(T, w, h, d, mat(c), x, y, z); if (ry) m.rotation.y = ry; if (tx) m.userData.tx = tx; return m; }, box = (x, z, w, d, h) => { const nx = Math.ceil(w / 3), nz = Math.ceil(d / 3); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) addObs(x - w / 2 + (i + 0.5) * w / nx, z - d / 2 + (j + 0.5) * d / nz, Math.max(w / nx, d / nz) * 0.62, h, true); MAP.boxes.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h, 0]); };
     for (const e of [-1, 1]) {   // concrete slabs, each with a foot and a cap, and wire along the top
       for (let z = GZ + 1.9; z < END; z += 3.8) { B(WX, 1.55, e * z, 0.55, 3.3, 3.7, 0x8a8c86, 0, 'conc'); B(WX, 0.3, e * z, 1.15, 0.7, 3.74, 0x74766f, 0, 'conc'); B(WX, 3.25, e * z, 0.75, 0.16, 3.78, 0x666860, 0, 'conc'); if ((z / 3.8 | 0) % 3 === 1) B(WX + 0.29, 1.75, e * z, 0.03, 0.9, 2.2, 0xb89a3a); for (const o of [-1.4, 1.4]) { const p = B(WX + 0.1, 3.65, e * z + o, 0.06, 0.8, 0.06, 0x3a3e40, 0, 'metal'); p.rotation.z = -0.35; } for (const y of [3.55, 3.8]) B(WX + 0.1 + (y - 3.4) * 0.35, y, e * z, 0.025, 0.025, 3.8, 0x9aa0a4); }
@@ -33,9 +34,10 @@
     for (const [x, z] of [[-80, -8], [-79, -9.2], [-81, -10], [-70, 30], [-71, 31.4], [-98, 6]]) { B(x, 0.5, z, 1, 1, 1, [0x5a6250, 0x6b5038][(z * 3 | 0) & 1], z); addObs(x, z, 0.75, 1, true); }
   };
 
+  J.join = (star, role) => { const q = SQM.sync().find(e => SQ[e.id] && !DEFS[SQ[e.id].b].veh && e.m.includes(null)), m = SQM.man(role || 'marine'); m.n = TALE.who[star].n.split(' ').pop(); m.star = star; if (q) { const j = q.m.indexOf(null); q.m[j] = m; q.was[j] = m.k; } else (camp.bench || (camp.bench = [])).push(m); return !!q; };
   // ---------------------------------------------------------------- Night watch
   F_.watch = { lay: 'gate', skin: 'grass', hour: 23, tail: 2.2, win: 'THE GATE HELD', fx: 'set j_watch, cr 180, xp 90', msg: 'Private Odell is in your squad now. He asked. Twice.', lost: 'The gate went, and the relief had to take it back. Odell will ask you again.', done: () => {
-    const q = SQM.sync().find(e => SQ[e.id] && !DEFS[SQ[e.id].b].veh && e.m.includes(null)), m = SQM.man('marine'); m.n = 'Odell'; m.star = 'odell'; if (q) { const j = q.m.indexOf(null); q.m[j] = m; q.was[j] = 'marine'; } else (camp.bench || (camp.bench = [])).push(m);
+    J.join('odell');
     let h = clockHour(); h = (30.2 - h) % 24; camp.t = (camp.t || 0) + h / 24 * DAY; }, go(SM, R) {
     const od = SM.hero('s_odell', WX + 3.6, -7.5, { name: 'Odell', hp: 210 }), mine = () => regs.filter(r => r.sqM && !r.gone && !r.routing), n = mine().reduce((t, r) => t + r.alive.length, 0), k = clamp(n / 3, 1, 3), N = q => Math.round(q * k), lamps = [], sq = mine().length;
     for (const e of [-1, 1]) { const s = new THREE.SpotLight(0xfff0c8, 2.6, 78, 0.5, 0.55, 1.1), z = e * (GZ + 6.4); s.position.set(WX - 2.2, H(WX, z) + 9, z); s.target.position.set(-26, 1, e * 9); battle.add(s, s.target); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 9, 36, 24, 1, true).translate(0, -18, 0), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); c.position.copy(s.position); c.lookAt(s.target.position); c.rotateX(-Math.PI / 2); battle.add(c); const f = []; for (const v of [-0.7, 0, 0.7]) { const m = part(battle, 0.08, 0.48, 0.48, glow(0xfff6d8), WX - 1.98, H(WX, z) + 8.82, z + v); m.material = m.material.clone(); f.push(m); } lamps.push({ s, c, f, e }); }
@@ -76,14 +78,110 @@ odell: Really? Right. Good. I'll find you a cup.
 -> end
 = no
 odell: No, that's fair. I'll be by the gate. That's sort of the point of me.` };
-  TALE.talks.odell = [['watch_ask', 'b_tone&!j_watch']];
-  const go = id => { delete F().job_go; const j = J.has(id); if (HUB.on) hubLeave(); STORY.fight(j.id); };
-  const hl0 = SY.hubLive; SY.hubLive = function (S) { const r = hl0.apply(this, arguments), CP = STORY.CP; if (!CP || camp.planet !== 'reach' || !J.list().some(j => j.id === 'watch')) return r; const x = 5.2, z = 23.6, w = STORY.actorMake('odell', x, z, -2.2, {}); w.home = -2.2; S.add(w.m.g); CP.folk.push(w); HUB.walls.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); return r; };
-  const u0 = SY.use; SY.use = function (k) { if (k !== 'odell') return u0.apply(this, arguments); if (STORY.SC) return; STORY.play('watch_ask', () => { if (F().job_go) setTimeout(() => go('watch'), 150); }, { mode: 'radio' }); };
-  const d0 = SY.done; SY.done = function (s, win) { const r = d0.apply(this, arguments), j = s && J.has(s.sm); if (j && !win && camp.st) F()['j_lost'] = 1; return r; };
+  for (const j of TALE.jobs) TALE.talks[j.who] = [[j.ask, 'squad&!j_' + j.id]];
+  const go = j => { delete F().job_go; delete F().j_lost; if (HUB.on) hubLeave(); STORY.fight(j.id); };
+  const hl0 = SY.hubLive; SY.hubLive = function (S) { const r = hl0.apply(this, arguments), CP = STORY.CP; if (!CP || camp.planet !== 'reach') return r; for (const j of J.list()) { const [x, z, a] = j.at, w = STORY.actorMake(j.who, x, z, a, {}); w.home = a; S.add(w.m.g); CP.folk.push(w); HUB.walls.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); } return r; };
+  const u0 = SY.use; SY.use = function (k) { const j = TALE.jobs.find(q => q.who === k); if (!j) return u0.apply(this, arguments); if (STORY.SC) return; F().j_lost = F()['l_' + j.id] || 0; if (!F().j_lost) delete F().j_lost; STORY.play(j.ask, () => { if (F().job_go) setTimeout(() => go(j), 150); }, { mode: 'radio' }); };
+  const d0 = SY.done; SY.done = function (s, win) { const r = d0.apply(this, arguments), j = s && J.has(s.sm); if (j && !win && camp.st) F()['l_' + j.id] = 1; return r; };
   const c0 = capture; capture = function () { return J.on() && !adm.on ? 'The relief finds you at first light and carries you in.' : c0.apply(this, arguments); };
   const sb0 = SY.sub; SY.sub = () => J.on() ? 'JOB' : sb0();
   const jr0 = SY.journal; SY.journal = box => { const h = jr0(box); return h + J.list().map(j => box('<small style="letter-spacing:.14em;color:#9fe8b8;font-weight:700">JOB</small><br><b>' + j.t + '</b><small>' + j.d + ' <span style="color:#ffe2a0">' + j.where + '</span></small>')).join(''); };
-  // a new game is told about it, once, after the two Marines
-  const t0 = EARLY.tick; EARLY.tick = function () { const r = t0.apply(this, arguments), f = F(); if (EARLY.on() && f.b_tone && !f.j_told) { f.j_told = 1; EARLY.q.push(['odell', 'Night watch', 'Hello. I\u2019m on the gate tonight. On my own, as it turns out. If you\u2019re about.', 'Find Private Odell by the gate of any base. It pays, and it is up to you.', 'A JOB, IF YOU WANT IT']); } return r; };
+  // a new game is told about each job, once, when it opens
+  const TOLD = { watch: ['b_tone', ['odell', 'Night watch', 'Hello. I\u2019m on the gate tonight. On my own, as it turns out. If you\u2019re about.', 'Find Private Odell by the gate of any base. It pays, and it is up to you.', 'A JOB, IF YOU WANT IT']], patrol: ['b_relay', ['maddox', 'Missing patrol', 'You\u2019ve got a dog. I need somebody with a dog. Please.', 'Find Corporal Maddox by the gate of any base. How many come home is up to you.', 'A JOB, IF YOU WANT IT']] };
+  const t0 = EARLY.tick; EARLY.tick = function () { const r = t0.apply(this, arguments), f = F(); if (EARLY.on()) for (const k in TOLD) if (f[TOLD[k][0]] && !f['t_' + k]) { f['t_' + k] = 1; if (k === 'watch' && f.j_told) continue; EARLY.q.push(TOLD[k][1]); } return r; };
+
+  // ---------------------------------------------------------------- Missing patrol: the woods. A trail from the road, a fork, and a clearing where the two halves meet again
+  const T0 = [-66, 0], N1 = [-30, -13], FK = [-4, -5], A2 = [15, -50], A3 = [21, 42], CL = [70, 2], EX = [106, 8];
+  const PATH = { a: [[-66, 0], [-52, -9], [-40, -8], N1], b: [N1, [-20, -16], [-12, -6], FK], c: [FK, [2, -20], [12, -32], A2], d: [FK, [6, 8], [10, 26], A3], e: [A2, [34, -46], [48, -26], CL], f: [A3, [38, 36], [52, 18], CL], g: [CL, [86, 0], EX] };
+  function woods(M, L, K) {
+    const f0 = K.roll(1.5), P = Object.values(PATH); L.f = (x, z) => { let d = 1e9; for (const q of P) d = Math.min(d, lPath(x, z, q)); return 2 + (f0(x, z) - 2) * (0.35 + 0.65 * sstep(3, 16, d)) + 1.8 * sstep(8, 26, d); };
+    K.road([[-76, -190], [-72, 0], [-78, 190]], 7); K.road([[112, -190], [108, 6], [114, 190]], 7); for (const q of P) K.road(q, 2.4); K.road([[CL[0] - 7, CL[1]], [CL[0] + 7, CL[1]]], 15); L.sc = { rocks: 40, trees: 640, bush: 330, tufts: 1700, rub: 0 }; L.wood = r => { const q = P[Math.floor(r() * P.length)], i = 1 + Math.floor(r() * (q.length - 1)), u = r() * 1.3 - 0.15, a = r() * 6.283, d = 3.4 + 23 * r() ** 1.5; return [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * u + Math.sin(a) * d, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * u + Math.cos(a) * d]; }; L.cp = [[15, -50], [70, 2], [21, 42]];
+  }
+  const truck = (g, T, addObs, x, z, a) => { const h = BUILD.hog(); for (const k of ['driver', 'gunner']) if (h.rig[k]) h.rig[k].visible = false; if (h.rig.crew) h.rig.crew.forEach(q => { q.visible = false; }); if (h.rig.muzzle) h.rig.muzzle.visible = false; g.position.set(x, 0, z); g.rotation.y = a; g.add(h.g); T.add(g); addObs(x, z, 1.8, 1.6, true); for (const s of [-1, 1]) part(g, 0.24, 0.14, 0.05, glow(0xfff2c0), s * 0.55, 1, 1.95); };
+  function woodsBuild(K) {
+    const { T, addObs } = K, C = (x, y, z, r0, r1, h, c, n) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, n || 12), mat(c)); m.position.set(x, y, z); m.userData.tx = 'beam'; T.add(m); return m; };
+    truck(new THREE.Group(), T, addObs, -73, -7, 0.25);
+    { const m = C(N1[0] - 1.1, 0.42, N1[1] - 1.3, 0.5, 0.44, 5.6, 0x5a4530); m.rotation.set(Math.PI / 2, 0, 0.5); for (const o of [-1.8, 0, 1.8]) addObs(N1[0] - 1.1 + o * 0.45, N1[1] - 1.3 + o * 0.85, 0.7, 0.8, true); }   // the log Bray is behind
+    { const m = C(A2[0] + 1.4, 1, A2[1] - 1.5, 0.75, 0.6, 2.2, 0x4e3c2a); m.rotation.z = 0.1; addObs(A2[0] + 1.4, A2[1] - 1.5, 0.9, 2, true); }
+    for (const [x, z, s] of [[1.6, 1.4, 1.5], [3.1, 0.2, 1.1], [0, 2.9, 1.0]]) K.rock(A3[0] + x, A3[1] + z, s);
+    { const x = CL[0] + 1, z = CL[1] - 1.5; C(x, 4.5, z, 0.95, 0.6, 10, 0x5a4632, 14); for (const a of [0.4, 1.7, 2.9, 4.1, 5.3]) { const q = C(x + Math.sin(a) * 0.9, 0.3, z + Math.cos(a) * 0.9, 0.34, 0.16, 1.7, 0x4e3c2a, 8); q.rotation.set(Math.cos(a) * 1.15, 0, -Math.sin(a) * 1.15); } for (const [a, y, l] of [[Math.PI * 1.45, 4.6, 3.6], [0.6, 5.6, 3], [2.3, 6.4, 2.8], [4.0, 7.3, 2.4], [5.4, 8.0, 2.2]]) { const q = C(x + Math.sin(a) * l / 2, y + 0.25, z + Math.cos(a) * l / 2, 0.24, 0.13, l, 0x5a4632, 9); q.rotation.set(Math.PI / 2 - 0.12, 0, 0, 'YXZ'); q.rotation.order = 'YXZ'; q.rotation.y = a; } const lf = new THREE.MeshLambertMaterial({ color: 0x3c5a2c, flatShading: true }); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1.2 + (i % 5) * 0.62, m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25 + (i % 3) * 0.35, 1), lf); m.position.set(x + Math.sin(a) * r, 8.4 + (i * 7 % 6) * 0.62, z + Math.cos(a) * r); m.scale.y = 0.7; T.add(m); } addObs(x, z, 1.1, 9, true); }
+  }
+  // boot prints and dropped things along the way. They fade in as you come near, so you follow them rather than see them all at once
+  const trail = (SM, P, o) => { const M = [], G = new THREE.CircleGeometry(0.1, 8).rotateX(-Math.PI / 2); G.scale(1, 1, 1.9); let s = 0, k = 0; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], l = Math.hypot(bx - ax, bz - az), h = Math.atan2(bx - ax, bz - az); for (; s < l; s += o.gap || 0.95) { k++; const u = s / l, e = k % 2 ? 1 : -1, x = ax + (bx - ax) * u + Math.cos(h) * e * 0.2 + Math.sin(k * 1.7) * 0.12, z = az + (bz - az) * u - Math.sin(h) * e * 0.2 + Math.cos(k * 2.1) * 0.12, m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ color: o.c, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); if (o.spot) m.scale.set(0.5 + (k * 7 % 5) * 0.17, 1, 0.3 + (k * 3 % 4) * 0.1); m.position.set(x, H(x, z) + 0.05, z); m.rotation.y = h + (o.spot ? k : 0); m.renderOrder = 2; battle.add(m); M.push(m); } s -= l; } SM.anim(() => { const c = cmdrSoldier(); if (!c) return; for (const m of M) { const d = Math.hypot(m.position.x - c.x, m.position.z - c.z); m.visible = d < 17; if (m.visible) m.material.opacity = clamp((17 - d) / 9, 0, 1) * o.o; } }); };
+  const drop = (SM, x, z, f) => { const g = new THREE.Group(); f(g); g.position.set(x, H(x, z), z); g.rotation.y = x * 3; battle.add(g); g.traverse(q => { if (q.isMesh) q.castShadow = true; }); return g; };
+  const B1 = (g, w, h, d, c, x, y, z, rx, ry) => { const m = part(g, w, h, d, mat(c), x, y, z); m.rotation.set(rx || 0, ry || 0, 0); return m; };
+
+  F_.patrol = { lay: 'trail', skin: 'grass', hour: 20.4, tail: 2.2, win: 'THE PATROL COMES HOME', fx: 'set j_patrol, xp 140', msg: '', lost: 'You had to leave the woods without them. Maddox has not sat down since.', done: (T, R) => {
+    const f = F(), a = !!R.f.ansel, w = !!R.f.wick, n = 2 + a + w; camp.cr += 60 * n; if (a) { f.saved_ansel = 1; J.join('ansel', 'medic'); } if (w) { f.saved_wick = 1; J.join('wick', 'sniper'); } const h = (30.5 - clockHour()) % 24; camp.t = (camp.t || 0) + h / 24 * DAY;
+    EARLY.q.push(['maddox', n === 4 ? 'All four' : n === 3 ? 'Three of four' : 'Two of four', n === 4 ? 'I counted them off the truck. Then I counted them again. Four. I don\u2019t know what to say to you, so I\u2019m going to go and sleep.' : n === 3 ? 'Three. That\u2019s three more than I had this morning. I\u2019ll write the letter for ' + (a ? 'Wick' : 'Ansel') + '. You shouldn\u2019t have to do that as well.' : 'Bray\u2019s asking for the other two. I told him in the morning. ...You went in. Nobody else did. I won\u2019t forget that part.', (a && w ? 'Ansel, a medic, and Wick, a sniper, want to serve with you.' : a ? 'Ansel, a medic, wants to serve with you.' : w ? 'Wick, a sniper, wants to serve with you.' : 'Bray and Dunmore are going home.') + ' +' + 60 * n + ' credits.', 'MISSING PATROL']); }, go(SM, R) {
+    const mine = () => regs.filter(r => r.sqM && !r.gone && !r.routing), k = clamp(mine().reduce((t, r) => t + r.alive.length, 0) / 4, 0.8, 2.5), N = q => Math.max(1, Math.round(q * k)), dog = SM.dog(T0[0] - 4, T0[1] + 2), say = (w, t, d) => SM.say(w, t, d || 0.1), f = R.f; dog.a = 1.6;
+    // ---- dusk under the trees, and the lamp on your shoulder
+    const fg = scene.fog, ff = [fg.near, fg.far]; fg.near = 10; fg.far = 92; if (!SY.dim0) SY.dim0 = [sun.intensity, hemi.intensity]; sun.intensity *= 0.72; hemi.intensity *= 0.95; SY.undo = () => { fg.near = ff[0]; fg.far = ff[1]; }; const lamp = new THREE.SpotLight(0xfff2d8, 2.9, 52, 0.42, 0.6, 1.1); battle.add(lamp, lamp.target); SM.anim(() => { const c = cmdrSoldier(); if (!c) return; const y = H(c.x, c.z) + 1.55, s = Math.sin(VW.hd), q = Math.cos(VW.hd); lamp.position.set(c.x + q * -0.25 + s * 0.3, y, c.z + s * 0.25 + q * 0.3); lamp.target.position.set(c.x + s * 14, y - 1.1 + VW.fpPit * 12, c.z + q * 14); });
+    // ---- what they left behind
+    trail(SM, PATH.a, { c: 0x1c140c, o: 0.62 }); trail(SM, PATH.b, { c: 0x1c140c, o: 0.62 }); trail(SM, PATH.c, { c: 0x4a1210, o: 0.7, spot: 1, gap: 1.7 }); trail(SM, PATH.c, { c: 0x1c140c, o: 0.5, gap: 1.3 }); trail(SM, PATH.d, { c: 0x1c140c, o: 0.62 }); trail(SM, PATH.e, { c: 0x1c140c, o: 0.4, gap: 1.6 }); trail(SM, PATH.f, { c: 0x1c140c, o: 0.4, gap: 1.6 });
+    drop(SM, -51, -8, g => { const q = part(g, 0.34, 0.2, 0.4, mat(0x566048), 0, 0.1, 0); q.rotation.z = 0.4; B1(g, 0.36, 0.05, 0.44, 0x3a4232, 0.02, 0.06, 0, 0, 0.1); }); drop(SM, -39.4, -8.6, g => { B1(g, 0.08, 0.1, 1.05, 0x2a2e30, 0, 0.06, 0); B1(g, 0.07, 0.2, 0.14, 0x33383a, 0, 0.05, 0.1, 0.3); }); drop(SM, -19, -15.4, g => { B1(g, 0.5, 0.26, 0.36, 0x4c5638, 0, 0.13, 0, 0, 0.3); for (let i = 0; i < 5; i++) B1(g, 0.05, 0.05, 0.14, 0xb89a4a, 0.4 + i * 0.09, 0.03, Math.sin(i * 2) * 0.2, 0, i); }); drop(SM, 2.6, -20.6, g => { B1(g, 0.5, 0.02, 0.16, 0xd8d0c0, 0, 0.02, 0, 0, 0.5); B1(g, 0.2, 0.02, 0.2, 0x7a2420, 0.1, 0.03, 0.05, 0, 0.9); }); drop(SM, 6.6, 8.6, g => { for (let i = 0; i < 9; i++) B1(g, 0.03, 0.03, 0.1, 0xc8a850, Math.sin(i * 3) * 0.4, 0.02, Math.cos(i * 2) * 0.4, 0, i); });
+    // ---- the four of them
+    const man = (k2, x, z, a, o) => SM.person(k2, x, z, a, Object.assign({ sit: 0.02, legs: 0.22 }, o)), W = { bray: man('bray', N1[0] + 0.2, N1[1] - 0.5, 0.9), ansel: man('ansel', A2[0] + 0.4, A2[1] - 0.7, -0.5), wick: man('wick', A3[0] + 0.3, A3[1] + 0.4, -2.6), dunmore: man('dunmore', CL[0] - 0.1, CL[1] - 1.9, -1.7, { sit: 0.3, legs: 0.1 }) }; W.dunmore.dy = 4.55; const HP = { bray: 120, ansel: 90, wick: 110, dunmore: 170 }, up = {};
+    const rise = k2 => { const w = W[k2]; w.gone = true; w.m.g.visible = false; const r = SM.hero('s_' + k2, w.x, w.z, { name: TALE.who[k2].n.split(' ').pop(), hp: HP[k2] }); up[k2] = r; f[k2] = 1; r.fT = 0; };
+    SM.anim((dt, t) => { const c = cmdrSoldier(); if (!c) return; let i = 0; for (const k2 in up) { const r = up[k2]; i++; if (r.gone || (r.fT -= dt) > 0) continue; r.fT = 1.2; const tx = f.at ? f.at[0] : c.x - Math.sin(VW.hd) * (2 + i * 1.3) + (i % 2 ? 1.6 : -1.6), tz = f.at ? f.at[1] : c.z - Math.cos(VW.hd) * (2 + i * 1.3); r.home.x = tx; r.home.z = tz; if (Math.hypot(r.x - tx, r.z - tz) > (f.at ? 7 : 5)) { r.order = { type: 'move', x: tx, z: tz }; r.dirT = simT + 1.5; } } });
+    // ---- the dog leads. He goes on ahead along the trail, and waits for you when you fall behind
+    let lead = null; const along = P => { const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, S, L: S[S.length - 1], s: 0, at(s) { s = clamp(s, 0, this.L); let i = 1; while (i < P.length - 1 && S[i] < s) i++; const u = (s - S[i - 1]) / (S[i] - S[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]; } }; }, follow = P => { lead = P ? along(P) : null; dog.to = null; };
+    SM.anim(() => { const c = cmdrSoldier(); if (!lead || !c) { dog.to = null; return; } let bs = lead.s, bd = 1e9; for (let s = lead.s; s <= lead.L; s += 1) { const q = lead.at(s), d = Math.hypot(q[0] - c.x, q[1] - c.z); if (d < bd) { bd = d; bs = s; } } if (bd < 15) lead.s = bs; dog.to = lead.at(lead.s + 8.5); if (Math.hypot(dog.x - c.x, dog.z - c.z) > 30) { const q = lead.at(Math.max(0, lead.s - 2)); dog.x = q[0]; dog.z = q[1]; } });
+    const lost = (Q, p) => { if (Q.pt > 40 && Q.lm !== Q.ph) { Q.lm = Q.ph; SM.mark(p, 'This way'); } };   // nobody gets stuck in the woods: after a while the way is marked
+    const end = (p, r) => { const c = cmdrSoldier(); return !!c && Math.hypot(c.x - p[0], c.z - p[1]) < r; }, walk = (o, P, p, r, lines, x) => Object.assign({ k: 'task', o, on: () => { f.at = null; follow(P); }, tick: Q => { lost(Q, p); return end(p, r); }, say: lines }, x);
+    // ---- the two in the middle: your squad can take one while you take the other
+    const send = p => { for (const r of mine()) { r.hold = false; r.role = 'defend'; r.anchor = { x: p[0] - 1.5, z: p[1] + 1 }; r.order = { type: 'move', x: p[0] - 1.5, z: p[1] + 1 }; openGoal(r); } }, crew = m => mine().filter(r => r.alive.some(s => Math.hypot(s.x - m.x, s.z - m.z) < 5)).length && army.C.filter(s => !s.dead && Math.hypot(s.x - m.x, s.z - m.z) < 26).length === 0, left = (n, l) => (Q, m) => n + '<div style="font-size:15px">' + Math.max(0, Math.ceil(l - Q.pt)) + 's</div>';
+    const gone = (k2, t) => () => { f['x' + k2] = 1; const w = W[k2]; w.end = null; const i = R.folk.indexOf(w); if (i >= 0) R.folk.splice(i, 1); if (w.m.rig.head) w.m.rig.head.rotation.set(0.55, 0, 0.12); w.m.rig.torso.rotation.x += 0.1; say('note', t); }, saved = (k2, w, t) => () => { rise(k2); say(w, t); };
+    return [
+      { k: 'go', o: 'Look at the truck they left', at: () => [-70.6, -4], r: 4.5, m: 'Their truck', say: [[1, 'maddox', 'That\u2019s our truck. The engine was warm when I got back to it. It isn\u2019t now.'], [8, 'maddox', 'I\u2019m going round by the east road with a driver. I\u2019ve got one good arm and it\u2019s the wrong one. Follow the dog.']] },
+      walk('Follow {dog} and the boot prints', PATH.a, N1, 4.6, [[1.5, 'maddox', 'Four sets of boots, going in. If you see mine coming out, I was running.'], [12, 'maddox', 'Bray drops things. Follow the things.']]),
+      { k: 'use', o: 'Patch him up', at: () => [N1[0] + 1.1, N1[1] + 0.3], m: 'Bray', l: 'patch him up', s: 3.5, on: () => { follow(null); }, say: [[0.4, 'bray', 'Don\u2019t shoot. Is that a dog? Oh, thank God. I thought you were the other thing.'], [6, 'bray', 'Leg. It went in one side and got bored. I can walk if I swear.']], off: () => { rise('bray'); SM.foe(N(3), 6, 2, 1); } },
+      { k: 'kill', o: 'They heard you', say: [[0.3, 'bray', 'That\u2019s the other thing!']], off: () => { for (const r of mine()) r.role = 'follow'; } },
+      walk('Keep following the prints', PATH.b, FK, 5, [[1, 'bray', 'We split up. I\u2019d like it written down that I said it was a bad idea.'], [8, 'bray', 'Ansel was hit. He\u2019s our medic. That\u2019s the sort of day it was.']], { off: () => { follow(null); SM.foe(N(2), A2[0] + 10, A2[1] + 6); SM.foe(N(3), A3[0] + 4, A3[1] - 24, 1); SM.ask('patrol_fork', () => { const q = F(), c = f.send = q.pfl ? 'l' : q.pfr ? 'r' : 0; delete q.pfl; delete q.pfr; if (c === 'l') send(A2); else if (c === 'r') send(A3); follow(c === 'l' ? PATH.d : PATH.c); }); } }),
+      { k: 'both', o: () => f.ansel || f.xansel ? 'Get to Wick' : f.wick || f.xwick ? 'Get to Ansel' : 'Two men, two trails. Neither of them has long', on: () => {}, a: { at: () => [A2[0] - 0.4, A2[1] + 0.3], m: left('Blood trail', 85), l: 'stop the bleeding', s: 4, t: 85, c: 0xff8a7a, crew, ok: () => { saved('ansel', 'ansel', 'You\u2019ve got it on backwards. No, leave it. It\u2019s working. It\u2019s lovely.')(); if (!f.wick && !f.xwick && f.send !== 'r') follow([A2, [6, -22], FK, [6, 8], [10, 26], A3]); }, late: gone('ansel', 'Ansel stopped answering a minute ago. He used the last of his bandages on somebody else. You take his tags.') }, b: { at: () => [A3[0] - 0.7, A3[1] - 0.4], m: left('Gunfire', 125), l: 'get him up', s: 2.6, t: 125, c: 0x8fd0ff, crew, ok: () => { saved('wick', 'wick', 'I had one round left. I\u2019d named it.')(); if (!f.ansel && !f.xansel && f.send !== 'l') follow([A3, [10, 26], FK, [2, -20], A2]); }, late: gone('wick', 'The shooting from the rocks has stopped. Wick is sitting with his back to the biggest one, looking the right way. You take his tags.') }, say: [[4, 'wick', 'Anybody? Wick. I\u2019m in the rocks. I can hold them for a bit. It\u2019s a small bit.'], [40, 'ansel', 'It\u2019s Ansel. I\u2019m getting quite cold. That\u2019s not a complaint, it\u2019s a symptom.']], off: () => { for (const r of mine()) { r.role = 'follow'; r.hold = false; } SM.say('dunmore', 'This is Dunmore. If anybody is left. I am in a tree.', 1.5); SM.say('dunmore', 'I have been in the tree since yesterday. They are camped underneath it. Please hurry, and please don\u2019t shoot the tree.', 2); } },
+      { k: 'task', o: 'Follow {dog} to the clearing', on: () => { const c = cmdrSoldier(); follow(c && c.z > 0 ? PATH.f : PATH.e); SM.foe(N(4), CL[0] + 3, CL[1] + 5); SM.foe(N(3), CL[0] - 2, CL[1] - 7); }, tick: Q => { lost(Q, CL); return end(CL, 34); } },
+      { k: 'kill', o: 'Clear them away from the tree', on: () => { follow(null); }, say: [[1, 'dunmore', 'I can see you. Don\u2019t wave.'], [14, 'dunmore', 'That one owes me an apology. He sang.']] },
+      { k: 'use', o: 'Get Dunmore down', at: () => [CL[0] - 1.6, CL[1] - 2.2], m: 'Dunmore', l: 'help him down', s: 2, say: [[0.5, 'dunmore', 'I may have to be talked through this. I went up a great deal faster.']], off: () => { const w = W.dunmore; let t = 0; w.sit = 0; SM.anim(dt => { if (w.gone) return; t += dt; w.dy = 4.55 * (1 - Math.min(1, t / 1.6) ** 2); if (t > 1.7) { rise('dunmore'); say('dunmore', 'Right. Ground. Hello. {ds}'.replace('{ds}', f.xansel || f.xwick ? 'Where\u2019s ' + (f.xansel && f.xwick ? 'everybody' : f.xansel ? 'Ansel' : 'Wick') + '? ...No. All right. Later. Walk.' : 'Four. Is that four? That\u2019s all of us. I\u2019m not crying, it\u2019s sap.')); } }); } },
+      { k: 'go', o: 'Get them to the east road', at: () => EX, r: 8, m: 'Maddox\u2019s truck', on: () => { follow(PATH.g); if (!f.trk) { f.trk = 1; truck(new THREE.Group(), battle, (x, z, r, h) => SM.solid(x, z, r, h), EX[0] + 2.5, EX[1] - 5, Math.PI); const m = SM.person('maddox', EX[0] - 0.4, EX[1] - 3.4, -1.6, {}); m.idle = 'listen'; } SM.foe(N(4), CL[0] - 32, CL[1] + 12, 1); SM.foe(N(3), CL[0] - 30, CL[1] - 16, 1); }, say: [[2.4, 'maddox', 'I\u2019m on the east road. I can see torches in the trees behind you, and they aren\u2019t yours!']] },
+      { k: 'hold', o: 'Hold them off while they climb in', at: () => EX, r: 11, m: 'The truck', s: 26, on: () => { f.at = [EX[0] + 1, EX[1] - 2]; follow(null); }, say: [[0.6, 'maddox', 'Get in, get in, mind the arm, GET IN!'], [9, 'bray', 'There\u2019s a dog on my leg. The bad leg. Nobody move him.'], [18, 'maddox', 'That\u2019s everybody. That\u2019s everybody there is. Drive!']] }]; } };
+
+  S_.patrol_fork = { set: 'radio', t: `
+note: {dog} stops where the trail splits. He looks left, and whines. He looks right, and his ears go up.
+bray: Left's blood. That'll be Ansel. He's not got long, he was the colour of paper.
+note: On the right, a long way off, somebody is firing one shot at a time.
+bray: And that's Wick, counting. You've got a squad. You could be in two places.
+* Squad, follow the blood. I'll go to the shooting. => l ~ set pfl
+* Squad, go to the shooting. I'll follow the blood. => r ~ set pfr
+* We stay together. The blood first. => s
+= l
+bray: Right you are. Run, would you? I can't.
+-> end
+= r
+bray: Right you are. Run, would you? I can't.
+-> end
+= s
+bray: Then we'd better be quick twice.` };
+  S_.patrol_ask = { set: 'radio', t: `
+maddox: You're the one with the dog.
+? j_lost -> again
+note: One arm is strapped across his chest. He has mud up to the collar, and he hasn't washed it off.
+maddox: Four of my lot are in the woods north of the river. Bray, Ansel, Wick, and the sergeant. We walked into something yesterday. They told me to run for help, so I ran.
+* And did you get any? => help
+* You did what they told you. => told
+= help
+maddox: I got a form. I've filled it in. It asks if they're "essential".
+-> ask
+= told
+maddox: Yeah. That's what I keep saying to it.
+= again
+maddox: You came out without them. I'm not blaming you. I'd be quick to blame, if I hadn't done it first.
+= ask
+maddox: They left prints. A dog could follow it. I'll meet you on the far road with a truck. Some of them were hurt, so it'll matter how fast you go.
+* Show me where. => yes ~ set job_go
+* I can't, not today. => no
+= yes
+maddox: Now? You mean now. Right. Yes. This way.
+-> end
+= no
+maddox: No. Course. I'll be here. I haven't really worked out where else to be.` };
 })();
