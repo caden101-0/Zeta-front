@@ -4,7 +4,7 @@
 (function () {
   const LOOT = window.LOOT = { items: [], got: [], cr: 0 }, R = () => Math.random(), rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
   const RN = ['Standard', 'Tuned', 'Rare', 'Prototype', 'Legendary'], RC = ['#cfd8dc', '#6bff9a', '#58b4ff', '#c98aff', '#ffb02e'], SELL = [25, 60, 140, 320, 800];
-  const BON = { dmg: ['Damage', 0.05, 0.1], rof: ['Fire rate', 0.04, 0.08], rng: ['Range', 0.07, 0.13], rel: ['Reload speed', 0.09, 0.16], mag: ['Magazine', 0.12, 0.25], rec: ['Less recoil', 0.12, 0.2], spr: ['Accuracy', 0.1, 0.17], ads: ['Aim speed', 0.12, 0.2] };
+  const BON = { dmg: ['Damage', 0.05, 0.1], rof: ['Fire rate', 0.04, 0.08], rng: ['Range', 0.07, 0.13], rel: ['Reload speed', 0.09, 0.16], mag: ['Magazine', 0.12, 0.25], rec: ['Recoil control', 0.12, 0.2], spr: ['Accuracy', 0.1, 0.17], ads: ['Aim speed', 0.12, 0.2] };
   const PERKS = { feed: 'Kills put a quarter of the magazine back', ward: 'Kills give back some shield', mend: 'Kills heal you a little' };
   const NAMES = ['Grave Digger', 'Cold Morning', 'Widow\u2019s Due', 'Iron Promise', 'Nobody\u2019s Friend', 'Long Winter', 'The Argument', 'Second Opinion', 'Ash Wednesday', 'Quiet Neighbour'];
   LOOT.RN = RN; LOOT.RC = RC; const real = () => !adm.on && !adm.sm, rolls = () => camp.roll || (camp.roll = {}), rec = () => camp.rec || (camp.rec = {});
