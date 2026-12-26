@@ -169,3 +169,11 @@ A **new game only** hands you things one at a time. The marker is `camp.st.f.nu`
 ## Two save slots
 
 `SLOT` in game.js: slot 1 is the old key `zeta.camp`, slot 2 is `zeta.camp.2`, `zeta.slot` remembers which was open. `campLoad()` reads the open slot, `campSave()` writes only to it, `slotUse(n)` swaps (main menu only). "New campaign" goes to the empty slot if there is one; it only asks to erase when both are used. The main menu now works with a controller (`mmenu` in `uiRoot`). Test: `tools/tests/slots.js`.
+
+## Jobs (jobs.js)
+
+Optional small jobs between the missions: `TALE.jobs` (open rule, where to ask), the mission itself in `TALE.fights`, listed on the Quests page and in Admin under JOBS. Losing one costs nothing (`capture` is skipped). `alone: 1` = the Strays stay home.
+- **Night watch** (done): open after `tone`, on Reach. Private Odell stands by the gate of every base (`SY.hubLive`). Map layout `gate` = `JOBS.plan` / `JOBS.build`. Teaches holding squads, cover, leaving your men to do something else. Lights go out, then the sky really gets light (`R.f.dawn`). Flag `j_watch`.
+- Odell then joins a squad: a man with `m.star` (a name in cast.js without the `s_`) keeps his own face in every fight, and is only ever injured, never killed.
+- Next, agreed: **Missing patrol** (follow tracks, revive), then **Supply run** (drive a truck, gunner seat).
+- Test: `tools/tests/watch.js [marines] [lose]`.
