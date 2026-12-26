@@ -139,4 +139,11 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - **Rebirths**: 1 = `TALE.fx.promote` at the end of `bars` (life 1, 3 stars, one frigate `camp.f.f3`, ship name in `st.ship`). The Long Fall is now an ordinary story mission, the first ODST drop. Four Crates opens after `deepwell`, The Same Hill after `spire`.
 - Story save version 6: anybody already past the Tithe goes back to `brother`, because the rest of the story changed.
 - Admin > Story missions also lists the two scenes (`adm: 1`).
-- Next: our own tier 2 frigate for flying, named after `st.ship`. The model is drafted in `tools/frigate-draft.js` (`buildFrig()`, not loaded by the game) and the picture was shown to the user on Dec 26. Wait for his yes before putting it in.
+- The tier 2 frigate is in: see below.
+
+## Your frigate, tier 2 (Dec 26)
+
+- `frigate.js` (`FRIG(kit)` hull, `FRIG(kit, 1)` one turret) is our own design, approved by the user. Do not make it look like a Halo ship. Named after `camp.st.ship`.
+- `flight.js`: `DEF.frigate` has `big: 1`. `captain()` = turrets follow the look (`F.aim`), RT fires them, LT fires the side facing the target (`m.side` reload, `SIDE` seconds), X launches Vega and Moss (3 times). `heavy()` = bumping along her whole length and ramming. `sph` = the balls she is made of for hits.
+- Fight `duel`: against the `heavy` warship. Only in Admin > flying for now. The campaign does not use it yet.
+- User ideas, Dec 26, planned but not built: with a big ship, land by flying a Pelican out of her hangar above the planet and down through the clouds; and walk around inside your ship and do things there.

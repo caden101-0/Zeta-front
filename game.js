@@ -15014,7 +15014,7 @@ function admDraw() {
   el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
   el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { adm.mode = b.dataset.mode; admDraw(); });
-  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.sp.split(':'); adm[k] = k === 'sz' ? +v : v; admDraw(); });
+  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.sp.split(':'); adm[k] = k === 'sz' ? +v : v; if (k === 'fship' && v === 'frigate') adm.ffight = 'duel'; else if (k === 'fship' && adm.ffight === 'duel') adm.ffight = 'dog'; admDraw(); });
   el.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { adm.map = b.dataset.map; admDraw(); });
   el.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { adm.tier = +b.dataset.tier; admDraw(); });
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { adm[b.dataset.t] = !adm[b.dataset.t]; admDraw(); });
@@ -15059,7 +15059,7 @@ function admTour() {   // the travel side of the game on a copy of the campaign:
 }
 function admFlyHtml() {
   const row = (key, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + key + ':' + o[0] + '"' + (String(adm[key] ?? d) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>', s = adm.fship || 'pelican', f = adm.ffight || 'dog', note = t => '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">' + t + '</div>';
-  return note('The new space battles: you fly the ship yourself, in every direction. Tier 1 is ready. Tiers 2 to 4 come next.') + '<h3>TIER 1 SHIP</h3>' + row('fship', 'pelican', ['pelican', 'fighter', 'hauler'].map(k => [k, FLY.DEF[k].n])) + note(FLY.DEF[s].d) + '<h3>FIGHT</h3>' + row('ffight', 'dog', Object.keys(FLY.FIGHTS).map(k => [k, FLY.FIGHTS[k][0]])) + note(FLY.FIGHTS[f][1]) +
+  return note('The new space battles: you fly the ship yourself, in every direction. Tiers 1 and 2 are ready.') + '<h3>TIER 1 SHIP</h3>' + row('fship', 'pelican', ['pelican', 'fighter', 'hauler'].map(k => [k, FLY.DEF[k].n])) + '<h3>TIER 2 SHIP</h3>' + row('fship', 'pelican', [['frigate', 'Frigate']]) + note(FLY.DEF[s].d) + '<h3>FIGHT</h3>' + row('ffight', 'dog', Object.keys(FLY.FIGHTS).map(k => [k, FLY.FIGHTS[k][0]])) + note(FLY.FIGHTS[f][1]) +
     '<h3>HOW HARD</h3>' + row('flv', 1, [[1, 'Easy'], [2, 'Normal'], [3, 'Hard']]) + '<h3>OVER</h3>' + row('fw', 'reach', Object.keys(WLD).map(w => [w, WLD[w].n])) + '<div class="row" style="margin-top:8px"><button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
 }
 function admRaidHtml() {
