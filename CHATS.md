@@ -103,3 +103,12 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 ## Screen changes and the squad screen (Dec 26)
 - Shield and health sit top centre with the compass under them (user's ask). The Pause / 1x to 4x / Retreat row is off the screen: one small menu button (`#bPause`) is left for touch, and speed and retreat are in the pause menu's Battle page. The old buttons still exist, hidden, because the code clicks them.
 - PROPOSED, waiting for the user (mockup shown): a squad screen with Bannerlord's mechanics in our own look. Every squad is 5 slots of any mix; the dead leave empty slots; refill or swap from reserves; prisoners can join, be traded or questioned. This replaces "don't mix loadouts yet".
+
+## Loot (loot.js, Dec 26)
+- Enemies drop things you walk up to: guns with rolled bonuses, armor, trophies from named enemies. Credits, ammo and med kits are pulled to you. Three supply crates a battle (solid, so they are cover); none in the Hill or inside the Tithe. Hold X (or touch the card, or F) to take, keep holding to use a gun at once. A tap of X still reloads.
+- Rarity: Standard, Tuned, Rare, Prototype, Legendary (0 to 4 bonuses, a Legendary also has a name and a kill perk). One copy of each gun is kept, the best one (`camp.roll[gun]`); worse copies sell. `LOOT.mix` feeds the bonuses into `equip()` like gun parts.
+- After a win the squad picks up what is left. The old random gun after a win is still there until the hangar crate replaces it.
+- `camp.rec` counts what you have done (kills, big, veh, boss, wins, crates, g_<gun class>). Rebirths will ask for these.
+
+## Rebirth (agreed in outline, Dec 26, not built)
+Four lives: Marine, ODST (first frigate), ODST Specialist (pick a branch), Spartan (capital ships). Gear, squads, ships and story stay; only skill points reset. Each rebirth gives permanent stars for big perks. The user wants it earned by stats you grind (field record and trained skills), not by player level alone. Then: squad screen, trophy room and hangar crates.

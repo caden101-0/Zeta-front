@@ -8569,14 +8569,14 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   if (s.wpn) s.wAmmo[s.wpn] = [s.mag, s.reloadT || 0, s.rlDur || 0];
   for (const o of rig.wp.children) if (o !== rig.muzzle) o.visible = false;
   { let m = s.wMod[k]; if (!m) { m = s.wMod[k] = gunTemplate(k, gunCfg(k)); rig.wp.add(m); } m.visible = true; }
-  const cf = gunCfg(k), fx = partFx(cf); rig.muzzle.position.z = gunFit(k, cf).tip + 0.03; s.wpn = k;
+  const cf = gunCfg(k), fx = window.LOOT ? LOOT.mix(partFx(cf), k) : partFx(cf); rig.muzzle.position.z = gunFit(k, cf).tip + 0.03; s.wpn = k;
   const d = s.def; Object.assign(d, B);
   if (k !== 'br') { d.dmg = +(B.dmg * w.dmg).toFixed(2); d.range = Math.round(B.range * w.range); d.cd = w.cd; d.burst = w.burst; d.mag = Math.round((modLv('mag') ? Math.ceil(w.mag * 1.5) : w.mag) * (1 + 0.15 * skv('mags'))); d.reload = +(w.reload * B.reload / 1.6).toFixed(2); d.kick = w.kick; d.spread = B.spread * w.spread; if (w.proj) d.proj = w.proj; if (w.splash) d.splash = w.splash; }
   if (d.boom && d.splash) { d.splash = +(d.splash * 1.3).toFixed(2); d.dmg = +(d.dmg * 1.15).toFixed(2); }
   if (k === 'br') { d.range = Math.round(B.range * w.range); d.spread = B.spread * w.spread; }
   d.recoil = (w.recoil || 0) * (1 - 0.1 * skv('grip')); if (d.splash) { d.splash = +(d.splash * (1 + 0.1 * skv('blast'))).toFixed(2); d.dmg = +(d.dmg * (1 + 0.15 * skv('shred'))).toFixed(2); } d.snd = w.snd || ''; d.pellets = w.pellets || 0; d.beam = !!w.beam; d.tight = w.tight || 0.4; d.pcol = w.col || B.pcol; VW.zm = w.zoom || 0;
   { const c = GCL[k]; d.dmg = +(d.dmg * (1 + pk(GCD[c]))).toFixed(2); d.reload = +(d.reload * (1 - pk('rel'))).toFixed(2); d.spread *= 1 - pk('spr'); d.recoil *= 1 - pk('rec'); d.mag = Math.round(d.mag * (1 + pk('mag'))); d.range = Math.round(d.range * (1 + pk('rng'))); if (d.splash) d.splash = +(d.splash * (1 + pk('blast'))).toFixed(2); }
-  { const f = q => fx[q] || 0; d.dmg = +(d.dmg * (1 + f('dmg'))).toFixed(2); d.range = Math.round(d.range * (1 + f('rng'))); d.spread *= 1 - f('spr'); d.recoil *= 1 - f('rec'); d.reload = +(d.reload * (1 - f('rel'))).toFixed(2); d.mag = Math.round(d.mag * (1 + f('mag'))); if (cf.op) VW.zm = fx.zm; VW.adsK = 1 - f('ads'); VW.mvK = 1 + f('mv'); VW.hipK = 1 - f('hip'); VW.brace = f('brace'); s.quiet = !!fx.q; VW.sndR = (cf.br ? 0.93 : 1) * (cf.mz === 'comp' || cf.mz === 'brake' ? 1.07 : 1); }   // the parts bolted on
+  { const f = q => fx[q] || 0; d.dmg = +(d.dmg * (1 + f('dmg'))).toFixed(2); d.range = Math.round(d.range * (1 + f('rng'))); d.spread *= 1 - f('spr'); d.recoil *= 1 - f('rec'); d.reload = +(d.reload * (1 - f('rel'))).toFixed(2); d.cd = +(d.cd * (1 - f('rof'))).toFixed(3); d.mag = Math.round(d.mag * (1 + f('mag'))); if (cf.op) VW.zm = fx.zm; VW.adsK = 1 - f('ads'); VW.mvK = 1 + f('mv'); VW.hipK = 1 - f('hip'); VW.brace = f('brace'); s.quiet = !!fx.q; VW.sndR = (cf.br ? 0.93 : 1) * (cf.mz === 'comp' || cf.mz === 'brake' ? 1.07 : 1); }   // the parts bolted on
   const a = s.wAmmo[k] || [d.mag, 0, 0]; s.mag = a[0]; s.reloadT = a[1]; s.rlDur = a[2]; s.shots = 0;
   const b = $('fpSwap'); if (b) b.textContent = w.n.split(' ')[0].toUpperCase();
 }
@@ -8737,10 +8737,10 @@ function pmClose(resume) {
 }
 function pmDraw() { const el = $('pmenu'), o = el.querySelector('.bd'), y = o && pm.tab === pm.last ? o.scrollTop : 0; pmBody(); pm.last = pm.tab; const n = el.querySelector('.bd'); if (n && y) n.scrollTop = y; if (pm.tab === 'armory') lkShow(); }
 const LKARM = ['h', 'v', 'c', 's', 'f', 'k', 'col', 'gold'], LKGUN = [['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
-function gunStats(k) { const w = WPN[k]; return w && w.bar ? '<b style="font-size:24px">' + w.n + '</b><small style="margin-bottom:8px">' + w.d + '</small>' + ['Power', 'Range', 'Speed'].map((n, i) => '<div class="mt"><span>' + n + '</span><i><u style="width:' + w.bar[i] * 20 + '%"></u></i></div>').join('') + '<div class="mt"><span>Magazine</span><b>' + (w.mag || 32) + '</b></div>' : ''; }
+function gunStats(k) { const w = WPN[k]; return w && w.bar ? '<b style="font-size:24px">' + w.n + '</b><small style="margin-bottom:8px">' + w.d + '</small>' + (window.LOOT ? LOOT.info(k) : '') + ['Power', 'Range', 'Speed'].map((n, i) => '<div class="mt"><span>' + n + '</span><i><u style="width:' + w.bar[i] * 20 + '%"></u></i></div>').join('') + '<div class="mt"><span>Magazine</span><b>' + (w.mag || 32) + '</b></div>' : ''; }
 function pmLoadout(box) {   // only what you own and can use. A on a gun carries it, A again puts it away
   const cur = pm.gun && WPN[pm.gun] ? pm.gun : loadPick().p;
-  return '<div class="ld"><div>' + LKGUN.map(([id, n]) => { const L = lkOpts(id).filter(o => o[3] && o[0] !== 'none'); return '<div class="hd">' + n + '</div>' + (L.length ? '<div class="gr">' + L.map(o => '<button class="gn' + (o[4] ? ' eq' : '') + '" data-gun="' + o[0] + '" data-slot="' + id + '"><img alt="" src="' + gunPic(o[0]) + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Equipped' : 'Owned') + '</small></button>').join('') + '</div>' : '<small style="margin-bottom:16px">Nothing yet. Heavy weapons are sold in hub armories.</small>'); }).join('') +
+  return '<div class="ld"><div>' + LKGUN.map(([id, n]) => { const L = lkOpts(id).filter(o => o[3] && o[0] !== 'none'); return '<div class="hd">' + n + '</div>' + (L.length ? '<div class="gr">' + L.map(o => '<button class="gn' + (o[4] ? ' eq' : '') + '" data-gun="' + o[0] + '" data-slot="' + id + '"><img alt="" src="' + gunPic(o[0]) + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Equipped' : 'Owned') + '</small>' + (window.LOOT ? LOOT.tag(o[0]) : '') + '</button>').join('') + '</div>' : '<small style="margin-bottom:16px">Nothing yet. Heavy weapons are sold in hub armories.</small>'); }).join('') +
     '</div><div class="box"><img alt="" src="' + gunPic(cur) + '">' + gunStats(cur) + (GFIT[cur] ? '<button data-gs="' + cur + '" style="margin-top:12px"><b>Gunsmith</b><small>Sights, suppressors, grips, stocks and more</small></button>' : '') + '<small style="margin-top:12px">More guns are sold in hub armories. Changes apply from your next battle.</small></div></div>';
 }
 function pmArmory() {
@@ -8768,7 +8768,7 @@ function pmBody() {
     body = '<div class="two"><div class="col">' + list + '</div><div>' + right + '</div></div>';
   } else if (tab === 'inv') {
     const cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
-    body = '<div class="col" style="gap:10px">' + box('<b>Credits</b><small>' + camp.cr + '</small>') + box('<b>Ships, room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>') + '</div>';
+    body = '<div class="col" style="gap:10px">' + box('<b>Credits</b><small>' + camp.cr + '</small>') + box('<b>Ships, room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>') + (window.LOOT ? LOOT.bag(box) : '') + '</div>';
   } else if (tab === 'war') {
     body = warHtml(box);
   } else if (tab === 'people') {
@@ -10836,7 +10836,7 @@ function spaceEnd(win) {
   camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); if (!win) capture(); campSave(); galShow();
 }
 function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) you don't own, plus salvage for the hold
-  const got = [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
+  const got = window.LOOT ? LOOT.tally() : [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
   for (const k of stageIx() === 4 ? ['h', 'c', 's', 'v', 'f', 'k'] : ['v', 'f', 'k']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + (k === 'f' || k === 'k' ? '' : ' ' + ARM[k][0].toLowerCase()), take: () => { own['a_' + k + i] = 1; } }); });
   if (pool.length && Math.random() < 0.6) { const x = pool[Math.floor(Math.random() * pool.length)]; x.take(); got.push(x.n); }
   const room = holdMax() - holdUsed(), n = Math.min(room, 1 + Math.floor(Math.random() * 3));
