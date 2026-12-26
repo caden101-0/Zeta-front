@@ -5,10 +5,11 @@
    Inside a line: {nm} your call sign, {dog} the dog, {keys} keys you hold, {flag?this:that} */
 TALE.chapters = ['Strays', 'The count', 'The dig', 'Night desk', 'The quiet'];
 TALE.who = {
-  husk: { n: 'Prisoner', c: '#b8b0a0' },
+  husk: { n: 'Prisoner', c: '#b8b0a0' }, tull: { n: 'Sergeant Tull', key: 's_tull', c: '#e0c890' }, juke: { n: 'Juke', key: 's_juke', c: '#8fe0b0' }, oakes: { n: 'Oakes', key: 's_oakes', c: '#a8ccff' },
   roark: { n: 'Roark', key: 's_roark', c: '#e8c26a' }, theo: { n: 'Theo', key: 's_theo', c: '#ffab66' }, doc: { n: 'Doc', key: 's_doc', c: '#ff9f94' }, cas: { n: 'Cas', key: 's_cas', c: '#d8c49a' }, harrow: { n: 'Major Harrow', key: 's_harrow', c: '#b9c6da' },
   eli: { n: 'Eli', key: 's_eli', c: '#8fd8ff' }, sael: { n: 'Sael', key: 's_sael', c: '#c8a8ff' }, sands: { n: 'Old Man Sands', key: 'r_sands', c: '#e6c890' }, desk: { n: 'Night Desk', c: '#8fd8ff' }, tape: { n: 'Recording', c: '#9fb4c8' }, civ0: { n: '', key: 's_civ0', c: '#fff' }, civ1: { n: '', key: 's_civ1', c: '#fff' }, civ2: { n: '', key: 's_civ2', c: '#fff' }, civ3: { n: '', key: 's_civ3', c: '#fff' }
 };
+TALE.wip = [{ id: 'hill', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'The Hill (ride and flip)', d: '' }];   // being built: only in Admin until it is finished
 const T_ = STORY, tHas = k => T_.has(k);
 // ================================================================ the order things happen in
 TALE.beats = [
@@ -1492,6 +1493,7 @@ F_.tithe = { u: 12, lay: 'fort', skin: 'desert', hour: 18.7, tail: 1.2, win: 'TH
     rig(1, 'Rig the fort (2 of 2)', [[1, 'doc', 'Pods! They\u2019re dropping them right on top of us!'], [9, 'cas', 'They\u2019ve got a whole ship of those. I\u2019ve got a whole pocket of these. We\u2019ll see.']], { on: () => { SM.drop(6); try { brutePack(f[0] + 30, f[1] + 4, 2, 'Fort wardens').ai.alert = true; } catch (e) { } } }),
     { k: 'hold', o: 'Hold the lift until everyone is on it', at: () => P, r: 7.5, m: 'The lift', s: 22, on: () => { SM.drop(5); }, say: [[1, 'cas', 'Fort\u2019s dressed for dinner. Everybody in the light!'], [9, 'theo', 'How does it know when to go up? Is there a button? There\u2019s no button!'], [17, 'doc', 'It isn\u2019t made for people who want to go.'], [22, 'theo', 'My feet! My feet aren\u2019t on the...']] },
     { k: 'wait', o: () => '', s: 90, tick: (_, dt) => off >= 1 && (R.f.dn = (R.f.dn || 0) + dt) > 2.4, on: () => { R.f.rise = 1; SY.pods = null; next = 0; for (const r of regs) if (r.side === 'C' && !r.gone && !r.routing && !r.struct) startRout(r); }, say: [[1.2, 'cas', 'I hate this. I\u2019d like it written down that I hate this.'], [9, 'theo', 'They\u2019re so close. {nm}, I could nearly touch his hand.'], [16, 'doc', 'We\u2019re coming back for you! Do you hear me? We are coming BACK!'], [23, 'cas', 'Don\u2019t promise them that, Doc.'], [29, 'theo', 'It\u2019s so quiet in here.']] }]; } };
+F_.hill = HILL.mission;   // how the story opens: hill.js
 // ---- inside the Tithe. The floor plan is in deck.js
 F_.inside = { lay: 'deck', skin: 'ash', hour: 12, tail: 2.4, win: 'INSIDE THE TITHE', fx: 'xp 440, cr 450', msg: 'You put your shoulder to the door. (What is behind it is being built next. For now the story carries on at the Night Desk.)', go(SM, R) {
   const V = DECK.view(), B = V.block, me0 = new THREE.Vector3(), PLS = [], CH = []; battle.add(V.G); let open = 0, drop = 0, scare = 0, fade = 0;

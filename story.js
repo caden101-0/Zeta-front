@@ -294,8 +294,8 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
   // ---------------------------------------------------------------- story missions, played on the same battlefields as everything else
   let SMR = null; const SM = {};
   function fight(id) {
-    const b = TALE.beats.find(q => q.id === id), D = TALE.fights[id]; if (!D || fleeing()) return; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
-    camp.site = Object.assign({ kind: 'reach', sm: id, u: D.u || 0, c: D.c || 0, area: null, id: 'reach_' + (D.map || b.at), n: b.t, title: D.win || b.t, tier: 0, foe: (typeof D.foe === 'function' ? D.foe() : D.foe) || 'C', fn: D.name || '', cn: 2, an: 0 }, D.site || {}); camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = false; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
+    const b = TALE.beats.find(q => q.id === id) || TALE.wip.find(q => q.id === id), D = TALE.fights[id]; if (!D || fleeing()) return; if (!camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
+    camp.site = Object.assign({ kind: 'reach', sm: id, u: D.u || 0, c: D.c || 0, area: null, id: 'reach_' + (D.map || b.at), n: b.t, title: D.win || b.t, tier: 0, foe: (typeof D.foe === 'function' ? D.foe() : D.foe) || 'C', fn: D.name || '', cn: 2, an: 0 }, D.site || {}); camp.tg = null; campP = 0; fleetRes = null; fleetSkip = false; soloRun = !!D.solo; LO.mission = 'clash'; campSave(); reachHide(); startMission2();
   }
   let strays = null; const crew = () => ['roark', 'theo', 'doc', 'cas'].filter(k => k !== 'roark' || !has('roark_dead') && !has('roark_hurt') && !(camp.site && camp.site.sm === 'docks')).map(k => 's_' + k);
   SY.squad = () => {   // in every fight, wherever you go
@@ -337,7 +337,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     ask(id, cb) { play(id, cb, { mode: 'radio' }); }, anim(f) { SMR.anim.push(f); }, left: () => rwAlive('C') + (rw ? rw.c + rw.pend.C : 0), pool(n) { if (rw) { rw.c += n; rw.c0 += n; rw.t = Math.min(rw.t, 1.5); } }, me: () => cmdrSoldier(), free0, solid
   });
   SY.hour = () => { const s = camp.site, D = s && s.sm && TALE.fights[s.sm]; return D && D.hour || 0; };
-  const smClear = () => { SY.pre = SY.pods = null; if (SY.undo) { SY.undo(); SY.undo = null; } if (SY.dim0) { sun.intensity = SY.dim0[0]; hemi.intensity = SY.dim0[1]; SY.dim0 = null; } for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
+  const smClear = () => { SY.pre = SY.pods = SY.eng = null; if (SY.undo) { SY.undo(); SY.undo = null; } if (SY.dim0) { sun.intensity = SY.dim0[0]; hemi.intensity = SY.dim0[1]; SY.dim0 = null; } for (const k of ['smfade', 'smcry']) if ($(k)) $(k).remove(); };
   SY.setup = spots => { smClear();
     const id = camp.site.sm, D = TALE.fights[id]; SMR = { id, D, P: null, ph: -1, t: 0, pt: 0, q: [], folk: [], anim: [], f: {}, h: 0, spots, near: false, touch: false }; rw = { u: D.u || 0, c: 0, u0: D.u || 0, c0: 0, t: 6, pend: { U: 0, C: 0 }, way: { U: 0, C: 0 }, gv: [] }; for (let i = 0; i < 6 && rw.u > 0; i++) { const n = Math.min(5, rw.u); rw.u -= n; rwSquad('U', -40, -30 + i * 17, n); } SMR.P = D.go(SM, SMR, spots); smNext(); hudEl(); for (const k of ['smk0', 'smk1']) if ($(k)) $(k).style.display = 'none';
   };

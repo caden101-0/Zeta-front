@@ -112,7 +112,7 @@ Object.assign(MOODS, {
   jungle: { sky: ['#5a8c98', '#9cbcb4', '#d4e4c0', '#e0ecc8'], fog: 0x9cb89c, sun: 0xfff0c0, si: 1.5, dir: [-45, 62, 30], hs: 0xc0e4d0, hg: 0x2a4a1c, hi: 0.75, ex: 1.1, dome: true, land: 'pines' },
   ash: { sky: ['#3a2f34', '#6a4a44', '#b8684a', '#d88a58'], fog: 0x7a5a50, sun: 0xff8a50, si: 1.3, dir: [-60, 32, 40], hs: 0x9a8a98, hg: 0x3a2a24, hi: 0.68, ex: 1.12, dome: true, land: 'mesa' } });
 const LKEEP = [[-85, -20], [-85, 0], [-85, 20], [-94, 8], [-82, -40], [-104, -8], [85, -20], [85, 0], [85, 20], [100, -8], [100, 12], [118, 2], [62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0], [8, -40], [-6, 44], [-38, -30], [-38, 30], [-98, 0], [-36, -16], [-36, 14], [66, 4]];
-const LAYN = { fort: 'Hill fort', farm: 'Farmland', gorge: 'The gorge', village: 'Hillside village', river: 'River crossing', quarry: 'The quarry', ridges: 'Broken ridges', suburb: 'Suburb', oldtown: 'Old town', works: 'Factory district', canal: 'Canal city', deck: 'The Tithe' }, LURB = { suburb: 1, oldtown: 1, works: 1, canal: 1 };
+const LAYN = { fort: 'Hill fort', farm: 'Farmland', gorge: 'The gorge', village: 'Hillside village', river: 'River crossing', quarry: 'The quarry', ridges: 'Broken ridges', suburb: 'Suburb', oldtown: 'Old town', works: 'Factory district', canal: 'Canal city', deck: 'The Tithe', hill: 'The hill' }, LURB = { suburb: 1, oldtown: 1, works: 1, canal: 1 };
 const lDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const lPath = (x, z, P) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = Math.min(d, lDist(x, z, P[i - 1], P[i])); return d; };
 const lBump = (x, z, cx, cz, r0, r1, h, k) => h * (1 - sstep(r0, r1, Math.hypot((x - cx) * (k || 1), z - cz)));   // a hill with a flat top out to r0
@@ -128,8 +128,8 @@ function layPlan(M) {   // everything about the map that has to be known before 
   const near = (t, x, z, w, d, o) => { for (let i = 0; i < 14; i++) { const q = put(t, x + (i ? rr(-14, 14) : 0), z + (i ? rr(-14, 14) : 0), w, d, o); if (q) return q; } return null; };
   const lot = (x, z) => { for (let i = 0; i < 20; i++) { const a = x + (i ? rr(-12, 12) : 0), b = z + (i ? rr(-12, 12) : 0); if (LKEEP.some(q => Math.abs(q[0] - a) < 12 && Math.abs(q[1] - b) < 12) || L.roads.some(q => lPath(a, b, q.P) < q.w / 2 + 8)) continue; L.lots.push([a, b]); pad(a, b, 14, 14); return [a, b]; } return null; };
   const N = clampN => Math.round(clampN);
-  if (k === 'deck') { M.deck = true; L.f = () => 0; L.sc = { rocks: 0, trees: 0, bush: 0, tufts: 0, rub: 0 }; L.off = () => 0; L.h = () => 0; return L; }   // the inside of a ship: deck.js
-  if (k === 'town') TOWN.plan(M, L, { road, roll, r, rr }); else if (k === 'fort') {   // one big hill in the middle with an old fort on the crown, and lower knolls around it
+  if (k === 'deck') { M.deck = M.direct = true; L.f = () => 0; L.sc = { rocks: 0, trees: 0, bush: 0, tufts: 0, rub: 0 }; L.off = () => 0; L.h = () => 0; return L; }   // the inside of a ship: deck.js
+  if (k === 'hill') HILL.plan(M, L, { road, roll, r, rr }); else if (k === 'town') TOWN.plan(M, L, { road, roll, r, rr }); else if (k === 'fort') {   // one big hill in the middle with an old fort on the crown, and lower knolls around it
     const cx = rr(0, 22), cz = rr(-14, 14), base = roll(0.8), kn = [[rr(-20, 10), -98 * flip, 30, 62, rr(6, 9)], [rr(20, 50), 100 * flip, 26, 58, rr(6, 9)], [rr(-70, -50), 78 * flip, 14, 44, 5]];
     L.f = (x, z) => base(x, z) + lBump(x, z, cx, cz, 25, 84, 15, 0.92) + kn.reduce((n, q) => n + lBump(x, z, q[0], q[1], q[2] * 0.5, q[3], q[4]), 0);
     road([[-150, 10], [-70, 6], [cx - 40, cz + 20], [cx - 22, cz]], 6); road([[cx + 22, cz], [cx + 44, cz - 22], [80, -8], [160, -4]], 6);
@@ -182,7 +182,7 @@ function layPlan(M) {   // everything about the map that has to be known before 
     for (let x = -150; x <= 165; x += rr(17, 21)) for (const [a, b] of [[-150, -112], [B[0], B[1]], [B[1], B[2]], [B[2], B[3]], [112, 150]]) for (const e of [0.3, 0.72]) { const w = rr(12, 16), d = rr(11, 15); if (r() < 0.86) put(r() < 0.8 ? 'block' : 'town', x, a + (b - a) * e, w, d, { g: 2, fl: 2 + Math.floor(r() * 4) }); } L.sc.trees = 26; L.sc.rocks = 0; L.sc.bush = 40; L.sc.tufts = 260; L.sc.rub = 420; }
   const f0 = L.f; for (const q of L.pads) if (q.y === null) q.y = f0(q.x, q.z); for (const q of LKEEP) if (Math.abs(q[0]) > 60 && k !== 'fort') { }
   L.h = (x, z) => { let h = f0(x, z); for (const q of L.pads) { const dx = Math.abs(x - q.x) - q.w, dz = Math.abs(z - q.z) - q.d; if (dx > 6 || dz > 6) continue; const d = Math.hypot(Math.max(0, dx), Math.max(0, dz)); if (d < 6) h += (q.y - h) * (1 - sstep(0, 6, d)); } return h; };
-  L.off = (x, z) => { let d = k === 'town' ? TOWN.inBase(x, z) : 1e9; for (const q of L.roads) d = Math.min(d, lPath(x, z, q.P) - q.w / 2); return d; }; return L;
+  L.off = (x, z) => { let d = k === 'town' ? TOWN.inBase(x, z) : 1e9; for (const q of L.roads) d = Math.min(d, lPath(x, z, q.P) - q.w / 2); return d - (L.clear || 0); }; return L;
 }
 // the ground of a layout is worked out once on a grid that matches the ground's own points, so feet sit exactly on it and looking it up is quick
 const HGN = 240; let HG = null;
@@ -6887,6 +6887,7 @@ function engTick(dt) {
     else if (R3.on && !HUB.on && !rBusy() && camp.reach) { const v = Math.hypot(R3.vx || 0, R3.vz || 0), p = rFlying() || !!R3.swap; want.me = [p ? 'jet' : 'car', p ? 0.07 + Math.min(0.1, v * 0.003) : 0.05 + Math.min(0.12, v * 0.005), 0.8 + Math.min(0.7, v / 45)]; }
     else if (gal.on && !gal.pause) want.me = smallFleet() ? ['jet', camp.mv ? 0.1 : 0.04, camp.mv ? 1.1 : 0.75] : ['ship', camp.mv ? 0.2 : 0.11, camp.mv ? 1.2 : 0.9];
     if (SND.space && document.querySelector('iframe')) want.sp = ['ship', 0.16, 1];
+    if (SY.eng && started && !paused && !over) SY.eng(want);
   }
   const t = c.currentTime; for (const k in want) { const [ty, v, r] = want[k]; let e = ENG[k]; if (e && e.type !== ty) { engStop(k); e = null; } if (!e) e = ENG[k] = engMake(ty); e.g.gain.setTargetAtTime(v, t, 0.12); for (const n of e.N) n.p.setTargetAtTime(n.f * r, t, 0.2); }
   for (const k in ENG) if (!want[k]) engStop(k);
@@ -15014,13 +15015,13 @@ function admDraw() {
 }
 const admFights = () => TALE.beats.filter(b => b.k === 'fight' && TALE.fights[b.id]);
 function admStoryHtml() {
-  const L = admFights(), pick = adm.pick || (adm.pick = 'inside'); let ch = 0;
+  const L = TALE.wip.concat(admFights()), pick = adm.pick || (adm.pick = 'inside'); let ch = 0;
   return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Play any story mission, in any order. It uses a copy of your save, so your story does not move.</div>' +
     L.map(b => (b.ch !== ch ? (ch = b.ch, '<h3>CHAPTER ' + ch + '</h3>') : '') + '<button data-sp="pick:' + b.id + '"' + (pick === b.id ? ' class="on"' : '') + ' style="min-width:260px">' + b.t + '</button>').join('') +
     '<div class="row" style="margin-top:8px"><button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
 }
 function admStory(id) {   // a copy of the campaign, as it would be when you reach this mission
-  const i = TALE.beats.findIndex(b => b.id === id), b = TALE.beats[i], real = JSON.stringify(camp); adm.snap = real; adm.sm = id; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide();
+  const w = TALE.wip.find(b => b.id === id), i = w ? 0 : TALE.beats.findIndex(b => b.id === id), b = w || TALE.beats[i], real = JSON.stringify(camp); adm.snap = real; adm.sm = id; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide();
   camp = Object.assign(campNew(), JSON.parse(real)); camp.escape = null; camp.solo = false; if (!camp.roster || !camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
   const o = camp.st || {}, S = camp.st = Object.assign({ v: 4, nm: '', dog: '', logs: [], heard: {}, day: 0 }, o, { i, on: 1, f: Object.assign({}, o.f), b: Object.assign({ roark: 0, theo: 0, doc: 0, cas: 0, eli: 0, sael: 0, harrow: 0 }, o.b) }), past = q => TALE.beats.findIndex(e => e.id === q) < i;
   S.nm = S.nm || 'Rook'; S.dog = S.dog || 'Radar'; S.f.squad = S.f.dog = 1; TALE.beats.slice(0, i).forEach(q => { S.f['b_' + q.id] = 1; }); if (past('key')) S.f.key1 = 1; if (past('docks') && !S.f.roark_dead) S.f.roark_hurt = 1; if (!past('docks')) { delete S.f.roark_hurt; delete S.f.roark_dead; }
@@ -15158,9 +15159,9 @@ function cineStep(rdt) {
 function startMission2() {
   if (SY.stop) SY.stop();
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? pickMap(camp.site) : (mm && mm.map) || 'valley'); }
-  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip && !MAP.deck; if (flyover) cineStart('open');
+  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip && !MAP.direct; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
-  started = true; paused = false; refreshButtons(); if (MAP.deck) { for (const r of regs) if (r.side === 'U') r.order = null; if (cmdrSoldier()) setView('fp'); } else if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
+  started = true; paused = false; refreshButtons(); if (MAP.direct) { for (const r of regs) if (r.side === 'U') r.order = null; if (cmdrSoldier()) setView('fp'); } else if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack'; if (camp.site && camp.site.sm && !adm.on) $('hint').style.opacity = 0;
   setTimeout(() => { if (!armedShip && !armed) $('hint').style.opacity = 0; }, 9000);
 }

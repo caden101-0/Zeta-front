@@ -70,6 +70,13 @@ Pure game logic, no AI calls. One machine, many people.
 
 Testing story missions: Admin > Story missions plays any of them on a copy of the save (`admStory`, `adm.sm`; `campSave` does nothing while it is set). New `F_` missions show up there by themselves.
 
+## The Hill: the new opening (agreed with the user, Dec 25)
+The player's first squad dies on a hill before the Strays ever meet him; the Strays are the relief that comes too late. That is the hill Roark talks about in "The ride in". Everything is in `hill.js` (map kind `lay: 'hill'`, `HILL.mission`). First squad, all our own: Sergeant Tull (drives, calm), Juke (gunner, the joker), Oakes (the kid).
+1. DONE: the ride and the flip. In Admin > Story missions only (`TALE.wip`), until step 2 is in.
+2. NEXT: the stand behind the wreck. Tull, Juke and Oakes become real soldiers with HP. When one reaches 0 his own death plays, seen through the player's eyes, in slow motion, one at a time, and nobody can save him: Juke shot through the head mid-sentence (helmet spins off, he drops, no gore); Oakes stuck with a plasma grenade, runs away from you so it doesn't get you; Tull hit over and over, still firing on his feet until an Elite reaches him. Then low ammo, and Roark's squad arrives and finishes the last Covenant. Then "The ride in" with a few lines changed.
+3. Move it from `TALE.wip` to the first entry of `TALE.beats` (bump the save version, start it by itself in a new campaign).
+`HILL.Crowd` (hundreds of light soldiers), `HILL.bake` (a full model as one cheap shape) and `HILL.Bolts` can be used anywhere. `SY.eng` adds engine sounds. A map with `MAP.direct` skips the fly-over and the deploy screen.
+
 ## Eli and the ship (plan agreed with the user, Dec 25)
 1. DONE: The Mesa (`F_.mesa`): proof that Eli was alive four days ago, and the first run with charges and a clock (`k: 'go'` with `t:` seconds, `late:` what happens if you miss it). The seeds are planted: his tapes are dated ahead, the Covenant are collecting people, nine pairs of boots.
 2. DONE: The Tithe (`F_.tithe`): the desert fort under the prison ship. The ship, cages, drop pods, lift and pad are in `hold.js` (our own design, the user loves it: do not restyle it). Pods really leave the ship (`SY.pods`). It ends as you rise into the beam (`SY.pre` moves the view). Missions can now set `lay`, `skin` and `hour`.
