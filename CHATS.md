@@ -96,3 +96,6 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 - `skin()` is the painted metal and Covenant shell: a picture laid on from three sides, so any model can wear it without being unwrapped. The user wants this level of detail on every asset in the game; roll it out in pieces.
 - `world()` draws the planet once on the graphics card (land, sea, clouds, city lights).
 - The corvette sails a ring round the middle (`RING`); `roomy()` keeps rocks and wrecks off her course.
+- Lock-on (Dec 26): holding LT locks whoever is nearest the crosshair (`nearest`), not only the marked target. The marker also follows where you look, unless Y picked somebody in the last 5 seconds.
+- The Pelican was drawn out and made heavier everywhere (`PELX`, end of `pelicanMake`): longer bay, eight seats, tail turret. Write new parts in the old short measurements; they get stretched with the rest.
+- PROPOSED, waiting for the user: a command view for space, toggled like on the ground, with wings of several ships to order about.
