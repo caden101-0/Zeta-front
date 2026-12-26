@@ -72,10 +72,10 @@ Testing story missions: Admin > Story missions plays any of them on a copy of th
 
 ## The Hill: the new opening (agreed with the user, Dec 25)
 The player's first squad dies on a hill before the Strays ever meet him; the Strays are the relief that comes too late. That is the hill Roark talks about in "The ride in". Everything is in `hill.js` (map kind `lay: 'hill'`, `HILL.mission`). First squad, all our own: Sergeant Tull (drives, calm), Juke (gunner, the joker), Oakes (the kid).
-1. DONE: the ride and the flip. In Admin > Story missions only (`TALE.wip`), until step 2 is in.
-2. NEXT: the stand behind the wreck. Tull, Juke and Oakes become real soldiers with HP. When one reaches 0 his own death plays, seen through the player's eyes, in slow motion, one at a time, and nobody can save him: Juke shot through the head mid-sentence (helmet spins off, he drops, no gore); Oakes stuck with a plasma grenade, runs away from you so it doesn't get you; Tull hit over and over, still firing on his feet until an Elite reaches him. Then low ammo, and Roark's squad arrives and finishes the last Covenant. Then "The ride in" with a few lines changed.
-3. Move it from `TALE.wip` to the first entry of `TALE.beats` (bump the save version, start it by itself in a new campaign).
-Enemies within about 40 m are real squads (`real`, `think`); the light crowd stays further off. Tull, Juke and Oakes are already real soldiers once you stand up (900 HP for now). `r.crewK` says who is who.
+1. DONE: the ride and the flip.
+2. DONE: the stand (`enlist`, `fated`, `begin`, `play1`, `lonely`, `mop` in `hill.js`). Squadmates have `s.fate = { k, lo }`: `hurt()` lowers their HP to `lo` but never kills them. When a bar empties, `begin(k)` swaps the soldier for the story figure and `play1` runs his death in real time while the world runs at `speed` 0.3. Juke: shot mid-sentence, helmet spins off. Oakes: plasma grenade, runs away from you. Tull: hit again and again, runs dry, an Elite with a sword. Whoever's bar empties first goes first; Tull is always last. Keep it free of gore. Then you are alone with one magazine, and the Strays arrive.
+3. DONE: it is the first beat of the story (save version 5) and starts by itself in a new campaign (`SY.arrive`). Retreat skips it (`SY.skip`). It ends in `hill_end`, then "The ride in".
+Enemies within about 40 m are real squads (`real`, `think`); the light crowd stays further off.
 `HILL.Crowd` (hundreds of light soldiers), `HILL.bake` (a full model as one cheap shape) and `HILL.Bolts` can be used anywhere. `SY.eng` adds engine sounds. A map with `MAP.direct` skips the fly-over and the deploy screen.
 
 ## Eli and the ship (plan agreed with the user, Dec 25)

@@ -9,10 +9,11 @@ TALE.who = {
   roark: { n: 'Roark', key: 's_roark', c: '#e8c26a' }, theo: { n: 'Theo', key: 's_theo', c: '#ffab66' }, doc: { n: 'Doc', key: 's_doc', c: '#ff9f94' }, cas: { n: 'Cas', key: 's_cas', c: '#d8c49a' }, harrow: { n: 'Major Harrow', key: 's_harrow', c: '#b9c6da' },
   eli: { n: 'Eli', key: 's_eli', c: '#8fd8ff' }, sael: { n: 'Sael', key: 's_sael', c: '#c8a8ff' }, sands: { n: 'Old Man Sands', key: 'r_sands', c: '#e6c890' }, desk: { n: 'Night Desk', c: '#8fd8ff' }, tape: { n: 'Recording', c: '#9fb4c8' }, civ0: { n: '', key: 's_civ0', c: '#fff' }, civ1: { n: '', key: 's_civ1', c: '#fff' }, civ2: { n: '', key: 's_civ2', c: '#fff' }, civ3: { n: '', key: 's_civ3', c: '#fff' }
 };
-TALE.wip = [{ id: 'hill', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'The Hill (ride and flip)', d: '' }];   // being built: only in Admin until it is finished
+TALE.wip = [];   // missions being built, only in Admin
 const T_ = STORY, tHas = k => T_.has(k);
 // ================================================================ the order things happen in
 TALE.beats = [
+  { id: 'hill', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'The Hill', d: 'Four platoons are going up a hill. You are in the second truck.' },
   { id: 'ride', ch: 1, k: 'scene', w: 'reach', t: 'The ride in' },
   { id: 'farm', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'Harmony Farms', d: 'Covenant raiders are burning the farms south of Aszod. Get down there with the Strays.' },
   { id: 'tone', ch: 1, k: 'camp', w: 'reach', t: 'Eleven seconds', d: 'Theo has been playing that sound back all night. The Strays have a corner by the gate of every base.' },
@@ -39,29 +40,51 @@ TALE.beats = [
 ];
 // ================================================================ the scenes
 const S_ = TALE.scenes;
+S_.hill_end = { set: 'radio', t: `
+note: The shooting stops. It takes you a while to believe it.
+note: Doc kneels down by Juke, and then by Oakes, and then by the Sergeant. He does it properly, every time. Then he looks up at the others and shakes his head.
+roark: How many of you came up here?
+* Four platoons. => a
+* Ask me how many are left. => b
+* (You can't make your mouth work.) => c
+= a
+roark: And I count one.
+-> z
+= b
+roark: I don't need to ask. I can count to one.
+-> z
+= c
+roark: No. That's all right. Nobody can, the first time.
+= z
+theo(sad): We could hear you. On the radio, the whole way up. We were RUNNING. We were four minutes out.
+cas: Every magazine he had is empty.
+note: He means the Sergeant.
+roark: Get their tags. All three. Then get up. You can't stay here, and you can't stay with them.
+note: You put three sets of tags in your top pocket. They don't weigh anything at all.
+~ set hill_tags` };
 S_.ride = { set: 'pelican', t: `
 @ wide
-note: Reach, just after dawn. The Pelican smells of fuel and wet canvas.
-roark: {rank>=3?So you're what we get. I asked for a crate of socks.:You're the replacement. They get younger, or I get worse.}
+note: Reach, the same morning. The Pelican smells of fuel and wet canvas. There are three sets of tags in your top pocket.
+roark: Right. You're ours now. I'd tell you it gets better, but I've been asked to stop lying to the new ones.
 * Yes, Sergeant. => a ~ +roark 1
-* Depends. What happened to the last one? => b ~ +cas 1
-* I was told this was a squad. I count four. => c ~ +theo 1
+* I had a squad. => b ~ +cas 1
+* You were four minutes late. => c ~ +theo 1
 = a
 roark: "Sergeant." Lovely. That's the manners done, we shan't need them again.
 -> names
 = b
-cas(smile): Oh, I like this one.
-roark: He got promoted. To the ground. Sit down.
+cas: So did I.
+roark: So did everybody in this can. Sit down, before you fall down.
 -> names
 = c
-theo(smile): Five now. You're five.
-roark: Theo. Let the poor thing sit before you adopt it.
+theo(sad): ...Yeah. We were.
+roark: Four minutes. I'll be carrying that about for a while, if it's any use to you. Sit down.
 = names
 theo: I'm Theo. Signals. If it beeps, it's mine. That's Doc. He used to be a vet.
 doc: Horses, mostly. Some cattle.
 theo: And that's Cas. He's from Freeport, he shoots things from very far away, and he doesn't like people.
 cas: I like people. From very far away.
-roark: Four platoons went up a hill. We're the change. Command put us in one tent and lost the paperwork. Supply calls us the Strays.
+roark: Four platoons went up that hill. You're the change. Command has put us all in one tent and lost the paperwork. Supply calls us the Strays.
 roark: So what do I shout when you're about to do something stupid?
 * Rook. => n ~ name Rook
 * Cinder. => n ~ name Cinder

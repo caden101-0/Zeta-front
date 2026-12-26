@@ -6605,7 +6605,7 @@ function hurt(s, amt, fx, fz, by) {
   if (s.dead || s.onVeh === 'ride') return;
   if (s.reg.side === 'U' && !s.reg.ally) { if (s.reg.cmdr) { if (SXW === 'expl') amt *= 1 - pk('expR'); if (s.hp < s.def.hp / 3) amt *= 1 - pk('low'); } else if (s === VW.ride) amt *= 1 - Math.min(0.5, pk('varm')); else if (s.reg.sqId) amt *= 1 - pk('sqarm'); }
   if (by && by === VW.ride && VW.man && s.def.veh) amt *= 1 + pk('vveh');
-  sxHit(s, amt, by);
+  if (!s.fate) sxHit(s, amt, by);
   if (raid && s.reg === raid.core) return;
   if (by && by === VW.ride && VW.man && s.reg.side === 'C') { VW.hitT = 0.18; VW.hitS = s.sh > 0 ? 1 : 0; VW.hitK = 0; VW.hitD = 0.8; }
   if ((adm.on || adm.sm) && adm.god && s.reg.side === 'U') return;   // admin: god mode
@@ -6631,6 +6631,7 @@ function hurt(s, amt, fx, fz, by) {
   else s.fc = [1, 0.25, 0.15];
   if (s.ar > 0 && amt > 0) amt = bruteArmour(s, amt, fx, fz);
   if (s.zerk) { amt *= 0.8; s.stagT = 0; } else if (s.maxAr && s.hp > 0 && s.hp - amt > 0 && s.hp - amt < s.def.hp * 0.5 && rnd() < 0.6) goBerserk(s);
+  if (s.fate) { if (amt > 0) s.hp = Math.max(s.fate.lo, s.hp - amt * s.fate.k); return; }   // somebody in a story, whose end is already written
   if (amt > 0) { s.hp -= amt; woundHit(s, amt, fx, fz); if (VW.man && by && by.reg && by.reg.cmdr && s.reg.side !== by.reg.side) bloodSquirt(s, amt, by.x, by.z); if (s.hp <= 0) { kill(s); if (by && by.reg && by.reg.cmdr) for (const r of mySquads()) if (r.led) r.morale = Math.min(100, r.morale + 5); } }
 }
 const VET = [6, 16, 32], VETN = ['Recruit', 'Seasoned', 'Veteran', 'Elite'];
@@ -15173,7 +15174,7 @@ let retreatT = 0;
 $('bRetreat').onclick = () => {
   const b = $('bRetreat');
   if (b.textContent === 'Retreat') { b.textContent = 'Sure?'; retreatT = setTimeout(() => { b.textContent = 'Retreat'; }, 2500); }
-  else { clearTimeout(retreatT); b.textContent = 'Retreat'; if (rw && camp.site && camp.site.kind === 'reach') { rwSettle(false); campSave(); } showHub(); }
+  else { clearTimeout(retreatT); b.textContent = 'Retreat'; if (rw && camp.site && camp.site.kind === 'reach') { rwSettle(false); if (camp.site.sm === 'hill' && SY.skip) SY.skip(); campSave(); } showHub(); }
 };
 
 // ---------------------------------------------------------------- input: pointer
