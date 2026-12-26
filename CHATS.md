@@ -165,3 +165,7 @@ A **new game only** hands you things one at a time. The marker is `camp.st.f.nu`
 - The Strays have their own mind (`freeUnit`) until stage 6, then they take your orders. They are always patched up for the next mission until then, and losing costs no squad or credits.
 - New games start with the MA-9 (`EARLY.gun()`); the BR-7 is 250 credits in the armory. Old saves keep it for free.
 - Test: `tools/tests/newgame.js [stop at beat] [beat to lose once]`.
+
+## Two save slots
+
+`SLOT` in game.js: slot 1 is the old key `zeta.camp`, slot 2 is `zeta.camp.2`, `zeta.slot` remembers which was open. `campLoad()` reads the open slot, `campSave()` writes only to it, `slotUse(n)` swaps (main menu only). "New campaign" goes to the empty slot if there is one; it only asks to erase when both are used. The main menu now works with a controller (`mmenu` in `uiRoot`). Test: `tools/tests/slots.js`.

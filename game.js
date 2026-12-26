@@ -8608,7 +8608,7 @@ function applyGear(reg) {   // swap the guns (model and numbers) of every soldie
 let pm = null;
 // ---------------------------------------------------------------- the controller drives every full-screen menu: D-pad or left stick moves, A picks, B goes back, LB and RB change tab
 const UIN = { root: null, key: null, was: {}, hold: {} };
-const uiRoot = () => { for (const id of ['gsmith', 'fitter', 'skills', 'ranks', 'loadout', 'camp', 'pmenu', 'hpan']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
+const uiRoot = () => { for (const id of ['gsmith', 'fitter', 'skills', 'ranks', 'loadout', 'camp', 'pmenu', 'hpan', 'mmenu']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
 const uiKey = b => b.id ? '#' + b.id : Object.keys(b.dataset).filter(k => k !== 't').map(k => k + '=' + b.dataset[k]).join('|') || b.textContent.slice(0, 24);
 function uiList(root) { return [...root.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.nopad') && b.offsetParent !== null); }
 function uiFocus(root, b, quiet) {
@@ -8628,7 +8628,7 @@ function uiPad(gp, dt) {   // true when a menu has the controller
   const cur = uiSync(root);
   if (dir && cur) { const c = cur.getBoundingClientRect(), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2; let best = null, bs = 1e9;
     for (const b of uiList(root)) { if (b === cur) continue; const q = b.getBoundingClientRect(), x = (q.left + q.right) / 2 - cx, y = (q.top + q.bottom) / 2 - cy, v = dir === 'u' || dir === 'd', m = v ? (dir === 'u' ? -y : y) : (dir === 'l' ? -x : x); if (m < 4) continue;
-      const gap = v ? Math.max(0, Math.max(q.left, c.left) - Math.min(q.right, c.right)) : Math.max(0, Math.max(q.top, c.top) - Math.min(q.bottom, c.bottom)); if (v && gap > 0 && b.dataset.auto !== cur.dataset.auto) continue; const sc = m + gap * 3 + Math.abs(v ? x : y) * 0.15; if (sc < bs) { bs = sc; best = b; } }
+      const gap = v ? Math.max(0, Math.max(q.left, c.left) - Math.min(q.right, c.right)) : Math.max(0, Math.max(q.top, c.top) - Math.min(q.bottom, c.bottom)); if (v && gap > 0 && b.dataset.auto !== cur.dataset.auto) continue; if (!v && gap > 0 && root.id === 'mmenu') continue; const sc = m + gap * 3 + Math.abs(v ? x : y) * 0.15; if (sc < bs) { bs = sc; best = b; } }
     if (best && best.dataset.auto && !cur.dataset.auto) best = root.querySelector('[data-auto].on') || best; if (best) { uiFocus(root, best); snd('ui'); } else if (root.scrollBy) root.scrollBy(0, dir === 'd' ? 120 : dir === 'u' ? -120 : 0); }
   if (A && cur) { const mv = cur.dataset.auto && uiList(root).find(b => b.dataset.main); if (mv) uiFocus(root, uiList(root).find(b => b.dataset.main && b.classList.contains('eq')) || mv); else { cur.click(); if (uiRoot() !== root) done(); else uiSync(root); } snd('ui'); return true; }
   if (B) { const back = cur && cur.dataset.main && root.querySelector('[data-auto].on'); if (back) uiFocus(root, back); else if (pmo) { pmClose(true); done(); } else { const x = root.querySelector('#skClose,#cExit,#ldX,#arX,#rkX,#hx') || [...root.querySelectorAll('button')].find(b => /^(Close|Back|Done|X)$/.test(b.textContent.trim())); if (x) x.click(); done(); } return true; }
@@ -10667,9 +10667,13 @@ let soloRun = false;
 const campNew = () => ({ solo: false, mode: 'clash', msg: '', done: 0, cr: 2000, planet: 'reach', ships: [{ k: 'pelican', pilot: true }], cruiser: false, xp: 0, roster: ['marines'], lib: PLANETS.map(() => false), f: { sh: 0, gn: 0, ft: 0, f3: 0, ds: 0, cv: 0 }, sel: 0 });
 const SY = {};   // the story plugs in here: story.js fills this in, and everything below works without it
 let camp = campNew(), campP = 0;
-try { const sv = JSON.parse(localStorage.getItem('zeta.camp') || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
-if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done);
-const campSave = () => { if (adm.sm) return; try { localStorage.setItem('zeta.camp', JSON.stringify(camp)); } catch (e) { } };
+// two campaigns side by side: slot 1 keeps the old key, so every save from before still opens
+const SLOT = { n: 1, key: n => n === 2 ? 'zeta.camp.2' : 'zeta.camp' }; try { if (localStorage.getItem('zeta.slot') === '2') SLOT.n = 2; } catch (e) { }
+function campLoad() { camp = campNew();
+try { const sv = JSON.parse(localStorage.getItem(SLOT.key(SLOT.n)) || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
+if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done); }
+campLoad();
+const campSave = () => { if (adm.sm) return; try { localStorage.setItem(SLOT.key(SLOT.n), JSON.stringify(camp)); } catch (e) { } };
 const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => { const n = fleetSeats() + skv('recruit') + pk('slot') + (window.LIFE && LIFE.has('slot') ? 1 : 0); return window.EARLY ? EARLY.slots(n) : n; };
 // ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
 const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
@@ -15137,23 +15141,33 @@ function admUI() {
   }
   b.style.display = adm.on ? 'flex' : 'none'; if (!adm.on) $('admMenu').style.display = 'none';
 }
+const slotUsed = c => !!(c && c.roster && (c.done > 0 || c.xp > 0 || (c.t || 0) > 5 || c.st && c.st.i > 0));
+function slotRead(n) { if (n === SLOT.n) return camp; try { return JSON.parse(localStorage.getItem(SLOT.key(n)) || 'null'); } catch (e) { return null; } }
+function slotUse(n) {   // put this campaign away and open the other. Only ever from the main menu
+  if (n === SLOT.n || adm.on || adm.sm) return; campSave(); SLOT.n = n; try { localStorage.setItem('zeta.slot', String(n)); } catch (e) { } campLoad(); worldUse(camp.planet || 'reach'); R3.wid = null; if (window.EARLY) EARLY.clear();
+}
+function slotCard(n) {
+  const c = slotRead(n), u = slotUsed(c), b = u && c.st && c.st.v === 6 && typeof TALE !== 'undefined' && TALE.beats[c.st.i];
+  return '<button data-slot="' + n + '" class="slot' + (n === SLOT.n ? ' sel' : '') + '"><b>Campaign ' + n + '</b><small>' + (u ? (b ? 'Next: ' + b.t + '<br>' : '') + 'Level ' + (1 + Math.floor(c.xp / 300)) + ' &middot; ' + c.cr + ' credits &middot; Day ' + (1 + Math.floor((c.t || 0) / DAY)) : 'Empty') + '</small></button>';
+}
 function menuShow() {
   let el = $('mmenu');
   if (!el) {
     el = document.createElement('div'); el.id = 'mmenu';
     el.style.cssText = 'position:fixed;inset:0;z-index:9500;color:#e6f4ff;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;overflow:auto;background:radial-gradient(ellipse at 20% 30%,#1a2c5a 0,transparent 55%),radial-gradient(ellipse at 80% 75%,#3a1858 0,transparent 55%),#05080f';
-    const st = document.createElement('style'); st.textContent = '#mmenu button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:10px;padding:12px 18px;min-height:48px;min-width:260px}#mmenu button.on{border-color:#6bff9a;background:#1d4a44}#mmenu h1{margin:0;font-size:46px;letter-spacing:12px;font-weight:800}#mmenu .sub{letter-spacing:6px;opacity:.75;font-size:13px}'; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = '#mmenu button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:10px;padding:12px 18px;min-height:48px;min-width:260px}#mmenu .slot{min-width:0;width:min(250px,42vw);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:84px;padding:10px 12px}#mmenu .slot small{font-size:12.5px;opacity:.8;line-height:1.4}#mmenu .slot.sel,#mmenu button.on{border-color:#6bff9a;background:#1d4a44}#mmenu h1{margin:0;font-size:46px;letter-spacing:12px;font-weight:800}#mmenu .sub{letter-spacing:6px;opacity:.75;font-size:13px}'; document.head.appendChild(st);
     document.body.appendChild(el);
   }
-  const prog = !!(camp.done > 0 || camp.xp > 0 || (camp.t || 0) > 5);
+  const prog = slotUsed(camp), other = 3 - SLOT.n, room = prog && !slotUsed(slotRead(other));
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
-    (prog ? '<button class="on" id="mmCont">Continue</button><div style="font-size:12px;opacity:.7;margin-top:-6px">Captain level ' + campLvl() + ' &middot; ' + camp.cr + ' credits &middot; Day ' + campDay() + ' &middot; ' + camp.done + '/' + PLANETS.length + ' planets liberated</div>' : '') +
-    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
+    '<div style="display:flex;gap:12px;justify-content:center">' + slotCard(1) + slotCard(2) + '</div>' + (prog ? '<button class="on" id="mmCont">Continue campaign ' + SLOT.n + '</button>' : '') +
+    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign' + (room ? ' in slot ' + other : '') + '</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
     '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, Y swap weapon, right stick click melee, B crouch (hold: prone), A jump (or board a vehicle, or climb over low cover in front of you), click the left stick to run and keep running, B while running to slide, View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. (In the drop mission, right stick click calls the Pelican.) Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
-  $('mmNew').onclick = e => { if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase your campaign'; return; } camp = campNew(); if (SY.fresh) SY.fresh(); if (window.EARLY) EARLY.fresh(); campSave(); go(); };
+  $('mmNew').onclick = e => { if (room) slotUse(other); else if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase campaign ' + SLOT.n; return; } camp = campNew(); if (SY.fresh) SY.fresh(); if (window.EARLY) EARLY.fresh(); campSave(); go(); };
+  el.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { slotUse(+b.dataset.slot); menuShow(); const q = $('mmCont') || $('mmNew'); if (q.focus) q.focus(); });
   $('mmAdm').onclick = admShow;
   if ($('mmPad')) $('mmPad').onclick = padSettings;
   $('mmCtl').onclick = () => { const t = $('mmCtlTxt'); t.style.display = t.style.display === 'none' ? 'block' : 'none'; };

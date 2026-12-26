@@ -24,6 +24,7 @@
   let box = null, tm = 0; const hide = () => { if (box) box.style.display = 'none'; tm = 0; };
   E.card = c => { if (!box) { box = document.createElement('div'); box.id = 'ecard'; box.style.cssText = 'position:fixed;left:50%;top:max(70px,calc(env(safe-area-inset-top) + 62px));transform:translateX(-50%);z-index:9200;width:min(600px,86vw);background:#0b1016f4;border:1px solid #ffc93a;border-radius:12px;color:#eef4ff;font:15px system-ui,sans-serif;padding:12px 16px 12px 12px;gap:14px;align-items:center;box-shadow:0 10px 40px #000a'; box.onclick = hide; document.body.appendChild(box); }
     const w = TALE.who[c[0]]; box.innerHTML = '<img alt="" src="' + portrait(w.key) + '" style="width:84px;height:98px;object-fit:cover;border-radius:8px;background:#22304a;flex:none"><div><div style="font-size:12px;font-weight:700;letter-spacing:.12em;color:#ffc93a">YOU EARNED IT</div><b style="font-size:20px">' + c[1] + '</b><div style="margin:4px 0;line-height:1.4"><b style="color:' + w.c + '">' + w.n + ':</b> ' + c[2] + '</div><div style="color:#9fe8b8">' + c[3] + '</div></div>'; box.style.display = 'flex'; tm = Date.now() + 11000; };
+  E.clear = () => { Q.length = 0; hide(); };
   setInterval(() => { if (tm && Date.now() > tm) hide(); if (!Q.length || tm || !(R3.on || HUB.on) || window.STORY && STORY.SC || $('ov') && $('ov').style.display !== 'none' && !R3.on && !HUB.on) return; E.card(Q.shift()); }, 400);
   // ---- what is still shut, and why
   const WHEN = { 2: 'after Harmony Farms', 4: 'after Visgrad Relay', 6: 'after the last boats' }, TAB = { armory: 2, inv: 2, squads: 4 }, ROOM = { armory: 2, barracks: 4, motor: 6, work: 6 };
@@ -41,4 +42,5 @@
   // ---- the Strays fight under Roark until the boats: they push while there is somebody to push at, and dig in where you have to hold
   E.lead = r => { if (E.st() < 6) { freeUnit(r, 'push'); E.r = r; } else E.r = null; };
   const s0 = step; step = function (dt) { const r = E.r, R = window.STORY && STORY.SM.R; if (r && !r.gone && R && started && !over) { const P = R.P && R.P[R.ph], m = P && P.k === 'hold' && R.mk && R.mk[0]; if (m) { if (r.dir !== 'hold') { r.dir = 'hold'; r.home = { x: m.x, z: m.z }; r.dirT = 0; r.order = { type: 'move', x: m.x, z: m.z }; } } else { if (r.dir === 'hold') { r.dir = 'push'; r.dirT = 0; } const c = cmdrSoldier(); if (c && !r.order && simT > (E.ft || 0)) { E.ft = simT + 2; if (Math.hypot(c.x - r.x, c.z - r.z) > 18) r.order = { type: 'move', x: c.x - 4, z: c.z + 3 }; } if (E.ft > simT + 5) E.ft = 0; } } return s0.apply(this, arguments); };
+  { const m = $('mmenu'); if (m && m.style.display !== 'none') menuShow(); }   // the save slots can name the next mission now the story is loaded
 })();
