@@ -10557,7 +10557,7 @@ function renderWar() {
   $('lastMis').innerHTML = l ? '<b>' + l.name + '</b> &nbsp; <span style="color:' + (l.win ? '#6bff9a' : '#ff5a7a') + '">' + (l.win ? 'Victory' : 'Defeat') + '</span><div style="font-size:13px;margin-top:6px">+' + l.xp + ' XP &nbsp; +' + l.cr + ' credits &nbsp; ' + l.kills + ' enemies down &nbsp; ' + l.surv + ' units left standing</div>' : '<span style="opacity:.75;font-size:13px">No missions flown yet.</span>';
 }
 function showHub() {   // the old ship screen is gone: this now just resets the battle state and shows the map
-  if (adm.sm) { rw = null; if (camp.site && SY.done) SY.done(camp.site, false); admBack(); return; }
+  if (adm.sm && adm.sm !== 'tour') { rw = null; if (camp.site && SY.done) SY.done(camp.site, false); admBack(); return; }
   if (adm.on) { admBack(); return; }
   started = false; paused = true; over = false; armed = false; armedShip = null;
   $('ov').style.display = 'none'; document.body.classList.add('hub');
@@ -10833,7 +10833,7 @@ function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) yo
   return got;
 }
 function campEnd(win) {
-  if (adm.sm) { rw = null; if (SY.done) SY.done(camp.site, win); SY.then = null; admEnd(win); return; }
+  if (adm.sm && adm.sm !== 'tour') { rw = null; if (SY.done) SY.done(camp.site, win); SY.then = null; admEnd(win); return; }
   if (adm.on) { admEnd(win); return; }
   camp.t = (camp.t || 0) + DAY / 12;   // a battle takes a couple of hours
   const p = campP, items = []; let bonus = 0;
@@ -11552,7 +11552,7 @@ function gFogPunch(x, y) {
 }
 function gFogBuild() {
   if (!gal.fog) { gal.fog = document.createElement('canvas'); gal.fog.width = GW / 16; gal.fog.height = GH / 16; }
-  const c = gal.fog.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, gal.fog.width, gal.fog.height); c.fillStyle = 'rgba(2,4,9,.93)'; c.fillRect(0, 0, gal.fog.width, gal.fog.height);
+  const c = gal.fog.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, gal.fog.width, gal.fog.height); c.fillStyle = 'rgba(2,4,9,.93)'; c.fillRect(0, 0, gal.fog.width, gal.fog.height); if (adm.sm === 'tour' && (adm.tfog || 'all') === 'all') { c.clearRect(0, 0, gal.fog.width, gal.fog.height); return; }
   for (const p of camp.trail || []) gFogPunch(p[0], p[1]);
 }
 function gSprite(n, ow) {
@@ -14988,15 +14988,15 @@ function admDraw() {
   const el = $('admin'), cnt = k => adm.us.filter(x => x === k).length, tg = (k, t, v) => '<button data-t="' + k + '"' + (v ? ' class="on"' : '') + '>' + t + ': ' + (v ? 'ON' : 'off') + '</button>';
   const stp = (k, t, v) => '<div class="row"><span style="min-width:150px;text-align:right">' + t + '</span><button data-d="' + k + '">-</button><b style="min-width:26px;text-align:center">' + v + '</b><button data-u="' + k + '">+</button></div>';
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
-    '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
-    (adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['space', 'Space battle'], ['tour', 'Space and planets']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
+    (adm.mode === 'tour' ? admTourHtml() : adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
     '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + stp('cr', 'Carapaces', adm.cr || 0) + stp('sk', 'Shrike flyers', adm.sk || 0) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
     '<h3>YOUR SIDE</h3><div class="row">' + tg('solo', 'Solo (just you)', adm.solo) + tg('god', 'God mode', adm.god) + '</div>' +
     (adm.solo ? '' : Object.keys(SQ).map(k => stp('us_' + k, SQ[k].n + ' squads', cnt(k))).join('') + '<div class="row"><button data-pre="camp">My campaign army</button><button data-pre="big">Big army</button><button data-pre="none">Just me</button></div>')) +
-    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">' + (adm.mode === 'story' ? 'Play mission' : 'Start battle') + '</button><button id="admX">Close</button></div>';
+    '<div class="row" style="margin-top:10px"><button class="on" id="admGo" style="min-width:220px;min-height:52px">' + (adm.mode === 'story' ? 'Play mission' : adm.mode === 'tour' ? 'Go' : 'Start battle') + '</button><button id="admX">Close</button></div>';
   const lim = (k, d) => { const o = { cov: [0, 8], wr: [0, 4], cr: [0, 4], sk: [0, 3] }[k]; adm[k] = Math.max(o[0], Math.min(o[1], (adm[k] || 0) + d)); };
   el.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { adm.hour = +b.dataset.hour; admDraw(); });
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { adm.stage = +b.dataset.stage; admDraw(); });
@@ -15028,6 +15028,22 @@ function admStory(id) {   // a copy of the campaign, as it would be when you rea
   S.nm = S.nm || 'Rook'; S.dog = S.dog || 'Radar'; S.f.squad = S.f.dog = 1; TALE.beats.slice(0, i).forEach(q => { S.f['b_' + q.id] = 1; }); if (past('key')) S.f.key1 = 1; if (past('docks') && !S.f.roark_dead) S.f.roark_hurt = 1; if (!past('docks')) { delete S.f.roark_hurt; delete S.f.roark_dead; }
   if (b.w && camp.planet !== b.w) worldLand(b.w); STORY.fight(id);
 }
+const TOURK = [['space', 'Fly the space map', 'You start in orbit over the planet below. Fly anywhere, dock, land, or get into a fight.'], ['planet', 'Fly a planet map', 'You start on the ground in your Pelican. You can swap to the Warthog, visit bases and join battles.'], ['up', 'Climb out to space', 'The whole climb: off the ground, through the clouds and into orbit.'], ['down', 'Enter the atmosphere', 'The whole landing: from orbit, down through the clouds, to the ground.']];
+function admTourHtml() {
+  const k = adm.tour || 'space', p = adm.tw || 'reach', row = (key, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + key + ':' + o[0] + '"' + ((adm[key] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+  return '<h3>WHAT TO TEST</h3>' + row('tour', 'space', TOURK) + '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">' + TOURK.find(q => q[0] === k)[2] + '</div><h3>PLANET</h3>' + row('tw', 'reach', Object.keys(WLD).map(w => [w, WLD[w].n])) +
+    '<h3>YOUR SHIP</h3>' + row('tship', 'pel', [['pel', 'Pelican'], ['big', 'Cruiser'], ['mine', 'My own fleet']]) + '<h3>SPACE MAP</h3>' + row('tfog', 'all', [['all', 'Show everything'], ['mine', 'Only what I have found']]) + '<div style="font-size:12px;opacity:.75">You get 20,000 credits to spend. It all happens on a copy of your save.</div>';
+}
+function admTour() {   // the travel side of the game on a copy of the campaign: space, planets, and the way between them
+  const k = adm.tour || 'space', id = WLD[adm.tw] ? adm.tw : 'reach', ship = adm.tship || 'pel', real = JSON.stringify(camp); adm.snap = real; adm.sm = 'tour'; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide(); reachHide();
+  camp = Object.assign(campNew(), JSON.parse(real)); camp.escape = null; camp.solo = false; camp.site = null; camp.job = null; camp.cr = Math.max(camp.cr || 0, 20000); if (!camp.roster || !camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; } camp.st = Object.assign({ v: 5, i: 1, f: {}, b: {}, nm: '', dog: '', logs: [], heard: {}, day: 0 }, camp.st, { on: 0 });
+  if (ship !== 'mine') { camp.cruiser = ship === 'big'; for (const b of BIG) camp.f[b[0]] = 0; }
+  const ground = () => { const st = camp.planet === id ? reachState() : worldLand(id), u = st.areas.find(a => a.own === 'U') || st.areas[0]; if (u) { st.x = RAW[u.id].x + 4; st.z = RAW[u.id].z + 30; } st.pel = true; st.drive = false; st.kask = null; R3.alt = 0; R3.zoom = 1; camp.tg = null; reachShow(); }, orbit = () => { liftOff(id); camp.disc = camp.disc || {}; if ((adm.tfog || 'all') === 'all') for (const w in WNB) camp.disc[w] = 1; gFogBuild(); galShow(); };
+  const later = (ok, f, n) => { if (adm.sm !== 'tour') return; if (ok()) { f(); return; } if ((n || 0) < 40) setTimeout(() => later(ok, f, (n || 0) + 1), 250); };
+  if (k === 'planet' || k === 'up') ground(); else orbit(); if (k === 'up') setTimeout(() => later(() => R3.on && R3.R && !rBusy(), () => liftUp()), 1500); if (k === 'down') setTimeout(() => later(() => gal.on && !rBusy(), () => liftDown(id)), 1500);
+  let b = $('admHome'); if (!b) { b = document.createElement('button'); b.id = 'admHome'; b.textContent = 'Back to admin'; b.style.cssText = 'position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:9300;font:600 14px system-ui,sans-serif;color:#fff;background:#1d4a44ee;border:1px solid #6bff9a;border-radius:9px;padding:9px 16px;min-height:42px'; document.body.appendChild(b); b.onclick = () => { if (LFT.on) { LFT.done = true; lftEnd(); } if (HUB.on) hubLeave(); admBack(); }; }
+  clearInterval(admTour.t); admTour.t = setInterval(() => { if (adm.sm !== 'tour') { clearInterval(admTour.t); b.style.display = 'none'; return; } b.style.display = started && !over && !gal.on && !R3.on || [...document.querySelectorAll('iframe')].some(f => +f.style.zIndex > 9300 && f.offsetWidth > 300) ? 'none' : 'block'; }, 300); b.style.display = 'block';
+}
 function admRaidHtml() {
   const row = (k, d, list) => '<div class="row">' + list.map(o => '<button data-sp="' + k + ':' + o[0] + '"' + ((adm[k] ?? d) === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
   return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Sneak in unseen. Melee takes a guard down quietly. Stand by the core to plant the charge, then get clear. Your squads hold fire until the alarm.</div>' +
@@ -15050,7 +15066,7 @@ function admSpace() {   // a Void Line fight that reports back to admin and leav
   window.addEventListener('message', done); document.body.appendChild(fr);
 }
 function admStart() {
-  if (adm.mode === 'space') { admSpace(); return; } if (adm.mode === 'story') { admStory(adm.pick || 'inside'); return; }
+  if (adm.mode === 'space') { admSpace(); return; } if (adm.mode === 'story') { admStory(adm.pick || 'inside'); return; } if (adm.mode === 'tour') { admTour(); return; }
   $('admin').style.display = 'none'; if (!adm.on) adm.snap = JSON.stringify(camp);
   const rd = adm.mode === 'raid', solo = rd ? adm.rsq === '0' : adm.solo;
   adm.on = true; camp.roster = rd ? (adm.rsq === '2' ? ['marines', 'marines'] : ['marines']) : solo || !adm.us.length ? ['marines'] : adm.us.slice(); camp.vet = []; camp.solo = solo; soloRun = solo;
@@ -15065,7 +15081,7 @@ function admBack() {
   started = false; paused = true; over = false; armed = false; armedShip = null; $('ov').style.display = 'none'; document.body.classList.add('hub');
   adm.on = false; raid = null; raidHud(''); fleetSkip = false; soloRun = false; fleetRes = null;
   if (adm.snap) { camp = Object.assign(campNew(), JSON.parse(adm.snap)); adm.snap = null; }
-  if (adm.sm) { adm.sm = null; worldUse(camp.planet || 'reach'); reachHide(); }
+  if (adm.sm) { adm.sm = null; worldUse(camp.planet || 'reach'); reachHide(); galHide(); if ($('admHome')) $('admHome').style.display = 'none'; }
   admUI(); admShow();
 }
 function admShrike(i) { const k = makeReg('shrike', HALF - 8, i % 2 ? 30 : -30), s = k.soldiers[0]; k.ai.cmd = true; k.ai.alert = true; Object.assign(s, { sa: -Math.PI / 2, sv: 14, wait: 0.5 + i * 4, outT: 0, scan: 0, cd: 0 }); return k; }

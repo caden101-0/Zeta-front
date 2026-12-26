@@ -68,6 +68,8 @@ Pure game logic, no AI calls. One machine, many people.
 - To add somebody: write his block in minds.js. No change to the machine. Then `node mindrun.js theo` plays 40 careers and lists transcripts (/tmp/arm/mind_*.txt), repeats and lines nobody ever reaches.
 - Roark: dry, bitter, clever, loyal against his will. He has no daughter. The scarf is a secret, and he lies about it until he trusts you.
 
+Testing travel: Admin > Space and planets (`admTour`, `adm.sm = 'tour'`): the space map, a planet map, the climb and the landing, on a copy of the save. Battles joined from there are normal battles; they come back to the map.
+
 Testing story missions: Admin > Story missions plays any of them on a copy of the save (`admStory`, `adm.sm`; `campSave` does nothing while it is set). New `F_` missions show up there by themselves.
 
 ## The Hill: the new opening (agreed with the user, Dec 25)
