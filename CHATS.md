@@ -146,4 +146,8 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - `frigate.js` (`FRIG(kit)` hull, `FRIG(kit, 1)` one turret) is our own design, approved by the user. Do not make it look like a Halo ship. Named after `camp.st.ship`.
 - `flight.js`: `DEF.frigate` has `big: 1`. `captain()` = turrets follow the look (`F.aim`), RT fires them, LT fires the side facing the target (`m.side` reload, `SIDE` seconds), X launches Vega and Moss (3 times). `heavy()` = bumping along her whole length and ramming. `sph` = the balls she is made of for hits.
 - Fight `duel`: against the `heavy` warship. Only in Admin > flying for now. The campaign does not use it yet.
-- User ideas, Dec 26, planned but not built: with a big ship, land by flying a Pelican out of her hangar above the planet and down through the clouds; and walk around inside your ship and do things there.
+- **Inside your ship (picture shown Dec 26, not built)**: `tools/rooms-draft.js` has the bridge, hangar and shipyard as real rooms in the same shape `roomBuild()` returns. Agreed with the user:
+  - Bridge: the map table opens the star map, where you fly about the way you do on the planets.
+  - Hangar: board the Pelican, open reward crates by hand. With a big ship you land by flying the Pelican out above the planet and down through the clouds.
+  - Shipyard: change her colour and look, and upgrade her. Side guns start at 2 each side and go up to 5. She has 4 in Admin today.
+  - More rooms later: medbay, armory and trophies, brig, crew room with the Strays and the tray radio.
