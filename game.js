@@ -5446,7 +5446,7 @@ function misSetup() {
   if (mis.type === 'clash') {   // the simple mode: a few squads each side, no base, no buildings
     clashTune(campP + (fleetRes === 'inv' ? 1 : 0) + (soloRun ? 2 : 0));
     const team = (b, roles, nm, x, z) => makeReg(b, x, z, Object.assign({}, DEFS[b], { name: nm, n: roles.length, mLoss: 130 / roles.length, range: Math.round(roles.reduce((a, r) => a + DEFS[r].range, 0) / roles.length) }), roles);
-    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], rg = team(q.b, q.r, q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } }); vetDeploy();
+    const nR = camp.roster.length; if (!soloRun) camp.roster.forEach((id, i) => { const q = SQ[id], M = window.SQM ? SQM.unit(i) : null; if (M && !M.r.length) return; const rg = team(M ? M.b : q.b, M ? M.r : q.r, M ? M.n : q.n, -90 + (i % 2) * 6, (i - (nR - 1) / 2) * 13); if (M) SQM.bind(rg, M); rg.ri = i; rg.sqId = id; rg.def0 = rg.def; if (M ? M.r.some(k => squadGear()[SQM.T[k][3]]) : squadGear()[id]) applyGear(rg); rg.vet = (camp.vet || [])[i] || 0; const rk = vetRank(rg.vet); if (rk && rg.flagG) { rg.rank = rk; setChev(rg); } }); vetDeploy();
     { const tk = 1 + 0.08 * skv('tough'), cd0 = Object.assign({}, DEFS.spartan, { name: 'You (Spartan)', hp: Math.round((soloRun ? 150 : 110) * tk), sh: Math.round((soloRun ? 240 : 170) * tk) }); cd0.dmg = +(cd0.dmg * (1 + 0.06 * skv('sharp'))).toFixed(2); cd0.reload = +(cd0.reload * (1 - 0.08 * skv('hands'))).toFixed(2); cd0.hp += 20 * modLv('plt'); cd0.sh += 25 * modLv('shb'); cd0.dmg = +(cd0.dmg * (1 + 0.1 * modLv('brl'))).toFixed(2); if (modLv('grip')) cd0.reload = +(cd0.reload * 0.8).toFixed(2); if (modLv('mag')) cd0.mag = Math.round(cd0.mag * 1.5); stageBody(cd0); cd0.range = Math.round(cd0.range * (1 + 0.08 * skv('long'))); cd0.mag = Math.round(cd0.mag * (1 + 0.15 * skv('mags'))); cd0.sh = Math.round(cd0.sh * (1 + 0.08 * skv('shld'))); cd0.spd = +(cd0.spd * (1 + 0.05 * skv('quick'))).toFixed(2); { cd0.hp = Math.round(cd0.hp * (1 + pk('hp'))); cd0.sh = Math.round(cd0.sh * (1 + pk('sh'))); cd0.spd = +(cd0.spd * (1 + pk('spd'))).toFixed(2); } skSquads(); sxSquads(); SXG = {}; cd0.spec = suitSpec(); const cm = makeReg('spartan', -98, 0, cd0); { const s0 = cm.soldiers[0], ap = armorPick(); for (const o of applyArmor(s0, cd0.model ? { h: 0, c: 0, s: 0, col: ap.col, gold: 0 } : ap)) shade(o, true); setupLoadout(s0); } cm.cmdr = true; cm.name = 'Commander'; skInit(cm); VW.cmdr = cm; VW.v = 'top'; VW.vb = 0; VW.goal = null; }
     cam.x = -70; cam.z = 0; cam.dist = 95;
     const spots = [[62, -34], [70, 30], [96, 0], [112, -24], [112, 26], [86, -64], [88, 62], [130, 0]], p = campP;
@@ -8592,8 +8592,8 @@ function swapWeapon() {
 const SQW = ['ar', 'ranch', 'carb', 'smg', 'hbr', 'lmg', 'shotgun', 'ash', 'dmr', 'snp', 'plasma', 'lance', 'swarm', 'rail', 'mg'];   // what a squad can carry instead of its default weapons
 const squadGear = () => camp.gear || (camp.gear = {});
 function applyGear(reg) {   // swap the guns (model and numbers) of every soldier in a squad; no choice means the default kit
-  const k = squadGear()[reg.sqId], w = SQW.includes(k) ? WPN[k] : null;
-  for (const s of reg.soldiers) {
+  let rgS = 0, any = false;   // by the kind of soldier, so a mixed squad keeps its medics and snipers as they are
+  for (const s of reg.soldiers) { const k = squadGear()[s.grp || reg.sqId], w = SQW.includes(k) ? WPN[k] : null; if (w) any = true; rgS += w ? DEFS[s.def.key === 'spartan' || s.def.base === 'spartan' ? 'spartan' : 'marine'].range * w.range : (s.iss || s.gBase || s.def).range;
     if (!s.rig || !s.rig.wp) continue; const B = s.gBase || (s.gBase = s.def);
     if (s.gGun) { s.rig.wp.remove(s.gGun); s.gGun = null; for (const o of s.gHid) o.visible = true; s.gHid = null; }
     if (!w) { s.def = s.iss || B; s.mag = s.def.mag; continue; }
@@ -8603,7 +8603,7 @@ function applyGear(reg) {   // swap the guns (model and numbers) of every soldie
     s.gHid = s.rig.wp.children.filter(o => o !== s.rig.muzzle && o.visible); for (const o of s.gHid) o.visible = false;
     s.gGun = gunTemplate(k); s.rig.wp.add(s.gGun);
   }
-  reg.def = w ? Object.assign({}, reg.def0, { range: Math.round(DEFS[reg.def0.base === 'spartan' ? 'spartan' : 'marine'].range * w.range) }) : reg.def0;
+  reg.def = any ? Object.assign({}, reg.def0, { range: Math.round(rgS / Math.max(1, reg.soldiers.length)) }) : reg.def0;
 }
 let pm = null;
 // ---------------------------------------------------------------- the controller drives every full-screen menu: D-pad or left stick moves, A picks, B goes back, LB and RB change tab
@@ -8750,15 +8750,16 @@ function pmArmory() {
 }
 function pmBody() {
   const el = $('pmenu'), box = h => '<div class="box">' + h + '</div>', TABS = PMTABS.concat(pm.from === 'battle' ? [['battle', 'Battle']] : []); if (!TABS.some(t => t[0] === pm.tab)) pm.tab = 'loadout'; const tab = pm.tab;
-  const roster = camp.roster || [], types = [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
+  const roster = camp.roster || [], types = window.SQM && !adm.on ? SQM.types() : [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
   let body = '';
   if (tab === 'loadout') body = pmLoadout(box);
   else if (tab === 'armory') body = pmArmory();
   else if (tab === 'life') body = LIFE.body2();
   else if (tab === 'battle') body = pmBattle(box);
+  else if (tab === 'squads' && window.SQM && !pm.wv && !adm.on) body = SQM.html();
   else if (tab === 'squads') {
     if (!types.includes(pm.pick)) pm.pick = types[0];
-    const list = types.map(id => { const n = roster.filter(x => x === id).length; return '<button data-auto="1" data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '><b>' + SQ[id].n + (n > 1 ? ' \u00d7' + n : '') + '</b><small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('');
+    const list = types.map(id => { const n = window.SQM && !adm.on ? SQM.many(id) / SQ[id].r.length : roster.filter(x => x === id).length; return '<button data-auto="1" data-sq="' + id + '"' + (pm.pick === id ? ' class="on"' : '') + '><b>' + SQ[id].n + '</b><small>' + SQ[id].r.length * n + (SQ[id].r.length * n === 1 ? ' troop' : ' troops') + '</small></button>'; }).join('');
     let right;
     if (!pm.pick) right = box('<b>No squads yet</b><small>Recruit some at a hub barracks.</small>');
     else if (!gearable(pm.pick)) right = box('<b>' + SQ[pm.pick].n + '</b><small>Vehicles use their built-in weapons.</small>');
@@ -8766,7 +8767,7 @@ function pmBody() {
       const cur = squadGear()[pm.pick] || '', opts = [['', 'Default weapons', 'Standard issue']].concat(SQW.filter(k => adm.on || ownGun(k)).map(k => [k, WPN[k].n, WPN[k].d]));
       right = '<div class="hd">' + SQ[pm.pick].n + ' weapon</div><div class="gr">' + opts.map(o => '<button class="gn' + (cur === o[0] ? ' eq' : '') + '" data-main="1" data-w="' + o[0] + '">' + (o[0] ? '<img alt="" src="' + gunPic(o[0]) + '">' : '') + '<b>' + o[1] + '</b><small>' + (cur === o[0] ? 'Equipped' : o[2]) + '</small></button>').join('') + '</div>';
     }
-    body = '<div class="two"><div class="col">' + list + '</div><div>' + right + '</div></div>';
+    body = '<div class="two"><div class="col">' + list + (window.SQM && !adm.on ? '<button data-sqb="1">Back to your squads</button>' : '') + '</div><div>' + right + '</div></div>';
   } else if (tab === 'inv') {
     const cargo = GOODS.filter(gd => (camp.cargo || {})[gd[0]] > 0).map(gd => gd[1] + ' \u00d7 ' + camp.cargo[gd[0]]);
     body = '<div class="col" style="gap:10px">' + box('<b>Credits</b><small>' + camp.cr + '</small>') + box('<b>Ships, room for ' + campSlots() + ' squads</b><small>' + fleetText() + '</small>') + box('<b>Cargo hold</b><small>' + (cargo.join('<br>') || 'Empty') + '</small>') + (window.LOOT ? LOOT.bag(box) : '') + '</div>';
@@ -8793,7 +8794,7 @@ function pmBody() {
   on('[data-w]', b => {
     const k = b.dataset.w; if (k && !(adm.on || ownGun(k))) return;
     if (k && squadGear()[pm.pick] !== k) squadGear()[pm.pick] = k; else delete squadGear()[pm.pick]; if (!adm.on) campSave();
-    if (started && !over) for (const r of regs) if (r.sqId === pm.pick && !r.gone) applyGear(r);
+    if (started && !over) for (const r of regs) if (r.sqId && !r.gone && !r.def.veh && (r.sqM || r.sqId === pm.pick)) applyGear(r);
     pmDraw();
   });
   on('[data-go]', b => { if (b.dataset.go === 'resume') pmClose(true); else skShow(); });
@@ -10806,7 +10807,7 @@ function campShow(stn) {
   if (!stn) el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { camp.mode = b.dataset.mode; campSave(); campShow(); });
   el.querySelectorAll('[data-p]').forEach(g => g.onclick = () => { const i = +g.dataset.p; if (i <= camp.done) { camp.sel = i; campShow(); } });
   el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const q = SQ[b.dataset.buy]; const st = recStock(stn ? stn.n : 'P' + camp.sel), cost = pr(Math.round(q.c * st.mul[b.dataset.buy])); if (st.left[b.dataset.buy] > 0 && camp.cr >= cost && camp.roster.length < campSlots()) { st.left[b.dataset.buy]--; camp.cr -= cost; camp.roster.push(b.dataset.buy); (camp.vet = camp.vet || []).length = camp.roster.length - 1; camp.vet.push(0); campSave(); campShow(stn); } });
-  el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (camp.roster.length > 1) { const id = camp.roster.splice(+b.dataset.sell, 1)[0]; if (camp.vet) camp.vet.splice(+b.dataset.sell, 1); camp.cr += Math.floor(SQ[id].c / 2); campSave(); campShow(stn); } });
+  el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (camp.roster.length > 1) { if (window.SQM) SQM.sync(); const id = camp.roster.splice(+b.dataset.sell, 1)[0], sm = window.SQM && camp.sqm.splice(+b.dataset.sell, 1)[0]; if (camp.vet) camp.vet.splice(+b.dataset.sell, 1); camp.cr += Math.floor((sm && sm.m.length ? sm.m.reduce((t, m) => t + (m ? SQM.T[m.k][1] : 0), 0) : SQ[id].c) / 2); campSave(); campShow(stn); } });
   shipWire(el, pr, () => campShow(stn));
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const [k, , c, mx] = FUP.find(u => u[0] === b.dataset.up), cost = pr(Math.round(c * (1 + camp.f[k] * 0.5))); if (fupOpen(k) && camp.f[k] < mx && camp.cr >= cost) { camp.cr -= cost; camp.f[k]++; campSave(); campShow(stn); } });
   let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); campSave(); campShow(); };
@@ -12143,7 +12144,7 @@ function warSeen(p) { const w = warInit(), s = w.npc[p.id]; if (w.broken[p.f] ||
 const COVSQ = [4, 5, 5, 6, 7, 7, 8, 8];
 const garrison = (p, foe) => foe === 'R' ? (4 + p) * 5 : COVSQ[p] * (p > 1 ? 7 : p > 0 ? 6 : 5);   // matches what a ground battle there sends at you
 const nodeTier = n => n.tier !== undefined ? n.tier : Math.max(0, Math.min(5, Math.round((n.x - 700) / 500)));
-const myTroops = () => 1 + camp.roster.reduce((t, id) => t + (SQ[id] ? SQ[id].r.length : 0), 0);
+const myTroops = () => window.SQM && !adm.on ? 1 + SQM.count() : 1 + camp.roster.reduce((t, id) => t + (SQ[id] ? SQ[id].r.length : 0), 0);
 function nodeTroops(n) { const S = warInit().siege[n.id], o = gOwn(n); return S && S.f === 'C' ? garrison(nodeTier(n), 'C') : o === 'C' || o === 'R' ? garrison(nodeTier(n), o) : 0; }
 function warSiteBattle(n) {   // fight for a world the war has put in play
   const tier = nodeTier(n);
@@ -12160,7 +12161,7 @@ function escCheck() {   // too slow: a patrol picks you up again
 }
 function capture() {
   if (adm.on || fleeing()) return '';
-  const lost = Math.round(camp.cr * 0.3); camp.cr -= lost; camp.roster = []; camp.vet = []; camp.tg = null; camp.escape = { held: true, lost };
+  const lost = Math.round(camp.cr * 0.3); camp.cr -= lost; camp.roster = []; camp.sqm = []; camp.vet = []; camp.tg = null; camp.escape = { held: true, lost };
   return 'You were taken prisoner. Your troops are lost, along with ' + lost + ' credits.';
 }
 function escapeStart() {   // break out: you appear beside an enemy world, a fair flight from the nearest UNSC port
@@ -12864,7 +12865,7 @@ function hubEnter(id) {
   let el = $('hubui'); if (!el) {
     el = document.createElement('div'); el.id = 'hubui'; el.style.cssText = 'position:absolute;inset:0;z-index:6;touch-action:none';
     el.innerHTML = '<div id="htouch" style="position:absolute;inset:0"></div><div id="hsigns"></div><div id="hhead" style="position:absolute;left:8px;top:8px;background:#0a1220cc;border-radius:8px;padding:8px 12px;pointer-events:none"></div><button class="rb" id="hgo" style="position:absolute;left:50%;transform:translateX(-50%);bottom:64px;display:none;min-width:200px;border-color:#6bff9a"></button><div id="hpan" style="display:none;position:absolute;left:10px;right:10px;margin:0 auto;max-width:460px;top:64px;max-height:72%;overflow:auto;background:#0a1220f5;border:1px solid #4a5a7a;border-radius:12px;padding:12px"></div>';
-    $('reach').appendChild(el); const st = document.createElement('style'); st.textContent = '#reach.inhub>*:not(#reachc):not(#hubui){display:none!important}#hubui .sign{position:absolute;transform:translate(-50%,-100%);font:13px system-ui,sans-serif;color:#fff;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;white-space:nowrap}'; document.head.appendChild(st);
+    { const b = document.createElement('button'); b.className = 'rb'; b.id = 'hsq'; b.textContent = 'Squads and gear'; b.style.cssText = 'position:absolute;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));min-height:46px;padding:8px 16px;z-index:2'; b.onclick = () => { pmOpen('hub'); pm.tab = 'squads'; pmDraw(); }; el.appendChild(b); } $('reach').appendChild(el); const st = document.createElement('style'); st.textContent = '#reach.inhub>*:not(#reachc):not(#hubui){display:none!important}#hubui .sign{position:absolute;transform:translate(-50%,-100%);font:13px system-ui,sans-serif;color:#fff;background:#0a1220dd;border:1px solid #4a5a7a;border-radius:8px;padding:5px 9px;white-space:nowrap}'; document.head.appendChild(st);
     const tc = $('htouch');
     tc.addEventListener('pointerdown', e => { tc.setPointerCapture && tc.setPointerCapture(e.pointerId); const p = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < window.innerWidth / 2 && !HUB.stick) HUB.stick = p; else HUB.look = p; });
     tc.addEventListener('pointermove', e => { if (HUB.stick && HUB.stick.id === e.pointerId) { HUB.stick.x = e.clientX; HUB.stick.y = e.clientY; } else if (HUB.look && HUB.look.id === e.pointerId) { HUB.yaw -= (e.clientX - HUB.look.x) * 0.006; HUB.look.x = e.clientX; if (HUB.look.ly !== undefined) HUB.pit = clamp((HUB.pit || 0) - (e.clientY - HUB.look.ly) * 0.003, -0.5, 0.6); HUB.look.ly = e.clientY; } });
@@ -13332,7 +13333,7 @@ function insDraw() {
   } else {
     const st = recStock(RAB[HUB.id].n), q = SQ[id], D = DEFS[q.r[0]], cost = Math.round(Math.round(q.c * (st.mul[id] || 1)) * shopK()), full = camp.roster.length >= campSlots(), mine = camp.roster.filter(r => r === id).length; name = q.n; sub = kind === 'v' ? { hog: 'Fast scout car with a heavy gun', scorpion: 'Main battle tank. Slow, thick, and one big gun', falcon: 'Gunship with door gunners that can carry a squad', anvil: 'Shells targets from over 100 m away. Must stop and lower its legs first, and cannot hit anything closer than 24 m', hail: 'Four flak cannons. Reaches over 90 m against flyers, 45 m against ground troops', petrel: 'Flying ambulance: heals everyone below it, carries a squad, light door guns' }[id] : { marines: 'Five riflemen with mixed guns', medics: 'Two medics and two riflemen', snipers: 'Two long-range shooters', flame: 'Two flamethrowers for close work', spartan: 'One armoured super soldier' }[id];
     const H = q.r.reduce((t, r) => t + DEFS[r].hp + (DEFS[r].sh || 0), 0), dps = q.r.reduce((t, r) => t + DEFS[r].dmg / DEFS[r].cd, 0); body = bar('Toughness', Math.min(1, H / 560), Math.round(H)) + bar('Damage a second', Math.min(1, dps / 70), Math.round(dps)) + bar('Range', Math.min(1, D.range / 64), D.range + ' m') + bar('Speed', Math.min(1, D.spd / 8), D.spd.toFixed(1)) + '<div style="font-size:13px;opacity:.8;margin-top:9px">You have ' + mine + ' &middot; squads ' + camp.roster.length + '/' + campSlots() + ' &middot; ' + (st.left[id] || 0) + ' here</div>';
-    acts = !sqOpen(id) ? lockd('Unlocks at ' + sqLock(id)) : '<button class="rb" data-i="hire" style="border-color:#ffd98a"' + (!st.left[id] || camp.cr < cost || full ? ' disabled' : '') + '>' + (!st.left[id] ? 'None left' : full ? 'No room' : (kind === 'v' ? 'Buy ' : 'Recruit ') + cost + ' cr') + '</button>';
+    acts = !sqOpen(id) ? lockd('Unlocks at ' + sqLock(id)) : '<button class="rb" data-i="hire" style="border-color:#ffd98a"' + (!st.left[id] || camp.cr < cost || full && !(window.SQM && SQM.canBench(id)) ? ' disabled' : '') + '>' + (!st.left[id] ? 'None left' : full ? window.SQM && SQM.canBench(id) ? 'To reserves, ' + cost + ' cr' : 'No room' : (kind === 'v' ? 'Buy ' : 'Recruit ') + cost + ' cr') + '</button>';
   }
   el.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:19px">' + name + '</b><button class="rb" data-i="x">Back</button></div><div style="font-size:13px;opacity:.75;margin-top:3px">' + sub + '</div>' + body + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px">' + acts + '</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center"><button class="rb" data-i="p">&#9664;</button><button class="rb" data-i="n">&#9654;</button><span style="font-size:12px;opacity:.7">Drag to turn it round &middot; ' + camp.cr + ' cr</span></div>'; el.style.display = 'block';
   el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => insDo(b.dataset.i));
@@ -13342,7 +13343,7 @@ function insDo(a) {
   if (a === 'test') { insClose(true); fireOpen(id); return; } if (a === 'mod') { gsOpen(id, true); return; }
   if (a === 'equip') { if (!canUse(id)) return; camp.load = loadPick(); camp.load[gunSlot(id)] = id; campSave(); snd('clack'); }
   if (a === 'buy') { const c = GEAR_W.find(q => q[0] === id), cost = Math.round((c ? c[1] : 0) * shopK()); if (!c || wpnHas(id) || rankIx() < WPN[id].rank || camp.cr < cost) return; camp.cr -= cost; gearOwn()['w_' + id] = 1; sxAdd('trade', cost * 0.4); if (canUse(id)) { camp.load = loadPick(); camp.load[gunSlot(id)] = id; } campSave(); snd('done'); }
-  if (a === 'hire') { const st = recStock(RAB[HUB.id].n), cost = Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * shopK()); if (!sqOpen(id) || !(st.left[id] > 0) || camp.cr < cost || camp.roster.length >= campSlots()) return; st.left[id]--; camp.cr -= cost; sxAdd('trade', cost * 0.4); if (DEFS[SQ[id].b].veh) sxAdd('engi', cost * 0.6); (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); snd('done'); }
+  if (a === 'hire') { const st = recStock(RAB[HUB.id].n), cost = Math.round(Math.round(SQ[id].c * (st.mul[id] || 1)) * shopK()); if (!sqOpen(id) || !(st.left[id] > 0) || camp.cr < cost) return; const nr = camp.roster.length >= campSlots(); if (nr && !(window.SQM && SQM.toBench(id))) return; st.left[id]--; camp.cr -= cost; sxAdd('trade', cost * 0.4); if (DEFS[SQ[id].b].veh) sxAdd('engi', cost * 0.6); if (nr) { campSave(); snd('done'); HUB.stale = true; insDraw(); return; } (camp.vet = camp.vet || []).length = camp.roster.length; camp.roster.push(id); camp.vet.push(0); campSave(); snd('done'); }
   HUB.stale = true; insDraw();
 }
 // ---- the firing range: hold the gun, shoot the targets, read the numbers
@@ -13430,7 +13431,7 @@ function roomPeople(dt) {   // staff and regulars who never leave
 function hubTick(dt) {
   if (HUB.room) { roomTick(dt); return; }
   const W = window.innerWidth, H = window.innerHeight, c = HUB.cam; if (R3.w !== W || R3.h !== H || HUB.w !== W) { R3.w = HUB.w = W; R3.h = H; R3.R.setSize(W, H, false); c.aspect = W / H; c.updateProjectionMatrix(); }
-  const panel = $('hpan').style.display !== 'none' || rBusy(); HUB.t += dt;
+  const panel = $('hpan').style.display !== 'none' || rBusy() || !!($('pmenu') && !['', 'none'].includes($('pmenu').style.display)); HUB.t += dt;
   let ix = 0, iz = 0; const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
   if (gp) { const dn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), P2 = padSticks(gp); ix = P2.lx; iz = P2.ly; if (!panel) hubTurn(P2, dt);
     const a = dn(0), b = dn(1); const go = a && !HUB.padA && !panel; if (b && !HUB.padB && !rBusy()) $('hpan').style.display = 'none'; HUB.padA = a; HUB.padB = b; if (go) hubUse(HUB.near); if (!HUB.on || HUB.room) return; }   // A can take you inside a shop: the street stops here for this frame

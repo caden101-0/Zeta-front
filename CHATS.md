@@ -102,7 +102,7 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 
 ## Screen changes and the squad screen (Dec 26)
 - Shield and health sit top centre with the compass under them (user's ask). The Pause / 1x to 4x / Retreat row is off the screen: one small menu button (`#bPause`) is left for touch, and speed and retreat are in the pause menu's Battle page. The old buttons still exist, hidden, because the code clicks them.
-- PROPOSED, waiting for the user (mockup shown): a squad screen with Bannerlord's mechanics in our own look. Every squad is 5 slots of any mix; the dead leave empty slots; refill or swap from reserves; prisoners can join, be traded or questioned. This replaces "don't mix loadouts yet".
+- The squad screen part one is built (see Squads below). It replaces "don't mix loadouts yet".
 
 ## Loot (loot.js, Dec 26)
 - Enemies drop things you walk up to: guns with rolled bonuses, armor, trophies from named enemies. Credits, ammo and med kits are pulled to you. Three supply crates a battle (solid, so they are cover); none in the Hill or inside the Tithe. Hold X (or touch the card, or F) to take, keep holding to use a gun at once. A tap of X still reloads.
@@ -116,3 +116,10 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - `camp.life` 0 to 3 decides your body (`LIFE.body`, used by `stageIx`). XP rank still opens guns, armor and squads, and the ranks above Gunnery Sergeant were renamed so they do not clash. Frigates and fighter wings need ODST; destroyer, carrier and Spartan squads need Spartan. Things already owned stay. Old saves keep the body they had, with 3 stars for each life.
 - A rebirth gives 3 stars (`camp.sp` = perks bought, list in `LIFE.perks`) and gives back talent, attribute and focus points plus extra. Skill levels, guns, squads, ships and story stay.
 - Not built: rebirths after Spartan. Next: squad screen, then trophy room and hangar crates.
+
+## Squads, man by man (squad.js, Dec 26)
+- Every infantry squad is 5 slots of any mix. `camp.roster` still says how many squads; `camp.sqm` runs alongside with the men, `camp.bench` is the reserves. `SQM.sync()` keeps them in step, so buying or losing a squad elsewhere still works. (`camp.men` is something older: records for named veterans.)
+- Everybody has a name, health and kills. After a battle the dead leave an empty slot (on a win 30% of the fallen pull through, 50% with a living medic), the wounded heal over about a day and a half. Reserves are not lost when you are captured. Three volunteers turn up if you have nobody.
+- Hiring one at a time works at any UNSC base (or parked beside one). The barracks sends a whole squad to the reserves if there is no room. One Spartan to a squad. Squad weapons go by kind of soldier (`s.grp`).
+- Admin battles use the old fixed squads. Vehicles are unchanged: one entry each, and they come back after a battle.
+- NEXT, part two: promotions (kills are already counted per man in `x`) and prisoners (rebels can join, Covenant are traded or questioned).
