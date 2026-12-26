@@ -129,4 +129,14 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - **Ground (`squad.js`)**: a squad soldier who goes down is injured 55% of the time (75% with a living medic in his squad), otherwise killed. Decided the moment he falls (`s.hurtIn`). The old roll after the battle is gone. Injured (`m.i`, health under 0.5) = sits out battles until he heals (1.0 health a day, medics 25% faster). The player can patch him up in the fight (loot item `aid`, follows the body): he heals much faster.
 - **Anybody with a name of his own is only ever injured**: the Strays, Sael and named veterans (`camp.sInj[who]` / `v.hurt` = time he is back, `SQM.out(who)`). Story deaths are untouched, and the opening hill is left out.
 - **Space (`flight.js`)**: your ship at zero hull goes dark (`s.adr`), never explodes. Hold A / Boost to restart: 100%, 70%, 45%, 25% by how often it has happened, +25% after each failed try, 24 s of life support, back with 40% hull. Run out = rescued, fight lost. UNSC wingmen drift 65% of the time, and flying close for 2.6 s has a 75% chance to restart them. Covenant fighters drift 20%, aces never.
-- **Agreed with the user, not built**: becoming an ODST moves to after the mission where you find Eli dead (the last mission as a Marine). Promotion for bravery, and a frigate is assigned to you.
+
+## The end of the Tithe, and becoming an ODST (Dec 26)
+
+- **`last.js`** holds it: scene `brother` (set `choir`, the room behind the last door), mission `out` (Keep the Desk Open), scene `bars` (burial, Captain Haldane, promotion, frigate). Order in chapter 4: inside, brother, out, bars, fall, deepwell. `now: 1` on a beat starts a fight straight after a scene.
+- **Eli is dead.** He is only ever seen from behind. Never show his face, how he died, gore, or prisoners hurting themselves. The Night Desk was tapes made ahead, and later chapters use his voice from tape (`desk`). Do not bring him back.
+- **`out`**: 6 minute timer (`LIMIT`, starts at the charges). Freed people are the instanced figures from `HOLD.people` with the `walk` pose, moved along `WAY` as `R.f.safe` goes up. Six of them hold the cell door as a real squad (Arthur's lot). `st.f.arthur` if any lived. Choices left for later: `eli_rage`, `eli_guilt`, `eli_proud`, `rage_on`, `hold_on`.
+- `TALE.deck(SM, R, opt)` in `tale.js` is the ship code both missions share. `deck.js` builds the extra room only for `out` (`far()`).
+- **Rebirths**: 1 = `TALE.fx.promote` at the end of `bars` (life 1, 3 stars, one frigate `camp.f.f3`, ship name in `st.ship`). The Long Fall is now an ordinary story mission, the first ODST drop. Four Crates opens after `deepwell`, The Same Hill after `spire`.
+- Story save version 6: anybody already past the Tithe goes back to `brother`, because the rest of the story changed.
+- Admin > Story missions also lists the two scenes (`adm: 1`).
+- Next, agreed: our own tier 2 frigate for flying (picture first, not a Halo ship), named after `st.ship`.

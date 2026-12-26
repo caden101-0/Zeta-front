@@ -563,6 +563,7 @@ lv_past>=1 | I've told you. I was a very good thief and a very bad deserter.
 [t.past.2]
 | (sad) Because somebody I knew came back first. Idiot. Packed a bag. Said it wasn't about winning, there were people on a list and somebody had to go and read it out. // I went along to talk sense. I was going to be a week. // That's nine years ago. >> grief+1
 [t.eli]
+b_brother | (sad) I carried him. He wasn't heavy. I keep thinking about that. // _He looks at the place on the peg where his coat used to be.
 | I think he was, four days ago. That's better than most people get. That's better than I got.
 | Theo's playing the tape again. I've asked him to stop. I asked him quietly, so he didn't hear.
 hope&trust>=3 | (sad) Look at your face. You look about nine. // Go on. Keep it. I'm not going to be the one who takes it off you.
@@ -570,6 +571,7 @@ wary | You noticed the boots. Everybody else was looking at the mug. Hang on to 
 vow | You said you'd kill everything that got near him. I heard. The dog heard. // It's a fine thing to say. It's no good as a plan.
 jacket | (sad) It suits you. The jacket. // _He has one hand on the scarf. He doesn't seem to know.
 [t.eli.1]
+b_brother | (sad) You found him. That's the thing I never got. I'm not saying it's better. // It's a place to stand, that's all. You can put your whole weight on it. In a year or so. >> trust+0.6, warm+1
 | (sad) You want the honest one? // I looked for eleven months. I had a map, with string on it. Every time I found something, a boot, a name on a list, I'd go up like a firework. And every time I came down there was a bit less to land on. // So find him. Please. But put something under you first. Put us under you. That's what we're for. >> trust+0.6, warm+1
 b_inside | (sad) Theo told me about the cells. He didn't put any capitals in it. // I've known him two years, and I've never heard him say a thing quietly.
 b_tithe | (sad) A ship, for carrying people. Somebody drew that. Somebody sat down with a pencil and worked out how many to a cage.

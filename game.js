@@ -15027,7 +15027,7 @@ function admDraw() {
   $('admX').onclick = () => { el.style.display = 'none'; menuShow(); };
   $('admGo').onclick = admStart;
 }
-const admFights = () => (TALE.trials || []).concat(TALE.beats.filter(b => b.k === 'fight' && TALE.fights[b.id]));
+const admFights = () => (TALE.trials || []).concat(TALE.beats.filter(b => b.k === 'fight' && TALE.fights[b.id] || b.adm));
 function admStoryHtml() {
   const L = TALE.wip.concat(admFights()), pick = adm.pick || (adm.pick = 'inside'); let ch = 0;
   return '<div style="font-size:13px;opacity:.85;max-width:520px;text-align:center">Play any story mission, in any order. It uses a copy of your save, so your story does not move.</div>' +
@@ -15035,11 +15035,11 @@ function admStoryHtml() {
     '<div class="row" style="margin-top:8px"><button data-t="god"' + (adm.god ? ' class="on"' : '') + '>God mode: ' + (adm.god ? 'ON' : 'off') + '</button></div>';
 }
 function admStory(id) {   // a copy of the campaign, as it would be when you reach this mission
-  const tr = (TALE.trials || []).find(b => b.id === id), w = tr || TALE.wip.find(b => b.id === id), i = tr ? TALE.beats.findIndex(b => b.id === ['', 'relay', 'dig', 'deepwell'][tr.life]) + 1 : w ? 0 : TALE.beats.findIndex(b => b.id === id), b = w || TALE.beats[i], real = JSON.stringify(camp); adm.snap = real; adm.sm = id; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide();
+  const tr = (TALE.trials || []).find(b => b.id === id), w = tr || TALE.wip.find(b => b.id === id), i = tr ? TALE.beats.findIndex(b => b.id === LIFE.after[tr.life]) + 1 : w ? 0 : TALE.beats.findIndex(b => b.id === id), b = w || TALE.beats[i], real = JSON.stringify(camp); adm.snap = real; adm.sm = id; $('admin').style.display = 'none'; const mm = $('mmenu'); if (mm) mm.style.display = 'none'; galHide();
   camp = Object.assign(campNew(), JSON.parse(real)); camp.escape = null; camp.solo = false; if (!camp.roster || !camp.roster.length) { camp.roster = ['marines']; camp.vet = [0]; }
   const o = camp.st || {}, S = camp.st = Object.assign({ v: 4, nm: '', dog: '', logs: [], heard: {}, day: 0 }, o, { i, on: 1, f: Object.assign({}, o.f), b: Object.assign({ roark: 0, theo: 0, doc: 0, cas: 0, eli: 0, sael: 0, harrow: 0 }, o.b) }), past = q => TALE.beats.findIndex(e => e.id === q) < i;
-  S.nm = S.nm || 'Rook'; S.dog = S.dog || 'Radar'; S.f.squad = S.f.dog = 1; TALE.beats.slice(0, i).forEach(q => { S.f['b_' + q.id] = 1; }); if (past('key')) S.f.key1 = 1; if (past('docks') && !S.f.roark_dead) S.f.roark_hurt = 1; if (!past('docks')) { delete S.f.roark_hurt; delete S.f.roark_dead; }
-  if (tr) { camp.life = tr.life - 1; camp.stars = camp.life * 3; camp.sp = {}; } if (b.w && camp.planet !== b.w) worldLand(b.w); STORY.fight(id);
+  S.nm = S.nm || 'Rook'; S.dog = S.dog || 'Radar'; S.f.squad = S.f.dog = 1; TALE.beats.slice(0, i).forEach(q => { S.f['b_' + q.id] = 1; }); S.v = 6; if (past('key')) S.f.key1 = 1; if (past('docks') && !S.f.roark_dead) S.f.roark_hurt = 1; if (!past('docks')) { delete S.f.roark_hurt; delete S.f.roark_dead; }
+  if (tr) { camp.life = tr.life - 1; camp.stars = camp.life * 3; camp.sp = {}; } if (past('fall') && !(camp.life > 0)) camp.life = 1; if (b.k === 'scene') { if (camp.planet !== 'freeport') worldLand('freeport'); reachShow(); const go = n => { if (adm.sm !== id) return; if (R3.on && R3.R && !rBusy()) { STORY.play(id, () => { if (id === 'brother') { adm.sm = 'out'; STORY.fight('out'); return; } const w = () => { if (document.getElementById('lifeP') || LIFE.busy) { setTimeout(w, 300); return; } admBack(); }; setTimeout(w, 500); }); return; } if (n < 60) setTimeout(() => go(n + 1), 200); }; setTimeout(() => go(0), 700); return; } if (b.w && camp.planet !== b.w) worldLand(b.w); STORY.fight(id);
 }
 const TOURK = [['space', 'Fly the space map', 'You start in orbit over the planet below. Fly anywhere, dock, land, or get into a fight.'], ['planet', 'Fly a planet map', 'You start on the ground in your Pelican. You can swap to the Warthog, visit bases and join battles.'], ['up', 'Climb out to space', 'The whole climb: off the ground, through the clouds and into orbit.'], ['down', 'Enter the atmosphere', 'The whole landing: from orbit, down through the clouds, to the ground.']];
 function admTourHtml() {
