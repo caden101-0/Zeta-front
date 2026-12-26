@@ -99,3 +99,7 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 - Lock-on (Dec 26): holding LT locks whoever is nearest the crosshair (`nearest`), not only the marked target. The marker also follows where you look, unless Y picked somebody in the last 5 seconds.
 - The Pelican was drawn out and made heavier everywhere (`PELX`, end of `pelicanMake`): longer bay, eight seats, tail turret. Write new parts in the old short measurements; they get stretched with the rest.
 - PROPOSED, waiting for the user: a command view for space, toggled like on the ground, with wings of several ships to order about.
+
+## Screen changes and the squad screen (Dec 26)
+- Shield and health sit top centre with the compass under them (user's ask). The Pause / 1x to 4x / Retreat row is off the screen: one small menu button (`#bPause`) is left for touch, and speed and retreat are in the pause menu's Battle page. The old buttons still exist, hidden, because the code clicks them.
+- PROPOSED, waiting for the user (mockup shown): a squad screen with Bannerlord's mechanics in our own look. Every squad is 5 slots of any mix; the dead leave empty slots; refill or swap from reserves; prisoners can join, be traded or questioned. This replaces "don't mix loadouts yet".
