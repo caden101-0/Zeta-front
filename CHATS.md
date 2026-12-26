@@ -139,4 +139,4 @@ Four lives: Marine, ODST, ODST Specialist, Spartan. The user chose to lock each 
 - **Rebirths**: 1 = `TALE.fx.promote` at the end of `bars` (life 1, 3 stars, one frigate `camp.f.f3`, ship name in `st.ship`). The Long Fall is now an ordinary story mission, the first ODST drop. Four Crates opens after `deepwell`, The Same Hill after `spire`.
 - Story save version 6: anybody already past the Tithe goes back to `brother`, because the rest of the story changed.
 - Admin > Story missions also lists the two scenes (`adm: 1`).
-- Next, agreed: our own tier 2 frigate for flying (picture first, not a Halo ship), named after `st.ship`.
+- Next: our own tier 2 frigate for flying, named after `st.ship`. The model is drafted in `tools/frigate-draft.js` (`buildFrig()`, not loaded by the game) and the picture was shown to the user on Dec 26. Wait for his yes before putting it in.
