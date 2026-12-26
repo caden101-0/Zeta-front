@@ -15528,7 +15528,7 @@ function prNow() { if (!PERF.re) return; PERF.re = false; renderer.setPixelRatio
 // ---------------------------------------------------------------- the last few enemies: once nobody else is coming, whoever is left gets a marker and a distance
 const LASTN = 8; let lastL = [], lastT = 0, lastOn = false;
 function lastFind() {   // the squads still standing, or nothing while there are plenty of them or more on the way
-  if (over || !started || raid || (typeof tut !== 'undefined' && tut) || (rw && (rw.c > 0 || rw.pend.C > 0)) || (base && !base.wavesDone && !mis)) return [];
+  if (over || !started || raid || MAP.lay === 'hill' || (typeof tut !== 'undefined' && tut) || (rw && (rw.c > 0 || rw.pend.C > 0)) || (base && !base.wavesDone && !mis)) return [];
   let n = 0; const L = []; for (const r of regs) { if (r.side !== 'C' || r.rebel || r.gone || r.routing || r.struct || !r.alive.length) continue; n += r.alive.length; if (n > LASTN) return []; L.push(r); }
   L.n = n; return L;
 }
