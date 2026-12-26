@@ -180,3 +180,12 @@ Optional small jobs between the missions: `TALE.jobs` (open rule, where to ask),
 - **Supply run** (done): open after `key`. Perrin by the gate. Map layout `convoy` = `road` / `depot` in jobs.js: one 1.5 km road (`RW`) that doubles back to the Night watch gate; `at(s)` gives a point s metres along it. New vehicles `lorry` (ours, `BUILD.lorry`) and `rcar` (raiders, moved along the road by the mission, not by the AI). Two seats: `swapWeapon` on the truck swaps wheel and gun; Perrin does the other one (`Rn`, `J.run()`). Crates fall off as she is hit and are the pay. Test: `tools/tests/convoy.js drive|gun|idle [marines]` (the robot gets no help with shooting).
 - `VW.gunT` = a target for a vehicle's gun that is not where you look.
 - Test: `tools/tests/watch.js [marines] [lose]`.
+
+## Harmony Farms, rebuilt (farm.js)
+
+`F_.farm` is replaced by the mission in farm.js, on its own map layout `homestead` (`FARM.plan` / `FARM.build`, starts straight in first person). Same story beat, same scenes (`farm_ask`), same dog.
+- Steps: wheat, dropship overhead (stand up or move and they see you), the wall and Roark's count, the ambush, the barn (80 s, or Doc opens it and burns his hands), the family to the cellar, the radio, the tone (enemies kneel; leave them and they walk away, shoot and they fight), the dog, open the tank, the bales, blow the tank when they crowd round the radio, The Burner, the end.
+- `f.quiet` = nobody but the player fires (guns, grenades and the squad's grenade ability). `to(place)` moves the Strays; `R.f.ctl` turns off EARLY's own Strays control. `freeze(reg)` holds a squad still (`reg.jam`).
+- `blaze(SM)` = fire and smoke you can add and turn up (`lev`) during a mission.
+- `L.keepOut(x, z)` on a layout keeps trees, rocks and scattered cover out of a place.
+- Enemy numbers are cut for new games by `EARLY.cut` as before. Test: `tools/tests/homestead.js [stand] [early] [slow] [shoot] [soon] [old] [nopic]`.
