@@ -250,3 +250,8 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - RFEEL in game.js, one row per rank (Marine, Sergeant, ODST, Specialist, Spartan): sprint, stamina, jump, gun kick, shake under fire, punch, reload, slide, footsteps, breath, visor range, leading squads. feelTick runs it. Health and gun damage are NOT in it. Works in Story and Career.
 - Test: tools/tests/rankfeel.js. In the admin view you can pick any rank to compare.
 - Next: turn the bigger perks into things you do; guns with magazines underneath and new reloads; then Grunt, Brute and Jackal movement.
+
+## Guns and reloads
+- Assault rifle, battle rifle, SMG and marksman rifle rebuilt in gunArt: magazines underneath (boxMag), handle() is the charging handle you can work. A gun's stats are not touched here.
+- First person reloads: fpMagRl (magazines) and fpShellRl (shotgun, lever rifle) near fpTick. s.rlE = 1 when the gun ran dry (empty drops, bolt is worked), 0 when topping up. The rocket and grenade launchers and plasma guns keep their older reloads.
+- Look: tools/tests/hands.js out ar@0.24 and guns.js. Film: tools/tests/reload.js ar,shotgun
