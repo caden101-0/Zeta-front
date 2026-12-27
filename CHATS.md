@@ -235,3 +235,9 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Career rank comes from level (LVRK in game.js): Sergeant 10, ODST upgrade 20, Major/Spartan 30, level cap 50. Story ranks still come from XP.
 - ODST is the final upgrade on the talent tree (LIFE.card): level 20, 10 points spent, 8 battles won, then the drop mission 'cdrop'.
 - Not built yet: ODST Specialist and the Spartan upgrade at 30. Test: tools/tests/odst.js
+
+## Career specializations (replaces "Career ranks and ODST" for promotions)
+- SPEC in life.js: class XP from battles for the specialization being played, 25 levels per rank layer. Max a layer at your rank to move up (Marine > Sergeant > ODST > Spartan). A new specialization starts at its Marine layer.
+- Stat boosts stay on the player in every specialization and never pass Spartan. Skills stay with their specialization. No ODST Specialist in Career.
+- Career Marine: 65% health, 60% damage. The 1-50 level only unlocks squads and gear.
+- Built: Tactician Marine layer. Next: Sergeant layer (then ODST through cdrop), other specializations, then retire the old talent tree. Test: tools/tests/spec.js
