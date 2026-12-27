@@ -11369,8 +11369,8 @@ const SKPOS = {
 const SKRING = ['Marine', 'Sergeant', 'ODST', 'Spartan'], skRingNow = () => [0, 1, 2, 2, 3][stageIx()];
 const SKGUN = { dmr: 'g_dmr', rail: 'g_rail', gl: 'g_gl', rl: 'g_rl' };
 const skSquads = () => {   // Drilled and Armourer go into your own squads as the battle starts
-  const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms') + (window.SPEC && SPEC.has('rally') ? 0.15 : 0);
-  const hs = h + (window.SPEC && SPEC.has('drill') ? 0.15 : 0); if (hs === 1 && m === 1) return;
+  const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms') + (window.SPEC && SPEC.has('rally') ? 0.15 : 0) + (window.SPEC && SPEC.has('watch') ? 0.1 : 0);
+  const hs = h + (window.SPEC && SPEC.has('drill') ? 0.15 : 0) + (window.SPEC && SPEC.has('guard') ? 0.1 : 0); if (hs === 1 && m === 1) return;
   for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && !q.def.veh && q.sqId && !q.skd) { q.skd = 1; q.def = Object.assign({}, q.def, { hp: Math.round(q.def.hp * hs), dmg: +(q.def.dmg * m).toFixed(2) }); for (const o of q.soldiers) { o.def = o.def === undefined ? o.def : Object.assign({}, o.def, { hp: Math.round(o.def.hp * hs), dmg: +(o.def.dmg * m).toFixed(2) }); o.hp = o.def.hp; } }
 };
 const skv = id => (camp.sk && camp.sk[id]) || 0;
@@ -11479,7 +11479,7 @@ const sxGains = () => { const L = Object.keys(SXG).map(k => [SXI[k], SXG[k]]).so
 // ---- who may carry what: rank opens the class of gun, a skill level earns it, and you still have to buy it
 const ownGun = k => !!(SKGUN[k] && skv(SKGUN[k])) || wpnHas(k) && (rankIx() >= (WPN[k] ? WPN[k].rank : 0) || !!(camp.loot || {})[k]);
 const gunSkOk = k => !GREQ[k] || sxGet().gf.includes(k) || !!(SKGUN[k] && skv(SKGUN[k])) || sxLv(GREQ[k][0]) >= GREQ[k][1];
-const canUse = k => sxGet().gf.includes(k) || ownGun(k) && gunSkOk(k);   // looted guns still work at any rank, once you have the skill
+const canUse = k => !!(window.SPEC && SPEC.issues(k)) || sxGet().gf.includes(k) || ownGun(k) && gunSkOk(k);   // looted guns still work at any rank, once you have the skill
 const gunWhy = k => { const w = WPN[k]; if (!w || canUse(k)) return ''; const L = []; if (rankIx() < w.rank && !(camp.loot || {})[k]) L.push('Opens at ' + rkName(w.rank)); if (!gunSkOk(k)) L.push('needs ' + SXI[GREQ[k][0]].n + ' ' + GREQ[k][1] + ' (you have ' + sxLv(GREQ[k][0]) + ')'); if (!wpnHas(k)) L.push('buy it at a port or base'); const t = L.join(', '); return t.charAt(0).toUpperCase() + t.slice(1); };
 const shopK = () => 0.85 * (1 - pk('price'));
 function sxSquads() {   // your squads carry your command skills into battle
