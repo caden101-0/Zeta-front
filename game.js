@@ -6666,7 +6666,7 @@ function updateSoldier(s, dt) {
   if (s.cvp) { if (!s.cov || reg.pin || simT > s.cvp.until || s.hp < s.cvp.hp - s.def.hp * 0.2 || s.reloadT > 0) { s.cvp = null; } else { tx = s.cvp.x; tz = s.cvp.z; stopD = 0.12; } }
   const drv = VW.man && s === VW.ride; if (man || drv) { const m = VW.mv, mg = Math.min(1, Math.hypot(m[0], m[1])), f = VW.hd, fx = Math.sin(f), fz = Math.cos(f), rx = -Math.cos(f), rz = Math.sin(f);
     if (man) {   // you: the same push up to speed whatever the frame rate, and a clean stop
-      let gx = 0, gz = 0; const V = s.mv2 || (s.mv2 = [0, 0]), run = d.spd * 1.3 * (VW.mvK || 1) * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); let fast = false;
+      let gx = 0, gz = 0; const V = s.mv2 || (s.mv2 = [0, 0]), run = d.spd * 1.3 * rf().walk * (VW.mvK || 1) * (VW.st === 2 ? 0.25 : VW.st === 1 ? 0.55 : 1) * (1 - 0.3 * VW.ads); let fast = false;
       if (mg > 0.02) { let v = run * mg; if (VW.spr && !VW.st && VW.ads < 0.3 && m[1] > 0.3 && reg.stamMax && !reg.stamLock && reg.stam > 0) { v = run * rf().spr; reg.sprT = simT; fast = true; } gx = (fx * m[1] + rx * m[0]) / mg * v; gz = (fz * m[1] + rz * m[0]) / mg * v; }
       const sv = slideStep(s, dt); if (sv !== null) { V[0] = VW.sl.dx * sv; V[1] = VW.sl.dz * sv; }
       else { const ex = gx - V[0], ez = gz - V[1], el = Math.hypot(ex, ez), now = Math.hypot(V[0], V[1]), want2 = Math.hypot(gx, gz), acc = s.jy > 0 ? 9 : want2 < now - 0.05 ? 58 : fast && now > run * 0.9 ? 15 : 46, k = el > 1e-6 ? Math.min(1, acc * dt / el) : 1; V[0] += ex * k; V[1] += ez * k; }
@@ -10926,11 +10926,11 @@ const STAGE = [
 ];
 // ---- how each rank feels to be: spr sprint speed, drain stamina a second, jump take-off speed, kick recoil, rat how easily fire rattles you, mel/shove your punch, rel reload time, slide its speed, step/thud footfall sound, bob, hit how hard hits shake you, vis how far the visor picks out enemies, lead squads near you fight better
 const RFEEL = [
-  { spr: 1.4,  drain: 31, jump: 3.2, kick: 1.32, rat: 1,    mel: 45, shove: 0.55, rel: 1.08, slide: 1.12, step: 0.7,  thud: 0,    bob: 1.3,  hit: 1.5,  breath: 1,    vis: 0,  lead: 0 },
-  { spr: 1.45, drain: 26, jump: 3.4, kick: 1.1,  rat: 0.5,  mel: 55, shove: 0.75, rel: 1,    slide: 1.18, step: 0.75, thud: 0,    bob: 1.12, hit: 1.15, breath: 0.6,  vis: 0,  lead: 1 },
-  { spr: 1.62, drain: 19, jump: 4.6, kick: 0.92, rat: 0.28, mel: 70, shove: 1,    rel: 0.88, slide: 1.5,  step: 0.3,  thud: 0,    bob: 0.85, hit: 0.85, breath: 0.2,  vis: 60, lead: 1 },
-  { spr: 1.65, drain: 18, jump: 4.7, kick: 0.88, rat: 0.24, mel: 70, shove: 1.05, rel: 0.86, slide: 1.52, step: 0.3,  thud: 0,    bob: 0.85, hit: 0.8,  breath: 0.15, vis: 70, lead: 1 },
-  { spr: 1.82, drain: 13, jump: 6.6, kick: 0.5,  rat: 0.06, mel: 70, shove: 2.3,  rel: 0.95, slide: 1.24, step: 1,    thud: 1,    bob: 1.05, hit: 0.45, breath: 0,    vis: 35, lead: 1 }
+  { walk: 0.8,  spr: 1.4,  drain: 31, jump: 3.2, kick: 1.32, rat: 1,    mel: 45, shove: 0.55, rel: 1.08, slide: 1.12, step: 0.7,  thud: 0,    bob: 1.3,  hit: 1.5,  breath: 1,    vis: 0,  lead: 0 },
+  { walk: 0.87, spr: 1.45, drain: 26, jump: 3.4, kick: 1.1,  rat: 0.5,  mel: 55, shove: 0.75, rel: 1,    slide: 1.18, step: 0.75, thud: 0,    bob: 1.12, hit: 1.15, breath: 0.6,  vis: 0,  lead: 1 },
+  { walk: 1,    spr: 1.62, drain: 19, jump: 4.6, kick: 0.92, rat: 0.28, mel: 70, shove: 1,    rel: 0.88, slide: 1.5,  step: 0.3,  thud: 0,    bob: 0.85, hit: 0.85, breath: 0.2,  vis: 60, lead: 1 },
+  { walk: 1,    spr: 1.65, drain: 18, jump: 4.7, kick: 0.88, rat: 0.24, mel: 70, shove: 1.05, rel: 0.86, slide: 1.52, step: 0.3,  thud: 0,    bob: 0.85, hit: 0.8,  breath: 0.15, vis: 70, lead: 1 },
+  { walk: 1,    spr: 1.82, drain: 13, jump: 6.6, kick: 0.5,  rat: 0.06, mel: 70, shove: 2.3,  rel: 0.95, slide: 1.24, step: 1,    thud: 1,    bob: 1.05, hit: 0.45, breath: 0,    vis: 35, lead: 1 }
 ];
 const RSAY = [['MARINE', 'You tire fast, your gun kicks hard and incoming fire shakes your hands. Stay in cover, stay with your squad.'], ['SERGEANT', 'You hold steady under fire. Squads near you shrug it off faster and hit 10% harder.'], ['ODST', 'Quiet feet, a long slide, quick reloads. Your visor marks enemies your side can see.'], ['ODST SPECIALIST', 'As an ODST, a little faster and steadier.'], ['SPARTAN', 'You outrun everyone, jump over cover and barely feel the kick. Your punch sends Grunts flying.']];
 const rf = () => RFEEL[stageIx()] || RFEEL[4], VISP = [];
