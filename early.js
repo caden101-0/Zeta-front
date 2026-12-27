@@ -4,7 +4,7 @@
   const E = window.EARLY = {}, F = () => camp.st && camp.st.f || {}, ORDER = ['b_hill', 'b_farm', 'b_tone', 'b_relay', 'b_key', 'b_docks', 'b_after'];
   E.on = () => !!(F().nu && camp.st.on && !adm.on && !adm.sm);
   E.st = () => { if (!E.on()) return 9; const f = F(); let n = 0; ORDER.forEach((k, i) => { if (f[k]) n = i + 1; }); return n; };   // 0 the hill, 1 the farm, 2 paid, 3 two Marines, 4 hiring, 5 a full squad, 6 second squad and Warthog, 7 Pelican
-  E.gun = () => F().nu && !gearOwn().w_br ? 'ar' : 'br';
+  E.gun = () => (F().nu || camp.game === 'career') && !gearOwn().w_br ? 'ar' : 'br';
   E.fresh = () => { if (!camp.st) SY.fresh(); Object.assign(camp.st.f, { nu: 1, nuS: 0 }); camp.cr = 0; camp.roster = []; camp.vet = []; camp.sqm = []; camp.bench = []; camp.load = { p: 'ar', s: 'pistol', h: 'none' }; delete camp.own; gearOwn(); };
   E.slots = n => E.st() < 6 ? 1 : n; E.alone = () => E.st() < 3;
   const CUT = { farm: 0.6, relay: 0.72, column: 0.85 };   // fewer of them, because there are fewer of you

@@ -227,3 +227,6 @@ Level L to L+1 costs `lvNeed(L)` (300 rising to 1200). `camp.lv2` / `camp.rk0` k
 
 ## Saves (game.js, Dec 26)
 Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gives every save as text (`backupText`, `backupRestore`, keys in `BKP`: add new save keys there). A failed save shows a red warning (`saveFail`). Test: `backup.js`.
+
+## Story and Career (game.js, Dec 26)
+`GAME` is story or career, picked on the main menu. Story keeps the old save keys; career uses `zeta.career`(.2) and `zetaFront.career.v1`(.2). A career camp has `camp.game === "career"` (`camp.mode` is the battle type, not this). `careerStart()` = two Marines, MA-9, 500 credits. story.js keeps the story off in a career, so EARLY, HOME and JOBS stay off. LIFE promotions are shut in career until evaluations exist. Every new-campaign button goes through `newGame()`. Next: operations list, then service record and promotion evaluations (plan in the project audit doc). Test: `career.js`.
