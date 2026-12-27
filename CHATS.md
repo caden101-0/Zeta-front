@@ -241,3 +241,7 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Stat boosts stay on the player in every specialization and never pass Spartan. Skills stay with their specialization. No ODST Specialist in Career.
 - Career Marine: 65% health, 60% damage. The 1-50 level only unlocks squads and gear.
 - Built: Tactician Marine and Sergeant layers, ODST through cdrop, one pick per column. Sniper is built too (issued a DMR; switch by tapping it). Heavy is built too (LMG main, machine gun or rockets in the heavy slot). Breacher is built too (shotgun, grenade launcher at Sergeant). Next: ODST layer, then retire the old talent tree. Test: tools/tests/spec.js
+
+## Enemy health and body motion
+- Every enemy type has one health on every planet (COVHP in clashTune). Later planets hit harder and send more Elites and Brutes. Back-shot bonus is judged from the soldier's own back. Test: tools/tests/hp.js
+- FLOW in game.js: springs that carry the body over the legs (lean, plant, bank, shoulder swing, knocked by hits). Built for the Elite; add a row for Grunt, Brute and Jackal next. Film any unit with tools/tests/film.js, strips with an.js (new acts: go, stop, curve, hits).

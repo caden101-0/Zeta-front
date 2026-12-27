@@ -1215,7 +1215,7 @@ function ground(px, py) {
 const DEFS = {
   marine:   { name: 'Marines',  tag: 'UNSC', side: 'U', n: 5, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5, ab: 'grenade',    abName: 'Grenades',    abCd: 22, targeted: true, abRange: 48 },
 
-  rebel:    { name: 'Rebels',  tag: 'Rebels', side: 'C', n: 4, hp: 40, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5 },
+  rebel:    { name: 'Rebels',  tag: 'Rebels', side: 'C', n: 4, hp: 58, sh: 0,   spd: 3.6,   range: 30, dmg: 4,  cd: 0.45, acc: 0.7,  sp: 2.2, aim: 0.5, burst: 3, kick: 0.35, mag: 24, reload: 1.8, proj: 'bullet', spread: 0.03, movePen: 1.5 },
   spartan:  { name: 'Spartan', tag: 'UNSC', side: 'U', n: 1,  hp: 90, sh: 140, spd: 4.6, range: 34, dmg: 9,  cd: 0.35, acc: 0.9,  sp: 3.2, scale: 1.3, aim: 0.35, burst: 3, kick: 0.2, mag: 32, reload: 1.6, proj: 'bullet', spread: 0.012, movePen: 1, ab: 'overshield', abName: 'Overshield',  abCd: 25 },
   hog:      { name: 'Warthogs', tag: 'UNSC', side: 'U', n: 2,  hp: 160, sh: 0,  settle: 0.5, mag: 14, reload: 0.9, spd: 6.0, turn: 1.9, acc2: 3.5, range: 28, dmg: 8.4,  cd: 0.16, acc: 0.6,  sp: 6,   veh: true, proj: 'bullet', spread: 0.05, movePen: 1, ab: 'charge',      abName: 'Boost Charge', abCd: 14, targeted: true, abRange: 60 },
   shrike:   { name: 'Shrike', tag: 'COV', side: 'C', n: 1, hp: 140, sh: 0, spd: 15, turn: 1.7, range: 34, dmg: 6, cd: 0.16, acc: 0.6, sp: 8, veh: true, fly: true, proj: 'plasma', pcol: 0x55ff9a, spread: 0.04, movePen: 0 },
@@ -2272,21 +2272,51 @@ function fineLegs(s, r, c, mf, run, dt, aim) {
   const G = gaitOf(r), u = s.ph / (2 * Math.PI), cyc = cycLen(c, run) * G.cyc, cr = s.stc || 0, size = c.legLen / 0.95;
   const yaw = s.g.rotation.y; let turn = s.yaw0 === undefined ? 0 : angDiff(s.yaw0, yaw); s.yaw0 = yaw;
   s.trn = (s.trn || 0) + (clamp(dt > 0 ? Math.abs(turn) / dt / 2.5 : 0, 0, 1) - (s.trn || 0)) * Math.min(1, dt * 8);
-  const step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
+  const FW = s.fl ? s.fl.stance * FLOW[r.sp].wide : 0, step = s.trn * (1 - mf); s.tph = (s.tph || 0) + Math.min(0.2, Math.abs(turn) * 1.6);
   const walkBob = Math.abs(Math.cos(s.ph)), bob = lerp(0.045 * (1 - walkBob), 0.09 * walkBob, run) * mf * G.bob;   // walking rises over the planted leg; running sinks into it
-  const drop = (c.drop || 0) + (0.035 + 0.035 * aim * (1 - mf) + (0.05 + G.low) * mf + 0.07 * run * mf + 0.34 * cr) * legK(c) + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
+  const drop = (c.drop || 0) + (0.035 + 0.035 * aim * (1 - mf) + (0.05 + G.low) * mf + 0.07 * run * mf + 0.34 * cr) * legK(c) + (s.fl ? s.fl.d * (1 - cr) * size : 0) + bob * size - Math.sin(simT * 1.7 + s.id) * 0.006 * (1 - mf);
   r.hips.position.y = r.baseY - drop; const hipY = r.hips.position.y - 0.05, AH = c.hock || 0.09, folded = (c.hock ? 0.72 : 0.64) * (c.thigh + c.shin - AH);
   if (s.wtN === undefined) { s.wtN = 1 + (s.id * 1.7) % 4; s.wtG = 0; } if ((s.wtN -= dt) <= 0) { s.wtN = 3 + Math.random() * 5; s.wtG = s.wtG ? (Math.random() < 0.6 ? -s.wtG : 0) : Math.random() < 0.5 ? -1 : 1; }
   s.wtx = (s.wtx || 0) + (s.wtG * (1 - mf) * (1 - aim * 0.85) * (1 - cr) - (s.wtx || 0)) * Math.min(1, dt * (mf > 0.2 ? 8 : 2.2));
   const sway = Math.sin(s.ph) * 0.045 * mf * (1 - run) + Math.sin(simT * 0.6 + s.id) * 0.012 * (1 - mf) + s.wtx * 0.055 * size; r.hips.position.x = sway;
   for (const sd of [-1, 1]) {
     const L = sd < 0, th = L ? r.lT : r.rT, sh = L ? r.lS : r.rS, f = footPath(u + (L ? 0.5 : 0), run, cyc);
-    const idleZ = (L ? 0.17 : -0.15) * size * (0.45 + 0.55 * Math.max(aim, cr)) + (sd * s.wtx < 0 ? 0.07 * Math.abs(s.wtx) * size : 0), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
+    const idleZ = (L ? 0.17 : -0.15) * size * (0.45 + 0.55 * Math.max(aim, cr) + 0.9 * FW) + (sd * s.wtx < 0 ? 0.07 * Math.abs(s.wtx) * size : 0), tl = step > 0.05 ? Math.max(0, Math.sin(s.tph + (L ? Math.PI : 0))) * 0.13 * step : 0;
     const z = lerp(idleZ, f.z * (1 - 0.35 * cr), mf), zz = c.hock ? z - 0.12 : z, room = Math.max(0.02, hipY - AH - 0.015 - Math.sqrt(Math.max(0.0025, folded * folded - zz * zz))), y0 = f.y * size * (c.liftK || 1) * G.lift * mf * (1 - 0.6 * cr) + tl, y = y0 / Math.pow(1 + Math.pow(y0 / room, 4), 0.25);   // eases up to the limit instead of hitting it
     solveLeg(th, sh, c, hipY, z, y);
-    th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr) * (1 - mf * 0.8) + sd * G.splay * mf - sway * 0.6;   // feet apart when standing, narrow when moving
+    th.rotation.z = sd * ((c.wide || 0.075) + 0.05 * cr + 0.13 * FW) * (1 - mf * 0.8) + sd * G.splay * mf - sway * 0.6;   // feet apart when standing, narrow when moving
     (L ? r.lF : r.rF).userData.a = (f.a * mf + tl * 1.5) * (c.hock ? 0.45 : 1);
   }
+}
+// ---- weight: the body is carried on springs over the legs, so it leans into a start, sinks and settles on a stop, rolls into bends and is knocked about by hits.
+// run/walk: forward lean. acc: how far a start or stop throws it. low/wide: how it plants to shoot. hips/twist: hips and shoulders working against each other. hit: how far a shot knocks it. k, z: spring stiffness and damping
+const FLOW = {
+  elite: { run: 0.42, walk: 0.1, acc: 0.026, low: 0.25, wide: 1, stoop: 0.32, prowl: 1, hips: 0.2, twist: 0.34, bounce: 0.05, bank: 0.026, hit: 1, k: 88, z: 0.44 }
+};
+const FLN = ['p', 'r', 'y', 'd'];
+function flow(s, r, mf, run, dt) {
+  const F = FLOW[r.sp], c = r.c; if (!F || !(dt > 0) || s.reg.cmdr) return; let S = s.fl;
+  if (!S || simT - S.t > 0.4) S = s.fl = { t: simT, p: 0, r: 0, y: 0, d: 0, pv: 0, rv: 0, yv: 0, dv: 0, vx: s.vx, vz: s.vz, af: 0, al: 0, hit: s.lastHit, sh: s.sh, stance: 0, step: 0, hx: 0, hz: 0 };
+  S.t = simT; const up = (1 - (s.stp || 0)) * (1 - 0.85 * (s.cr || 0)) * (s.zerk || s.swing > 0 || s.dodgeT > 0 ? 0.35 : 1), aim = s.aim || 0, m = mf * up;
+  const sa = Math.sin(s.ang), ca = Math.cos(s.ang), ax = clamp((s.vx - S.vx) / dt, -40, 40), az = clamp((s.vz - S.vz) / dt, -40, 40); S.vx = s.vx; S.vz = s.vz;
+  const ka = Math.min(1, dt * 14); S.af += (ax * sa + az * ca - S.af) * ka; S.al += (ax * ca - az * sa - S.al) * ka;
+  S.stance += (aim * (1 - mf) * up - S.stance) * Math.min(1, dt * 5); const st = S.stance;
+  if (s.lastHit !== S.hit) {   // each hit is a shove at the shoulder it struck; big ones buckle the knees
+    S.hit = s.lastHit; const a = (s.hitA || 0) - s.ang, q = clamp((s.lastAmt || 8) / 26, 0.35, 1.7) * F.hit * (s.sh > 0 ? 0.55 : 1); S.pv -= Math.cos(a) * 3.1 * q; S.rv += Math.sin(a) * 2.5 * q; S.yv += (s.flinchDir || 1) * 2.7 * q; S.dv += 1.0 * q;
+  }
+  if (S.sh > 0 && s.maxSh && s.sh <= 0) { S.pv -= 4.2 * F.hit; S.yv += (s.flinchDir || 1) * 4; S.dv += 2.4; } S.sh = s.sh;   // shield gone: thrown back on his heels
+  const ft = Math.floor(s.ph / Math.PI); if (ft !== S.step) { S.step = ft; if (m > 0.3) S.dv += (0.25 + 0.5 * run) * m; }   // every footfall lands with weight
+  const w = Math.sin(simT * 0.9 + s.id * 2.1) * 0.6 + Math.sin(simT * 1.63 + s.id) * 0.4, T = {
+    p: (F.walk * m * (1 - run) + F.run * m * run) * (1 - 0.45 * aim) + F.stoop * st + clamp(S.af * F.acc, -0.42, 0.34) * up,
+    r: clamp(-S.al * F.bank, -0.34, 0.34) * up + w * 0.05 * st * F.prowl, y: clamp((s.trn || 0) * -0.05, -0.3, 0.3) * up + w * 0.07 * st * F.prowl,
+    d: F.low * st + (S.af < -3 ? clamp(-S.af * 0.016, 0, 0.2) * up : 0) + (0.5 + 0.5 * Math.sin(simT * 1.1 + s.id * 3)) * 0.03 * st };
+  for (let n = Math.min(5, Math.ceil(dt / 0.012)), h = Math.min(dt, 0.06) / n; n > 0; n--) for (const j of FLN) { const v = j + 'v', k = j === 'd' ? F.k * 1.5 : F.k; S[v] += (k * (T[j] - S[j]) - 2 * F.z * Math.sqrt(k) * S[v]) * h; S[j] += S[v] * h; }
+  S.p = clamp(S.p, -0.7, 0.85); S.r = clamp(S.r, -0.5, 0.5); S.y = clamp(S.y, -0.8, 0.8); S.d = clamp(S.d, -0.06, 0.34);
+  const cs = Math.cos(s.ph), s2 = Math.cos(2 * s.ph), g = 1 - 0.55 * aim, hy = F.hips * cs * m * (0.6 + 0.4 * run), ty = F.twist * cs * m * g;   // the hip goes forward with its foot, the opposite shoulder answers
+  r.hips.rotation.y -= hy; r.hips.rotation.z += Math.sin(s.ph) * 0.07 * m; const tp = S.p + s2 * F.bounce * m, tz = S.r - Math.sin(s.ph) * 0.05 * m, tw = hy + ty + S.y;
+  r.torso.rotation.x += tp; r.torso.rotation.z += tz; r.torso.rotation.y += tw; r.wp.rotation.x -= tp * (0.4 + 0.8 * aim); r.wp.rotation.y -= (ty + S.y * 0.8) * aim;
+  const hk = Math.min(1, dt * 11); S.hx += (tp - S.hx) * hk; S.hz += (tz - S.hz) * hk; r.head.rotation.x -= S.hx * 0.86; r.head.rotation.z -= S.hz * 0.8; r.head.rotation.y -= ty + S.y * 0.7;   // the head is held level and catches up a moment late
+  if (c.oneHand && !(s.throwT > 0) && !(s.swing > 0) && !(s.rl > 0.3) && !s.fg) { const q = up * (1 - 0.6 * aim); r.lU.rotation.x += (-cs * 0.5 * m * (0.5 + run) + S.p * 0.5 - S.pv * 0.07) * q; r.lU.rotation.z -= (0.12 * run * m + Math.abs(S.r) * 0.6 + clamp(S.dv * 0.12, 0, 0.35) + 0.2 * st) * q; r.lL.rotation.x -= (0.35 * run * m + Math.max(0, cs) * 0.3 * m + 0.3 * st) * q; }   // the free arm balances him
 }
 const ID_Q = THREE.Quaternion ? new THREE.Quaternion() : null;
 function fineFinish(s, r, c) {   // last step: feet flat to the ground, hands wrapped round the gun
@@ -2599,7 +2629,7 @@ function animHuman(s, dt, aimOn) {
       r.torso.rotation.x = lerp(r.torso.rotation.x, -0.3, kp); r.torso.rotation.y *= 1 - kp; r.head.rotation.x += -0.95 * kp;
     } else if (!c.fine) { r.lT.rotation.z = 0; r.rT.rotation.z = 0; }
   }
-  poseBlend(s, r, dt);
+  flow(s, r, mf, run, dt); poseBlend(s, r, dt);
   if (c.fine) fineFinish(s, r, c);
   if (r.robe) robeTick(r);
   if (s.rec > 0) s.rec = Math.max(0, s.rec - dt * 9);
@@ -4402,9 +4432,9 @@ BUILD.jackal = () => {   // thin bird-like skirmisher; a round energy shield on 
 };
 // ---------------------------------------------------------------- brutes: huge ape-like shock troops. Armour that breaks off piece by piece instead of a shield, and a rage when they are hurt
 const BLOOKS = {
-  shag:    { name: 'Brute', skin: 0x7a675c, fur: 0x8d8074, fur2: 0x5b5048, plate: 0x5b6672, plate2: 0x3a424b, cloth: 0x4a4038, trim: 0x8d9498, ar: 85, hp: 1.1, shag: 1 },
-  guard:   { name: 'Brute Guard', skin: 0x7d6656, fur: 0x4a3c34, fur2: 0x2f2621, plate: 0x3f6c9c, plate2: 0x274766, cloth: 0x55504a, trim: 0x93a0aa, ar: 125, hp: 1 },
-  captain: { name: 'Brute Captain', skin: 0x6e584c, fur: 0x9a9088, fur2: 0x6a625c, plate: 0x6c4a9e, plate2: 0x432d68, cloth: 0x3f3a3a, trim: 0xd0a444, ar: 180, hp: 1.25, crest: 1 },
+  shag:    { name: 'Brute', skin: 0x7a675c, fur: 0x8d8074, fur2: 0x5b5048, plate: 0x5b6672, plate2: 0x3a424b, cloth: 0x4a4038, trim: 0x8d9498, ar: 120, hp: 1, shag: 1 },
+  guard:   { name: 'Brute Guard', skin: 0x7d6656, fur: 0x4a3c34, fur2: 0x2f2621, plate: 0x3f6c9c, plate2: 0x274766, cloth: 0x55504a, trim: 0x93a0aa, ar: 120, hp: 1 },
+  captain: { name: 'Brute Captain', skin: 0x6e584c, fur: 0x9a9088, fur2: 0x6a625c, plate: 0x6c4a9e, plate2: 0x432d68, cloth: 0x3f3a3a, trim: 0xd0a444, ar: 120, hp: 1, crest: 1 },
   chief:   { name: 'War Chief', skin: 0x5e4c42, fur: 0x2c2622, fur2: 0x4a2018, plate: 0x8a1f1c, plate2: 0x4e1210, cloth: 0x2a2420, trim: 0xe8c060, ar: 320, hp: 1.5, crest: 1 }
 };
 let TUFT = null;
@@ -5373,13 +5403,14 @@ function cptStep(dt) {
 }
 const REBN = ['Rebel fighters', 'Rebel gunmen', 'Rebel militia', 'Rebel veterans'];
 function rebSquad(x, z, n) {   // rebels: no shields, plenty of nerve. One squad in four is hardened
-  const vet = rnd() < 0.25, D = DEFS.rebel; return makeReg('rebel', x, z, Object.assign({}, D, { n, mLoss: 130 / n, name: vet ? REBN[3] : REBN[(rnd() * 3) | 0], hp: Math.round((vet ? 78 : 52) + 6 * campP), dmg: +(D.dmg * (vet ? 1.2 : 1)).toFixed(2), range: D.range + (vet ? 4 : 0) }));
+  const vet = rnd() < 0.25, D = DEFS.rebel; return makeReg('rebel', x, z, Object.assign({}, D, { n, mLoss: 130 / n, name: vet ? REBN[3] : REBN[(rnd() * 3) | 0], dmg: +(D.dmg * (vet ? 1.2 : 1)).toFixed(2), range: D.range + (vet ? 4 : 0) }));
 }
 function rwSquad(side, x, z, n) {
   if (side === 'U') { const r = makeReg('marine', x, z, Object.assign({}, DEFS.marine, { name: 'Allied Marines', n, mLoss: 130 / n })); r.rwAlly = true; return freeUnit(r); }
   if (batR()) return rebSquad(x, z, n);
-  if (n >= 5 && rnd() < 0.28) return brutePack(x, z, n);
-  const e = n >= 5 ? 1 + (rnd() < 0.35 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
+  const up = Math.min(5, campP) * 0.1;   // later planets field more Elites and Brutes
+  if (n >= 5 && rnd() < 0.28 + up * 0.4) return brutePack(x, z, n);
+  const e = n >= 5 ? 1 + (rnd() < 0.35 + up ? 1 : 0) + (rnd() < up - 0.1 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0), j = n >= 4 && rnd() < 0.6 ? 1 : 0, g = Math.max(0, n - e - j);
   return makeReg('grunt', x, z, Object.assign({}, DEFS.grunt, { n, mLoss: 130 / n, name: 'Covenant Lance' }), [].concat(Array(Math.min(e, n)).fill('elite'), Array(j).fill('jackal'), Array(g).fill('grunt')));
 }
 function rwStart(u, c, spots) {   // the first wave is already on the field
@@ -5512,7 +5543,7 @@ function misSetup() {
     if (!adm.on && camp.site && camp.site.kind === 'sos') for (const z of [-30, 30]) freeUnit(team('marine', Array(4).fill('marine'), 'Allied militia', -38, z), 'hold');
     { const hasF = camp.roster.some(id => SQ[id].b === 'falcon'), big = waves && camp.site.c >= 40; if (!foeR && (hasF || big)) for (let i = 0; i < (waves && camp.site.c >= 90 ? 2 : 1); i++) { const k = makeReg('shrike', HALF - 8, i ? 30 : -30); k.ai.cmd = true; k.ai.alert = true; } }
     const kp = !adm.on && camp.site && camp.site.pat && camp.site.pat.k; if (kp) kField();
-    if (foeR && !waves) for (let i = 0; i < (kp ? clamp(Math.round(camp.site.c / 5), 1, 8) : 4 + p); i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26, hp: 46 + 6 * p }));
+    if (foeR && !waves) for (let i = 0; i < (kp ? clamp(Math.round(camp.site.c / 5), 1, 8) : 4 + p); i++) makeReg('rebel', spots[i][0], spots[i][1], Object.assign({}, DEFS.rebel, { name: 'Rebel fighters', n: 5, mLoss: 26 }));
     else if (!waves && !foeR) for (let i = 0; i < (adm.on ? adm.cov : (camp.site && camp.site.cn) || COVSQ[p]); i++) mixCov(spots[i][0], spots[i][1], 4 + (p > 1 ? 1 : 0), 1 + (p > 0 ? 1 : 0));
     for (let i = 0; i < (foeR || (!adm.on && camp.site && camp.site.pat) ? 0 : adm.on ? adm.wr : 1 + (p >= 2 ? 1 : 0) + (p >= 4 ? 1 : 0)); i++) makeReg('wraith', 122 + i * 6, (i - 1) * 24, Object.assign({}, DEFS.wraith, { name: 'Wraith' }));
     if (adm.on) { for (let i = 0; i < (adm.cr || 0); i++) makeReg('carap', 112 + i * 6, 12 - i * 20); for (let i = 0; i < (adm.sk || 0); i++) admShrike(i); } else if (!foeR && !waves && !(camp.site && camp.site.pat) && p >= 1) makeReg('carap', 112, 12);
@@ -6679,7 +6710,7 @@ function hurt(s, amt, fx, fz, by) {
   const reg = s.reg, dx = fx - reg.x, dz = fz - reg.z, l = Math.hypot(dx, dz) || 1;
   if (s.def.key === 'cvpad') { const gn = s.reg.gen || (base && base.tg && base.tg.gen); if (gn && !deadReg(gn)) { if (base && base.tg) base.tg.flash = 0.25; return; } }   // the shield holds until the generator is down
   reg.supp = Math.min(14, (reg.supp || 0) + 0.35);            // under fire
-  const dot = dx / l * Math.sin(reg.facing) + dz / l * Math.cos(reg.facing);
+  const dot = s.def.veh || reg.struct ? dx / l * Math.sin(reg.facing) + dz / l * Math.cos(reg.facing) : Math.cos(angDiff(s.ang, Math.atan2(fx - s.x, fz - s.z)));   // his own back, so the same shot always does the same damage
   if (dot < -0.4 && !reg.struct) { amt *= 1.35; reg.morale -= 0.04; }       // flanked / hit from behind
   if (s.def.front) { const a = Math.cos(angDiff(s.ang, Math.atan2(fx - s.x, fz - s.z))); if (a > 0.35) { amt *= s.def.front; if (by && by.reg && by.reg.cmdr && VW.man) snd('clang', s.x, s.z, 0.7); } else if (a < -0.5) amt *= 1.3; }   // a Carapace: shell in front, hot vents behind
   if (reg.fort) amt *= reg.fort.bk ? 0.5 : 0.65;              // dug in (a bunker is sturdier)
@@ -10847,10 +10878,11 @@ function shopWire(el, pr, again) {
   el.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { wear(b.dataset.wear); campSave(); again(); });
 }
 let DEF0 = null;
-function clashTune(p) {   // open-field ranges for everyone, and a Covenant that gets tougher with every planet
+const COVHP = 1.1;   // every enemy type has one health, the same on every planet. Later planets send better-ranked squads and hit harder instead
+function clashTune(p) {   // open-field ranges for everyone, and a Covenant that hits harder with every planet
   if (!DEF0) { DEF0 = {}; for (const k of ['marine', 'spartan', 'rebel', 'grunt', 'jackal', 'elite', 'brute', 'wraith', 'hog', 'falcon', 'scorpion', 'anvil', 'hail', 'petrel', 'carap', 'medic', 'sniper', 'flamer']) { const d = DEFS[k]; if (d) DEF0[k] = { range: d.range, hp: d.hp, sh: d.sh, dmg: d.dmg }; } DEF0.sight = Object.assign({}, SIGHT); }
   for (const k in DEF0) {
-    if (k === 'sight') continue; const d = DEFS[k], b = DEF0[k], cov = d.side === 'C' && k !== 'rebel', f = cov ? 1.1 + 0.12 * p : 1;
+    if (k === 'sight') continue; const d = DEFS[k], b = DEF0[k], cov = d.side === 'C' && k !== 'rebel', f = cov ? COVHP : 1;
     d.range = Math.round(b.range * 1.4); d.hp = Math.round(b.hp * f); if (b.sh !== undefined) d.sh = Math.round(b.sh * f); d.dmg = +(b.dmg * (cov ? 1 + 0.08 * p : 1)).toFixed(2);
   }
   { const h = DEFS.hail; h.gr0 = h.gr0 || h.gr; h.gr = Math.round(h.gr0 * 1.4); }
@@ -10862,7 +10894,7 @@ function campShow(stn) {
   let el = $('camp'); if (!el) { el = document.createElement('div'); el.id = 'camp'; el.style.cssText = CSS; document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#camp button{font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:8px;padding:9px 10px;min-height:42px}#camp button.on{border-color:#6bff9a;background:#1d4a44}#camp button[disabled]{opacity:.45}#camp .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:620px}#camp h2{margin:4px 0;font-size:20px}'; document.head.appendChild(st); }
   el.style.display = 'flex'; camp.sel = Math.max(0, Math.min(camp.sel, PLANETS.length - 1)); const sel = camp.sel, done = camp.done >= PLANETS.length;
   const pts = [[50, 150], [150, 90], [250, 140], [350, 80], [455, 110]];
-  const md = camp.mode || 'clash', str = Math.round((1.1 + 0.12 * (sel + (md === 'invasion' ? 1 : 0))) * 100), MD = { invasion: ['Invasion', 'Ground battle only. No space fight. Pays 80% and the Covenant are a bit stronger.'], clash: ['Clash', 'Space battle, then the ground battle. Full pay, and a fleet win gives support on the ground.'], space: ['Space battle', 'Fleet fight only. Nothing is captured, so you can replay it for credits and XP.'] };
+  const md = camp.mode || 'clash', str = Math.round((1 + 0.08 * (sel + (md === 'invasion' ? 1 : 0))) * 100), MD = { invasion: ['Invasion', 'Ground battle only. No space fight. Pays 80% and the Covenant hit a bit harder.'], clash: ['Clash', 'Space battle, then the ground battle. Full pay, and a fleet win gives support on the ground.'], space: ['Space battle', 'Fleet fight only. Nothing is captured, so you can replay it for credits and XP.'] };
   const msg = camp.msg ? '<div style="background:#1d4a44;border:1px solid #6bff9a;border-radius:8px;padding:8px 12px;text-align:center">' + camp.msg + '</div>' : ''; camp.msg = '';
   const tabs = (stn ? [] : [['mission', 'Mission']]).concat([['troops', 'Troops'], ['armory', 'Armory'], ['armor', 'Armor'], ['ship', 'Ship']]).concat(portHere() ? [['trade', 'Trade']] : []);
   if (!tabs.some(t => t[0] === camp.tab)) camp.tab = tabs[0][0]; const tab = camp.tab;
@@ -10871,7 +10903,7 @@ function campShow(stn) {
     '<div class="row">' + tabs.map(([k, n]) => '<button data-tab="' + k + '"' + (tab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
     (tab === 'mission' ? '' + (stn ? '<div style="text-align:center"><b style="font-size:18px">' + stn.n + '</b><br><span style="opacity:.85">' + stn.d + ' Prices are 15% lower here.</span></div>' : '' +
     
-    '<div style="text-align:center;max-width:560px"><b>' + PLANETS[sel].n + '</b><br>' + PLANETS[sel].d + '<br><span style="opacity:.8">Covenant strength ' + str + '%</span></div>' +
+    '<div style="text-align:center;max-width:560px"><b>' + PLANETS[sel].n + '</b><br>' + PLANETS[sel].d + '<br><span style="opacity:.8">Covenant firepower ' + str + '%</span></div>' +
     '<div class="row">' + Object.keys(MD).map(k => '<button data-mode="' + k + '"' + (md === k ? ' class="on"' : '') + '>' + MD[k][0] + '</button>').join('') + '</div><div style="font-size:13px;opacity:.85;text-align:center;max-width:520px">' + MD[md][1] + '</div>' + (md === 'space' ? '' : '<div class="row"><button data-solo="1"' + (camp.solo ? ' class="on"' : '') + '>Go alone: ' + (camp.solo ? 'ON' : 'off') + '</button></div>' + (camp.solo ? '<div style="font-size:13px;color:#ffb347;text-align:center;max-width:520px">Just you, one Spartan. The Covenant are much stronger, there are no reinforcements or orbital strike, and nobody can revive you. Pays 3x.</div>' : '')) +
     (done ? '<div style="color:#6bff9a">All planets liberated. You can replay any planet.</div>' : '') +
     '<button class="on" id="cLaunch" style="min-width:220px">' + (md === 'space' ? 'Fleet battle at ' : md === 'invasion' ? (camp.lib[sel] ? 'Replay invasion of ' : 'Invade ') : (camp.lib[sel] ? 'Replay ' : 'Liberate ')) + PLANETS[sel].n + '</button>') : tab === 'troops' ? '<div class="row"><b>Your army (' + camp.roster.length + '/' + campSlots() + ')</b></div><div class="row">' + camp.roster.map((id, i) => '<button data-sell="' + i + '">' + SQ[id].n + ' ' + '\u25b2'.repeat(vetRank((camp.vet || [])[i])) + ' &times;</button>').join('') + '</div><div style="font-size:12px;opacity:.7">Tap a squad to sell it back for half price. Army size grows with your captain level and liberated planets. Squads rank up as they fight.</div>' + '<div class="row"><b>Recruiters' + (stn ? ' at ' + stn.n : '') + '</b></div>' + (stn || camp.lib[camp.sel] ? (() => { const st = recStock(stn ? stn.n : 'P' + camp.sel); return '<div style="font-size:12px;opacity:.7">This world\'s reserve. Some refill every 4 days.</div><div class="row">' + Object.keys(st.max).map(k => { const cost = pr(Math.round(SQ[k].c * st.mul[k])), n = st.left[k]; return '<button data-buy="' + k + '"' + (!n || camp.roster.length >= campSlots() || camp.cr < cost ? ' disabled' : '') + '>' + SQ[k].n + ' ' + cost + ' &middot; ' + n + ' of ' + st.max[k] + '</button>'; }).join('') + '</div>'; })() : '<div style="font-size:13px;opacity:.8">No recruiters here: this world is still held by the Covenant.</div>') : tab === 'ship' ? shipTabHtml(pr) + '<div class="row">' + FUP.filter(u => !BIG.some(b => b[0] === u[0])).map(([k, n, c, mx]) => { const l = camp.f[k], cost = pr(Math.round(c * (1 + l * 0.5))); if (!fupOpen(k)) return '<button disabled>' + n + ' &#128274; ' + fupLock(k) + '</button>'; return '<button data-up="' + k + '"' + (l >= mx || camp.cr < cost ? ' disabled' : '') + '>' + n + (l >= mx ? ' (max)' : ' ' + cost + (mx > 1 ? ' \u00b7 lv ' + l : '')) + '</button>'; }).join('') + '</div>' : tab === 'trade' ? tradeHtml() : shopHtml(tab, pr)) +
@@ -15080,7 +15112,7 @@ function admDraw() {
   el.innerHTML = '<h2 style="margin:4px">Admin: combat test</h2><div style="font-size:12px;opacity:.7">Nothing here changes your campaign.</div>' +
     '<div class="row">' + [['ground', 'Ground battle'], ['story', 'Story missions'], ...(STORED.raid ? [] : [['raid', 'Outpost raid']]), ['fly', 'Fly a ship'], ['space', 'Space battle'], ['tour', 'Space and planets']].map(m => '<button data-mode="' + m[0] + '"' + ((adm.mode || 'ground') === m[0] ? ' class="on"' : '') + ' style="min-width:140px">' + m[1] + '</button>').join('') + '</div>' +
     (adm.mode === 'fly' ? admFlyHtml() : adm.mode === 'tour' ? admTourHtml() : adm.mode === 'story' ? admStoryHtml() : adm.mode === 'space' ? admSpaceHtml() : adm.mode === 'raid' ? admRaidHtml() : '<h3>MAP</h3><div class="row">' + ADMMAPS.map(m => '<button data-map="' + m[0] + '"' + (adm.map === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>').join('') + '</div>' +
-    '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1.1 + 0.12 * adm.tier) * 100) + '% &middot; ' + PLANETS[adm.tier].n + '</div>' +
+    '<h3>COVENANT STRENGTH (planet tier)</h3><div class="row">' + PLANETS.map((p, i) => '<button data-tier="' + i + '"' + (adm.tier === i ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '</div><div style="font-size:12px;opacity:.8">' + Math.round((1 + 0.08 * adm.tier) * 100) + '% firepower &middot; ' + PLANETS[adm.tier].n + '</div>' +
     '<h3>ENEMY</h3>' + stp('cov', 'Covenant squads', adm.cov) + stp('wr', 'Wraiths', adm.wr) + stp('cr', 'Carapaces', adm.cr || 0) + stp('sk', 'Shrike flyers', adm.sk || 0) + '<div class="row">' + tg('reb', 'Rebels', adm.reb) + tg('frz', 'Enemy AI off', adm.frz) + '</div>' +
     '<h3>TIME OF DAY</h3><div class="row">' + [[6, 'Dawn'], [12, 'Noon'], [18.5, 'Dusk'], [23, 'Night']].map(t => '<button data-hour="' + t[0] + '"' + (clockHour() === t[0] || (adm.hour === undefined && t[0] === 12) ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>' +
     '<h3>YOUR RANK</h3><div class="row">' + STAGE.map((s, i) => '<button data-stage="' + i + '"' + ((adm.stage === undefined ? 4 : adm.stage) === i ? ' class="on"' : '') + '>' + s.n + '</button>').join('') + '</div>' +
