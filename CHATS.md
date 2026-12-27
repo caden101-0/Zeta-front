@@ -224,3 +224,6 @@ Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves
 
 ## Levelling (game.js)
 Level L to L+1 costs `lvNeed(L)` (300 rising to 1200). `camp.lv2` / `camp.rk0` keep an older save's level and rank. Skills: `sxNeed` doubled. Gun upgrades: `camp.mk`, `camp.parts` (from battles), bought on the gun bench, commander only. Test: `levels.js`.
+
+## Saves (game.js, Dec 26)
+Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gives every save as text (`backupText`, `backupRestore`, keys in `BKP`: add new save keys there). A failed save shows a red warning (`saveFail`). Test: `backup.js`.

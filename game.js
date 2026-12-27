@@ -4744,17 +4744,32 @@ function makeReg(key, x, z, dOver, roles) {
 
 // ---------------------------------------------------------------- campaign: save data, ranks, missions, loadout
 const SAVE_KEY = 'zetaFront.save.v1';
-let save = { xp: 0, credits: 0, tier: 0, war: 0, done: {}, up: {}, owned: {} };
-try { if (typeof localStorage !== 'undefined') { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (j && typeof j === 'object') save = Object.assign(save, j); } } catch (e) { /* storage unavailable: play without saving */ }
-if (!Array.isArray(save.squads) || !save.squads.length) save.squads = [{ id: 'a', name: 'Alpha', kind: 'inf', roles: Array(5).fill('marine') }, { id: 'b', name: 'Bravo', kind: 'inf', roles: Array(5).fill('marine') }, { id: 'h', name: 'Warthogs', kind: 'hog' }];
-for (const q of save.squads) if (q.kind === 'inf') { const cnt = {}; let b = q.roles[0]; for (const x of q.roles) { cnt[x] = (cnt[x] || 0) + 1; if (cnt[x] > (cnt[b] || 0)) b = x; } q.roles = q.roles.map(() => b); }
+// each campaign slot has its own copy of this store (slot 1 keeps the old name)
+const saveKey = n => n === 2 ? SAVE_KEY + '.2' : SAVE_KEY;
+let save, saveN = 1;
+function saveRead(n) {
+  saveN = n; save = { xp: 0, credits: 0, tier: 0, war: 0, done: {}, up: {}, owned: {} };
+  try { if (typeof localStorage !== 'undefined') { const j = JSON.parse(localStorage.getItem(saveKey(n)) || 'null'); if (j && typeof j === 'object') save = Object.assign(save, j); } } catch (e) { /* storage unavailable: play without saving */ }
+  if (!Array.isArray(save.squads) || !save.squads.length) save.squads = [{ id: 'a', name: 'Alpha', kind: 'inf', roles: Array(5).fill('marine') }, { id: 'b', name: 'Bravo', kind: 'inf', roles: Array(5).fill('marine') }, { id: 'h', name: 'Warthogs', kind: 'hog' }];
+  for (const q of save.squads) if (q.kind === 'inf') { const cnt = {}; let b = q.roles[0]; for (const x of q.roles) { cnt[x] = (cnt[x] || 0) + 1; if (cnt[x] > (cnt[b] || 0)) b = x; } q.roles = q.roles.map(() => b); }
+  for (const q of save.squads) if (q.kind === 'inf') fixMed(q);   /* squads are single-role */
+  save.done = save.done || {}; save.up = save.up || {}; save.owned = save.owned || {}; if (save.done.zeta) save.owned.sc = true;
+}
+// a save that used to be shared by both slots is copied to slot 2 once, so neither loses anything
+try { if (localStorage.getItem('zeta.camp.2') && localStorage.getItem(saveKey(2)) === null && localStorage.getItem(SAVE_KEY)) localStorage.setItem(saveKey(2), localStorage.getItem(SAVE_KEY)); } catch (e) { saveFail(true); }
+function saveFail(bad) {   // say so when the browser will not keep a save
+  if (typeof document === 'undefined' || !document.body) return;
+  let el = document.getElementById('savefail');
+  if (!bad) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'savefail'; el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:100000;background:#7a1620;color:#fff;border:1px solid #ff8a8a;border-radius:10px;padding:10px 16px;font:600 14px system-ui,sans-serif;text-align:center;max-width:90vw;pointer-events:none'; el.textContent = 'Your game could not be saved. Go to the main menu and use Back up / restore.'; document.body.appendChild(el); }
+  el.style.display = 'block';
+}
 function fixMed(q) {   // one Medic may replace the last Rifleman once 'Field medic' is bought
   if (!q.roles) return; const b = q.roles[0]; q.roles = q.roles.map(() => b);
   if (q.med && b === 'marine' && (save.up.field || 0) && q.roles.length >= 3) q.roles[q.roles.length - 1] = 'medic'; else q.med = false;
 }
-for (const q of save.squads) if (q.kind === 'inf') fixMed(q);   // squads are single-role
-save.done = save.done || {}; save.up = save.up || {}; save.owned = save.owned || {}; if (save.done.zeta) save.owned.sc = true;
-function writeSave() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
+try { saveRead(localStorage.getItem('zeta.slot') === '2' ? 2 : 1); } catch (e) { saveRead(1); }
+function writeSave() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(saveKey(saveN), JSON.stringify(save)); saveFail(false); } catch (e) { saveFail(true); } }
 const RANKS = [[0, 'Private'], [150, 'Corporal'], [400, 'Sergeant'], [800, 'Lieutenant'], [1400, 'Captain'], [2200, 'Major']];
 function rankOf(xp) { let i = 0; for (let k = 0; k < RANKS.length; k++) if (xp >= RANKS[k][0]) i = k; return { i, name: RANKS[i][1], from: RANKS[i][0], to: RANKS[i + 1] ? RANKS[i + 1][0] : RANKS[i][0] }; }
 const MISSIONS = [
@@ -8646,7 +8661,7 @@ function applyGear(reg) {   // swap the guns (model and numbers) of every soldie
 let pm = null;
 // ---------------------------------------------------------------- the controller drives every full-screen menu: D-pad or left stick moves, A picks, B goes back, LB and RB change tab
 const UIN = { root: null, key: null, was: {}, hold: {} };
-const uiRoot = () => { for (const id of ['gsmith', 'fitter', 'skills', 'ranks', 'loadout', 'camp', 'pmenu', 'hpan', 'mmenu']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
+const uiRoot = () => { for (const id of ['gsmith', 'fitter', 'skills', 'ranks', 'loadout', 'camp', 'pmenu', 'hpan', 'bkp', 'mmenu']) { const e = $(id); if (e && e.style.display && e.style.display !== 'none' && !(id === 'hpan' && !HUB.on)) return e; } return null; };
 const uiKey = b => b.id ? '#' + b.id : Object.keys(b.dataset).filter(k => k !== 't').map(k => k + '=' + b.dataset[k]).join('|') || b.textContent.slice(0, 24);
 function uiList(root) { return [...root.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('.nopad') && b.offsetParent !== null); }
 function uiFocus(root, b, quiet) {
@@ -10717,7 +10732,7 @@ function campLoad() { camp = campNew();
 try { const sv = JSON.parse(localStorage.getItem(SLOT.key(SLOT.n)) || 'null'); if (sv && sv.roster) { camp = Object.assign(campNew(), sv, { f: Object.assign(campNew().f, sv.f) }); if (!('planet' in sv)) camp.planet = null; if (!sv.ships) { camp.cruiser = true; camp.ships = Array.from({ length: Math.max(1, Math.ceil(sv.roster.length / 2)) }, () => ({ k: 'pelican', pilot: true })); } if (!camp.kept && camp.rkSeen === undefined) camp.kept = Array.from(new Set(camp.roster)); } } catch (e) { }   // squads from before ranks stay recruitable
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done); }
 campLoad();
-const campSave = () => { if (adm.sm) return; try { localStorage.setItem(SLOT.key(SLOT.n), JSON.stringify(camp)); } catch (e) { } };
+const campSave = () => { if (adm.sm) return; try { localStorage.setItem(SLOT.key(SLOT.n), JSON.stringify(camp)); saveFail(false); } catch (e) { saveFail(true); } };
 const lvNeed = L => Math.min(1200, 300 + 100 * (L - 1));   // XP to get from level L to the next
 const lvInit = c => { if (!c.lv2) { const x = c.xp || 0, old = [0, 300, 800, 1500, 2400, 3600, 5200, 7200, 9800, 13000]; c.lv2 = { l: 1 + Math.floor(x / 300), x: x - x % 300 }; c.rk0 = old.reduce((a, q, i) => x >= q ? i : a, 0); } return c.lv2; };
 const lvAt = c => { const b = lvInit(c); let l = b.l, x = Math.max(0, (c.xp || 0) - b.x); while (x >= lvNeed(l)) { x -= lvNeed(l); l++; } return { l, x, need: lvNeed(l) }; };
@@ -10861,7 +10876,7 @@ function campShow(stn) {
   el.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (camp.roster.length > 1) { if (window.SQM) SQM.sync(); const id = camp.roster.splice(+b.dataset.sell, 1)[0], sm = window.SQM && camp.sqm.splice(+b.dataset.sell, 1)[0]; if (camp.vet) camp.vet.splice(+b.dataset.sell, 1); camp.cr += Math.floor((sm && sm.m.length ? sm.m.reduce((t, m) => t + (m ? SQM.T[m.k][1] : 0), 0) : SQ[id].c) / 2); campSave(); campShow(stn); } });
   shipWire(el, pr, () => campShow(stn));
   el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const [k, , c, mx] = FUP.find(u => u[0] === b.dataset.up), cost = pr(Math.round(c * (1 + camp.f[k] * 0.5))); if (fupOpen(k) && camp.f[k] < mx && camp.cr >= cost) { camp.cr -= cost; camp.f[k]++; campSave(); campShow(stn); } });
-  let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); if (window.EARLY) EARLY.fresh(); campSave(); campShow(); };
+  let armed = false; $('cWipe').onclick = e => { if (!armed) { armed = true; e.target.textContent = 'Tap again to erase'; return; } camp = campNew(); storeNew(); if (window.EARLY) EARLY.fresh(); campSave(); campShow(); };
   $('cExit').onclick = () => { el.style.display = 'none'; if (stn && stn.back) stn.back(); else galShow(); };
   if (!stn && $('cLaunch')) $('cLaunch').onclick = () => { el.style.display = 'none'; soloRun = !!camp.solo && md !== 'space'; if (md === 'invasion') { campP = camp.sel; fleetRes = 'inv'; startMission2(); } else campLaunch(); };
 }
@@ -12266,7 +12281,7 @@ function warOverlay() {
   el.dataset.k = w.lost ? 'l' : 'w'; el.style.display = 'flex';
   el.innerHTML = w.lost ? '<h1 style="color:#ff5a7a">EARTH HAS FALLEN</h1><p>The war is over. Humanity lost on day ' + campDay() + '.</p><button class="gb on" id="woNew">Start a new campaign</button><button class="gb" id="woMenu">Main menu</button>' : '<h1 style="color:#6bff9a">THE COVENANT ARE BROKEN</h1><p>Earth is safe.</p><button class="gb on" id="woMenu">Keep exploring</button>';
   el.querySelectorAll('button').forEach(b => { b.style.cssText = 'font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:10px;padding:12px 18px;min-width:240px'; });
-  if ($('woNew')) $('woNew').onclick = () => { camp = campNew(); if (window.EARLY) EARLY.fresh(); campSave(); el.style.display = 'none'; el.dataset.k = ''; galShow(); };
+  if ($('woNew')) $('woNew').onclick = () => { camp = campNew(); storeNew(); if (window.EARLY) EARLY.fresh(); campSave(); el.style.display = 'none'; el.dataset.k = ''; galShow(); };
   $('woMenu').onclick = () => { el.style.display = 'none'; el.dataset.k = ''; if (w.lost) { galHide(); menuShow(); } else { w.warned.won = 1; campSave(); } };
 }
 function gCounts() {
@@ -15192,7 +15207,62 @@ function admUI() {
 const slotUsed = c => !!(c && c.roster && (c.done > 0 || c.xp > 0 || (c.t || 0) > 5 || c.st && c.st.i > 0));
 function slotRead(n) { if (n === SLOT.n) return camp; try { return JSON.parse(localStorage.getItem(SLOT.key(n)) || 'null'); } catch (e) { return null; } }
 function slotUse(n) {   // put this campaign away and open the other. Only ever from the main menu
-  if (n === SLOT.n || adm.on || adm.sm) return; campSave(); SLOT.n = n; try { localStorage.setItem('zeta.slot', String(n)); } catch (e) { } campLoad(); worldUse(camp.planet || 'reach'); R3.wid = null; if (window.EARLY) EARLY.clear();
+  if (n === SLOT.n || adm.on || adm.sm) return; campSave(); SLOT.n = n; try { localStorage.setItem('zeta.slot', String(n)); } catch (e) { } campLoad(); saveRead(n); worldUse(camp.planet || 'reach'); R3.wid = null; if (window.EARLY) EARLY.clear();
+}
+function storeNew() { try { localStorage.removeItem(saveKey(SLOT.n)); } catch (e) { } saveRead(SLOT.n); writeSave(); }   // a new campaign starts clean
+// ---- backup: every save as one block of text you can keep in Notes and paste back
+const BKP = ['zeta.camp', 'zeta.camp.2', 'zeta.slot', SAVE_KEY, SAVE_KEY + '.2', 'voidline', 'zeta.pad', 'zetaFront.layouts.v1'];
+function backupText() {
+  if (slotUsed(camp)) campSave();
+  const keys = {}; for (const k of BKP) { try { const v = localStorage.getItem(k); if (v !== null) keys[k] = v; } catch (e) { } }
+  return JSON.stringify({ game: 'zeta-front', v: 1, at: new Date().toISOString(), keys });
+}
+function backupRestore(text) {   /* returns '' on success, otherwise what is wrong */
+  let d; try { d = JSON.parse(String(text).trim()); } catch (e) { return 'That is not a complete backup. Copy all of it and paste again.'; }
+  if (!d || d.game !== 'zeta-front' || !d.keys) return 'That is not a Zeta Front backup.';
+  const camps = ['zeta.camp', 'zeta.camp.2'].filter(k => d.keys[k]);
+  try { for (const k of camps) if (!JSON.parse(d.keys[k]).roster) return 'A campaign in this backup is damaged.'; } catch (e) { return 'A campaign in this backup is damaged.'; }
+  if (!camps.length) return 'There is no campaign in this backup.';
+  const old = {};
+  try {
+    for (const k of BKP) old[k] = localStorage.getItem(k);
+    for (const k of BKP) if (typeof d.keys[k] === 'string') localStorage.setItem(k, d.keys[k]);
+  } catch (e) {
+    try { for (const k in old) if (old[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, old[k]); } catch (x) { }
+    return 'This browser would not keep the backup. Nothing was changed.';
+  }
+  SLOT.n = d.keys['zeta.slot'] === '2' ? 2 : 1; if (!d.keys[SLOT.key(SLOT.n)]) SLOT.n = 3 - SLOT.n;
+  campLoad(); saveRead(SLOT.n); worldUse(camp.planet || 'reach'); R3.wid = null; if (window.EARLY) EARLY.clear();
+  return '';
+}
+function backupShow() {
+  let el = $('bkp');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'bkp';
+    el.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#05080f;color:#e6f4ff;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(24px,env(safe-area-inset-top)) 20px 20px;overflow:auto;text-align:center';
+    document.body.appendChild(el);
+  }
+  const B = 'font:inherit;color:#fff;background:#1b2740;border:1px solid #4a5a7a;border-radius:10px;padding:10px 18px;min-height:44px;min-width:260px';
+  const T = 'width:min(640px,92vw);height:90px;background:#0b1220;color:#9fc0dd;border:1px solid #2b3a5a;border-radius:8px;font:11px monospace;padding:8px;flex:none';
+  el.innerHTML = '<h2 style="margin:0">Back up / restore</h2><div style="max-width:640px;line-height:1.5">To back up: copy the text and keep it somewhere safe, like Notes.</div>' +
+    '<textarea id="bkOut" readonly style="' + T + '"></textarea><button id="bkCopy" style="' + B + '">Copy backup</button>' +
+    '<div style="max-width:640px;line-height:1.5;margin-top:8px">To restore: paste a backup here. It replaces the campaigns that are in it.</div>' +
+    '<textarea id="bkIn" placeholder="Paste your backup here" style="' + T + '"></textarea><button id="bkGo" style="' + B + '">Restore</button><div id="bkMsg" style="min-height:20px;color:#ffd75e"></div><button id="bkBack" style="' + B + '">Back</button>';
+  el.style.display = 'flex'; $('bkOut').value = backupText();
+  const say = t => { $('bkMsg').textContent = t; };
+  $('bkCopy').onclick = () => {
+    const t = $('bkOut'), byHand = () => say('Copying is blocked here. Press and hold the text, Select All, then Copy.');
+    const old = () => { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } if (ok) say('Copied. Paste it into Notes.'); else byHand(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(() => say('Copied. Paste it into Notes.'), old); else old();
+  };
+  $('bkGo').onclick = () => {
+    const b = $('bkGo'); if (!$('bkIn').value.trim()) { say('Paste a backup first.'); return; }
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to restore'; return; }
+    delete b.dataset.sure; b.textContent = 'Restore';
+    const bad = backupRestore($('bkIn').value); if (bad) { say(bad); return; }
+    menuShow(); $('bkOut').value = backupText(); $('bkIn').value = ''; say('Restored.');
+  };
+  $('bkBack').onclick = () => { el.style.display = 'none'; };
 }
 function slotCard(n) {
   const c = slotRead(n), u = slotUsed(c), b = u && c.st && c.st.v === 6 && typeof TALE !== 'undefined' && TALE.beats[c.st.i];
@@ -15209,14 +15279,14 @@ function menuShow() {
   const prog = slotUsed(camp), other = 3 - SLOT.n, room = prog && !slotUsed(slotRead(other));
   el.innerHTML = '<div class="sub">UNSC &nbsp;VS&nbsp; COVENANT</div><h1>ZETA FRONT</h1><div class="sub" style="margin-bottom:18px">COMMAND THE WAR AS A SPARTAN</div>' +
     '<div style="display:flex;gap:12px;justify-content:center">' + slotCard(1) + slotCard(2) + '</div>' + (prog ? '<button class="on" id="mmCont">Continue campaign ' + SLOT.n + '</button>' : '') +
-    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign' + (room ? ' in slot ' + other : '') + '</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
+    '<button' + (prog ? '' : ' class="on"') + ' id="mmNew">New campaign' + (room ? ' in slot ' + other : '') + '</button><button id="mmBk">Back up / restore</button><button id="mmCtl">Controls</button><button id="mmPad">Controller settings</button><button id="mmAdm" style="min-width:120px;min-height:36px;font-size:13px;opacity:.7">Admin</button>' +
     '<div id="mmCtlTxt" style="display:none;max-width:560px;font-size:13px;line-height:1.6;opacity:.9;text-align:left;background:#0b1220cc;border:1px solid #2b3a5a;border-radius:10px;padding:10px 14px">Touch: tap a regiment, tap ground to move, tap an enemy to attack. Drag pans, pinch zooms and twists to rotate. Drag a box on empty ground to select many. The order bar has Move, Attack-move, Hold, Retreat and Stop.<br>Views: the View button (or E) cycles top-down, tabletop and third-person with your Spartan.<br>Xbox, controlling your Spartan: left stick move, right stick look, RT fire, LT aim, X reload, Y swap weapon, right stick click melee, B crouch (hold: prone), A jump (or board a vehicle, or climb over low cover in front of you), click the left stick to run and keep running, B while running to slide, View changes view. D-pad: up attack there, down follow me, left hold, right fall back. Hold RB and use the D-pad to pick a squad (left/right), Assault (up) or Defend here (down). LB lean left, RB lean right, LB+RB together supply drop. (In the drop mission, right stick click calls the Pelican.) Change this under Controller settings (also Y on the pause menu).<br>Xbox, other views: left stick pan, right stick rotate and zoom, LB/RB cycle, A order.<br>Keyboard: WASD, Q/E, A/B/T/R, 1-5 groups, Space.</div>';
   el.style.display = 'flex'; document.body.classList.add('hub'); galHide();
   const go = () => { el.style.display = 'none'; galShow(); };
   if ($('mmCont')) $('mmCont').onclick = go;
-  $('mmNew').onclick = e => { if (room) slotUse(other); else if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase campaign ' + SLOT.n; return; } camp = campNew(); if (SY.fresh) SY.fresh(); if (window.EARLY) EARLY.fresh(); campSave(); go(); };
+  $('mmNew').onclick = e => { if (room) slotUse(other); else if (prog && !$('mmNew').dataset.sure) { $('mmNew').dataset.sure = 1; e.target.textContent = 'Tap again to erase campaign ' + SLOT.n; return; } camp = campNew(); storeNew(); if (SY.fresh) SY.fresh(); if (window.EARLY) EARLY.fresh(); campSave(); go(); };
   el.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { slotUse(+b.dataset.slot); menuShow(); const q = $('mmCont') || $('mmNew'); if (q.focus) q.focus(); });
-  $('mmAdm').onclick = admShow;
+  $('mmAdm').onclick = admShow; $('mmBk').onclick = backupShow;
   if ($('mmPad')) $('mmPad').onclick = padSettings;
   $('mmCtl').onclick = () => { const t = $('mmCtlTxt'); t.style.display = t.style.display === 'none' ? 'block' : 'none'; };
 }
