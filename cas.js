@@ -10,7 +10,7 @@ BRAIN.person('cas', {
     ['loss', 'anger+2, grief+1'], ['win', 'warm+0.8, anger-0.6'], ['heavy', 'grief+2.5, dread+1.5, warm-1'], ['light&win', 'warm+1.8'], ['down>=1', 'dread+2, grief+1.2'], ['down>=3', 'grief+2, anger+1.5'],
     ['medown', 'dread+2.5, warm+0.8'], ['kept', 'warm+2, trust+1, honest+1'], ['broke', 'anger+2, trust-0.8, honest-1'],
     // the closer he gets, the worse he sleeps
-    ['trust>=4&!cas_known', 'tired+1.4, dread+0.8'], ['trust>=7&!cas_known', 'grief+1, warm+1'], ['b_docks&!cas_known', 'grief+1.9, tired+2, dread+1.4'], ['roark_dead&!cas_known', 'grief+0.8, anger+1'], ['b_docks&warm>=5&!cas_known', 'anger+2.2, warm-1.5']
+    ['trust>=4&!cas_known', 'tired+1.4, dread+0.8'], ['trust>=7&!cas_known', 'grief+1, warm+1'], ['b_docks&!cas_known', 'grief+1.9, tired+2, dread+1.4'], ['cas_quiet', 'grief+1, tired+1'], ['cas_squad', 'grief+1.5, warm-1'], ['roark_dead&!cas_known', 'grief+0.8, anger+1'], ['b_docks&warm>=5&!cas_known', 'anger+2.2, warm-1.5']
   ],
   wants: {
     sting: { base: 5.8, anger: 0.5, brash: 0.45, warm: -0.6, trust: -0.6 }, brood: { base: -2.2, grief: 0.55, heavy: 1.4, loss: 0.6, tired: 0.2 }, teach: { base: 8.2, win: 0.4, n: -0.06, grief: -0.15 }, tease: { base: 3.4, warm: 0.95, light: 1.4, grief: -0.35, trust: 0.2, loss: -2 },
@@ -74,6 +74,9 @@ night | You should be asleep. One of us should.
 guilty&grief>=6 | (sad) You keep coming back over here. // I wish you'd... no. Nothing. Sit.
 
 [open.sting]
+cas_quiet | (hard) What? // You keep starting to say something.
+cas_squad | (hard) Go in. Your tea\u2019s getting cold. Theirs is.
+cas_alone | (hard) Stop being careful with me. They\u2019ll hear you being careful.
 n=0 | You're the one off the hill. // Don't tell me your name yet. Let's see how the week goes.
 trust<2 | I've been watching you for four days. You always look left first. Somebody's going to notice that.
 trust<2 | Your lot do love a parade. You walk like there's one behind you.
@@ -91,6 +94,10 @@ guilty&anger>=5 | (hard) Don't bring me food. Don't sit there and bring me food 
 guilty&trust>=6&anger>=5 | (hard) You should pick your friends better. I mean that. I'm not being funny.
 
 [open.brood]
+cas_quiet | (sad) Has Theo said anything? He laughs a half second late now.
+cas_squad | (sad) Nobody\u2019s hit me. I keep wishing somebody would get it over with and shout.
+cas_squad | (sad) Theo walks round the long way now. So he doesn\u2019t go past.
+cas_alone | (sad) You know, and you\u2019re still sitting there. I keep checking.
 | (sad) It's gone quiet. I don't like it. I grew up near a pump. It's only quiet when something's broken.
 due&heavy | (sad) I had seven rounds left at the end. {lost} of ours down, and I had seven rounds left. I keep turning that over.
 due&heavy&trust<3 | (sad) {lost} of yours. // I'd got used to a few of them.
@@ -103,6 +110,8 @@ trust>=6&!b_docks | (sad) I've been counting how many people I'd miss. It used t
 run<=-2 | (sad) They're talking about us on the Freeport band. They're sorry for us. That's how bad it is.
 
 [open.teach]
+cas_squad | I\u2019ll show you the angle off the silo. Somebody else should know it, in case you decide you don\u2019t want me up there.
+cas_alone | Come here. If I\u2019m ever the one in your scope, you breathe out first. // I mean it. Learn it properly.
 | Come here. Lie down. No, there. Now look at that ridge and tell me what's wrong with it. >> move teach
 due | Never shoot from the place that looks best. Everybody looks at the place that looks best.
 due | Pick the one who's pointing. If he's pointing, the rest of them are listening. Then they're not.
@@ -114,6 +123,9 @@ n>=4 | Put your sharpshooters up high and leave them there. Don't keep moving us
 trust>=5 | You've got patient. When you came here you fired like you were being charged rent. Who did that? // It'd better not have been me.
 
 [open.tease]
+cas_quiet | (warm) Best week I\u2019ve had here. Nobody\u2019s asked me anything. You\u2019re all being lovely.
+cas_squad | Doc brought me a cushion. A CUSHION. I\u2019m being punished by two different people in two different ways.
+cas_alone | (smile) You\u2019re the worst person to have a secret with. You keep looking at me like I\u2019ve got something on my face.
 | You've got a leaf on you. It's been there since yesterday. We had a vote. We decided not to tell you.
 due&light&win | {lost} down. That's nothing. That's a bad wedding. I'm nearly in a good mood, so watch yourself.
 due&win | We won, and I got to sit down for most of it. Best job in the army.
@@ -126,6 +138,9 @@ trust>=7 | (warm) If anybody asks, I can't stand you. I've got a reputation. It'
 dog&warm>=3 | The dog's brought me a boot. It's not mine. It's not anybody's here. I'm trying not to ask him about it.
 
 [open.check]
+cas_quiet | You all right? You and Theo both look like you haven\u2019t slept. Have I missed something?
+cas_squad | You don\u2019t have to come out here. Gate\u2019s covered.
+cas_alone | (sad) Still ours? // I mean me. Am I still... don\u2019t answer. Sit.
 medown | You went down. // I had him before you hit the ground. I want you to know that. I had him.
 medown&trust<3 | You're alive, then. Right. I'll put the shovel back.
 medown&trust>=5 | (sad) I counted. Twenty seconds. I can shoot eleven people in twenty seconds. I did. It didn't get you up any faster.
@@ -462,7 +477,7 @@ brash>=3 | (hard) I think you've never had to pay for anything twice.
 });
 
 // ================================================================ the moments you only get once
-TALE.talks.cas.push(['cas_gate', 'b_tea&!b_docks', 1], ['cas_after', 'b_after', 1]);
+TALE.talks.cas.push(['cas_gate', 'b_tea&!b_docks', 1], ['cas_after', 'b_after&!cas_known', 1]);
 TALE.fx.late = () => { const h = clockHour(); if (h > 5 && h < 21.5) camp.t = (camp.t || 0) + (22.5 - h) / 24 * DAY; try { TOWN.relight(); } catch (e) { oops(e); } };   // some things are only said at night
 TALE.scenes.cas_gate = { set: 'camp', t: `
 ~ late
@@ -541,3 +556,158 @@ cas(sad): You've got to stop being like this. All of you. You've got to stop.
 cas: Go and get warm. I've got the watch.
 note: He's had the watch for three nights. There's something written on the inside of his wrist, and he's been trying to scrub it off. You can still read the first word. It says SUNRISE.` };
 TALE.idle.cas.push(['b_docks&!cas_known', 'I\u2019m up. I was up.'], ['b_docks&!cas_known', 'I\u2019ve got the watch. Go to bed.'], ['b_docks&!cas_known', 'Did you want this seat? You can have it. I was going.']);
+
+// ================================================================ part 2: the old tape. Theo brings it to you at the farm (HOME.tape in home.js); cas_known from here on, and one of cas_alone / cas_squad / cas_quiet
+TALE.talks.theo.push(['theo_tape', 'b_after&at_home&!cas_known', 1], ['tape_theo_q', 'cas_quiet&at_home', 1], ['tape_theo_a', 'cas_alone&at_home', 1]);
+TALE.talks.doc.push(['tape_doc', 'cas_squad', 1]);
+TALE.talks.roark.push(['tape_roark', 'cas_squad&!roark_dead', 1]);
+TALE.scenes.theo_tape = { set: 'camp', t: `
+~ late
+@ theo
+note: Theo doesn't wave you over. He just looks at you, with one side of his headphones held out, until you come.
+theo: I've been going back through the recorder. The one in the tent, at Aszod. I wanted Abel's voice. He sang, some nights. I wanted one of him singing.
+theo(sad): I found something else.
+note: Gravel. A click. Then somebody close to the microphone, talking very quietly.
+cas(sad): "Teague, it's me. Saltmarsh Docks. Friday, first light. They're lifting people off the south pier. Get yours onto the second boat."
+note: A man says bless you. The first click. The second click. And then, long after, a third one, and a hiss that doesn't belong to anybody.
+theo(sad): That third one isn't Teague. That's a relay. It's one of theirs.
+note: Friday. First light. The south pier. You were there. So was everybody.
+theo(sad): He's on my form. Next of kin. I signed it last week. I used his colour.
+theo(sad): Tell me it's somebody doing his voice. You're good at telling me things.
+* It's him. => him
+* I'm sorry, Theo. => him ~ +theo 1
+= him
+~ set cas_known
+note: He takes the headphones back and holds them in his lap.
+theo: He's in the doorway. He hasn't heard. I don't... I can't be the one who decides this.
+@ cas
+note: Cas is mending a strap, with his back to you. He's humming. He only does that when he thinks nobody's listening.
+* Leave it with me. I'll talk to him alone. => alone ~ set cas_alone
+* The squad hears it. Now. => squad ~ set cas_squad
+* Nobody hears it. Not yet. => quiet ~ set cas_quiet
+
+= alone
+@ theo
+theo: Till morning. I'll sit here till morning. If he comes over, I'll pretend I'm asleep. I'm terrible at it.
+@ cas
+note: You put the recorder on the crate beside him and press the button. He knows it by the gravel. His hands stop before he's said a word.
+note: He lets it run to the end. To the third click. Then he winds it back, and listens to the third click again.
+cas(sad): I never heard that. I had it off by then.
+cas(sad): I knew they came. I didn't know how. I've been telling myself it was somebody else's radio.
+* You didn't know. => dk ~ +cas 1, set cas_forgiven
+* People died because of you. => pd ~ set cas_blamed
+* Why, Cas? => why ~ +cas 1
+= why
+cas(sad): Because Teague's got two girls, and one boat, and nobody else was ever going to send them one.
+cas(sad): They got on it. That's the thing. His girls are alive. I can't even wish I hadn't.
+-> ask
+= dk
+cas(hard): Don't. I knew it was a secret. You don't keep a thing secret if you think it's safe.
+-> ask
+= pd
+cas: Yes.
+note: He waits for the rest of it. He'd take any amount.
+cas(sad): Yes. Say the other thing as well. About Roark. I can see you not saying it.
+= ask
+cas: So what are you going to do with me?
+* You're going to tell them. Yourself. => own ~ set cas_owes
+* Nothing. This stays with me. => keep ~ +cas 1, set cas_pact
+= own
+cas(sad): Yeah. I'd want that. // Give me till I've got the nerve. If I haven't got it by the time it matters, you play them the tape.
+-> al
+= keep
+cas(sad): You don't know what you're picking up. It's heavy. It doesn't get put down.
+note: He takes the strap up again and finds he can't see the holes.
+= al
+@ wide
+note: When you go back past the radio, Theo has his eyes shut, very hard, like a child.
+-> end
+
+= squad
+@ wide
+note: Theo pulls the headphones out of the socket and turns the dial all the way up. He doesn't call anybody. He just presses the button.
+note: It's Cas's own voice that brings them in. Gravel, click, Teague. When it says "pier", everybody is on their feet except Cas.
+@ cas
+cas(sad): That's me.
+note: He doesn't wait to be asked. He puts the rifle down on the floor, and pushes it away from himself with his foot.
+cas(sad): There's a third click. I expect Theo's told you what it is.
+@ doc
+doc(sad): I wrote them down. Everybody off the south pier that we didn't get. I've got the book here. // Do you want the number, or the names?
+cas: The names.
+note: Doc reads them. It takes a long time. Nobody sits down.
+? roark_dead -> sd
+@ roark
+roark: I've known about that radio since your second week. I thought it was your mum.
+roark(sad): I slept with my back to you so you'd know you didn't have to.
+note: He looks down at where his leg stops, and at the one Cas made him. He leaves it on.
+roark: It's a good leg.
+note: Cas makes a noise you haven't heard from anybody before.
+roark: {nm}. It was your pier too. Say something.
+-> sq
+= sd
+note: There's nobody left to say whose turn it is. Doc and Theo both look at the empty crate, and then they look at you.
+= sq
+* He stays. We need him. => st ~ +cas 2, -theo 1, set cas_stays
+* He stays, but he doesn't eat with us. => ou ~ -cas 1, set cas_out
+* I can't forgive it. Not tonight. => nf ~ +doc 1, set cas_unforgiven
+= st
+theo(hard): Do we? // Do we need him? You say it like it's easy.
+cas(sad): Theo.
+theo(sad): No. You don't get to use that voice.
+note: Cas stays. That night he carries his crate out past the truck anyway. Nobody asked him to.
+-> se
+= ou
+cas: That's fair. That's more than fair.
+note: He picks up his own crate from the doorway and carries it out into the yard, past the truck.
+-> se
+= nf
+cas(sad): Good. Somebody shouldn't.
+= se
+@ wide
+note: His coat is still on its hook. Theo stands looking at the coloured letters for a while. He doesn't take it down.
+-> end
+
+= quiet
+@ theo
+theo: Not yet. All right. Not yet.
+theo(sad): Don't ask me to wipe it, though. It's got Abel on the other side.
+note: He puts the tape in his shirt pocket and buttons the flap.
+theo: How am I going to look at him? I'm really asking. What do I do with my face?
+* Do what you always do. => q1
+* You don't have to look at him. => q2
+= q1
+theo(sad): I put his name up in different colours. That's what I always do.
+-> qe
+= q2
+theo(sad): Then he'll know. He notices everything. It's his actual job.
+= qe
+@ cas
+note: Across the barn Cas looks up, sees the two of you with your heads together, and smiles. It's a real one. You have to sit there and get it.` };
+TALE.scenes.tape_theo_q = { set: 'camp', t: `
+@ theo
+theo: He asked if I was cross with him. I said I had a headache. He went and found me something for it. He walked to Aszod.
+theo(sad): I've still got the tape. It's making a square mark on my chest.
+* Hold on a bit longer. => a
+* Do you want me to carry it? => b ~ +theo 2
+= a
+theo(sad): I can do a bit. I don't know how big a bit is.
+-> end
+= b
+theo(sad): No. If you've got it, I've got nothing to do but think about it. At least this way I've got a job.` };
+TALE.scenes.tape_theo_a = { set: 'camp', t: `
+@ theo
+theo: Did he say he was sorry?
+theo(sad): No, don't tell me. If he did, I'll forgive him, and I haven't finished being this yet.
+note: He's redone the letters on one of the hooks. Not Cas's. He's done all of the others, and stopped.` };
+TALE.scenes.tape_doc = { set: 'camp', t: `
+@ doc
+doc: I take him his food. Somebody has to check he eats it.
+doc(sad): He asked for the book. He's copying the names onto the inside of his sleeve. I told him that's no way to keep well, and he said he wasn't trying to.
+doc(sad): I've given him paper. It's something he can put down.` };
+TALE.scenes.tape_roark = { set: 'camp', t: `
+@ roark
+roark: You want to know if I'm angry. I'm so angry I've had to sit down, and as you know, getting down is a whole performance now.
+roark(sad): But I'd watched him four months before I ever turned my back. I didn't get that wrong. What he did and what he is, I've got to carry both.
+roark: He'll be on the gate. He'll be there when you get back. Don't go being kind to him too fast. He couldn't stand it.` };
+TALE.idle.cas.push(['cas_squad', 'I\u2019m on the gate.'], ['cas_squad', 'You\u2019re all right. Go in.'], ['cas_alone', 'Not now. Too many ears.']);
+

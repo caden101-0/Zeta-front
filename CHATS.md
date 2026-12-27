@@ -204,7 +204,8 @@ Optional small jobs between the missions: `TALE.jobs` (open rule, where to ask),
 
 Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves the squad AND his people, and it breaks him. He passes times and places to a friend on Freeport (Teague) to get families out. **He is the reason the Covenant came to Saltmarsh Docks**, so Roark's leg or death is on him, and only he knows. Our own story, no copied plot or lines.
 - Done (part 1): his mind (`BRAIN.person('cas')`), scenes `cas_gate` (after `b_tea`) and `cas_after` (after `b_after`), clues in `key`, the docks, `after`, the relay. `guilty` in his lines = `b_docks` and not yet `cas_known`. A third entry in `TALE.talks` (1) = plays before anything else he has to say. `~ late` moves the clock to night.
-- Next: Theo hears Cas on an old tape (the recorder light in `cas_gate`) and brings it to the player; face him, tell the squad, or keep quiet (`cas_known`). Then the breaking point on Freeport, with three endings: a last stand, leaving with his people, or staying.
+- Done (part 2): `theo_tape` plays at the farm after `b_after` (`HOME.tape`). The tape shows a third click: a Covenant relay. Sets `cas_known` and one of `cas_alone` (then `cas_owes` he tells them himself, or `cas_pact`), `cas_squad` (`cas_stays` / `cas_out` / `cas_unforgiven`; he keeps to the yard) or `cas_quiet`. Test: `tape.js`.
+- Next: the breaking point on Freeport, with three endings: a last stand, leaving with his people, or staying.
 - Flags the next part can use: `cas_seen`, `cas_let`, `cas_kept`, `cas_warned`, `cas_told` (you gave him a time or a number), `cas_yes`, `cas_who`, `cas_inside`, `cas_radio`, `cas_near`, `cas_absolved`, `cas_suspect`.
 - Never write him wanting to die or hurting himself. Tests: `castalk.js`, `mindrun.js cas`.
 
