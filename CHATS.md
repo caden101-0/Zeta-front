@@ -230,3 +230,8 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 
 ## Story and Career (game.js, Dec 26)
 `GAME` is story or career, picked on the main menu. Story keeps the old save keys; career uses `zeta.career`(.2) and `zetaFront.career.v1`(.2). A career camp has `camp.game === "career"` (`camp.mode` is the battle type, not this). `careerStart()` = two Marines, MA-9, 500 credits. story.js keeps the story off in a career, so EARLY, HOME and JOBS stay off. LIFE promotions are shut in career until evaluations exist. Every new-campaign button goes through `newGame()`. Next: operations list, then service record and promotion evaluations (plan in the project audit doc). Test: `career.js`.
+
+## Career ranks and ODST
+- Career rank comes from level (LVRK in game.js): Sergeant 10, ODST upgrade 20, Major/Spartan 30, level cap 50. Story ranks still come from XP.
+- ODST is the final upgrade on the talent tree (LIFE.card): level 20, 10 points spent, 8 battles won, then the drop mission 'cdrop'.
+- Not built yet: ODST Specialist and the Spartan upgrade at 30. Test: tools/tests/odst.js
