@@ -107,6 +107,7 @@ Third person, every direction, whatever ship you own. The old top-down battles (
 ## Loot (loot.js, Dec 26)
 - Enemies drop things you walk up to: guns with rolled bonuses, armor, trophies from named enemies. Credits, ammo and med kits are pulled to you. Three supply crates a battle (solid, so they are cover); none in the Hill or inside the Tithe. Hold X (or touch the card, or F) to take, keep holding to use a gun at once. A tap of X still reloads.
 - Rarity: Standard, Tuned, Rare, Prototype, Legendary (0 to 4 bonuses, a Legendary also has a name and a kill perk). One copy of each gun is kept, the best one (`camp.roll[gun]`); worse copies sell. `LOOT.mix` feeds the bonuses into `equip()` like gun parts.
+- Every gun you own shows on the Loadout page, also the ones you cannot use yet (greyed, with the skill they need). `camp.newg` = guns not looked at yet (NEW badge, count on the tab). Pick-up cards say where the thing went. In a battle, a gun picked on that page goes straight into your hands. Test: `lootmenu.js`.
 - After a win the squad picks up what is left. The old random gun after a win is still there until the hangar crate replaces it.
 - `camp.rec` counts what you have done (kills, big, veh, boss, wins, crates, g_<gun class>). Rebirths will ask for these.
 

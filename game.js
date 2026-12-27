@@ -8733,7 +8733,7 @@ function pmBattleDo(k) {
 }
 function pmClose(resume) {
   mindHide();
-  const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return; pm.sure = false;
+  const el = $('pmenu'); if (el) el.style.display = 'none'; if (!pm) return; pm.sure = false; if (pm.seen && window.LOOT) LOOT.looked();
   if (pm.from === 'gal') { gal.pause = !resume; galHud(); } else if (resume && started && !over) paused = false;
   if (pm.from !== 'gal') refreshButtons();
 }
@@ -8741,9 +8741,9 @@ function pmDraw() { const el = $('pmenu'), o = el.querySelector('.bd'), y = o &&
 const LKARM = ['h', 'v', 'c', 's', 'f', 'k', 'col', 'gold'], LKGUN = [['p', 'Primary'], ['s2', 'Sidearm'], ['hv', 'Heavy']];
 function gunStats(k) { const w = WPN[k]; return w && w.bar ? '<b style="font-size:24px">' + w.n + '</b><small style="margin-bottom:8px">' + w.d + '</small>' + (window.LOOT ? LOOT.info(k) : '') + ['Power', 'Range', 'Speed'].map((n, i) => '<div class="mt"><span>' + n + '</span><i><u style="width:' + w.bar[i] * 20 + '%"></u></i></div>').join('') + '<div class="mt"><span>Magazine</span><b>' + (w.mag || 32) + '</b></div>' : ''; }
 function pmLoadout(box) {   // only what you own and can use. A on a gun carries it, A again puts it away
-  const cur = pm.gun && WPN[pm.gun] ? pm.gun : loadPick().p;
-  return '<div class="ld"><div>' + LKGUN.map(([id, n]) => { const L = lkOpts(id).filter(o => o[3] && o[0] !== 'none'); return '<div class="hd">' + n + '</div>' + (L.length ? '<div class="gr">' + L.map(o => '<button class="gn' + (o[4] ? ' eq' : '') + '" data-gun="' + o[0] + '" data-slot="' + id + '"><img alt="" src="' + gunPic(o[0]) + '"><b>' + o[1] + '</b><small>' + (o[4] ? 'Equipped' : 'Owned') + '</small>' + (window.LOOT ? LOOT.tag(o[0]) : '') + '</button>').join('') + '</div>' : '<small style="margin-bottom:16px">Nothing yet. Heavy weapons are sold in hub armories.</small>'); }).join('') +
-    '</div><div class="box"><img alt="" src="' + gunPic(cur) + '">' + gunStats(cur) + (GFIT[cur] ? '<button data-gs="' + cur + '" style="margin-top:12px"><b>Gunsmith</b><small>Sights, suppressors, grips, stocks and more</small></button>' : '') + '<small style="margin-top:12px">More guns are sold in hub armories. Changes apply from your next battle.</small></div></div>';
+  const N = window.LOOT && !adm.on && camp.newg || [], cur = pm.gun && WPN[pm.gun] ? pm.gun : N.length ? N[N.length - 1] : loadPick().p, inB = pm.from === 'battle', lk = !adm.on && !canUse(cur) ? gunWhy(cur) : '';
+  return '<div class="ld"><div>' + LKGUN.map(([id, n]) => { const L = lkOpts(id).filter(o => (o[3] || !adm.on && wpnHas(o[0])) && o[0] !== 'none'), nw = k => window.LOOT && LOOT.isNew(k); L.sort((a, b) => b[3] - a[3] || nw(b[0]) - nw(a[0])); return '<div class="hd">' + n + '</div>' + (L.length ? '<div class="gr">' + L.map(o => '<button class="gn' + (o[4] ? ' eq' : '') + '" data-gun="' + o[0] + '" data-slot="' + id + '"' + (o[3] ? '' : ' style="opacity:.62"') + '><img alt="" src="' + gunPic(o[0]) + '"><b>' + o[1] + '</b><small' + (o[3] ? '' : ' style="color:#ffb09a"') + '>' + (o[4] ? 'Equipped' : o[3] ? 'Owned' : o[2]) + '</small>' + (nw(o[0]) ? '<small style="color:#ffd24a;font-weight:700">NEW</small>' : '') + (window.LOOT ? LOOT.tag(o[0]) : '') + '</button>').join('') + '</div>' : '<small style="margin-bottom:16px">Nothing yet. Heavy weapons are sold in hub armories.</small>'); }).join('') +
+    '</div><div class="box"><img alt="" src="' + gunPic(cur) + '">' + gunStats(cur) + (lk ? '<div style="margin-top:10px;color:#ffb09a"><b>Not yet</b><small style="color:#ffb09a">' + lk + '. It is yours, and it stays here until you can use it.</small></div>' : '') + (GFIT[cur] ? '<button data-gs="' + cur + '" style="margin-top:12px"><b>Gunsmith</b><small>Sights, suppressors, grips, stocks and more</small></button>' : '') + '<small style="margin-top:12px">' + (inB ? 'The gun you pick goes straight into your hands.' : 'More guns are sold in hub armories, and enemies drop them.') + '</small></div></div>';
 }
 function pmArmory() {
   if (!LKARM.includes(LK.sl)) LK.sl = 'h'; const own = id => lkOpts(id).filter(o => o[3]), nm = id => { const o = own(id).find(q => q[4]); return o ? o[1] : 'Standard'; }, i = rankIx(), nx = CRANK[i + 1], t = LKSLOT.find(q => q[0] === LK.sl)[1];
@@ -8754,7 +8754,7 @@ function pmBody() {
   const el = $('pmenu'), box = h => '<div class="box">' + h + '</div>', TABS = PMTABS.concat(pm.from === 'battle' ? [['battle', 'Battle']] : []); if (!TABS.some(t => t[0] === pm.tab)) pm.tab = 'loadout'; const tab = pm.tab;
   const roster = camp.roster || [], types = window.SQM && !adm.on ? SQM.types() : [...new Set(roster)].filter(id => SQ[id]), gearable = id => SQ[id].b === 'marine' || SQ[id].b === 'spartan';
   let body = '';
-  if (tab === 'loadout') body = pmLoadout(box);
+  if (tab === 'loadout') { body = pmLoadout(box); pm.seen = 1; }
   else if (tab === 'armory') body = pmArmory();
   else if (tab === 'life') body = LIFE.body2();
   else if (tab === 'battle') body = pmBattle(box);
@@ -8786,11 +8786,11 @@ function pmBody() {
     body = '<div class="col" style="gap:10px">' + box('<b style="font-size:24px">' + CRANK[i][0] + '</b><small>Level ' + campLvl() + ', ' + camp.xp + ' XP' + (next ? '. ' + next[0] + ' at ' + next[1] : '') + '</small>') + '<button data-go="skills"><b>Skills and talents</b><small>' + (sxTodo() + Math.max(0, skFree()) || 'No') + ' points and perks waiting. Changes apply from your next battle.</small></button>' + (clsSlot() ? '<div class="hd" style="margin-top:8px">' + STAGE[stageIx()].n.replace(' Specialist', '') + ' specialty</div>' + CLS.map(c => '<button data-cls="' + c[0] + '" class="' + (clsNow() === c[0] ? 'eq' : '') + '"><b>' + c[1] + '</b><small>' + (clsNow() === c[0] ? 'Active. ' : '') + c[2] + '</small></button>').join('') : '') + '</div>';
   }
   const pad = !!(navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)), hint = (l, c, t) => '<span><u style="color:' + c + ';border-color:' + c + '">' + l + '</u>' + t + '</span>', two = tab === 'loadout' || tab === 'armory';
-  el.innerHTML = '<div class="tabs">' + (pad ? '<span class="bk">LB</span>' : '') + TABS.map(t => '<button class="nopad' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + (pad ? '<span class="bk">RB</span>' : '') + '</div><div class="bd">' + body + '</div><div class="ft">' +
+  el.innerHTML = '<div class="tabs">' + (pad ? '<span class="bk">LB</span>' : '') + TABS.map(t => '<button class="nopad' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + (t[0] === 'loadout' && window.LOOT && LOOT.news() ? ' <span style="color:#ffd24a">(' + LOOT.news() + ' new)</span>' : '') + '</button>').join('') + (pad ? '<span class="bk">RB</span>' : '') + '</div><div class="bd">' + body + '</div><div class="ft">' +
     (pad ? hint('A', '#7be36a', two ? 'Equip, press again to take off' : 'Select') + hint('B', '#ff6b5e', 'Back') + (pm.from === 'battle' ? hint('Y', '#ffd24a', 'Controller settings') : '') + (tab === 'armory' ? hint('RS', '#cfe6f2', 'Turn') : '') : '<button class="nopad on" data-go="resume">Resume</button>') + '<em>' + camp.cr + ' cr</em><span>Day ' + clockDay() + ', ' + clockText() + '</span></div>';
   const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
   on('[data-bt]', b => pmBattleDo(b.dataset.bt)); on('[data-tab]', b => { pm.tab = b.dataset.tab; pm.sure = false; pmDraw(); }); on('[data-lks]', b => { LK.sl = b.dataset.lks; pmDraw(); });
-  on('[data-gs]', b => gsOpen(b.dataset.gs, HUB.on)); on('[data-gun]', b => { const id = b.dataset.slot, k = b.dataset.gun, eq = loadPick()[lkWs(id)] === k; pm.gun = k; lkPick(id, eq ? (id === 'hv' ? 'none' : id === 'p' ? (window.EARLY ? EARLY.gun() : 'br') : 'pistol') : k); });
+  on('[data-gs]', b => gsOpen(b.dataset.gs, HUB.on)); on('[data-gun]', b => { const id = b.dataset.slot, k = b.dataset.gun, eq = loadPick()[lkWs(id)] === k; pm.gun = k; if (window.LOOT) LOOT.looked(k); if (!adm.on && !canUse(k)) { snd('click'); pmDraw(); return; } lkPick(id, eq ? (id === 'hv' ? 'none' : id === 'p' ? (window.EARLY ? EARLY.gun() : 'br') : 'pistol') : k); });
   on('[data-lkv]', b => { const v = +b.dataset.lkv; lkPick(LK.sl, armorPick()[LK.sl] === v ? 0 : v); });
   on('[data-cls]', b => { (camp.cls || (camp.cls = {}))[clsSlot()] = b.dataset.cls; if (!adm.on) campSave(); pmDraw(); }); on('[data-who]', b => { pm.who = b.dataset.who; pmDraw(); }); on('[data-sq]', b => { pm.pick = b.dataset.sq; pmDraw(); });
   on('[data-w]', b => {
@@ -8812,7 +8812,7 @@ function lkOpts(id) {   // [value, name, note, open, picked] for one slot
 }
 function lkPick(id, v) {
   const o = lkOpts(id).find(q => String(q[0]) === String(v)); if (!o || !o[3]) return;
-  const ws = lkWs(id); if (ws) { camp.load = loadPick(); camp.load[ws] = o[0]; } else { camp.armor = armorPick(); camp.armor[id] = o[0]; }
+  const ws = lkWs(id); if (ws) { camp.load = loadPick(); camp.load[ws] = o[0]; if (pm && pm.from === 'battle' && started && !over) { const c = cmdrSoldier(), g = o[0] === 'none' ? camp.load.p : o[0]; if (c && c.wBase && !c.dead && !c.onVeh && !(window.RELAY && RELAY.riding) && c.wpn !== g) { equip(c, g); c.cd = Math.max(c.cd || 0, 0.5); c.drawT = 1; } } } else { camp.armor = armorPick(); camp.armor[id] = o[0]; }
   if (!adm.on) campSave(); pmDraw();
 }
 function lkModel(tr) {   // tr: pieces being tried on
@@ -10845,7 +10845,7 @@ function spaceEnd(win) {
   camp.cr += cr; camp.xp += xp; camp.msg = (win ? '<b style="color:#6bff9a">Fleet victory at ' : '<b style="color:#ff5a7a">Fleet defeat at ') + PLANETS[p].n + '</b><br>+' + xp + ' XP &middot; +' + cr + ' credits' + (campLvl() > lv0 ? '<br><b style="color:#ffd9a0">CAPTAIN LEVEL ' + campLvl() + '</b>' : ''); if (!win) capture(); campSave(); galShow();
 }
 function takeLoot() {   // after a ground win: maybe a gun (or Spartan armor) you don't own, plus salvage for the hold
-  const got = window.LOOT ? LOOT.tally() : [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; } }));
+  const got = window.LOOT ? LOOT.tally() : [], own = gearOwn(), rk = rankIx(), pool = Object.keys(WPN).filter(k => !wpnHas(k) && WPN[k].rank <= rk + 2).map(k => ({ n: WPN[k].n, take: () => { own['w_' + k] = 1; (camp.loot || (camp.loot = {}))[k] = 1; if (window.LOOT) LOOT.fresh(k); } }));
   for (const k of stageIx() === 4 ? ['h', 'c', 's', 'v', 'f', 'k'] : ['v', 'f', 'k']) ARM[k][1].forEach((o, i) => { if (!armHas(k, i) && o[1] <= rk) pool.push({ n: o[0] + (k === 'f' || k === 'k' ? '' : ' ' + ARM[k][0].toLowerCase()), take: () => { own['a_' + k + i] = 1; } }); });
   if (pool.length && Math.random() < 0.6) { const x = pool[Math.floor(Math.random() * pool.length)]; x.take(); got.push(x.n); }
   const room = holdMax() - holdUsed(), n = Math.min(room, 1 + Math.floor(Math.random() * 3));
@@ -10878,7 +10878,7 @@ function campEnd(win) {
   campSave();
   $('ovb').innerHTML = '<h1 style="color:' + (win ? '#6bff9a' : '#ff5a7a') + '">' + (win ? ((camp.site && camp.site.title) || (camp.site ? camp.site.n : PLANETS[p].n) + ' LIBERATED').toUpperCase() + (soloRun ? ' - ALONE' : '') : 'DEFEAT') + '</h1>' +
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP ' + (window.EARLY && EARLY.st() < 2 ? '' : '&nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span>') + '</p>' +
-    (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (loot.length ? '<p style="color:#ffd24a;margin:4px 0">Loot: ' + loot.join(', ') + '</p>' : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
+    (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (loot.length ? '<p style="color:#ffd24a;margin:4px 0">Loot: ' + loot.join(', ') + '</p>' : '') + (window.LOOT ? LOOT.hint() : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
     (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
     sxGains() + (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
