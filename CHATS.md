@@ -189,3 +189,12 @@ Optional small jobs between the missions: `TALE.jobs` (open rule, where to ask),
 - `blaze(SM)` = fire and smoke you can add and turn up (`lev`) during a mission.
 - `L.keepOut(x, z)` on a layout keeps trees, rocks and scattered cover out of a place.
 - Enemy numbers are cut for new games by `EARLY.cut` as before. Test: `tools/tests/homestead.js [stand] [early] [slow] [shoot] [soon] [old] [nopic]`.
+
+## Visgrad Relay, rebuilt (station.js)
+
+`F_.relay` is replaced by the mission in station.js, on its own map layout `station` (`RELAY.plan` / `RELAY.build`, starts straight in first person, night, snow). Same story beat, same `cage` scene and choices, same recording.
+- Steps: the hole in the wire, three desks in three huts you can walk into, Theo plays the last log (the dish turns by itself, all lights on, every enemy kneels for 10 s: `kn`), the cage, charges on the dish, behind the concrete, drop the dish on the squads under it, hold the pad, the Pelican, 34 s on the tail gun (a dropship you can shoot down), out.
+- Being seen: standing in a searchlight (`lights`, walls and huts give shade: `shade`), or in front of a patrol. `f.see` fills, then `rouse(why)` starts the fight early. Shooting does it too. The mission carries on either way.
+- The ride: `f.ride` is the clock. You are pinned to the ramp each step (`elv`), the machine gun is lent with `equip` and given back by `SY.undo`; `RELAY.riding` stops weapon swapping. Your men are `aboard` and hidden.
+- `L.bare(x, z)` on a layout keeps grass off a floor. `FARM.kneel(soldier, k)` is shared with the farm.
+- Test: `tools/tests/visgrad.js [run] [fire] [soon] [miss] [old] [lose] [nopic]`.
