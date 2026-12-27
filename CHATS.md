@@ -244,7 +244,7 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 
 ## Enemy health and body motion
 - Every enemy type has one health on every planet (COVHP in clashTune). Later planets hit harder and send more Elites and Brutes. Back-shot bonus is judged from the soldier's own back. Test: tools/tests/hp.js
-- FLOW in game.js: springs that carry the body over the legs (lean, plant, bank, shoulder swing, knocked by hits). Rows for Elite, Grunt (waddle, arms out), Brute (heavy; staggers after losing 30% of his health quickly, look only) and Jackal (darting head, shield kept up). Film any unit with tools/tests/film.js, strips with an.js (new acts: go, stop, curve, hits).
+- FLOW in game.js: springs that carry the body over the legs (lean, plant, bank, shoulder swing, knocked by hits). Rows for Elite, Brute (heavy; staggers after losing 30% of his health quickly, look only) and Jackal (darting head, shield kept up). The Grunt has no row on purpose: Caden tried new Grunt motion and did not like it, so he keeps his original movement. Film any unit with tools/tests/film.js, strips with an.js (new acts: go, stop, curve, hits).
 
 ## How each rank feels
 - RFEEL in game.js, one row per rank (Marine, Sergeant, ODST, Specialist, Spartan): sprint, stamina, jump, gun kick, shake under fire, punch, reload, slide, footsteps, breath, visor range, leading squads. feelTick runs it. Health and gun damage are NOT in it. Works in Story and Career.
