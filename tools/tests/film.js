@@ -12,7 +12,7 @@ await ev(kind=>{window.requestAnimationFrame=()=>0;const m=$('mmenu');if(m)m.sty
  const C=new THREE.PerspectiveCamera(30,560/480,.2,900);renderer.setPixelRatio(1);renderer.setSize(560,480,false);const big=(D.scale||1);let cx=s.x;
  window.FR=()=>{for(let i=0;i<4;i++){const dt=1/120;t+=dt;simT+=dt;if(s.rag){ragStep(s,dt);continue}if(s.dead)continue;const sp=t<.35?0:t<2.3?D.spd*1.15:0;v+=clamp(sp-v,-20*dt,11*dt);s.ang=t<2?s.ang+clamp(angDiff(s.ang,Math.atan2(X-s.x+.5,Z-s.z)),-2.6*dt,2.6*dt):turnToward(s.ang,Math.PI/2,5*dt);
   s.vx=Math.sin(s.ang)*v;s.vz=Math.cos(s.ang)*v;s.x+=s.vx*dt;s.z+=s.vz*dt;s.moving=v>.8;const aim=t>2.35;s.tgt=aim?e:null;s.aimT=aim?9:0;if(aim&&t<5.1&&(s._f=(s._f||.3)-dt)<=0){s._f=t%1<.6?.13:.5;s.rec=1;s.mz=.04}
-  if(t>nh&&t<5.1){nh+=.5;s.lastHit=simT;s.lastAmt=nh>4.5?34:15;s.flinch=1;s.flinchA=nh>4.5?1.2:.85;s.flinchV=0;s.flinchDir=nh%1>.5?1:-1;s.hitA=s.ang+.4*s.flinchDir}
+  if(t>nh&&t<5.1){nh+=.5;s.lastHit=simT;s.lastAmt=nh>4.5?34:15;if(kind==='brute')s.hp-=s.def.hp*.12;s.flinch=1;s.flinchA=nh>4.5?1.2:.85;s.flinchV=0;s.flinchDir=nh%1>.5?1:-1;s.hitA=s.ang+.4*s.flinchDir}
   s.g.position.set(s.x,H(s.x,s.z),s.z);s.g.rotation.set(0,s.ang,0);animHuman(s,dt,aim);
   if(t>5.2){s.hitA=s.ang+.2;s.killPush=1.2;s.hitY=1.1;s.lastAmt=30;s.dead=true;s.g.updateMatrixWorld(true);s.rag=ragNew(s)}}
   for(const q of regs)for(const o of q.soldiers)o.g.visible=o===s;cx+=(s.x-cx)*.12;const y=H(X,Z);C.position.set(cx+4.6*big,y+1.7*big,Z+6.2*big);C.lookAt(cx+.3,y+.85*big,Z);C.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;renderer.render(scene,C);return renderer.domElement.toDataURL('image/jpeg',.9)}},kind);
