@@ -8367,6 +8367,9 @@ const cfKey = c => c ? GSL.map(q => c[q[0]] || '').join('.').replace(/\.+$/, '')
 function gunCfg(k) {   // the parts you have on this gun
   const c = (camp.gs || {})[k], o = {}; if (!c || !GFIT[k]) return o; for (const q in c) if (c[q] && GPART[c[q]] && (GFIT[k][q] || []).includes(c[q]) && (camp.gp || {})[c[q]]) o[q] = c[q]; return o;
 }
+const MK = ['', 'Mk II', 'Mk III'], MKCOST = [null, [900, 6], [2500, 14]];   // credits, weapon parts
+const gunMk = k => (camp && !adm.on && camp.mk && camp.mk[k]) || 0;
+function mkBuy(k) { const n = gunMk(k) + 1, C = MKCOST[n]; if (!C || adm.on) return false; const cr = Math.round(C[0] * (1 - pk('price'))); if (camp.cr < cr || (camp.parts || 0) < C[1]) return false; camp.cr -= cr; camp.parts -= C[1]; (camp.mk || (camp.mk = {}))[k] = n; sxAdd('engi', cr * 0.5); campSave(); return true; }
 const partFx = c => { const t = {}; for (const q in c) { const e = GPART[c[q]].e; for (const x in e) t[x] = (t[x] || 0) + e[x]; } return t; };
 function gunFit(k, c) {   // the longer barrel and taller sight move where the muzzle and your eye go
   const f = GUNFIT[k] || GUNFIT.ar; if (!c || !cfKey(c)) return f; const a = GANC[k] || {}, o = Object.assign({}, f);
@@ -8609,6 +8612,7 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   if (d.boom && d.splash) { d.splash = +(d.splash * 1.3).toFixed(2); d.dmg = +(d.dmg * 1.15).toFixed(2); }
   if (k === 'br') { d.range = Math.round(B.range * w.range); d.spread = B.spread * w.spread; }
   d.recoil = (w.recoil || 0) * (1 - 0.1 * skv('grip')); if (d.splash) { d.splash = +(d.splash * (1 + 0.1 * skv('blast'))).toFixed(2); d.dmg = +(d.dmg * (1 + 0.15 * skv('shred'))).toFixed(2); } d.snd = w.snd || ''; d.pellets = w.pellets || 0; d.beam = !!w.beam; d.tight = w.tight || 0.4; d.pcol = w.col || B.pcol; VW.zm = w.zoom || 0;
+  if (s.reg && s.reg.cmdr && gunMk(k)) { d.dmg = +(d.dmg * (1 + 0.08 * gunMk(k))).toFixed(2); d.reload = +(d.reload * (1 - 0.05 * gunMk(k))).toFixed(2); }
   { const c = GCL[k]; d.dmg = +(d.dmg * (1 + pk(GCD[c]))).toFixed(2); d.reload = +(d.reload * (1 - pk('rel'))).toFixed(2); d.spread *= 1 - pk('spr'); d.recoil *= 1 - pk('rec'); d.mag = Math.round(d.mag * (1 + pk('mag'))); d.range = Math.round(d.range * (1 + pk('rng'))); if (d.splash) d.splash = +(d.splash * (1 + pk('blast'))).toFixed(2); }
   { const f = q => fx[q] || 0; d.dmg = +(d.dmg * (1 + f('dmg'))).toFixed(2); d.range = Math.round(d.range * (1 + f('rng'))); d.spread *= 1 - f('spr'); d.recoil *= 1 - f('rec'); d.reload = +(d.reload * (1 - f('rel'))).toFixed(2); d.cd = +(d.cd * (1 - f('rof'))).toFixed(3); d.mag = Math.round(d.mag * (1 + f('mag'))); if (cf.op) VW.zm = fx.zm; VW.adsK = 1 - f('ads'); VW.mvK = 1 + f('mv'); VW.hipK = 1 - f('hip'); VW.brace = f('brace'); s.quiet = !!fx.q; VW.sndR = (cf.br ? 0.93 : 1) * (cf.mz === 'comp' || cf.mz === 'brake' ? 1.07 : 1); }   // the parts bolted on
   const a = s.wAmmo[k] || [d.mag, 0, 0]; s.mag = a[0]; s.reloadT = a[1]; s.rlDur = a[2]; s.shots = 0;
@@ -8688,7 +8692,7 @@ const GFXN = { dmg: 'damage', rng: 'range', spr: 'accuracy', rec: 'recoil contro
 const gfxSay = e => { const L = Object.keys(GFXN).filter(q => e[q]).map(q => '<span class="' + (e[q] > 0 ? 'up' : 'dn') + '">' + (e[q] > 0 ? '+' : '-') + Math.round(Math.abs(e[q]) * 100) + '% ' + GFXN[q] + '</span>'); if (e.q) L.unshift('<span class="up">Quiet, no flash. Shots don\'t give you away</span>'); return L.join(''); };
 function gunNums(k, c) {   // the real numbers this gun would have in your hands
   const w = WPN[k], R = DEFS.spartan, e = partFx(c), f = q => e[q] || 0, cl = GCL[k], rate = 1 / (k === 'br' ? R.cd : w.cd || R.cd), zm = c.op ? e.zm : w.zoom || 0;
-  return [['Damage', (k === 'br' ? R.dmg : R.dmg * w.dmg) * STAGE[stageIx()].dmg * (w.pellets || 1) * (1 + pk(GCD[cl])) * (1 + f('dmg')), 90, 1], ['Shots a second', rate, 15, 1], ['Range', R.range * w.range * (1 + pk('rng')) * (1 + f('rng')), 95, 1, ' m'], ['Accuracy', 100 / (1 + w.spread * (1 - f('spr')) * (1 - pk('spr')) * 0.55), 100, 1], ['Recoil', (w.recoil || 0.004) * 1000 * (1 - f('rec')) * (1 - pk('rec')), 72, -1], ['Reload', (w.reload || R.reload) * (1 - pk('rel')) * (1 - f('rel')), 4, -1, ' s'], ['Magazine', (w.mag || R.mag) * (1 + pk('mag')) * (1 + f('mag')), 120, 1], ['Aim speed', (ADST[k] || 0.24) * (1 - f('ads')) * 1000, 420, -1, ' ms'], ['Zoom', 66 / (40 - zm), 4.8, 1, 'x']];
+  return [['Damage', (k === 'br' ? R.dmg : R.dmg * w.dmg) * STAGE[stageIx()].dmg * (w.pellets || 1) * (1 + pk(GCD[cl])) * (1 + f('dmg')) * (1 + 0.08 * gunMk(k)), 90, 1], ['Shots a second', rate, 15, 1], ['Range', R.range * w.range * (1 + pk('rng')) * (1 + f('rng')), 95, 1, ' m'], ['Accuracy', 100 / (1 + w.spread * (1 - f('spr')) * (1 - pk('spr')) * 0.55), 100, 1], ['Recoil', (w.recoil || 0.004) * 1000 * (1 - f('rec')) * (1 - pk('rec')), 72, -1], ['Reload', (w.reload || R.reload) * (1 - 0.05 * gunMk(k)) * (1 - pk('rel')) * (1 - f('rel')), 4, -1, ' s'], ['Magazine', (w.mag || R.mag) * (1 + pk('mag')) * (1 + f('mag')), 120, 1], ['Aim speed', (ADST[k] || 0.24) * (1 - f('ads')) * 1000, 420, -1, ' ms'], ['Zoom', 66 / (40 - zm), 4.8, 1, 'x']];
 }
 const GSM = { on: false, k: 'br', sl: 'mz', hov: null, ang: 1.15, raf: 0 };
 function benchStyle() {   // the look shared by the gunsmith and the fitting room
@@ -8707,13 +8711,19 @@ function gsOpen(k, shop) {
 }
 function gsClose() { GSM.on = false; const el = $('gsmith'); if (el) el.style.display = 'none'; if (LK.cv && LK.cv.parentNode && LK.cv.parentNode.id === 'gsV') LK.cv.remove(); LK.sz = ''; if (GSM.m) { GSM.S.remove(GSM.m); GSM.m = null; GSM.mk = ''; } const pe = $('pmenu'); if (pe && pe.style.display && pe.style.display !== 'none') pmDraw(); else if (HUB.on && HUB.ins) insDraw(); }
 function gsPreview() { const c = Object.assign({}, gunCfg(GSM.k)); if (GSM.hov !== null && GSM.hov !== undefined) { if (GSM.hov) c[GSM.sl] = GSM.hov; else delete c[GSM.sl]; } return c; }
+function mkHtml(k) {   // the upgrade button on the bench
+  if (adm.on) return ''; const n = gunMk(k) + 1, C = MKCOST[n]; if (!C) return '<div style="margin-top:6px;color:#ffd24a;font-weight:700">Fully upgraded: +16% damage, 10% quicker reload</div>';
+  const cr = Math.round(C[0] * (1 - pk('price'))), have = camp.parts || 0, ok = camp.cr >= cr && have >= C[1] && wpnHas(k);
+  return '<button id="gsMk" data-main="1"' + (ok ? '' : ' disabled') + ' style="margin-top:6px;padding:8px 14px;font:700 15px system-ui,sans-serif;border:1px solid #ffd24a;border-radius:8px;background:' + (GSM.ask === k ? '#6a5212' : '#2a2410') + ';color:#ffe9a8;opacity:' + (ok ? 1 : 0.55) + '">' + (GSM.ask === k ? 'Press again to buy' : 'Upgrade to ' + MK[n]) + ' \u00b7 ' + cr + ' cr + ' + C[1] + ' parts (you have ' + have + ')<br><span style="font-weight:400;font-size:13px">+8% damage, 5% quicker reload</span></button>';
+}
 function gsDraw() {
   const el = $('gsmith'), k = GSM.k, cur = gunCfg(k), F = GFIT[k], own = camp.gp || {}, guns = Object.keys(WPN).filter(q => GFIT[q] && (q === k || wpnHas(q))), opts = [''].concat(F[GSM.sl]); const op = el.querySelector('.op'), y = op ? op.scrollTop : 0;
   el.innerHTML = '<div class="tabs">' + guns.map(q => '<button class="nopad' + (q === k ? ' on' : '') + '" data-tab="' + q + '">' + WPN[q].n + '</button>').join('') + '<em>' + camp.cr + ' cr</em><button id="gsX">Close</button></div><div class="mn"><div class="sl">' + GSL.filter(q => F[q[0]]).map(([id, n]) => '<button data-auto="1" data-gsl="' + id + '" class="' + (GSM.sl === id ? 'on' : '') + '"><b>' + n + '</b><small>' + (cur[id] ? GPART[cur[id]].n : id === 'pt' ? 'Factory paint' : 'Standard') + '</small></button>').join('') + '</div>' +
-    '<div class="mid"><div><h2>' + WPN[k].n + '</h2><small>' + WPN[k].d + '</small></div><div id="gsV"></div><div id="gsN"></div></div><div class="op">' + opts.map(o => { const P = GPART[o], on = (cur[GSM.sl] || '') === o, has = !o || own[o], need = P && P.k && !has && sxLv(P.k[0]) < P.k[1], col = PAINT[o]; return '<button data-main="1" data-gsp="' + o + '" class="' + (on ? 'eq' : '') + (GSM.sl === 'op' && P ? ' rt' : '') + '"' + (!has && (!GSM.shop || need) ? ' disabled' : '') + '><b>' + (col ? '<span class="sw" style="background:#' + col[1].ol.toString(16).padStart(6, '0') + '"></span>' : '') + (P ? P.n : GSM.sl === 'pt' ? 'Factory paint' : 'Standard') + '</b><small>' + (P ? gfxSay(P.e) || 'Looks only' : 'As it came') + (need ? '<span class="dn">Needs ' + SXI[P.k[0]].n + ' ' + P.k[1] + '</span>' : '') + '</small><i>' + (on ? 'ON' : has ? '' : P.c + ' cr') + '</i>' + (GSM.sl === 'op' && P ? '<svg viewBox="' + (/^x/.test(o) ? '-52 -52 104 104' : '-90 -90 180 180') + '">' + reticle(o) + '</svg>' : '') + '</button>'; }).join('') + (GSM.shop ? '' : '<small style="color:#9db9c8;padding:6px 2px">Parts are sold at hub armories and ports. Buy one once and it fits every gun that takes it.</small>') + '</div></div>';
+    '<div class="mid"><div><h2>' + WPN[k].n + (gunMk(k) ? ' ' + MK[gunMk(k)] : '') + '</h2><small>' + WPN[k].d + '</small>' + mkHtml(k) + '</div><div id="gsV"></div><div id="gsN"></div></div><div class="op">' + opts.map(o => { const P = GPART[o], on = (cur[GSM.sl] || '') === o, has = !o || own[o], need = P && P.k && !has && sxLv(P.k[0]) < P.k[1], col = PAINT[o]; return '<button data-main="1" data-gsp="' + o + '" class="' + (on ? 'eq' : '') + (GSM.sl === 'op' && P ? ' rt' : '') + '"' + (!has && (!GSM.shop || need) ? ' disabled' : '') + '><b>' + (col ? '<span class="sw" style="background:#' + col[1].ol.toString(16).padStart(6, '0') + '"></span>' : '') + (P ? P.n : GSM.sl === 'pt' ? 'Factory paint' : 'Standard') + '</b><small>' + (P ? gfxSay(P.e) || 'Looks only' : 'As it came') + (need ? '<span class="dn">Needs ' + SXI[P.k[0]].n + ' ' + P.k[1] + '</span>' : '') + '</small><i>' + (on ? 'ON' : has ? '' : P.c + ' cr') + '</i>' + (GSM.sl === 'op' && P ? '<svg viewBox="' + (/^x/.test(o) ? '-52 -52 104 104' : '-90 -90 180 180') + '">' + reticle(o) + '</svg>' : '') + '</button>'; }).join('') + (GSM.shop ? '' : '<small style="color:#9db9c8;padding:6px 2px">Parts are sold at hub armories and ports. Buy one once and it fits every gun that takes it.</small>') + '</div></div>';
   el.querySelector('.op').scrollTop = y; if (THREE.Box3) try { lkInit(); $('gsV').appendChild(LK.cv); LK.sz = ''; } catch (e) { }
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { GSM.k = b.dataset.tab; if (!GFIT[GSM.k][GSM.sl]) GSM.sl = GSL.find(q => GFIT[GSM.k][q[0]])[0]; GSM.hov = null; gsDraw(); });
   el.querySelectorAll('[data-gsl]').forEach(b => b.onclick = () => { GSM.sl = b.dataset.gsl; GSM.hov = null; gsDraw(); }); $('gsX').onclick = gsClose;
+  const mb = $('gsMk'); if (mb) mb.onclick = () => { if (GSM.ask !== k) { GSM.ask = k; snd('click'); gsDraw(); return; } GSM.ask = null; if (!mkBuy(k)) return; snd('done'); const c = cmdrSoldier(); if (c && c.wBase && c.wpn === k) { equip(c, k); c.mag = Math.min(c.mag, c.def.mag); } gsDraw(); };
   el.querySelectorAll('[data-gsp]').forEach(b => { b.onpointerenter = e => { if (e.pointerType === 'mouse') { GSM.hov = b.dataset.gsp; gsNums(); } }; b.onpointerleave = e => { if (e.pointerType === 'mouse') { GSM.hov = null; gsNums(); } }; b.onclick = () => gsPick(b.dataset.gsp, b); }); gsNums();
 }
 function gsPick(o, b) {
@@ -10645,15 +10655,15 @@ const SQ = {
 // ---------------------------------------------------------------- ranks: campaign XP unlocks squads and ships (easy to retune: edit these three lists)
 const CRANK = [
   ['Marine', 0, 'Marine squads, battle rifle, basic armor', ''],
-  ['Marine First Class', 300, 'Medics, Recon helmet', ''],
-  ['Corporal', 800, 'Snipers, marksman rifle', ''],
-  ['Sergeant', 1500, 'A tougher Marine, flame scouts, ammo rig, new shoulder armor', ''],
-  ['Gunnery Sergeant', 2400, 'Warthog, Anvil mortar truck, rocket launcher', ''],
-  ['Warrant Officer', 3600, 'Scorpion tank, Hailstorm flak truck, Breacher helmet, heavy plate', ''],
-  ['Lieutenant', 5200, 'Falcon gunship, frigates (once you are an ODST)', ''],
-  ['First Lieutenant', 7200, 'Fighter wings (once you are an ODST), machine gun, Petrel medevac', ''],
-  ['Major', 9800, 'Destroyer and Spartan squads (once you are a Spartan), heavier armor pieces', ''],
-  ['Colonel', 13000, 'Carrier (once you are a Spartan), gold armor trim', 'flagship']
+  ['Marine First Class', 500, 'Medics, Recon helmet', ''],
+  ['Corporal', 1400, 'Snipers, marksman rifle', ''],
+  ['Sergeant', 2600, 'A tougher Marine, flame scouts, ammo rig, new shoulder armor', ''],
+  ['Gunnery Sergeant', 4200, 'Warthog, Anvil mortar truck, rocket launcher', ''],
+  ['Warrant Officer', 6200, 'Scorpion tank, Hailstorm flak truck, Breacher helmet, heavy plate', ''],
+  ['Lieutenant', 9000, 'Falcon gunship, frigates (once you are an ODST)', ''],
+  ['First Lieutenant', 12500, 'Fighter wings (once you are an ODST), machine gun, Petrel medevac', ''],
+  ['Major', 17000, 'Destroyer and Spartan squads (once you are a Spartan), heavier armor pieces', ''],
+  ['Colonel', 22500, 'Carrier (once you are a Spartan), gold armor trim', 'flagship']
 ];
 // ---- what your own body is at each rank: marine, sergeant, ODST, ODST specialist, Spartan
 const STAGE = [
@@ -10679,7 +10689,7 @@ function stageBody(d) {   // shape your commander to his rank
 }
 const SQ_RANK = { marines: 0, medics: 1, snipers: 2, flame: 3, hog: 4, scorpion: 5, falcon: 6, spartan: 8, anvil: 4, hail: 5, petrel: 7 };
 const FUP_RANK = { sh: 0, gn: 0, f3: 6, ft: 7, ds: 8, cv: 9 };
-const rankIx = () => CRANK.reduce((a, r, i) => camp.xp >= r[1] ? i : a, 0), rankName = () => CRANK[rankIx()][0];
+const rankIx = () => Math.max((lvInit(camp), camp.rk0 || 0), CRANK.reduce((a, r, i) => camp.xp >= r[1] ? i : a, 0)), rankName = () => CRANK[rankIx()][0];
 const FLIFE = { f3: 1, ft: 1, ds: 3, cv: 3 }, lifeOk = n => !window.LIFE || LIFE.now() >= n, sqOpen = k => rankIx() >= SQ_RANK[k] && (k !== 'spartan' || lifeOk(3)) || (camp.kept || []).includes(k), fupOpen = k => rankIx() >= FUP_RANK[k] && lifeOk(FLIFE[k] || 0) || camp.f[k] > 0;
 const sqLock = k => k === 'spartan' && !lifeOk(3) ? 'Spartan rebirth' : CRANK[SQ_RANK[k]][0], fupLock = k => !lifeOk(FLIFE[k] || 0) ? LIFE.names[FLIFE[k]] + ' rebirth' : CRANK[FUP_RANK[k]][0];
 function rankTick() {
@@ -10689,7 +10699,7 @@ function rankTick() {
 }
 function rankShow() {
   let el = $('ranks'); if (!el) { el = document.createElement('div'); el.id = 'ranks'; el.style.cssText = 'position:fixed;inset:0;z-index:9100;background:#0a0f18f5;color:#e6f4ff;overflow:auto;font:14px system-ui,sans-serif;padding:14px'; document.body.appendChild(el); }
-  const i = rankIx(), nx = CRANK[i + 1], pc = nx ? Math.round(100 * (camp.xp - CRANK[i][1]) / (nx[1] - CRANK[i][1])) : 100;
+  const i = rankIx(), nx = CRANK[i + 1], pc = nx ? Math.round(100 * clamp((camp.xp - CRANK[i][1]) / (nx[1] - CRANK[i][1]), 0, 1)) : 100;
   el.innerHTML = '<div style="max-width:560px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:20px">' + CRANK[i][0] + '</b><br><span style="opacity:.7">Rank ' + (i + 1) + ' of ' + CRANK.length + '</span></div><button id="rkX" style="background:#16233c;color:#e6f4ff;border:1px solid #2b3a5a;border-radius:8px;padding:10px 18px;font:14px system-ui">Close</button></div>' +
     '<div style="height:8px;background:#1b2740;border-radius:4px;margin:10px 0 4px"><div style="height:8px;width:' + pc + '%;background:#4aa8ff;border-radius:4px"></div></div><div style="opacity:.75;margin-bottom:10px">' + (nx ? camp.xp + ' / ' + nx[1] + ' XP to ' + nx[0] : camp.xp + ' XP &middot; top rank') + '</div>' +
     CRANK.map((r, k) => '<div style="border:' + (k === i ? '2px solid #4aa8ff' : '1px solid #24324f') + ';border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#111a2b;opacity:' + (k > i ? '.6' : '1') + '"><div style="display:flex;justify-content:space-between"><b>' + (k <= i ? '&#10003; ' : '&#128274; ') + (k + 1) + '. ' + r[0] + '</b><span style="opacity:.6">' + r[1] + ' XP</span></div>' + r[2] + (r[3] ? '<br><span style="opacity:.55;font-size:12px">Coming soon: ' + r[3] + '</span>' : '') + '</div>').join('') + '</div>';
@@ -10708,7 +10718,10 @@ try { const sv = JSON.parse(localStorage.getItem(SLOT.key(SLOT.n)) || 'null'); i
 if (!camp.lib) camp.lib = PLANETS.map((_, i) => i < camp.done); }
 campLoad();
 const campSave = () => { if (adm.sm) return; try { localStorage.setItem(SLOT.key(SLOT.n), JSON.stringify(camp)); } catch (e) { } };
-const campLvl = () => 1 + Math.floor(camp.xp / 300), campSlots = () => { const n = fleetSeats() + skv('recruit') + pk('slot') + (window.LIFE && LIFE.has('slot') ? 1 : 0); return window.EARLY ? EARLY.slots(n) : n; };
+const lvNeed = L => Math.min(1200, 300 + 100 * (L - 1));   // XP to get from level L to the next
+const lvInit = c => { if (!c.lv2) { const x = c.xp || 0, old = [0, 300, 800, 1500, 2400, 3600, 5200, 7200, 9800, 13000]; c.lv2 = { l: 1 + Math.floor(x / 300), x: x - x % 300 }; c.rk0 = old.reduce((a, q, i) => x >= q ? i : a, 0); } return c.lv2; };
+const lvAt = c => { const b = lvInit(c); let l = b.l, x = Math.max(0, (c.xp || 0) - b.x); while (x >= lvNeed(l)) { x -= lvNeed(l); l++; } return { l, x, need: lvNeed(l) }; };
+const campLvl = () => lvAt(camp).l, campSlots = () => { const n = fleetSeats() + skv('recruit') + pk('slot') + (window.LIFE && LIFE.has('slot') ? 1 : 0); return window.EARLY ? EARLY.slots(n) : n; };
 // ---- your ships decide how many squads you can bring; Pelicans and fighters need a hired pilot
 const CSHIP = { pelican: { n: 'Pelican', c: 600, seats: 2, max: 8 }, fighter: { n: 'Fighter', c: 900, seats: 0, max: 3 } };
 const BIG = [['f3', 'Frigate', 5000, 6], ['ds', 'Destroyer', 12000, 10], ['cv', 'Carrier', 30000, 16]], PILOT_C = 100;
@@ -10893,7 +10906,7 @@ function campEnd(win) {
   if (cpts.length) { const held = cptCount('U'), pts = Math.round(cptEarn / 4) + held * 40; if (pts > 0) { bonus += win ? pts : Math.round(pts / 3); items.push(['Strongpoints held' + (held ? ' (' + held + ' at the end)' : ''), true]); } }
   const kills = stats.C, fl = win && fleetRes === 'win' ? 100 : 0;
   const pay = (fleetRes === 'inv' ? 0.8 : 1) * (soloRun ? 3 : 1), cr = Math.round(((win ? 150 + 90 * p : 40) + kills * 3 + bonus + fl) * pay * (1 + pk('pay'))), xp = Math.round(((win ? 120 + 60 * p : 30) + kills * 2 + bonus / 2) * pay), lv0 = campLvl();
-  camp.cr += cr; camp.xp += xp; if (win) sxAdd('tact', 220); sxAdd('trade', cr * 0.15); let unlock = '', freeF = '';
+  const parts = win ? 2 + (p > 0 ? 1 : 0) : 1; camp.parts = (camp.parts || 0) + parts; camp.cr += cr; camp.xp += xp; if (win) sxAdd('tact', 220); sxAdd('trade', cr * 0.15); let unlock = '', freeF = '';
   warInit(); if (camp.site) warSiteEnd(win);
   serveBattle(win);
   const nodeP = WNB['c' + p];
@@ -10912,7 +10925,8 @@ function campEnd(win) {
     '<p>UNSC losses: ' + stats.U + ' &nbsp; ' + (camp.site && camp.site.foe === 'R' ? 'Rebel' : 'Covenant') + ' losses: ' + kills + '</p><p style="font-size:18px">+' + xp + ' XP ' + (window.EARLY && EARLY.st() < 2 ? '' : '&nbsp; <span style="color:#ffd9a0">+' + cr + ' credits</span>') + '</p>' +
     (taken ? '<p style="color:#ff8a8a">' + taken + '</p>' : '') + (loot.length ? '<p style="color:#ffd24a;margin:4px 0">Loot: ' + loot.join(', ') + '</p>' : '') + (window.LOOT ? LOOT.hint() : '') + (fl ? '<p style="font-size:13px;opacity:.85;margin:0">Fleet victory bonus +100</p>' : '') +
     '<div style="font-size:13px;text-align:left;display:inline-block;margin:4px 0">' + items.map(i => '<div style="color:' + (i[1] ? '#6bff9a' : '#9aa8b0') + '">' + (i[1] ? '&#10004; ' : '&#10008; ') + i[0] + (i[1] ? ' +100' : '') + '</div>').join('') + '</div>' +
-    (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + camp.xp + ' XP</p>') +
+    (campLvl() > lv0 ? '<p style="color:#ffd9a0;font-size:18px">CAPTAIN LEVEL ' + campLvl() + '<br><small style="color:#6bff9a">+' + 2 * (campLvl() - lv0) + ' talent points, +1 focus. Open Skills on the map.</small></p>' : '<p style="opacity:.8">Captain level ' + campLvl() + ' &middot; ' + lvAt(camp).x + ' / ' + lvAt(camp).need + ' XP to level ' + (campLvl() + 1) + '</p>') +
+    '<p style="margin:4px 0;color:#ffe9a8;font-size:14px">+' + parts + ' weapon parts (' + camp.parts + ' saved). Spend them at the gun bench.</p>' +
     sxGains() + (unlock ? '<p style="color:#6bff9a;font-size:16px">NEW SQUAD: ' + unlock + '</p>' : '') + (freeF ? '<p style="color:#6bff9a;font-size:16px">FLEET UPGRADE: ' + freeF + '</p>' : '') +
     vnews.map(t => '<p style="color:#ffd86b;margin:4px 0">' + t + '</p>').join('') + sqNote +
     (win && camp.done >= PLANETS.length ? '<p style="color:#ffd24a;font-size:18px">The campaign is won!</p>' : '') +
@@ -11420,7 +11434,7 @@ function pk(k) {   // the total of one bonus, from skill levels and chosen perks
   const X = sxGet(); if (!sxC || sxC.X !== X || sxC.r !== X.r || sxC.A !== camp.armor) { const t = {}, add = (o, m) => { for (const q in o) t[q] = (t[q] || 0) + o[q] * m; }; for (const q of SXL) { add(q.s, X.l[q.id] || 0); PKT.forEach((_, i) => { const c = X.p[q.id + i]; if (c === 0 || c === 1) add(q.p[i][c][1], 1); }); } const w = armorPick(); for (const q of ['v', 'f', 'k']) add(ARMFX[q + w[q]] || {}, 1); sxC = { X, r: X.r, A: camp.armor, t }; }
   return sxC.t[k] || 0;
 }
-const sxLv = id => Math.floor(sxGet().l[id] || 0), sxNeed = L => 40 + L * 9, sxCap = id => { const X = sxGet(); return Math.min(100, 20 + 5 * sxLf() + 8 * X.a[SXI[id].a] + 10 * (X.f[id] || 0)); }, sxRate = id => { const X = sxGet(); return 0.6 + 0.15 * X.a[SXI[id].a] + 0.35 * (X.f[id] || 0); };
+const sxLv = id => Math.floor(sxGet().l[id] || 0), sxNeed = L => 80 + L * 18, sxCap = id => { const X = sxGet(); return Math.min(100, 20 + 5 * sxLf() + 8 * X.a[SXI[id].a] + 10 * (X.f[id] || 0)); }, sxRate = id => { const X = sxGet(); return 0.6 + 0.15 * X.a[SXI[id].a] + 0.35 * (X.f[id] || 0); };
 const sxLf = () => window.LIFE && camp && !adm.on ? LIFE.now() : 0, sxAF = () => 1 + sxLf() + Math.floor((campLvl() - 1) / 3) - ATR.reduce((t, a) => t + sxGet().a[a.id] - 2, 0), sxFF = () => 2 + 2 * sxLf() + campLvl() - SXL.reduce((t, q) => t + (sxGet().f[q.id] || 0), 0);
 const sxPick = id => PKT.map((L, i) => i).filter(i => sxLv(id) >= PKT[i] && sxGet().p[id + i] === undefined), sxTodo = () => Math.max(0, sxAF()) + Math.max(0, sxFF()) + SXL.reduce((t, q) => t + sxPick(q.id).length, 0);
 let SXG = {}, sxTo = [];   // gains since the battle began, and messages waiting to show
@@ -15182,7 +15196,7 @@ function slotUse(n) {   // put this campaign away and open the other. Only ever 
 }
 function slotCard(n) {
   const c = slotRead(n), u = slotUsed(c), b = u && c.st && c.st.v === 6 && typeof TALE !== 'undefined' && TALE.beats[c.st.i];
-  return '<button data-slot="' + n + '" class="slot' + (n === SLOT.n ? ' sel' : '') + '"><b>Campaign ' + n + '</b><small>' + (u ? (b ? 'Next: ' + b.t + '<br>' : '') + 'Level ' + (1 + Math.floor(c.xp / 300)) + ' &middot; ' + c.cr + ' credits &middot; Day ' + (1 + Math.floor((c.t || 0) / DAY)) : 'Empty') + '</small></button>';
+  return '<button data-slot="' + n + '" class="slot' + (n === SLOT.n ? ' sel' : '') + '"><b>Campaign ' + n + '</b><small>' + (u ? (b ? 'Next: ' + b.t + '<br>' : '') + 'Level ' + lvAt(Object.assign({}, c)).l + ' &middot; ' + c.cr + ' credits &middot; Day ' + (1 + Math.floor((c.t || 0) / DAY)) : 'Empty') + '</small></button>';
 }
 function menuShow() {
   let el = $('mmenu');

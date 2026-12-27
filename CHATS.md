@@ -221,3 +221,6 @@ Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves
 
 ## Speed (game.js)
 `trimSoldier` (called by `lodSoldier`): only big parts cast shadows, tiny parts not drawn far off. `warmBattle` / `warmScene`: everything built and uploaded while loading. `LODQ` spreads late arrivals over frames. Frame counter: Controller settings. Measure with `tools/tests/perf.js`.
+
+## Levelling (game.js)
+Level L to L+1 costs `lvNeed(L)` (300 rising to 1200). `camp.lv2` / `camp.rk0` keep an older save's level and rank. Skills: `sxNeed` doubled. Gun upgrades: `camp.mk`, `camp.parts` (from battles), bought on the gun bench, commander only. Test: `levels.js`.
