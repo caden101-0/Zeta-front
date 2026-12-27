@@ -6,7 +6,7 @@ const HOME = window.HOME = (() => {
   const F = () => camp.st && camp.st.f || {}, seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t); }, rect = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
   const PEL = [21.5, 2], TRUCK = [-13.5, 4.5], GRV = [-23.5, 18], PLOT = [-24, 1.5];
   // how far from anything trodden, so the grass knows where to stop
-  const off = (x, z) => Math.min(rect(x, z, -W - 0.5, W + 0.5, Z0 - 0.5, Z1 + 0.8), seg(x, z, 0, 34, 0, -4) - 2.3, seg(x, z, 0, 4, TRUCK[0], TRUCK[1]) - 1.9, seg(x, z, 0, 9, PEL[0], PEL[1]) - 1.6, Math.hypot(x - PEL[0], z - PEL[1]) - 7.5, rect(x, z, PLOT[0] - 4, PLOT[0] + 4, PLOT[1] - 4.5, PLOT[1] + 4.5), rect(x, z, -29, -18, -25, -13), Math.hypot(x - 15, z + 19) - 2.6);
+  const off = (x, z) => Math.min(rect(x, z, -W - 0.5, W + 0.5, Z0 - 0.5, Z1 + 0.8), seg(x, z, 0, 34, 0, -4) - 2.3, seg(x, z, 0, 4, TRUCK[0], TRUCK[1]) - 1.9, seg(x, z, 0, 9, PEL[0], PEL[1]) - 1.6, Math.hypot(x - PEL[0], z - PEL[1]) - 7.5, rect(x, z, PLOT[0] - 4, PLOT[0] + 4, PLOT[1] - 4.5, PLOT[1] + 4.5), rect(x, z, -29, -18, -25, -13), Math.hypot(x - 15, z + 19) - 2.6, Math.hypot(x - 14.5, z - 17.5) - 5.2);
   function plan(M, L, q) {
     const { road, rr } = q; q.out(); road([[-150, 52], [0, 58], [150, 50]], 6, 'dirt');
     for (const [x, z, w, d, c] of [[-72, 4, 46, 44, 0], [68, 4, 42, 42, 0], [-76, -74, 56, 40, 1], [0, -78, 66, 50, 0], [76, -80, 54, 40, 2], [-74, 98, 52, 48, 0], [30, 98, 48, 44, 0], [-120, 10, 40, 60, 2], [116, 20, 40, 60, 0]]) L.fields.push({ x, z, w, d, k: c });
@@ -54,8 +54,6 @@ const HOME = window.HOME = (() => {
     { const g = grp(-2.5, 0, -12.5, 2.0); P(g, 0.62, 0.2, 0.56, 0x33302c, 0, 0.3, 0, 'cloth'); P(g, 0.62, 0.66, 0.18, 0x3b3833, 0, 0.68, -0.27, 'cloth', [-0.22, 0, 0]); P(g, 0.3, 0.2, 0.13, 0x3b3833, 0, 1.1, -0.37, 'cloth', [-0.22, 0, 0]); for (const e of [-1, 1]) P(g, 0.05, 0.2, 0.5, DK, e * 0.24, 0.1, 0, 'metal'); solid(-2.5, -12.5, 0.4, 0.4, 1); }   // Cas's car seat
     crate(1.5, -11.6, 0.5, 0, 0.4); crate(2.9, -12.4, 0.44, 1, 1.2); { const g = grp(1.5, 0.47, -11.6); R(g, 0.045, 0.04, 0.1, 0xc8ccd0, 0.08, 0.05, 0.05); R(g, 0.045, 0.04, 0.1, 0x3a6a8a, -0.1, 0.05, -0.06); }
     crate(-2.75, -6.75, 0.5, 0, 0.35);   // where Cas sits, in the door, where he can see the road
-    // the dog's bed. It used to be somebody's good jacket
-    P(grp(-1.75, 0, -14.6, 0.4), 1.05, 0.1, 0.8, 0x8a6a50, 0, 0.12, 0, 'cloth'); R(grp(-2.5, 0, -14.9), 0.13, 0.15, 0.08, 0x8a959c, 0, 0.1, 0);
     // ---- Theo's wall: every radio he has ever felt sorry for
     { const g = grp(-10.2, 0, -13.2, Math.PI / 2); P(g, 5.4, 0.08, 0.95, 0x8a6a48, 0, 0.82, 0, 'wood'); for (const x of [-2.5, -0.9, 0.9, 2.5]) P(g, 0.12, 0.8, 0.8, BM, x, 0.41, 0, 'beam'); const rad = (x, y, w, h, c, z) => { P(g, w, h, 0.4, c, x, y + h / 2, z || -0.18, 'metal'); P(g, w * 0.9, h * 0.84, 0.02, DK, x, y + h / 2, (z || -0.18) + 0.2, 'grit'); for (let i = 0; i < 4; i++) R(g, 0.028, 0.028, 0.03, 0xb8b4a8, x - w * 0.32 + i * w * 0.2, y + h * 0.28, (z || -0.18) + 0.225, 'metal', [Math.PI / 2, 0, 0], 10); part(g, w * 0.45, h * 0.24, 0.012, glow([0x7be3a0, 0xffb347, 0x6fc8ff][Math.abs(Math.round(x * 7 + y * 5)) % 3]), x + w * 0.12, y + h * 0.68, (z || -0.18) + 0.215); };
       [[-2.2, 0.62, 0.36, 0x4c5a48], [-1.5, 0.5, 0.3, 0x5a5f66], [-0.85, 0.52, 0.42, 0x3f4a55], [-0.1, 0.7, 0.34, 0x6a5a44], [0.7, 0.56, 0.46, 0x46525c], [1.45, 0.6, 0.32, 0x5a4a3a], [2.2, 0.62, 0.4, 0x4a5a58]].forEach(q => rad(q[0], 0.87, q[1], q[2], q[3])); [[-2.0, 0.6, 0.3, 0x5a5f66], [-1.0, 0.56, 0.28, 0x6a5a44], [-0.1, 0.5, 0.32, 0x4c5a48], [1.0, 0.72, 0.3, 0x3f4a55], [2.05, 0.5, 0.34, 0x46525c]].forEach(q => rad(q[0], 1.34, q[1], q[2], q[3], -0.24));
@@ -92,11 +90,10 @@ const HOME = window.HOME = (() => {
     { const [x, z] = PLOT; B(x, -0.02, z, 7.4, 0.16, 8.6, 0x5a4430, 0, 'dirt'); for (let r = 0; r < 5; r++) { B(x - 2.9 + r * 1.45, 0.08, z, 0.7, 0.14, 8, 0x4a3626, 0, 'dirt'); for (let i = 0; i < 9; i++) plant(r === 2 ? 'corn' : r % 2 ? 'crop' : 'leafB', x - 2.9 + r * 1.45, 0.12, z - 3.6 + i * 0.9, r === 2 ? 0.95 : 0.42, r % 2 ? 0x7ab04a : 0x5a8a3c, r === 2 ? 1.4 : 1.4, r === 2 ? 1.9 : 1.1, 5); } const g = grp(x + 0.7, 0, z + 0.4, 0.5); P(g, 0.1, 2.3, 0.1, BM, 0, 1.1, 0, 'beam'); P(g, 1.7, 0.09, 0.09, BM, 0, 1.62, 0, 'beam'); P(g, 0.62, 0.8, 0.3, 0x5a6240, 0, 1.35, 0, 'cloth'); for (const e of [-1, 1]) { P(g, 0.6, 0.24, 0.22, 0x5a6240, e * 0.55, 1.6, 0, 'cloth', [0, 0, -e * 0.12]); P(g, 0.12, 0.2, 0.1, 0xc9a94e, e * 0.9, 1.5, 0, 'hay'); } const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), mat(0x3a4a8a)); b.position.set(0, 2.15, 0.02); b.scale.set(0.9, 0.95, 1.35); b.userData.tx = 'metal'; g.add(b); P(g, 0.08, 0.34, 0.4, 0x2c3a70, 0, 2.38, -0.1, 'metal', [-0.5, 0, 0]); for (const e of [-1, 1]) P(g, 0.05, 0.1, 0.26, 0x2c3a70, e * 0.12, 1.98, 0.28, 'metal', [0.3, 0, 0]); part(g, 0.24, 0.03, 0.03, glow(0x7fd8ff), 0, 2.18, 0.33); solid(x + 0.7, z + 0.4, 0.3, 0.3, 1); }
     // Cas's wall: six bottles, most of them alive
     { const z = 24.5; B(18, 0.45, z, 6, 0.9, 0.5, 0x8f8372, 0, 'stone'); solid(18, z, 3.1, 0.4, 1); for (let i = 0; i < 7; i++) if (i !== 3) C(15.6 + i * 0.8, 1.04, z, 0.055, 0.03, 0.28, [0x3a6a4a, 0x8a4a2a, 0x4a6a9a][i % 3], 10, 'grit'); for (let i = 0; i < 9; i++) B(15 + tr() * 6, 0.03, z - 1 + tr() * 0.8, 0.09, 0.03, 0.06, 0x3a6a4a, tr() * 3, 'grit'); }
-    // three helmets under a tree: the squad you came in with
-    { const [x, z] = GRV; tree(x - 4.6, z - 2.6, 1.3); [['TULL', -1.7], ['JUKE', 0], ['OAKES', 1.7]].forEach(([n, u], i) => { const g = grp(x + u, 0, z + (i % 2) * 0.12, Math.PI + (i - 1) * 0.06); P(g, 0.8, 0.14, 1.6, 0x6a5236, 0, 0.0, -0.9, 'dirt'); P(g, 0.13, 1.15, 0.09, 0x9a7a50, 0, 0.55, 0, 'beam'); P(g, 0.72, 0.13, 0.09, 0x9a7a50, 0, 0.84, 0, 'beam'); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 9, 0, 6.2832, 0, 1.75), mat(0x5f6a48)); hl.position.set(0, 1.1, 0); hl.scale.set(1, 0.95, 1.2); hl.rotation.x = 0.12; hl.userData.tx = 'metal'; g.add(hl); P(g, 0.28, 0.03, 0.12, 0x525c3e, 0, 1.09, 0.22, 'metal', [0.25, 0, 0]); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.13), paint('gr' + n, 160, 34, c => { c.fillStyle = '#a08258'; c.fillRect(0, 0, 160, 34); c.fillStyle = '#2a1c12'; c.font = '700 27px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 80, 18); })); m.position.set(0, 0.84, 0.052); g.add(m); }); for (const [u, c] of [[-1.5, 0xf0e8d0], [0.2, 0xf0b0b0], [1.9, 0xe8c060], [0.1, 0xf0e8d0]]) plant('flower', x + u, 0.05, z - 0.5, 0.6, c, 1, 0.85, 5); solid(x, z - 0.1, 2.2, 0.35, 1); }
+    tree(GRV[0] - 4.6, GRV[1] - 2.6, 1.3); solid(GRV[0], GRV[1] - 0.1, 2.2, 0.35, 1);
     // what they drive
-    try { const h = (BUILD.lorry || BUILD.hog)(); for (const k of ['driver', 'gunner', 'muzzle']) if (h.rig[k]) h.rig[k].visible = false; if (h.rig.crew) h.rig.crew.forEach(q => { q.visible = false; }); joinVeh(h); h.g.position.set(TRUCK[0], 0, TRUCK[1]); h.g.rotation.y = 0.95; shade(h.g, true); V.G.add(h.g); solid(TRUCK[0], TRUCK[1], 2.7, 2.3, 2); } catch (e) { oops(e); }
-    try { const p = buildPelican(); p.scale.setScalar(0.78); p.position.set(PEL[0], 2.25, PEL[1]); p.rotation.y = 2.75; if (p.userData.pel) { p.userData.pel.hold = 0; for (const q of p.userData.pel.f) q.visible = false; } p.traverse(q => { if (q.isMesh && !q.material.transparent) q.castShadow = q.receiveShadow = true; }); V.G.add(p); solid(PEL[0], PEL[1], 4.2, 6.6, 3); } catch (e) { oops(e); }
+    try { const h = (BUILD.lorry || BUILD.hog)(); for (const k of ['driver', 'gunner', 'muzzle']) if (h.rig[k]) h.rig[k].visible = false; if (h.rig.crew) h.rig.crew.forEach(q => { q.visible = false; }); joinVeh(h); h.g.position.set(TRUCK[0], 0, TRUCK[1]); h.g.rotation.y = 0.95; shade(h.g, true); V.G.add(h.g); V.truck = h.g; solid(TRUCK[0], TRUCK[1], 2.7, 2.3, 2); } catch (e) { oops(e); }
+    try { const p = buildPelican(); p.scale.setScalar(0.78); p.position.set(PEL[0], 2.25, PEL[1]); p.rotation.y = 2.75; if (p.userData.pel) { p.userData.pel.hold = 0; for (const q of p.userData.pel.f) q.visible = false; } p.traverse(q => { if (q.isMesh && !q.material.transparent) q.castShadow = q.receiveShadow = true; }); V.G.add(p); V.pel = p; solid(PEL[0], PEL[1], 4.2, 6.6, 3); } catch (e) { oops(e); }
     stack(12.6, 8.6, 0.3); drum(14.6, 9.9, 0x8a3428); drum(15.3, 9.8, 0x3f5a46); solid(15, 9.9, 0.8, 0.5, 1); for (const [x, z, s] of [[29, 26, 1.1], [29, -26, 1.2], [-30, 9, 0.9], [27, 13.6, 0.8], [-16, 26, 0.9]]) tree(x, z, s); for (const [x, z] of [[-29, -4], [-30, 24], [30, 20], [10, 25], [-9, 26], [31, -14], [24, -22], [-13, -26], [4, -27]]) { plant('leafA', x, 0, z, 0.9, 0x9aa04a, 1.9, 1.4, 9); plant('dry', x + 1, 0, z + 0.7, 0.8, 0xc8b080, 1.6, 1.2, 7); }
     for (const [x, z] of [[-4.6, 13], [4.6, 3], [-4.6, 24]]) { C(x, 1.7, z, 0.08, 0.06, 3.5, BM, 8, 'beam'); bar(x, 3.2, z, x - Math.sign(x) * 0.6, 3.35, z, 0.05, DK); lit(x - Math.sign(x) * 0.6, 3.1, z, 0.16, 0.26, 0.16, 0xffd890); lamp0(x - Math.sign(x) * 0.6, 3.05, z, 0xffc070, 4.6); solid(x, z, 0.15, 0.15, 1); }
   }
@@ -105,20 +102,199 @@ const HOME = window.HOME = (() => {
   function tick(dt) {
     if (!HUB.tw) return; if (!LB || Math.abs(hemi.intensity - LB.last) > 1e-6) LB = { i: hemi.intensity, c: hemi.color.clone(), g: hemi.groundColor.clone(), k: LB ? LB.k : 0, last: 0 };
     const c = HUB.cam.position, d = Math.max(rect(HUB.x, HUB.z, -W, W, Z0, Z1), rect(c.x, c.z, -W, W, Z0, Z1) * 0.6), want = clamp(1 - d / 2.5, 0, 1), h = clockHour(), nt = clamp((Math.abs(h - 12.3) - 5) / 1.5, 0, 1); LB.k += (want - LB.k) * Math.min(1, dt * 4);
+    if (HV.hens.length) henTick(dt); if (HV.key) { HV.key.rotation.y += dt * 0.7; HV.key.position.y = 0.2 + 0.015 * Math.sin(HUB.t * 2.2); } if (DEP) depart1(dt);
     const f = 1 + 0.035 * Math.sin(HUB.t * 7) * Math.sin(HUB.t * 3.1), I = nt ? lerp(0.95, 0.82, nt) : 0.95; hemi.color.copy(LB.c).lerp(WARM, LB.k * (0.45 + 0.4 * nt)); hemi.groundColor.copy(LB.g).lerp(WG, LB.k * 0.7); hemi.intensity = LB.last = lerp(LB.i, I * f, LB.k);
   }
-  const quit = () => { if (LB) { hemi.intensity = LB.i; hemi.color.copy(LB.c); hemi.groundColor.copy(LB.g); LB = null; } };
+  const quit = () => { DEP = null; HV = { S: null, hens: [], key: null }; if (camp.st && camp.st.f) delete camp.st.f.at_home; if (LB) { hemi.intensity = LB.i; hemi.color.copy(LB.c); hemi.groundColor.copy(LB.g); LB = null; } };
   // ---- what can change from one visit to the next
   const HK = [['ROARK', '#c84a3a'], ['DOC', '#e8e2cc'], ['CAS', '#d8b04a'], ['THEO', '#5ab0c8']];
+  function label(S, t, col, w, h, x, y, z, ry, bg) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ transparent: !bg, map: canvasTex(256, Math.round(256 * h / w), c => { const W2 = 256, H2 = Math.round(256 * h / w); c.clearRect(0, 0, W2, H2); if (bg) { c.fillStyle = bg; c.fillRect(0, 0, W2, H2); } c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.min(H2 * 0.8, 330 / Math.max(3, t.length)) + 'px "Comic Sans MS","Marker Felt",system-ui,sans-serif'; [...t].forEach((q, i) => { c.fillStyle = Array.isArray(col) ? col[i % col.length] : col; c.save(); c.translate(W2 * (i + 0.5) / t.length * 0.86 + W2 * 0.07, H2 * 0.52 + (i % 2 ? 3 : -3)); c.rotate((i % 3 - 1) * 0.07); c.fillText(q, 0, 0); c.restore(); }); }) })); m.position.set(x, y, z); m.rotation.y = ry; S.add(m); }
   function live(S) {
     const nt = clockHour() < 6.5 || clockHour() > 18.2; for (const [x, y, z, c, i, d] of [[0, 2.6, -13, 0xffa860, nt ? 0.8 : 0.4, 17], [6.2, 2.9, -9.6, 0xffd090, nt ? 0.35 : 0.2, 11], [-8.2, 2.7, -12.6, 0xffc890, nt ? 0.35 : 0.2, 11]]) { const l = new THREE.PointLight(c, i, d, 1.4); l.position.set(x, y, z); S.add(l); }
-    const st = camp.st || {}, nm = (st.nm || 'you').toUpperCase(), tag = (t, col, w, h, x, y, z, ry, bg) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ transparent: !bg, map: canvasTex(256, Math.round(256 * h / w), c => { const W2 = 256, H2 = Math.round(256 * h / w); c.clearRect(0, 0, W2, H2); if (bg) { c.fillStyle = bg; c.fillRect(0, 0, W2, H2); } c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.min(H2 * 0.8, 330 / Math.max(3, t.length)) + 'px "Comic Sans MS","Marker Felt",system-ui,sans-serif'; [...t].forEach((q, i) => { c.fillStyle = Array.isArray(col) ? col[i % col.length] : col; c.save(); c.translate(W2 * (i + 0.5) / t.length * 0.86 + W2 * 0.07, H2 * 0.52 + (i % 2 ? 3 : -3)); c.rotate((i % 3 - 1) * 0.07); c.fillText(q, 0, 0); c.restore(); }); }) })); m.position.set(x, y, z); m.rotation.y = ry; S.add(m); };
+    const st = camp.st || {}, nm = (st.nm || 'you').toUpperCase(), tag = (...a) => label(S, ...a); HV = { S, hens: [], key: null };
     HK.concat([[nm, ['#e85a4a', '#f0c040', '#6ac070', '#5ab0e0', '#c080e0']]]).forEach(([t, c], i) => tag(t, c, 0.6, 0.17, -10.77, 2.1, -9.8 + i * 0.68, Math.PI / 2, '#6a4c30'));   // Theo does the letters. Yours are in every colour he had
     [['ROARK', -9.6], ['CAS', -7.3], [nm, 0.4], ['THEO', 2.7], ['DOC', 5.0]].forEach(([t, x]) => tag(t, '#e8e2cc', 0.7, 0.2, x, 1.35, -21.86, 0, '#2c3a34'));
+    if (st.f) try { things(S); } catch (e) { oops(e); }
+  }
+  // ---- things that turn up as the story goes on. Each one is there because of something you did
+  function things(S) {
+    const f = F(), T = new THREE.Group(), st = camp.st || {}, BM = 0x5a4028, P = (g, w, h, d, c, x, y, z, tx, r) => { const m = part(g, w, h, d, mat(c), x, y, z); if (tx) m.userData.tx = tx; if (r) m.rotation.set(...r); return m; }, R = (g, r0, r1, h, c, x, y, z, tx, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 14), mat(c)); m.position.set(x, y, z); m.userData.tx = tx || 'metal'; if (r) m.rotation.set(...r); g.add(m); return m; }, grp = (x, y, z, r) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = r || 0; T.add(g); return g; };
+    const crate = (x, z, s, r, y) => { const g = grp(x, y || 0, z, r); P(g, s, s * 0.9, s, 0x7a5c3c, 0, s * 0.45, 0, 'wood'); for (const e of [-1, 1]) for (const v of [0.08, 0.82]) P(g, s * 1.04, 0.07, 0.04, BM, 0, s * v, e * s * 0.5, 'beam'); };
+    if (f.dog) { P(grp(-1.75, 0, -14.6, 0.4), 1.05, 0.1, 0.8, 0x8a6a50, 0, 0.12, 0, 'cloth'); R(grp(-2.5, 0, -14.9), 0.13, 0.15, 0.08, 0x8a959c, 0, 0.1, 0); }   // the dog's bed. It used to be somebody's good jacket
+    if (f.home_in) graves(T);
+    if (f.b_farm) { const g = grp(0.1, 0, -9.5, 0.3); crate(4.9, -4.9, 0.7, 0.2); crate(5.75, -4.8, 0.62, -0.15); for (let i = 0; i < 6; i++) { R(T, 0.09, 0.09, 0.16, [0xb0402a, 0xd8a62c, 0x6a8a3a][i % 3], 4.72 + (i % 3) * 0.19, 0.72, -5.05 + (i / 3 | 0) * 0.2, 'grit'); } T.remove(g); const c = grp(14.6, 0, 14.4, -0.5); P(c, 2.2, 1.1, 1.3, 0x8a6a48, 0, 0.95, 0, 'wood'); for (const e of [-1, 1]) { P(c, 2.5, 0.06, 0.95, 0x7a3a2a, 0, 1.68, e * 0.38, 'corr', [e * 0.6, 0, 0]); for (const u of [-1, 1]) P(c, 0.1, 0.5, 0.1, BM, u * 1.0, 0.25, e * 0.55, 'beam'); } P(c, 0.4, 0.45, 0.04, 0x1a1410, 0.5, 0.75, 0.66); P(c, 0.42, 0.04, 1.2, 0x7a5c3c, 0.5, 0.24, 1.1, 'beam', [0.42, 0, 0]); HUB.walls.push([13.3, 15.9, 13.4, 15.4]); }   // jars from the people at Harmony Farms, and a hen house
+    if (f.b_relay) { const g = grp(-10.35, 0, -16.7, Math.PI / 2); P(g, 1.0, 1.55, 0.6, 0x4a5648, 0, 0.78, 0, 'metal'); P(g, 0.86, 1.3, 0.02, 0x23282b, 0, 0.82, 0.305, 'grit'); for (let i = 0; i < 3; i++) part(g, 0.6, 0.12, 0.015, glow([0xffb347, 0x7be3a0, 0x6fc8ff][i]), 0, 1.28 - i * 0.24, 0.32); for (let i = 0; i < 5; i++) R(g, 0.045, 0.045, 0.04, 0xc8c4b4, -0.3 + i * 0.15, 0.42, 0.325, 'metal', [Math.PI / 2, 0, 0]); label(S, 'GERALD', '#2a2420', 0.5, 0.12, -10.03, 1.5, -16.7, Math.PI / 2, '#d8cdb0'); HUB.walls.push([-10.9, -9.8, -17.3, -16.1]); }   // the big one. Theo doesn't have favourites
+    if (f.b_tea) { const g = grp(7.55, 0.82, -16.75, 0.4); R(g, 0.07, 0.05, 0.07, 0xf0ece0, 0, 0.035, 0.05, 'grit'); R(g, 0.1, 0.1, 0.012, 0xf0ece0, 0, 0.006, 0.05, 'grit'); R(g, 0.07, 0.07, 0.13, 0x2f5a48, -0.22, 0.065, 0, 'metal'); }   // the major's tea. Doc keeps the tin where he can see it
+    if (f.key1 || f.b_key) { const g = grp(5.35, 0.93, -8.05, 0.5); P(g, 0.3, 0.05, 0.3, 0x4a3a2a, 0, 0.02, 0, 'cloth'); const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), glow(0xc07aff)); m.position.y = 0.2; m.scale.set(0.8, 1.5, 0.8); HV.key = m; g.updateMatrixWorld(); const k = new THREE.Group(); k.position.copy(g.position); k.add(m); S.add(k); }   // it hums. Nobody eats at this table any more
+    if (f.roark_dead) { const g = grp(2.3, 0, -14.2, -1.9); P(g, 0.5, 0.05, 0.36, 0xb03a2e, 0.05, 0.49, 0.05, 'cloth', [0, 0.3, 0.05]); P(g, 0.2, 0.05, 0.62, 0xb03a2e, -0.5, 0.7, 0.05, 'cloth'); R(g, 0.045, 0.05, 0.12, 0xd8cdb0, 0.62, 0.74, 0.1, 'grit'); part(g, 0.025, 0.05, 0.025, glow(0xffc060), 0.62, 0.83, 0.1); }   // nobody sits here
+    else if (f.roark_hurt) { const g = grp(3.1, 0, -14.9, 0.5); for (const e of [-0.12, 0.12]) { P(g, 0.05, 1.25, 0.05, 0x9a7a50, e, 0.62, -0.1, 'beam', [-0.14, 0, 0]); } P(g, 0.32, 0.06, 0.08, 0x6a4a34, 0, 1.24, -0.19, 'cloth'); P(g, 0.26, 0.04, 0.05, 0x9a7a50, 0, 0.72, -0.12, 'beam'); }
+    if (f.b_docks) for (let i = 0; i < 14; i++) P(T, 0.16, 0.2, 0.006, i % 3 ? 0xeae2cc : 0xc8d4d8, -6.5 + (i % 7) * 0.24, 1.75 + (i / 7 | 0) * 0.28, Z1 - 0.23, 'grit', [0, 0, ((i * 5) % 7 - 3) * 0.05]);   // thank-you drawings from the boats
+    if (f.j_watch) { R(T, 0.055, 0.05, 0.12, 0x3a6a8a, -6.55, 0.83, -8.35, 'grit'); } if (f.j_convoy) { crate(9.6, 6.6, 0.9, 0.2); crate(10.7, 6.9, 0.8, -0.3); crate(10.1, 6.7, 0.7, 0.5, 0.82); HUB.walls.push([9, 11.3, 6, 7.5]); }
+    if (f.eli_in || f.b_brother) { const g = grp(7.4, 0, -20.7); for (const u of [-0.45, 0.45]) for (const v of [-0.95, 0.95]) P(g, 0.07, v < 0 ? 0.95 : 0.6, 0.07, 0x4a5054, u, v < 0 ? 0.47 : 0.3, v, 'metal'); P(g, 0.95, 0.06, 1.95, 0x4a5054, 0, 0.34, 0, 'metal'); P(g, 0.9, 0.18, 1.9, 0xd8d4c4, 0, 0.45, 0, 'cloth'); P(g, 0.98, 0.1, 1.3, 0xd8b04a, 0, 0.53, 0.32, 'cloth'); P(g, 0.6, 0.13, 0.34, 0xf0ece0, 0, 0.6, -0.72, 'cloth'); HUB.walls.push([6.8, 8, -21.8, -19.6]); }
+    try { mergeStatic(T, new Set(), 1e6); } catch (e) { } S.add(T); if (f.b_farm) hens(S);
+  }
+  function graves(T) {   // three helmets under a tree: the squad you came in with
+    const [x, z] = GRV, P = (g, w, h, d, c, X, y, Z, tx, r) => { const m = part(g, w, h, d, mat(c), X, y, Z); m.userData.tx = tx; if (r) m.rotation.set(...r); return m; };
+    [['TULL', -1.7], ['JUKE', 0], ['OAKES', 1.7]].forEach(([n, u], i) => { const g = new THREE.Group(); g.position.set(x + u, 0, z + (i % 2) * 0.12); g.rotation.y = Math.PI + (i - 1) * 0.06; T.add(g); P(g, 0.8, 0.14, 1.6, 0x6a5236, 0, 0, -0.9, 'dirt'); P(g, 0.13, 1.15, 0.09, 0x9a7a50, 0, 0.55, 0, 'beam'); P(g, 0.72, 0.13, 0.09, 0x9a7a50, 0, 0.84, 0, 'beam'); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 9, 0, 6.2832, 0, 1.75), mat(0x5f6a48)); hl.position.set(0, 1.1, 0); hl.scale.set(1, 0.95, 1.2); hl.rotation.x = 0.12; hl.userData.tx = 'metal'; g.add(hl); P(g, 0.28, 0.03, 0.12, 0x525c3e, 0, 1.09, 0.22, 'metal', [0.25, 0, 0]); for (const [a, c] of [[-0.18, 0xf0e8d0], [0, 0xe8a0a0], [0.17, 0xe8c060]]) { P(g, 0.02, 0.16, 0.02, 0x5a7a3a, a, 0.12, 0.2, 'grit'); P(g, 0.08, 0.05, 0.08, c, a, 0.21, 0.2, 'grit'); }
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.13), paint('gr' + n, 160, 34, c => { c.fillStyle = '#a08258'; c.fillRect(0, 0, 160, 34); c.fillStyle = '#2a1c12'; c.font = '700 27px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 80, 18); })); m.userData.keep = 1; const s = Math.sin(g.rotation.y), k = Math.cos(g.rotation.y); m.position.set(g.position.x + s * 0.06, 0.84, g.position.z + k * 0.06); m.rotation.y = g.rotation.y; HV.S.add(m); });
+  }
+  let HV = { S: null, hens: [], key: null };
+  function hens(S) {   // five of them, a present from Harmony Farms. Doc knows their names
+    HV.hens = [0xe8e0cc, 0xa85a2c, 0x3a2e28, 0xc88a4a, 0xe8e0cc].map((c, i) => { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 9), mat(c)); b.scale.set(0.85, 0.95, 1.25); b.position.y = 0.26; g.add(b); const tl = part(g, 0.05, 0.2, 0.16, mat(c), 0, 0.38, -0.2); tl.rotation.x = -0.5; for (const e of [-1, 1]) { part(g, 0.03, 0.14, 0.24, mat(c), e * 0.135, 0.27, -0.02); part(g, 0.018, 0.14, 0.018, mat(0xd89a3a), e * 0.05, 0.07, 0); part(g, 0.05, 0.012, 0.08, mat(0xd89a3a), e * 0.05, 0.008, 0.02); } const h = new THREE.Group(); h.position.set(0, 0.36, 0.13); g.add(h); part(h, 0.07, 0.17, 0.07, mat(c), 0, 0.06, 0); const hd = new THREE.Mesh(new THREE.SphereGeometry(0.062, 9, 7), mat(c)); hd.position.set(0, 0.16, 0.02); h.add(hd); part(h, 0.02, 0.05, 0.08, mat(0xc0302a), 0, 0.225, 0.015); part(h, 0.024, 0.02, 0.05, mat(0xe0a83a), 0, 0.155, 0.09); part(h, 0.02, 0.04, 0.02, mat(0xc0302a), 0, 0.115, 0.07); for (const e of [-1, 1]) part(h, 0.01, 0.014, 0.014, mat(0x14100c), e * 0.055, 0.17, 0.045); g.traverse(q => { if (q.isMesh) q.castShadow = true; }); const o = { g, h, x: 12.5 + i * 0.9, z: 16.5 + (i * 7 % 4), a: i * 1.7, t: i * 0.8, go: 0, v: 0, i }; S.add(g); return o; });
+  }
+  function henTick(dt) {
+    const free = (x, z) => x > 6 && x < 27 && z > 10.5 && z < 24 && !HUB.walls.some(w => x > w[0] && x < w[1] && z > w[2] && z < w[3]);
+    for (const h of HV.hens) { const dx = h.x - HUB.x, dz = h.z - HUB.z, d = Math.hypot(dx, dz); h.t -= dt; if (d < 2.2) { h.a += Math.atan2(Math.sin(Math.atan2(dx, dz) - h.a), Math.cos(Math.atan2(dx, dz) - h.a)) * Math.min(1, dt * 9); h.go = 2.6; h.t = 0.5; } else if (h.t <= 0) { h.go = h.go ? 0 : 0.45 + Math.random() * 0.4; h.t = h.go ? 0.6 + Math.random() * 1.6 : 1 + Math.random() * 3.5; if (h.go) h.a += (Math.random() - 0.5) * 2.4; }
+      h.v += (h.go - h.v) * Math.min(1, dt * 8); const x = h.x + Math.sin(h.a) * h.v * dt, z = h.z + Math.cos(h.a) * h.v * dt; if (free(x, z)) { h.x = x; h.z = z; } else { h.a += 1.7; } h.g.position.set(h.x, h.v > 0.05 ? Math.abs(Math.sin(HUB.t * 14 + h.i)) * 0.02 : 0, h.z); h.g.rotation.y = h.a; const pk = !h.go && Math.sin(HUB.t * 1.3 + h.i * 2) > 0.2; h.h.rotation.x += ((pk ? 1.7 + 0.3 * Math.sin(HUB.t * 11 + h.i) : h.v > 0.05 ? 0.15 * Math.sin(HUB.t * 14 + h.i) : 0) - h.h.rotation.x) * Math.min(1, dt * 9); h.h.position.y = pk ? 0.31 : 0.36; }
   }
   // where they are. When there is something to talk about they come to the fire
-  const SEATS = { roark: [2.15, -0.8, { sit: 0.46, a: -1.95 }], theo: [-8.75, 0.3, { sit: 0.46, a: -1.571 }], doc: [8.1, -1.6, { idle: 'listen', a: 1.9 }], cas: [-2.75, 6.6, { sit: 0.5, a: 0.35 }], sael: [4.6, 1.9, { idle: 'listen' }], eli: [-3.4, -2.2, {}] }, FIRE = { roark: SEATS.roark, theo: [-0.25, -2.45, { sit: 0.46, a: 0.12 }], doc: [1.5, 1.8, { sit: 0.46, a: -2.45 }], cas: [-2.35, 0.95, { sit: 0.42, a: 1.95 }], sael: [3.6, 0.9, { idle: 'listen' }], eli: [-3.2, -1.4, {}] };
-  const seat = near => near ? FIRE : SEATS, SPOTS = [['cards', -6.2, -8.6, 'Play cards'], ['radio', -9.2, -11.2, 'Listen to the radio'], ['board', 9.9, -7.6, 'Look at the names']];
+  const SEATS = { roark: [2.15, -0.8, { sit: 0.46, a: -1.95 }], theo: [-8.75, 0.3, { sit: 0.46, a: -1.571 }], doc: [8.1, -1.6, { idle: 'listen', a: 1.9 }], cas: [-2.75, 6.6, { sit: 0.5, a: 0.35 }], sael: [4.6, 1.9, { idle: 'listen' }], eli: [-3.4, -2.2, {}] }, FIRE = { roark: SEATS.roark, theo: [-0.25, -2.45, { sit: 0.46, a: 0.12 }], doc: [1.5, 1.8, { sit: 0.46, a: -2.45 }], cas: [-2.5, 0.92, { sit: 0.42, a: 1.95 }], sael: [3.6, 0.9, { idle: 'listen' }], eli: [-3.2, -1.4, {}] };
+  const TABLE = { roark: [7.15, 3.6, { idle: 'listen', a: -0.1 }], theo: [3.75, 4.5, { idle: 'listen', a: 1.4 }], doc: [8.3, 4.95, { idle: 'listen', a: -1.5 }], cas: [3.2, 6.3, { idle: 'listen', a: 2.0 }], sael: SEATS.sael, eli: SEATS.eli };
+  const seat = near => pending() && F().home_in ? TABLE : !F().home_in && open() ? FIRE : near ? FIRE : SEATS, SPOTS = [['cards', -6.2, -8.6, 'Play cards'], ['radio', -9.2, -11.2, 'Listen to the radio'], ['board', 9.9, -7.6, 'Look at the names']];
   const stub = () => { if (!RAB.home) RAB.home = { id: 'home', n: 'The Old Dairy', x: 0, z: 0 }; };
-  return { plan, build, live, tick, quit, seat, off, SPOTS, CX: FX, CZ: FZ, stub, enter: () => { stub(); hubEnter('home'); }, on: () => HUB.id === 'home' };
+  // ---- how it joins up with the story
+  const has = k => !!F()[k], PIN = { id: 'home', n: 'The Old Dairy', x: -104, z: 122 };
+  const open = () => !adm.on && !!camp.st && !!camp.st.on && camp.planet === 'reach' && has('b_ride') && !fleeing();
+  const pending = () => { if (!open()) return null; const b = STORY.beat(); return b && b.k === 'fight' && b.brief && TALE.scenes[b.id + '_brief'] ? b : null; };
+  const words = t => t.replace(/tent pegs/g, 'nails in that door').replace(/There\u2019s a tent peg|There's a tent peg/g, 'There\u2019s a loose board').replace(/tent pole/g, 'post').replace(/The tent has no door/g, 'The barn door does not shut').replace(/\btent\b/g, 'barn');
+  // where you stand when a scene starts, and where the camera stands for the wide shots
+  const mark = id => /_brief$/.test(id) ? { x: 6.4, z: -6.75, at: [7.1, -9.8], wide: [1.5, 2.2, 7.1, 6.3, 0.95, 4.1, 46] } : id === 'home_in' || id === 'home_late' || (STORY.beat() && [STORY.beat().id, STORY.beat().scene].includes(id)) ? { x: -0.35, z: -10.75, at: [0.6, -14], wide: [-4.4, 2.1, 5.0, 0.4, 0.85, -0.7, 46] } : { x: HUB.x, z: HUB.z, wide: [HUB.x - FX - 3, 2.2, HUB.z - FZ + 3.2, HUB.x - FX, 1, HUB.z - FZ, 44] };
+  function reseat() {   // everybody up: they walk to wherever the next thing is while the picture is dark
+    const CP = STORY.CP; if (!CP) return; const Q = seat(['roark', 'theo', 'doc', 'cas', 'sael', 'eli'].some(k => STORY.newTalk(k) === 2)); for (const w of CP.folk) { const q = Q[w.k]; if (!q) continue; w.x = FX + q[0]; w.z = FZ + q[1]; w.home = w.a = q[2].a !== undefined ? q[2].a : Math.atan2(-q[0], -q[1]); delete w.sit; delete w.idle; Object.assign(w, q[2]); w.m.g.position.set(w.x, 0, w.z); w.m.g.rotation.y = w.a; const r = w.m.rig; for (const k of ['lT', 'rT', 'lS', 'rS', 'lF', 'rF', 'torso']) if (r[k]) r[k].rotation.set(0, 0, 0); }
+  }
+  const dark = (cb, ms) => { let e = $('hmdark'); if (!e) { e = document.createElement('div'); e.id = 'hmdark'; e.style.cssText = 'position:fixed;inset:0;z-index:9290;background:#000;opacity:0;pointer-events:none;transition:opacity .35s'; document.body.appendChild(e); } SY.busy = true; e.style.opacity = 1; setTimeout(() => { SY.busy = false; try { cb(); } catch (x) { oops(x); } setTimeout(() => { e.style.opacity = 0; }, 120); }, ms || 420); };
+  const welcome = () => { if (!HUB.on || HUB.id !== 'home' || STORY.SC || has('home_in')) return false; const late = has('b_farm') || !pending(); STORY.play(late ? 'home_late' : 'home_in', () => dark(() => { try { const T = new THREE.Group(); graves(T); mergeStatic(T, new Set(), 1e6); HV.S.add(T); } catch (e) { oops(e); } reseat(); if (!late) brief(); })); return true; };
+  function enter() { stub(); if (HUB.on) hubLeave(); const s = open() ? reachState() : null; if (s) { s.x = PIN.x; s.z = PIN.z + 9; R3.fx = R3.fz = null; } hubEnter('home'); if (open()) setTimeout(() => { if (HOME.shy) return; welcome(); }, 650); }
+  const arrive = () => { if (HOME.shy || HUB.on || !R3.on || !open() || STORY.SC) return; dark(enter); };
+  function go(b) { if (HUB.on && HUB.id === 'home') { if (welcome()) return; if (pending() === b) brief(); else STORY.play(b.scene || b.id, STORY.next); return; } dark(() => { enter(); if (has('home_in')) setTimeout(() => { if (HUB.id === 'home' && HUB.on && !STORY.SC) go(b); }, 900); }); }
+  function brief() { const b = pending(); if (!b || STORY.SC) return; delete F().go_by; STORY.play(b.id + '_brief', () => { F()['bf_' + b.id] = 1; const k = has('go_truck') ? 'truck' : has('go_pel') ? 'pel' : ''; delete F().go_truck; delete F().go_pel; campSave(); if (k) depart(k, () => STORY.fight(b.id)); }); }
+  // ---- leaving: the truck pulls out of the gate, or the Pelican lifts off, with everybody in it
+  let DEP = null; const BZ = (a, b, c, d, u) => { const v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d; };
+  function depart(k, cb) { const V = MAP.tv, o = k === 'truck' ? V.truck : V.pel; if (!o || !HUB.tw) { cb(); return; } dark(() => { SY.busy = true; DEP = { k, o, cb, t: 0, y: o.position.y, a: o.rotation.y }; HUB.me.g.visible = false; for (const w of STORY.CP.folk) w.m.g.visible = false; if (STORY.CP.dog) STORY.CP.dog.g.visible = k !== 'truck' && k !== 'pel'; const u = $('hubui'); if (u) u.style.visibility = 'hidden'; if (k === 'pel' && o.userData.pel) for (const q of o.userData.pel.f) q.visible = true; const sk = () => { if (DEP && DEP.t > 0.5) DEP.t = Math.max(DEP.t, 5.2); }; DEP.sk = sk; document.addEventListener('pointerdown', sk); }); }
+  function depart1(dt) {
+    const D = DEP, c = HUB.cam; D.t += dt; const t = D.t; HUB.me.g.visible = false;
+    { const gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (gp && gp.buttons[0] && gp.buttons[0].pressed) D.sk(); }
+    if (D.k === 'truck') { const u = Math.min(1, (Math.max(0, t - 0.5) / 5.4) ** 1.5), p = q => [BZ(TRUCK[0], -7, 0.4, 0, q), BZ(TRUCK[1], 9.2, 11, 46, q)], a = p(u), b = p(Math.min(1.02, u + 0.02)); D.o.position.set(a[0], 0.015 * Math.sin(t * 23), a[1]); if (u > 0 && u < 0.99) D.o.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); D.o.rotation.z = 0.012 * Math.sin(t * 9); c.position.set(8.4 - t * 0.12, 1.5, 17.5); c.lookAt(a[0], 1.35, a[1]); }
+    else { const u = Math.max(0, t - 0.7), y = D.y + Math.min(26, u * u * 0.9), f = Math.max(0, t - 2.2) ** 2 * 1.7; D.o.position.set(PEL[0] + Math.sin(D.a) * f, y, PEL[1] + Math.cos(D.a) * f); D.o.rotation.x = 0.12 * clamp((t - 2) / 1.4, 0, 1); D.o.rotation.z = 0.03 * Math.sin(t * 1.7) * Math.min(1, u); c.position.set(6.2, 1.5, 17); c.lookAt(D.o.position.x, D.o.position.y + 1, D.o.position.z); if (typeof puff === 'function' && t < 2.6 && Math.random() < dt * 16) try { puff(PEL[0] + Math.random() * 10 - 5, PEL[1] + Math.random() * 10 - 5); } catch (e) { } }
+    c.fov = 46; c.updateProjectionMatrix(); if (t > 5.3 && !D.end) { D.end = 1; document.removeEventListener('pointerdown', D.sk); dark(() => { DEP = null; const u = $('hubui'); if (u) u.style.visibility = ''; D.cb(); }, 480); }
+  }
+  // ---- buttons, the planet map
+  function join() {
+    const t0 = SY.tick; SY.tick = function (dt, c, panel) { const r = t0.apply(this, arguments); if (!HUB.on || HUB.id !== 'home' || STORY.SC) return r; const b = pending(); if (b && Math.hypot(HUB.x - 6, HUB.z + 8.4) < 3.1) return { k: 'brief', t: (has('bf_' + b.id) ? 'Set off: ' : 'Hear the plan: ') + b.t }; return r; };
+    const u0 = SY.use; SY.use = function (k) { if (STORY.SC) return; if (HUB.id === 'home' && HUB.on && pending() && (k === 'brief' || k === 'roark')) { brief(); return; } return u0.apply(this, arguments); };
+    const nearH = () => { const s = reachState(); return Math.hypot(s.x - PIN.x, s.z - PIN.z) < 17; };
+    const l0 = SY.labs; SY.labs = function (labs, t) { const r = l0.apply(this, arguments); if (!open()) { if (R3.homeM) R3.homeM.visible = false; return r; } const y = Math.max(0, rHt(PIN.x, PIN.z)); let m = R3.homeM; if (!m || m.parent !== R3.S) { m = R3.homeM = toy(); R3.S.add(m); } m.visible = true; m.position.set(PIN.x, y, PIN.z); labs.push(['home', PIN.x, y + 13, PIN.z, '<span class="tag" style="border-color:#d8823a;color:#ffdcb8">The Strays\u2019 farm</span>', () => rFlyTo(PIN.x, PIN.z)]); return r; };
+    const c0 = SY.card; SY.card = function () { if (c0.apply(this, arguments)) return true; if (!open() || !nearH() || evNear() || rfNear()) return false; const b = pending(), s = STORY.beat(), el = $('rcard'), tx = b ? 'Roark has a map out on the table: <b>' + b.t + '</b>.' : s && s.k === 'camp' && (!s.w || s.w === 'reach') ? 'They\u2019re waiting for you: <b>' + s.t + '</b>.' : 'An old dairy, a fire, and a hook with your name on it.', h = '<div style="background:#1d130bf2;border:1px solid #d8823a;border-radius:10px;padding:10px 12px"><div style="font-size:11px;letter-spacing:.14em;color:#ffb070;font-weight:700">HOME</div><b style="font-size:17px">The Strays\u2019 farm</b><div style="font-size:13px;opacity:.85;margin:3px 0 8px">' + tx + '</div><button class="rb go" id="rbase">Go in</button></div>'; if (el._h !== h) { el._h = h; el.innerHTML = h; } $('rbase').onclick = () => dark(enter); return true; };
+  }
+  function toy() {   // a little red barn on the planet map
+    const g = new THREE.Group(), b = (w, h, d, c, x, y, z) => part(g, w, h, d, mat(c), x, y, z); b(5, 2.6, 6.4, 0x9a3428, 0, 1.3, 0); const sh = new THREE.Shape([[-2.9, 2.5], [2.9, 2.5], [0, 4.6]].map(q => new THREE.Vector2(q[0], q[1]))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 6.8, bevelEnabled: false }), mat(0x6a4438)); m.position.z = -3.4; g.add(m); b(1.6, 1.9, 0.1, 0x2a1c14, 0, 0.95, 3.23); part(g, 0.7, 0.6, 0.1, glow(0xffd890), 0, 3.1, 3.42); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 5, 14), mat(0xb8bcbe)); s.position.set(4, 2.5, -1.6); g.add(s); const dm = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 6, 0, 6.3, 0, 1.571), mat(0x8a9094)); dm.position.set(4, 5, -1.6); g.add(dm); return g;
+  }
+  return { join, open, pending, PIN, words, mark, reseat, arrive, go, brief, depart, plan, build, live, tick, quit, seat, off, SPOTS, CX: FX, CZ: FZ, stub, enter, on: () => HUB.id === 'home' };
 })();
+HOME.join();
+Object.assign(TALE.scenes, {
+  home_in: { set: 'camp', t: `
+@ wide
+note: An old dairy, south of Aszod. A red barn, a burned house, and a sign that somebody painted standing on a chair.
+roark: Here we are. It leaks, it smells of cow, and nobody in Command knows it's here. That last one is why we like it.
+doc: The family got out. I asked around. We leave the house alone, all the same.
+theo: We've got power! Sort of. Don't use the kettle and the lights at the same time.
+cas: He's not joking. Doc lost an eyebrow.
+@ roark
+roark: Fire. Bunks. Five bunks, four of us. That fifth one's been getting on my nerves.
+theo(smile): There's a hook for your coat, too. It's got your name on. I did it just now, while you were staring at the door. I used all the colours.
+* Whose bunk was it? => b ~ +roark 1
+* All the colours? => a ~ +theo 1
+* I might not be staying. => c ~ +cas 1
+= a
+theo: There were only five. But yes.
+-> z
+= b
+roark: Nobody's. Doc put one too many up. Said somebody would come along. He's unbearable when he's right.
+-> z
+= c
+cas: That's what I said. My first night. Mind the third rung on the ladder.
+= z
+@ roark
+roark(warm): You're welcome here, {nm}. Not just for tonight. As long as there's a roof on it. I only say that once, so I hope you were listening.
+* Thank you. => t ~ +roark 1
+* (Nod.) => t
+= t
+doc(sad): There's a good tree at the edge of the yard. For your three. We could do it now, if you like. There's no wrong time.
+note: You take the tags out of your top pocket. It isn't far to the tree. All four of them come with you, and nobody says anything clever.
+~ set home_in
+note: You are walking back when Theo stops, and points. South, over the fields. Smoke. A lot of it.
+theo(sad): Sarge. People live down there.
+roark(hard): Table. Now.` },
+  home_late: { set: 'camp', t: `
+@ wide
+note: An old dairy, south of Aszod. A red barn, a burned house, and a sign that somebody painted standing on a chair.
+theo: You've never SEEN it! How have you never seen it? Come in. Mind the wire. Mind the other wire.
+doc: This is where we go when nobody's looking for us. We leave the house alone. The family got out.
+? roark_dead -> d
+roark: It leaks, and it smells of cow. There's been a bunk with your name on it since that hill. I kept meaning to say.
+-> z
+= d
+doc(sad): Abel wanted to bring you himself. He kept saying "after the next one".
+= z
+theo(smile): And that's your hook. I did the letters. I used all the colours.
+cas: There were five.
+doc: There's a good tree, out past the truck. We put your three there. I hope that was right.
+* It was right. => e ~ +doc 1
+* You should have asked me. => f
+= f
+doc: Yes. I should. I'm sorry, {nm}.
+= e
+cas: You're welcome here. That's what everybody's trying to say. It takes them a while.
+~ set home_in` },
+  farm_brief: { set: 'camp', t: `
+? bf_farm -> again
+@ wide
+note: The table used to be a door. The map on it has been corrected in four different hands, and they don't agree.
+roark: Harmony Farms. Who calls a place that? You might as well paint a target on it. Forty people were having breakfast there an hour ago.
+* What's down there now? => foe
+* Where are the forty? => ppl
+= foe
+cas: Raiders. Small ones, mostly, and a couple of tall ones telling them what to burn. They aren't stealing anything. I don't like that.
+-> go
+= ppl
+doc: There's a barn, and there's a cellar. If they've any sense they're in one or the other. If they're frightened, they're in both.
+= go
+theo: And there's a radio on down there. I keep getting bits of it. It's a really strange station.
+@ roark
+roark: Helmets on. Stay close, shoot what I shoot. If you feel something noble coming on, lie down till it passes.
+-> how
+= again
+roark: Still burning, {nm}. Truck or Pelican?
+= how
+* Take the truck. => end ~ set go_truck
+* Take the Pelican. => end ~ set go_pel
+* Give me a minute. => no
+= no
+roark: One minute. I'm counting, and I count quickly.` },
+  relay_brief: { set: 'camp', t: `
+? bf_relay -> again
+@ wide
+theo: Visgrad Relay! It writes down every signal on the planet and keeps it for a year. If there's a hand behind that mark, it's in there. Three desks, three logs.
+? nd -> n
+-> c
+= n
+theo: So if it IS your brother... he's in there too. A whole year of him.
+* Then we're going. => c ~ +theo 1
+* Don't. Not yet. => c
+= c
+cas: It's up a mountain, it's snowing, and it's full of Covenant. They've put a fence round it. There's a hole in the fence.
+roark: There's always a hole in the fence. Who made the hole?
+cas(smile): I was out for a walk.
+@ roark
+roark: Right. We go in quiet. It won't stay quiet, it never does, but let's enjoy it while it lasts.
+-> how
+= again
+roark: Your mountain's still there. Truck or Pelican?
+= how
+* Take the truck. => end ~ set go_truck
+* Take the Pelican. => end ~ set go_pel
+* Give me a minute. => no
+= no
+doc: Take two. And put a jumper on.` }
+});

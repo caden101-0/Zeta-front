@@ -12876,7 +12876,7 @@ function hubDraw(c, dt) {
 function hubEnter(id) {
   if (SY.stop) SY.stop();
   if (!R3.R) { campShow({ n: RAB[id].n, d: 'A UNSC base on ' + wl().n + '.' }); return; }
-  HUB.id = id; HUB.room = HUB.ins = HUB.fire = null; hubBuild(); HUB.on = true; HUB.padA = true; HUB.padB = true; R3.tg = null; R3.vx = R3.vz = 0; R3.ptr.clear();
+  HUB.id = id; if (camp.st && camp.st.f) { if (id === 'home') camp.st.f.at_home = 1; else delete camp.st.f.at_home; } HUB.room = HUB.ins = HUB.fire = null; hubBuild(); HUB.on = true; HUB.padA = true; HUB.padB = true; R3.tg = null; R3.vx = R3.vz = 0; R3.ptr.clear();
   let el = $('hubui'); if (!el) {
     el = document.createElement('div'); el.id = 'hubui'; el.style.cssText = 'position:absolute;inset:0;z-index:6;touch-action:none';
     el.innerHTML = '<div id="htouch" style="position:absolute;inset:0"></div><div id="hsigns"></div><div id="hhead" style="position:absolute;left:8px;top:8px;background:#0a1220cc;border-radius:8px;padding:8px 12px;pointer-events:none"></div><button class="rb" id="hgo" style="position:absolute;left:50%;transform:translateX(-50%);bottom:64px;display:none;min-width:200px;border-color:#6bff9a"></button><div id="hpan" style="display:none;position:absolute;left:10px;right:10px;margin:0 auto;max-width:460px;top:64px;max-height:72%;overflow:auto;background:#0a1220f5;border:1px solid #4a5a7a;border-radius:12px;padding:12px"></div>';
@@ -12890,7 +12890,7 @@ function hubEnter(id) {
   el.style.display = 'block'; $('hpan').style.display = 'none'; $('reach').classList.add('inhub');
   const box = $('hsigns'); box.innerHTML = ''; HUB.signs = {};
   for (const k in HUBAT) if (0) { const b = document.createElement('button'); b.className = 'sign'; b.textContent = k === 'officer' ? (hubOfficer() ? hubOfficer().n : 'Command post') : k === 'gate' ? 'Leave ' + hubKind() : HUBAT[k][2]; b.onclick = () => { HUB.goal = k; }; box.appendChild(b); HUB.signs[k] = b; }
-  roomSign(); $('hgo').onclick = () => (HUB.room ? roomUse : hubUse)(HUB.near);
+  if (id !== 'home') roomSign(); $('hgo').onclick = () => (HUB.room ? roomUse : hubUse)(HUB.near);
   if (typeof mindOf === 'function' && id !== 'home') hubCrowd(HUB.mkP); if (HUB.tw) for (const w of HUB.crowd || []) hubSun(w.m.g);
 }
 function hubLeave() { if (HUB.id === 'home') HOME.quit(); if (HUB.tw) { scene.remove(HUB.S); TOWN.leave(); HUB.tw = null; } if (SY.hubOff) SY.hubOff(); HUB.on = false; HUB.room = HUB.ins = null; if (HUB.fire) { HUB.cam.remove(HUB.fire.H); HUB.fire = null; $('hfire').style.display = 'none'; } if ($('hins')) $('hins').style.display = 'none'; if (HUB.S) HUB.S.traverse(o => { if (o.geometry) o.geometry.dispose(); }); HUB.S = null; jgTrim(6.4e7); const el = $('hubui'); if (el) el.style.display = 'none'; const r = $('reach'); if (r && r.classList) r.classList.remove('inhub'); }

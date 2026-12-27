@@ -14,7 +14,7 @@
   SY.mindTalk = k => on(k) ? start(k) : false;            // nothing new: talk anyway
   SY.after = (win, lost, down) => {   // every battle, before the game is saved
     const e = { win, lost, down, kills: stats.C, medown: SY.meDown || 0, place: camp.site && camp.site.n || '' }; let any = ''; for (const k in BRAIN.P) if (on(k)) { mind(k); BRAIN.battle(k, e); any += (any ? ' and ' : '') + TALE.who[k].n; }
-    return any ? '<p style="color:#8fd8ff;margin:4px 0">' + any + (any.includes(' and ') ? ' want' : ' wants') + ' a word. Find the Strays at any base.</p>' : '';
+    return any ? '<p style="color:#8fd8ff;margin:4px 0">' + any + (any.includes(' and ') ? ' want' : ' wants') + ' a word. Find the Strays at the farm, or at any base.</p>' : '';
   };
   function bonus() {
     if (!on('roark') || tier('roark') < 2) return { nerve: 0, hp: 1, t: '' };

@@ -15,9 +15,9 @@ const T_ = STORY, tHas = k => T_.has(k);
 TALE.beats = [
   { id: 'hill', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'The Hill', d: 'Four platoons are going up a hill. You are in the second truck.' },
   { id: 'ride', ch: 1, k: 'scene', w: 'reach', t: 'The ride in' },
-  { id: 'farm', ch: 1, k: 'fight', w: 'reach', at: 'harmony', t: 'Harmony Farms', d: 'Covenant raiders are burning the farms south of Aszod. Get down there with the Strays.' },
-  { id: 'tone', ch: 1, k: 'camp', w: 'reach', t: 'Eleven seconds', d: 'Theo has been playing that sound back all night. The Strays have a corner by the gate of every base.' },
-  { id: 'relay', ch: 1, k: 'fight', w: 'reach', at: 'relay', t: 'Visgrad Relay', d: 'The relay keeps a year of every signal on Reach. The Covenant hold it. Theo needs the logs.' },
+  { id: 'farm', ch: 1, k: 'fight', w: 'reach', at: 'harmony', brief: 1, t: 'Harmony Farms', d: 'Covenant raiders are burning the farms south of Aszod. Get down there with the Strays.' },
+  { id: 'tone', ch: 1, k: 'camp', w: 'reach', t: 'Eleven seconds', d: 'Theo has been playing that sound back all night. Find him at the farm, or at the Strays\u2019 corner by the gate of any base.' },
+  { id: 'relay', ch: 1, k: 'fight', w: 'reach', at: 'relay', brief: 1, t: 'Visgrad Relay', d: 'The relay keeps a year of every signal on Reach. The Covenant hold it. Theo needs the logs.' },
   { id: 'tea', ch: 2, k: 'camp', w: 'reach', t: 'A visitor', d: 'There is an officer at your camp. He asked for you by name, and he brought tea.' },
   { id: 'column', ch: 2, k: 'fight', w: 'reach', at: 'flats', t: 'The procession', d: 'An Exarch is crossing the Black Glass Flats with his court. He carries a key. Take it.' },
   { id: 'key', ch: 2, k: 'camp', w: 'reach', t: 'One fifth of a prayer', d: 'The key is warm, and it will not stop humming. Show the others.' },
@@ -140,9 +140,15 @@ cas: Get in line.
 theo: Eli. I like that. That's a good name for a person to find.
 = down
 @ wide
-note: The Pelican banks. Through the open ramp there is smoke, a lot of it, where there should be fields.
-roark: Harmony Farms. Who calls a place that? You might as well paint a target on it. Forty people were having breakfast there an hour ago.
-roark: Helmets on. Stay close, shoot what I shoot. If you feel something noble coming on, lie down till it passes.
+note: The Pelican banks. Through the open ramp there are fields, and a road with nobody on it.
+doc: Where are you sleeping, {nm}?
+* The transit barracks. => tr
+* I hadn't thought about it. => tr
+= tr
+cas: Nobody sleeps in the transit barracks. They just lie there and listen to each other.
+roark: Command gave us a tent. We looked at it for a bit. Then we found somewhere with a roof.
+theo(smile): It's a barn! It's south of Aszod, and it's not on any of the maps. I checked. I also may have taken it off one.
+roark: There's a bunk going. You're coming home with us. That's not an order, it's just where the Pelican's pointed.
 ~ set squad` };
 
 S_.farm_ask = { set: 'radio', t: `
@@ -162,7 +168,12 @@ note: Cas doesn't ask. He just keeps looking. Something bangs, softly, in the ba
 
 S_.tone = { set: 'camp', t: `
 @ wide
+? at_home -> hm
 note: The Strays have a corner by the gate. A tarp, a fire, and more radios than chairs.
+-> on
+= hm
+note: The fire is still going. So is Theo. There are radios on the sofa, the floor, and most of Doc's clean table.
+= on
 theo: {nm}! Sit. No, not there, that's a capacitor. Sit there.
 doc: He's been up all night. He's had four coffees and one idea.
 theo: Right. So I slowed it down. It isn't one note. It's a count.
@@ -277,7 +288,7 @@ harrow: One more thing. There was a prisoner at Visgrad. A tall fellow. You didn
 * He's here. He's helping us. => truth ~ set sael_held, unset sael_in, +harrow 2, -sael 3, -doc 1
 = lie
 harrow: Ah, well. They do wander off.
-note: He looks at the back of the tarp for exactly one second. Then he pours your tea.
+note: {at_home?He looks up at the hay loft for exactly one second:He looks at the back of the tarp for exactly one second}. Then he pours your tea.
 -> ask
 = truth
 harrow(warm): Thank you. That can't have been easy to say.
@@ -341,7 +352,7 @@ note: The clamps are at the water. Roark is at the gate. You will not make it to
 S_.after = { set: 'camp', t: `
 ? roark_dead -> dead
 @ roark
-note: They have him propped on his crate, with a blanket where his left leg used to be. He is furious about the blanket.
+note: They have him propped {at_home?in his armchair:on his crate}, with a blanket where his left leg used to be. He is furious about the blanket.
 roark(hard): You should have pulled those clamps. You should have left me there and pulled those bloody clamps.
 * I know. => k ~ +roark 1
 * I'd do it again. => ag ~ +cas 1, +doc 1
@@ -726,7 +737,7 @@ note: You put your shoulder to it.` };
 
 S_.eve = { set: 'camp', t: `
 @ wide
-note: Reach again. The same corner, the same fire. Somebody has kept the tarp dry.
+note: Reach again. {at_home?The same barn, the same fire. Somebody has fed the chickens:The same corner, the same fire. Somebody has kept the tarp dry}.
 note: The tray radio is on the crate, where a kettle ought to go. Nobody has suggested moving it.
 ? roark_dead -> cnt
 roark: He talked me off Corrow, your brother. Whole sky coming down, and there's this voice, telling me to mind the power lines. Worried about my WING.

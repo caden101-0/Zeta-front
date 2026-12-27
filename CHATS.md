@@ -208,8 +208,12 @@ Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves
 - Flags the next part can use: `cas_seen`, `cas_let`, `cas_kept`, `cas_warned`, `cas_told` (you gave him a time or a number), `cas_yes`, `cas_who`, `cas_inside`, `cas_radio`, `cas_near`, `cas_absolved`, `cas_suspect`.
 - Never write him wanting to die or hurting himself. Tests: `castalk.js`, `mindrun.js cas`.
 
-## The Strays' farm (home.js), place only so far
-- `HOME.enter()` opens a walk-around place with the id `home` (town look `home`). **Nothing in the game leads there yet.** The invitation, the way in from the map and the mission briefings come next.
-- `HOME.plan` land, `HOME.build` everything that never changes, `HOME.live` names on hooks and beds, `HOME.seat` where the Strays sit (they come to the fire when somebody has a story to tell), `HOME.tick` warms the light indoors (a roof's shadow also blocks point lights here).
-- game.js skips shops, crowd, stalls and parked cars when `HUB.id === 'home'`; story.js moves the Strays' camp point (`CX, CZ`) there. Their corner at the other bases is unchanged.
-- Tests: `dairy.js` (pictures), `dairywalk.js` (can you reach everything).
+## The Strays' farm (home.js), where you live
+- After the ride off the hill the Pelican lands at the farm (`HOME.arrive`, called from `next()` in story.js). Welcome scene `home_in` (or `home_late` for a save that was already past it), then Roark's plan at the table.
+- **Missions that start at the table:** give the beat `brief: 1` in tale.js and write a scene `<id>_brief` with the choices `~ set go_truck` and `~ set go_pel`. farm and relay have one. The story marker points at the farm until you set off; flying to the mission yourself still works.
+- `HOME.pending()` the mission waiting on the table, `HOME.depart` truck or Pelican leaving, `HOME.PIN` where it is on Reach's map, `HOME.go(b)` "Go there now".
+- `at_home` is a story flag that is only set while you are there: `{at_home?barn words:tarp words}`. `HOME.words` swaps tent for barn in talk.
+- **Changes over time** are in `things()`: dog bed, graves, jars and hens (farm), Gerald (relay), tea tin, the key, the boats' drawings, Roark's chair, job mementoes, Eli's bunk.
+- Camp scenes play here or at any base, as before. The Strays' corner at the other bases is unchanged.
+- A roof's shadow also blocks point lights here, so `HOME.tick` warms the light indoors.
+- Tests: `homecoming.js [truck|pel]` (the whole way in), `dairy.js` (pictures), `dairywalk.js` (can you reach everything).
