@@ -262,3 +262,9 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Only close soldiers wear them (`skinUp`, called from `lodSoldier`). Far off it is plain paint. `skinCheck` puts everyone back in plain paint if the screen card refuses the shader.
 - Look at them with `node skins.js marine,elite OUT` (add a folder and `side` for a side view).
 - The Elite has long legs: `legLen` 1.41, `mk` shrinks the whole build so he is not a giant, `tall` raises where shots can hit him. `scale` still means his size in the rules.
+
+## Shots and effects
+- `FX2` in game.js (just before `PK`) draws every tracer, bolt, flash, spark, puff, burn mark and explosion in one batch. `FX2.put` adds one bit; `FX2.hit` is a round landing (metal, stone, wood, dirt, or plasma on anything), `zap` a shield hit, `muzzle` a shot leaving a barrel, `boom` an explosion, `burn` a mark on the ground.
+- Bullets, plasma, motes, globs and flame have no model of their own any more (`FX2K`). The batch draws them from `projs`. Rockets, shells, mortars and grenades keep their models.
+- If the screen card refuses the shader, `FX2.check` turns it off and the old effects come back.
+- Film it with `node fxfilm.js DIR OUT hour [stills]`.

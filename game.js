@@ -446,13 +446,14 @@ function glowTick(dt) {
 function lamp(x, y, z, col, power, dist, life) {   // takes the dimmest light; small flashes never steal from a big blast
   const gy = H(x, z), big = power >= 3 && dist > 20;
   glowAt(true, x, gy + 0.13, z, col, big ? dist * 0.7 : dist * 0.55, big ? life * 1.4 : life * 1.3, big ? 0.85 : 0.55);
-  glowAt(false, x, y, z, col, big ? dist * 0.28 : 0.9 + power * 0.35, life, big ? 0.7 : 0.65);
+  glowAt(false, x, y, z, col, (big ? dist * 0.28 : 0.9 + power * 0.35) * (FX2.on ? 0.7 : 1), FX2.on && big ? life * 0.4 : life, FX2.on ? 0.35 : big ? 0.7 : 0.65);
   let best = null; for (const s of LAMPS) if (!best || s.l.intensity < best.l.intensity) best = s;
   if (!best.l.color || !best.l.color.setHex || best.l.intensity > power) return;
   best.l.color.setHex(col); best.l.position.set(x, y, z); best.l.distance = dist; best.l.intensity = best.p = power; best.t = 0; best.life = life;
 }
 function lampTick(dt) { for (const s of LAMPS) if (s.l.intensity > 0) { s.t += dt; s.l.intensity = Math.max(0, s.p * (1 - s.t / s.life)); } }
 function flashAt(s) {   // the light thrown by one shot
+  FX2.muzzle(s);
   if (s.quiet || !s.def || Math.hypot(s.x - cam.x, s.z - cam.z) > 90) return;
   const veh = s.def.veh, f = veh ? 3.5 : 1.3; lamp(s.x + Math.sin(s.ang) * f, H(s.x, s.z) + (s.elv || 0) + (veh ? 2.6 : 1.7), s.z + Math.cos(s.ang) * f, s.def.side === 'C' ? 0xc08aff : 0xffc060, veh ? 3 : 1.6, veh ? 18 : 10, veh ? 0.18 : 0.1);
 }
@@ -715,7 +716,7 @@ function fpGun(id, cf) {
     else { const b = fpGauge(art, fit.hold); lh = fpHand(g, K, 0, FPO[1] + b.y * FPS_ - 0.002, hp.z, true, 'hold', b.w * FPS_ + 0.001); }
   } else { rh = fpHand(g, K, 0.006, FPO[1] - 0.063 * gk, 0.1 + 0.012 * gk, false); lh = fpHand(g, K, hp.x - 0.012, hp.y - 0.02, hp.z, true); if (!q.small) lh.rotation.z = -0.25; }
   const fl = new THREE.Group(); fl.position.copy(at([0, q.tube ? 0.13 : 0.03, fit.tip + 0.06])); const fm = new THREE.MeshBasicMaterial({ color: id === 'plasma' ? 0x7ac8ff : id === 'smg' ? 0xb8ff9a : id === 'rail' ? 0x9af0ff : id === 'lance' ? 0xc4b0ff : id === 'swarm' ? 0x9dffe0 : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); if (glowTex) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: fm.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); fl.add(sp); }
+  const FT = flashTex(); if (FT) { fm.map = FT[1]; fm.side = THREE.DoubleSide; for (const a of [0, 1.05, 2.1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.34), fm); q.rotation.set(Math.PI / 2, a, 0, 'ZXY'); q.position.z = 0.12; fl.add(q); } const st = new THREE.Sprite(new THREE.SpriteMaterial({ map: FT[0], color: fm.color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })); st.scale.set(0.42, 0.42, 1); fl.add(st); fl.userData.st = st; } else for (const [w, h, d] of [[0.13, 0.018, 0.018], [0.018, 0.13, 0.018], [0.05, 0.05, 0.11]]) part(fl, w, h, d, fm, 0, 0, 0); if (glowTex) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: fm.color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); fl.add(sp); }
   fl.visible = false; g.add(fl);
   // a second left hand, closed, for the magazine. Where it takes hold: a little over half way down what hangs out
   const boxed = nu && !q.pump && !q.tube && !q.mag; let lm = null, gr = null, chg = null, shell = null;
@@ -742,6 +743,12 @@ function fpEnv() {
     G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); S.add(new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const sm_ = new THREE.MeshBasicMaterial(); sm_.color.copy(sun.color).multiplyScalar(26 * clamp(sun.intensity / 1.5, 0.05, 1.3)); const sd = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), sm_); sd.position.copy(SUNV).normalize().multiplyScalar(6.6); S.add(sd);
     const PM = new THREE.PMREMGenerator(renderer), rt = PM.fromScene(S, 0.02, 0.1, 30); PM.dispose(); G.dispose(); if (FPE) FPE.rt.dispose(); FPE = { key, rt, t: rt.texture }; for (const k in FPMAT) if (FPMAT[k].isMeshStandardMaterial) { FPMAT[k].envMap = FPE.t; FPMAT[k].needsUpdate = true; } for (const m of SKB) m.envMap = FPE.t; return FPE.t;
   } catch (e) { FPE = { bad: true }; return null; }
+}
+let FLT = null;
+function flashTex() {   // burning gas: a ragged star seen end on, and a tongue seen from the side
+  if (FLT !== null) return FLT; const s = canvasTex(128, 128, (g, r) => { g.translate(64, 64); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + (r() - 0.5) * 0.4, l = 26 + r() * 36, w = 5 + r() * 6, q = g.createRadialGradient(0, 0, 0, 0, 0, l); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.45, 'rgba(255,255,255,.5)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(Math.cos(a + 1.57) * w, Math.sin(a + 1.57) * w); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.lineTo(Math.cos(a - 1.57) * w, Math.sin(a - 1.57) * w); g.fill(); } });
+  const t = canvasTex(64, 128, (g, r) => { for (let i = 0; i < 40; i++) { const u = i / 40, y = 124 - u * 116, w = 5 + 17 * Math.sin(Math.min(1, u * 1.7) * 1.9) * (1 - u * 0.75), x = 32 + (r() - 0.5) * 8 * u, q = g.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, 'rgba(255,255,255,' + 0.34 * (1 - u * 0.8) + ')'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 128); } });
+  return FLT = s && t ? [s, t] : false;
 }
 let FPLENS = null;
 function fpLens() {   // the back of a scope: dark glass with a coated crescent of sky in it
@@ -867,7 +874,7 @@ function fpTick(dt) {
   if ((VW.shots || 0) !== FPV.shots) {   // a round went off: kick the gun, flash, throw the casing
     FPV.shots = VW.shots || 0; const heavy = q.pump || q.tube || id === 'rail' || id === 'dmr' || id === 'snp', k = (heavy ? 1.9 : 1) * (1 - 0.55 * a);
     const F = feelOf(s), calmK = (1 - 0.55 * a) * (0.35 + 0.65 * rf().kick);
-    FPV.kzv += 1.6 * F.kz * calmK; FPV.krv += 2.7 * F.kr * calmK; FPV.kxv = (FPV.kxv || 0) + (Math.random() - 0.5) * 6 * F.roll * calmK; FPV.flash = 0.06; u.fl.rotation.z = Math.random() * 3; u.fl.scale.setScalar((0.8 + Math.random() * 0.5) * F.flash); FPV.pump = 0;
+    FPV.kzv += 1.6 * F.kz * calmK; FPV.krv += 2.7 * F.kr * calmK; FPV.kxv = (FPV.kxv || 0) + (Math.random() - 0.5) * 6 * F.roll * calmK; FPV.flash = 0.06; u.fl.rotation.z = Math.random() * 3; if (u.fl.userData.st) u.fl.userData.st.material.rotation = Math.random() * 6.3; u.fl.scale.setScalar((0.8 + Math.random() * 0.5) * F.flash); FPV.pump = 0;
     FPV.hot = Math.min(3, (FPV.hot || 0) + 0.35 * F.flash); jolt(F.shake * (1 - 0.5 * a)); rumble(F.rumble, 70 + F.rumble * 80);
     if (THREE.Sprite && glowTex) {
       if (!u.bloom) { u.bloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb060, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); u.bloom.scale.set(0.3, 0.3, 1); u.fl.add(u.bloom); }
@@ -877,7 +884,7 @@ function fpTick(dt) {
   FPV.kxv = (FPV.kxv || 0) + (-150 * (FPV.kx || 0) - 13 * (FPV.kxv || 0)) * dt; FPV.kx = (FPV.kx || 0) + FPV.kxv * dt;
   // a hot barrel breathes smoke
   FPV.hot = Math.max(0, (FPV.hot || 0) - dt * 1.6); FPV.puffs = FPV.puffs || [];
-  if (THREE.Sprite && glowTex && FPV.hot > 0.5 && (FPV.smk = (FPV.smk || 0) - dt) <= 0 && u.fl.getWorldPosition) { FPV.smk = 0.07; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9a948c, transparent: true, opacity: 0.22, depthWrite: false })); u.fl.getWorldPosition(m.position); FPV.S.add(m); FPV.puffs.push({ m, t: 0 }); }
+  if (THREE.Sprite && glowTex && FPV.hot > 0.5 && (FPV.smk = (FPV.smk || 0) - dt) <= 0 && u.fl.getWorldPosition) { FPV.smk = 0.07; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex() || glowTex, rotation: Math.random() * 6.3, color: 0x9a948c, transparent: true, opacity: 0.22, depthWrite: false })); u.fl.getWorldPosition(m.position); FPV.S.add(m); FPV.puffs.push({ m, t: 0 }); }
   for (let i = FPV.puffs.length - 1; i >= 0; i--) { const p = FPV.puffs[i]; p.t += dt; const q = p.t / 0.7; p.m.position.y += dt * 0.09; p.m.scale.set(0.04 + q * 0.14, 0.04 + q * 0.14, 1); p.m.material.opacity = 0.22 * (1 - q); if (q >= 1) { FPV.S.remove(p.m); p.m.material.dispose && p.m.material.dispose(); FPV.puffs.splice(i, 1); } }
   FPV.kzv += (-170 * FPV.kz - 17 * FPV.kzv) * dt; FPV.kz += FPV.kzv * dt; FPV.krv += (-170 * FPV.kr - 16 * FPV.krv) * dt; FPV.kr += FPV.krv * dt;
   const sp = Math.hypot(s.vx || 0, s.vz || 0), mf = Math.min(1, sp / 4.5) * (VW.sl ? 0 : s.jy > 0 ? 0.2 : 1) * (0.45 + 0.55 * PCFG.bob) * rf().bob; FPV.bob += dt * sp * 1.75; FPV.spr += ((VW.spr && sp > 4.5 && a < 0.2 && s.reloadT <= 0 && !VW.sl ? 1 : 0) - FPV.spr) * Math.min(1, dt * (VW.spr ? 9 : 17)); FPV.sld = (FPV.sld || 0) + ((VW.sl ? 1 : 0) - (FPV.sld || 0)) * Math.min(1, dt * 11); FPV.vlt = (FPV.vlt || 0) + ((s.vt ? 1 : 0) - (FPV.vlt || 0)) * Math.min(1, dt * 14);
@@ -1586,7 +1593,7 @@ function warmBattle() {
   try { SKB.length = 0; for (const r of regs) for (const s of r.soldiers) { if (s.bodyN) SKB.push(s.bodyN); else if (r.def.veh && s.body && s.body.material && s.body.material.isMeshStandardMaterial) SKB.push(s.body.material); }
     for (const r of regs) for (const s of r.soldiers) if (s.rig && s.rig.head && !r.def.veh && s.g.traverse) { lodSoldier(s, true); lodSoldier(s, false); }
     { const r = regs.find(q => q.soldiers[0] && q.soldiers[0].rig && q.soldiers[0].rig.head && !q.def.veh); if (r) lodSoldier(r.soldiers[0], true); }
-    warmScene(renderer, scene, camera); skinCheck();
+    warmScene(renderer, scene, camera); skinCheck(); FX2.check();
   } catch (e) { oops(e); }
 }
 function warmScene(R, S, C) {   // compile the shaders and upload every shape now: one small hidden picture with nothing left out
@@ -5041,7 +5048,7 @@ function initBattle() {
   if (battle) { scene.remove(battle); if (battle.traverse) battle.traverse(o => { if (o.geometry && o.geometry.dispose && !(o.userData && o.userData.hi)) o.geometry.dispose(); }); jgTrim(6.4e7); }   // free the old battle's memory
   battle = new THREE.Group(); scene.add(battle); for (const k in pool) delete pool[k]; LIMBS.length = 0; DECALS.length = 0;
   for (let i = OBS.length - 1; i >= 0; i--) if (OBS[i].dug || OBS[i].wall) OBS.splice(i, 1); for (let i = POSTS.length - 1; i >= 0; i--) if (POSTS[i].dug || POSTS[i].bld) POSTS.splice(i, 1); base = null; armedDig = 0; digA = null; digLineM = null; digRing = null;
-  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; ROOFS = []; hb = null; hbs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
+  omode = null; oq = false; boxMode = false; cgrp = [[], [], [], [], []]; AIP.length = 0; NODES.length = 0; regs = []; ROOFS = []; FX2.init(); FX2.clear(); hb = null; hbs = []; army = { U: [], C: [] }; projs = []; fxs = []; corpses = []; sel = []; simT = 0; armed = false; over = false; timers = []; armedShip = null; cpts = []; cptDrain = 0; cptEarn = 0; cptT = 0; hb = null; hb_dish = null;
   ship = { strike: 0, pod: 0, supply: 0, patrol: 0, pods: soloRun ? 0 : LO.mission === 'clash' ? (fleetRes === 'lose' ? 2 : fleetRes === 'inv' ? 3 : 4) : 3 + (save.up.pods || 0) + (save.war >= 50 ? 1 : 0), pn: 0 };
   tut = LO.mission === 'drop' ? { left: 3, dropped: 0, pel: null, marks: [], odst: null, objT: 0 } : null;
   rw = null; mis = LO.mission === 'rescue' || LO.mission === 'hunt' || LO.mission === 'clash' ? { type: LO.mission, allies: [], marks: [], mk: [], objT: 0 } : null;
@@ -7066,6 +7073,106 @@ function engStop(k) { const e = ENG[k], t = SND.ctx.currentTime; delete ENG[k]; 
 const SNDK = { mote: 'mote', glob: 'glob', bullet: 'rifle', flame: 'flame', plasma: 'plasma', shell: 'shell', mortar: 'shell', grenade: 'boom', rocket: 'rocket' };
 function sndToggle() { SND.muted = !SND.muted; try { localStorage.setItem('zeta.mute', SND.muted ? '1' : '0'); } catch (e) {} if (SND.master) SND.master.gain.value = SND.muted ? 0 : 0.55; const b = $('sndBtn'); if (b) b.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sndInit(); }
 if (typeof document !== 'undefined' && document.addEventListener) { for (const ev of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(ev, () => sndInit(), true); const sb = $('sndBtn'); if (sb && sb.addEventListener) { sb.textContent = SND.muted ? '\u{1F507}' : '\u{1F50A}'; sb.addEventListener('click', e => { e.stopPropagation(); sndToggle(); }); } }
+// ---------------------------------------------------------------- shots and sparks: every tracer, bolt, flash, spark, puff and burn on the field is one small square in a single batch, so a big firefight costs one draw
+const FX2 = { on: false, L: [[], [], []], dead: [], n: 0 };
+(() => {
+  const F = FX2, MAX = 1400, c0 = new THREE.Color(), HX = {}, v3 = new THREE.Vector3(), d3 = new THREE.Vector3(); let G = null, M = null, A = null;
+  const hex = h => HX[h] || (HX[h] = (c0.setHex(h), [c0.r, c0.g, c0.b]));
+  const K = F.K = { glow: 0, streak: 1, smoke: 2, ring: 3, star: 4, burn: 5, clod: 6 };
+  F.init = () => {
+    if (M || !THREE.InstancedBufferGeometry || !THREE.ShaderMaterial || typeof puffTex !== 'function' || !puffTex()) return;
+    try {
+      G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); G.setIndex([0, 1, 2, 0, 2, 3]);
+      A = {}; for (const [k, n] of [['aP', 3], ['aX', 3], ['aC', 4], ['aS', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); a.setUsage && a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(k, a); A[k] = a; } G.instanceCount = 0;
+      const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+        uniforms: { tex: { value: puffTex() }, fg: { value: new THREE.Vector2(150, 400) }, day: { value: 1 } },
+        vertexShader: 'attribute vec3 aP; attribute vec3 aX; attribute vec4 aC; attribute vec4 aS; uniform vec2 fg; varying vec2 vU; varying vec4 vC; varying vec4 vS;\n' +
+          'void main(){ vU = position.xy; vC = aC; vS = aS; vec3 toC = cameraPosition - aP; float ds = length(toC); vec3 p = aP; float flat_ = step(2.0, aS.w); vS.w = aS.w - 2.0 * flat_;\n' +
+          'if (aS.y == 1.0) { vec3 sd = cross(aX, toC); float l = length(sd); sd = l > 0.0001 ? sd / l : vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); p += aX * position.y + sd * position.x * max(aS.x, ds * 0.0013); }\n' +
+          'else { float c = cos(aS.z), s = sin(aS.z); vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aS.x; if (flat_ > 0.5) { vec3 nn = normalize(aX), tx = normalize(cross(nn, vec3(0.0, 0.0, 1.0))), tz = cross(tx, nn); p += tx * q.x + tz * q.y + nn * 0.03; } else p += vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * q.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * q.y; }\n' +
+          'vC.a *= (1.0 - 0.9 * smoothstep(fg.x, fg.y, ds)) * (aS.y == 2.0 ? smoothstep(0.4, 2.2, ds) : 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); if (flat_ > 0.5) gl_Position.z -= 0.0006 * gl_Position.w; }',
+        fragmentShader: 'uniform sampler2D tex; uniform float day; varying vec2 vU; varying vec4 vC; varying vec4 vS;\n' +
+          'void main(){ float k = vS.y, r = length(vU), a = 0.0; vec3 c = vC.rgb;\n' +
+          'if (k < 0.5) { a = exp(-r * r * 4.5) * (1.0 - smoothstep(0.75, 1.0, r)); c = mix(c, vec3(max(c.r, max(c.g, c.b))), smoothstep(0.7, 1.0, a) * 0.6); }\n' +
+          'else if (k < 1.5) { float t = smoothstep(-1.0, 0.75, vU.y) * (1.0 - smoothstep(0.86, 1.0, vU.y)), x2 = vU.x * vU.x, co = exp(-x2 * 26.0); a = (exp(-x2 * 5.0) * 0.55 * (1.0 - smoothstep(0.7, 1.0, abs(vU.x))) + co) * t; c = mix(c, vec3(max(c.r, max(c.g, c.b))) * 1.1, exp(-x2 * 60.0) * smoothstep(0.45, 1.0, t) * 0.8); a = min(a, 1.0); }\n' +
+          'else if (k < 2.5) { vec4 q = texture2D(tex, vU * 0.5 + 0.5); a = min(1.0, q.a * 1.55) * (1.0 - smoothstep(0.7, 1.0, r)); float cs = cos(vS.z), sn = sin(vS.z); c *= mix(0.72, 1.16, 0.5 + 0.5 * (vU.x * sn + vU.y * cs)) * mix(day, 1.0, vS.w); }\n' +
+          'else if (k < 3.5) { a = smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(0.92, 1.0, r)); }\n' +
+          'else if (k < 4.5) { float an = atan(vU.y, vU.x), sp = pow(abs(cos(an * 2.5 + vS.z * 3.0)), 5.0) * (0.65 + 0.35 * sin(an * 3.0 + vS.z * 7.0)); a = exp(-r * mix(9.0, 2.4, sp)) * (1.0 - smoothstep(0.8, 1.0, r)); a = min(1.0, a * 1.5); c = mix(c, vec3(1.5, 1.42, 1.2) * max(c.r, max(c.g, c.b)), smoothstep(0.35, 0.95, a) * 0.8); }\n' +
+          'else if (k < 5.5) { float n = texture2D(tex, vU * 0.42 + 0.5 + vS.z * 0.03).a, rr = r + (0.55 - n) * 0.45; a = (1.0 - smoothstep(0.25, 0.95, rr)) * (1.0 - smoothstep(0.85, 1.0, r)); }\n' +
+          'else { float rr = abs(vU.x) * (0.8 + 0.3 * sin(vS.z * 5.0)) + abs(vU.y) * 0.75; a = 1.0 - smoothstep(0.72, 0.86, rr); c *= (0.75 + 0.35 * vU.y) * day; }\n' +
+          'a *= vC.a; if (a < 0.003) discard; float mx = max(1.0, max(c.r, max(c.g, c.b))); c = mix(c / mx, vec3(1.0), clamp((mx - 1.0) * 0.16, 0.0, 0.5)); gl_FragColor = vec4(c, 1.0);\n#include <encodings_fragment>\ngl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vS.w)); }' });
+      M = new THREE.Mesh(G, m); M.frustumCulled = false; M.renderOrder = 5; M.castShadow = false; M.name = 'fx2'; scene.add(M); const old = scene.onBeforeRender; scene.onBeforeRender = (...q) => { old && old.apply(scene, q); try { F.draw(q[2]); } catch (e) { F.on = false; M.visible = false; oops(e); } }; F.on = true; F.mesh = M;
+    } catch (e) { F.on = false; }
+  };
+  F.check = () => { if (F.on && (renderer.info && renderer.info.programs || []).some(p => p.diagnostics && p.diagnostics.runnable === false && /aP|ShaderMaterial/.test(p.name + p.cacheKey))) { F.on = false; M.visible = false; } };
+  F.clear = () => { for (const l of F.L) { F.dead.push(...l); l.length = 0; } F.n = 0; };
+  // one bit. o: k kind, life, s and s2 size at birth and death, c and c2 colour, a opacity, add 1 for light and 0 for smoke, g fall, dr drag, st streak length per speed, b lands and bounces, fl lies flat, fi fade in
+  F.put = (o, x, y, z, vx, vy, vz) => {
+    if (!F.on || F.n >= (PERF.lo ? 520 : 1000)) return null; const p = F.dead.pop() || {}; F.n++; const c = typeof o.c === 'number' ? hex(o.c) : o.c, e = o.c2 === undefined ? c : hex(o.c2), h = o.h || 1;
+    p.k = o.k; p.t = 0; p.l = o.life; p.s = o.s; p.s2 = o.s2 === undefined ? o.s : o.s2; p.r = c[0] * h; p.g_ = c[1] * h; p.b_ = c[2] * h; p.r2 = e[0]; p.g2 = e[1]; p.b2 = e[2]; p.a = o.a === undefined ? 1 : o.a; p.ad = o.add || 0; p.g = o.g || 0; p.dr = o.dr || 0; p.st = o.st || 0; p.b = o.b || 0; p.fl = o.fl || 0; p.fi = o.fi || 0; p.hd = o.hd || 0; p.ro = o.ro === undefined ? Math.random() * 6.3 : o.ro; p.rv = o.rv || 0; p.w = o.w || 0; p.x = x; p.y = y; p.z = z; p.vx = vx || 0; p.vy = vy || 0; p.vz = vz || 0; p.nx = 0; p.ny = 1; p.nz = 0; p.ax = null;
+    if (p.fl) { const e2 = 0.35, dx = H(x + e2, z) - H(x - e2, z), dz = H(x, z + e2) - H(x, z - e2), l = Math.hypot(dx, 2 * e2, dz); p.nx = -dx / l; p.ny = 2 * e2 / l; p.nz = -dz / l; }
+    F.L[o.k === K.burn ? 0 : o.k === K.smoke || o.k === K.clod ? 1 : 2].push(p); return p;
+  };
+  F.tick = dt => {
+    if (!F.on) return;
+    for (const L of F.L) for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.t += dt; if (p.w > 0) { p.w -= dt; p.t = 0; continue; } if (p.t >= p.l) { L[i] = L[L.length - 1]; L.pop(); F.dead.push(p); F.n--; continue; }
+      if (p.fl || p.ax) continue; p.vy -= p.g * dt; if (p.dr) { const q = Math.max(0, 1 - p.dr * dt); p.vx *= q; p.vy *= q; p.vz *= q; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.ro += p.rv * dt; if (p.b) { const fy = H(p.x, p.z) + 0.03; if (p.y < fy) { p.y = fy; p.vy = Math.abs(p.vy) * 0.3; p.vx *= 0.45; p.vz *= 0.45; p.rv *= 0.4; } } }
+    for (const p of projs) { if (p.wait > 0 || F.n > 700) continue; const e = p.kind;   // what a round sheds on its way
+      if (e === 'plasma' || e === 'mote' || e === 'glob') { if (Math.random() < dt * (e === 'glob' ? 45 : 16)) F.put({ k: K.glow, life: 0.22 + Math.random() * 0.2, s: e === 'glob' ? 0.16 : 0.075, s2: 0.01, c: p.col, h: 1.6, a: 0.9, add: 1, g: 2 }, p.x, p.y, p.z, p.vx * 0.05 + (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, p.vz * 0.05 + (Math.random() - 0.5) * 1.5); }
+      else if (e === 'flame' && Math.random() < dt * 7) F.put({ k: K.smoke, life: 0.9, s: 0.3, s2: 1.1, c: 0x2a2622, a: 0.22, dr: 1.5, rv: 1, fi: 0.2 }, p.x, p.y + 0.3, p.z, p.vx * 0.2, 1.6, p.vz * 0.2); }
+  };
+  let n = 0; const out = (x, y, z, ax, ay, az, r, g, b, a, s, k, ro, w) => { if (n >= MAX) return; const i = n * 3, j = n * 4, P = A.aP.array, X = A.aX.array, C = A.aC.array, S = A.aS.array; P[i] = x; P[i + 1] = y; P[i + 2] = z; X[i] = ax; X[i + 1] = ay; X[i + 2] = az; C[j] = r; C[j + 1] = g; C[j + 2] = b; C[j + 3] = a; S[j] = s; S[j + 1] = k; S[j + 2] = ro; S[j + 3] = w; n++; };
+  const streak = (p, L, w, c, h, a, back) => { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, l = Math.min(L, Math.max(0.2, p.t * v)) / 2, ux = p.vx / v * l, uy = p.vy / v * l, uz = p.vz / v * l, q = 1 + (back || 0) / l; out(p.x - ux * q, p.y - uy * q, p.z - uz * q, ux, uy, uz, c[0] * h, c[1] * h, c[2] * h, a, w, K.streak, 0, 1); };
+  const dot = (p, s, c, h, a) => out(p.x, p.y, p.z, 0, 0, 0, c[0] * h, c[1] * h, c[2] * h, a, s, K.glow, 0, 1);
+  F.draw = () => {
+    if (!F.on) return; n = 0; const U = M.material.uniforms; U.day.value = clamp(0.25 + hemi.intensity * 0.7 + sun.intensity * 0.28, 0.2, 1.15); if (scene.fog && scene.fog.far) U.fg.value.set(scene.fog.near, scene.fog.far);
+    const lay = L => { for (const p of L) { if (p.w > 0) continue; const u = p.t / p.l, e = 1 - (1 - u) * (1 - u), s = p.s + (p.s2 - p.s) * (p.k === K.smoke || p.k === K.ring ? e : u), f = p.hd ? (u < p.hd ? 1 : 1 - (u - p.hd) / (1 - p.hd)) : 1 - u, a = p.a * f * (p.fi && u < p.fi ? u / p.fi : 1), r = p.r + (p.r2 - p.r) * u, g = p.g_ + (p.g2 - p.g_) * u, b = p.b_ + (p.b2 - p.b_) * u;
+      if (p.k === K.streak) { if (p.ax) out(p.x, p.y, p.z, p.ax[0], p.ax[1], p.ax[2], r, g, b, a, s, 1, 0, p.ad); else out(p.x, p.y, p.z, p.vx * p.st, p.vy * p.st, p.vz * p.st, r, g, b, a, s, 1, 0, p.ad); } else out(p.x, p.y, p.z, p.nx, p.ny, p.nz, r, g, b, a, s, p.k, p.ro, p.ad + (p.fl ? 2 : 0)); } };
+    lay(F.L[0]); lay(F.L[1]);
+    for (const p of projs) { if (p.wait > 0 || !p.mesh || !p.mesh.visible) continue; const c = hex(p.col), e = p.kind;
+      if (e === 'bullet') { streak(p, 6.5, 0.045, c, 1.7, 0.95); dot(p, 0.13, c, 1.5, 0.8); }
+      else if (e === 'plasma') { streak(p, 9, 0.11, c, 0.9, 0.4, 0.6); streak(p, 2.5, 0.17, c, 1.5, 1); dot(p, 0.55, c, 0.95, 0.5); }
+      else if (e === 'mote') { streak(p, 2.6, 0.09, c, 1.2, 0.7); dot(p, 0.13, c, 2, 1); dot(p, 0.4, c, 0.9, 0.5); }
+      else if (e === 'glob') { const q = 1 + 0.12 * Math.sin(p.t * 40); streak(p, 3.4, 0.32, c, 0.9, 0.5); dot(p, 0.42 * q, c, 2, 1); dot(p, 1.15, c, 0.85, 0.5); }
+      else if (e === 'flame') { const u = clamp(p.t / 0.55, 0, 1); out(p.x, p.y, p.z, 0, 0, 0, 1.7 - 0.5 * u, 1.05 - 0.75 * u, 0.45 - 0.4 * u, 0.75 * (1 - u * 0.6), 0.22 + 0.85 * u, K.smoke, p.t * 6 + p.col % 7, 0.85); }
+      else if (e === 'shell') { streak(p, 7, 0.13, c, 1.4, 0.8, 0.4); dot(p, 0.7, c, 1.1, 0.6); }
+      else if (e === 'rocket') { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, q = { x: p.x - p.vx / v * 1.2, y: p.y - p.vy / v * 1.2, z: p.z - p.vz / v * 1.2 }; dot(q, 0.8 + Math.random() * 0.2, [1, 0.62, 0.25], 1.4, 0.8); }
+      else if (e === 'mortar') dot(p, 1.1, c, 0.9, 0.55); }
+    lay(F.L[2]); G.instanceCount = n; M.visible = n > 0; for (const k in A) { A[k].updateRange.count = n * A[k].itemSize; A[k].needsUpdate = true; }
+  };
+  const R = Math.random, far = (x, z) => Math.hypot(x - camera.position.x, z - camera.position.z), energy = p => p.kind === 'plasma' || p.kind === 'mote' || p.kind === 'glob';
+  const spray = F.spray = (x, y, z, nx, ny, nz, c, m, sp, life, sz) => { for (let i = 0; i < m; i++) { const v = sp * (0.35 + R() * 0.9); F.put({ k: K.streak, life: life * (0.5 + R() * 0.8), s: sz || 0.018, c, c2: 0xff7a2a, h: 1.9, a: 1, add: 1, g: 15, st: 0.018, b: 1, hd: 0.5 }, x, y, z, (nx + (R() - 0.5) * 1.5) * v, (ny + (R() - 0.3) * 1.2) * v, (nz + (R() - 0.5) * 1.5) * v); } };
+  const clods = (x, y, z, nx, ny, nz, c, m, sp, sz) => { for (let i = 0; i < m; i++) { const v = sp * (0.4 + R() * 0.8); F.put({ k: K.clod, life: 0.55 + R() * 0.5, s: sz * (0.5 + R()), c, a: 1, g: 14, b: 1, hd: 0.7, rv: (R() - 0.5) * 20 }, x, y, z, (nx + (R() - 0.5) * 1.3) * v, (ny + R() * 0.5) * v, (nz + (R() - 0.5) * 1.3) * v); } };
+  const dustC = () => MAP.skin === 'snow' || MAP.theme === 'snow' ? [0xe8eef4, 0xdfe8f0] : MAP.skin === 'desert' || MAP.theme === 'desert' ? [0xcaa878, 0x9a7448] : MAP.skin === 'ash' ? [0x77706a, 0x2f2b28] : [0x9a8a6c, 0x4a3a26];
+  const surfOf = o => o.cvwall || o.lt || o.vonly ? 'metal' : o.dug ? 'dirt' : o.wall || o.bb || o.bld || o.rb || o.wsec ? 'stone' : !o.solid || o.r < 0.55 ? 'wood' : 'stone';
+  F.hit = (p, x, y, z, ob) => {   // a round that found the ground, a wall, a tree or a steel plate
+    const d = far(x, z); if (d > 110) return; const near = d < 45 && !PERF.lo, S = ob === 'metal' ? 'metal' : ob ? surfOf(ob) : 'dirt', v = Math.hypot(p.vx, p.vz) || 1, up = S === 'dirt' && !ob, nx = up ? -p.vx / v * 0.15 : -p.vx / v, nz = up ? -p.vz / v * 0.15 : -p.vz / v, ny = up ? 1 : 0.3; x += nx * 0.08; z += nz * 0.08; const D = dustC();
+    if (energy(p)) { const c = p.col, big = p.kind === 'glob' ? 2 : 1; F.put({ k: K.glow, life: 0.16, s: 0.65 * big, s2: 0.2, c, h: 1.5, a: 0.95, add: 1 }, x, y, z); if (big > 1) F.put({ k: K.ring, life: 0.2, s: 0.1, s2: 1.2, c, h: 1.1, a: 0.5, add: 1 }, x, y, z); for (let i = 0; i < (near ? 7 : 3); i++) F.put({ k: K.glow, life: 0.3 + R() * 0.35, s: 0.07, s2: 0.015, c, h: 1.8, a: 1, add: 1, g: 11, b: 1, hd: 0.4 }, x, y, z, (nx + (R() - 0.5) * 1.8) * 3, (ny + R() * 0.8) * 2.6, (nz + (R() - 0.5) * 1.8) * 3); F.put({ k: K.smoke, life: 0.9, s: 0.12, s2: 0.55, c: 0x55505a, a: 0.35, dr: 1, rv: 1, fi: 0.15 }, x, y, z, nx * 0.4, 0.9, nz * 0.4); if (up) F.burn(x, z, 0.2 * big, c); return; }
+    if (S === 'metal') { spray(x, y, z, nx, ny, nz, 0xffd9a0, near ? 9 : 4, 6, 0.4); F.put({ k: K.star, life: 0.06, s: 0.32, c: 0xffd9a0, h: 1.6, a: 1, add: 1 }, x, y, z); return; }
+    if (S === 'wood') { clods(x, y, z, nx, ny, nz, 0xa8814e, near ? 6 : 3, 3.4, 0.028); F.put({ k: K.smoke, life: 0.5, s: 0.08, s2: 0.4, c: 0x9c8258, a: 0.45, dr: 2, rv: 1 }, x, y, z, nx, 0.5, nz); return; }
+    if (S === 'stone') { spray(x, y, z, nx, ny, nz, 0xffdc9c, near ? 4 : 1, 5, 0.24); clods(x, y, z, nx, ny, nz, 0x8c867c, near ? 5 : 2, 3.6, 0.03); for (let i = 0; i < (near ? 2 : 1); i++) F.put({ k: K.smoke, life: 0.6 + R() * 0.4, s: 0.1, s2: 0.6 + R() * 0.25, c: 0xb4ada0, a: 0.5, dr: 2.4, rv: (R() - 0.5) * 2 }, x, y, z, nx * 1.8, 0.4 + R() * 0.6, nz * 1.8); return; }
+    clods(x, y, z, nx, ny, nz, D[1], near ? 6 : 2, 4.2, 0.035); F.put({ k: K.smoke, life: 0.55, s: 0.09, s2: 0.42, c: D[0], a: 0.6, dr: 3, rv: 1 }, x, y + 0.05, z, 0, up ? 3.6 : 1, 0); F.put({ k: K.smoke, life: 0.95, s: 0.14, s2: 0.75, c: D[0], a: 0.38, dr: 2.2, rv: (R() - 0.5) * 2, fi: 0.08 }, x, y + 0.05, z, nx * 0.6, up ? 1.5 : 0.6, nz * 0.6); if (up && near) F.put({ k: K.burn, life: 14, s: 0.13, c: 0x17110b, a: 0.6, fl: 1, hd: 0.7 }, x, H(x, z), z);
+  };
+  F.burn = (x, z, r, c) => { const y = H(x, z); if (F.L[0].length > 170) F.L[0][(R() * 90) | 0].t = 1e9; F.put({ k: K.burn, life: 20, s: r * 1.5, c: 0x0d0a08, a: 0.62, fl: 1, hd: 0.6 }, x, y, z); if (c !== undefined) F.put({ k: K.glow, life: 1.5, s: r * 0.9, s2: r * 0.55, c, c2: 0x3a0c04, h: 1.3, a: 0.85, add: 1, fl: 1 }, x, y, z); };
+  F.zap = (x, y, z, c, m, dx, dz) => { F.put({ k: K.glow, life: 0.13, s: 0.5, s2: 0.8, c, h: 1.3, a: 0.8, add: 1 }, x, y, z); F.put({ k: K.ring, life: 0.24, s: 0.12, s2: 0.6, c, h: 1, a: 0.35, add: 1 }, x, y, z); for (let i = 0; i < m; i++) F.put({ k: K.streak, life: 0.16 + R() * 0.16, s: 0.014, c, h: 1.8, a: 1, add: 1, st: 0.02, dr: 4 }, x, y, z, (-dx + (R() - 0.5) * 2) * 5, (R() - 0.35) * 7, (-dz + (R() - 0.5) * 2) * 5); };
+  F.muzzle = s => {   // fire and gas out of the barrel, or a burst of coloured light from a Covenant gun
+    const m = s.rig && s.rig.muzzle; if (!F.on || !m || !m.getWorldPosition) return; if (m.layers && !m.userData.fx2) { m.userData.fx2 = 1; m.traverse(o => o.layers.mask = 0); } const d = far(s.x, s.z); if (d > 120 || VW.man && FPV.show && s.reg.cmdr && !s.def.veh) return;
+    m.getWorldPosition(v3); m.parent.getWorldDirection(d3); if (d3.x * Math.sin(s.ang) + d3.z * Math.cos(s.ang) < 0.3 && !s.def.veh) d3.set(Math.sin(s.ang), 0, Math.cos(s.ang)); const near = d < 40 && !PERF.lo, w = s.def.veh ? (s.def.splash ? 3.4 : 1.7) : s.def.splash ? 1.6 : 1, e = s.def.proj, x = v3.x, y = v3.y, z = v3.z;
+    if (e === 'flame') return; if (e === 'plasma' || e === 'mote' || e === 'glob' || e === 'mortar' && s.def.side === 'C') { const c = s.def.pcol || 0xb070ff; F.put({ k: K.glow, life: 0.1, s: 0.42 * w, s2: 0.75 * w, c, h: 1.5, a: 0.95, add: 1 }, x, y, z); F.put({ k: K.star, life: 0.06, s: 0.5 * w, c, h: 1.4, a: 0.85, add: 1 }, x, y, z); if (near) for (let i = 0; i < 3; i++) F.put({ k: K.glow, life: 0.22, s: 0.05 * w, s2: 0.01, c, h: 1.8, a: 1, add: 1, dr: 3 }, x, y, z, d3.x * 4 + (R() - 0.5) * 3, d3.y * 4 + (R() - 0.5) * 3, d3.z * 4 + (R() - 0.5) * 3); return; }
+    F.put({ k: K.star, life: 0.055, s: (0.42 + R() * 0.22) * w, c: 0xffb45a, h: 1.7, a: 1, add: 1 }, x + d3.x * 0.1, y + d3.y * 0.1, z + d3.z * 0.1); { const l = (0.32 + R() * 0.2) * w, q = F.put({ k: K.streak, life: 0.05, s: 0.13 * w, c: 0xffa648, h: 1.8, a: 1, add: 1 }, x + d3.x * l * 0.8, y + d3.y * l * 0.8, z + d3.z * l * 0.8); if (q) q.ax = [-d3.x * l, -d3.y * l, -d3.z * l]; } F.put({ k: K.glow, life: 0.07, s: 0.95 * w, c: 0xff9a3c, h: 0.9, a: 0.45, add: 1 }, x, y, z);
+    if (near || w > 1.5) { F.put({ k: K.smoke, life: 0.55 + 0.25 * w, s: 0.08 * w, s2: 0.42 * w, c: 0xb8b2a8, a: w > 1.5 ? 0.35 : 0.13, dr: 3.5, rv: (R() - 0.5) * 3 }, x + d3.x * 0.2, y, z + d3.z * 0.2, d3.x * 3 * w, d3.y * 3 + 0.4, d3.z * 3 * w); if (R() < 0.6) spray(x, y, z, d3.x * 1.6, d3.y, d3.z * 1.6, 0xffc878, w > 1.5 ? 6 : 2, 5, 0.18, 0.012); }
+  };
+  F.boom = (x, z, r, col) => {   // fire, sparks, thrown earth and a black column that hangs about
+    const y = H(x, z), d = far(x, z), q = PERF.lo || d > 90 ? 0.5 : 1, C = hex(col), en = C[2] > C[0] * 0.95, k = clamp(r, 1.5, 11), D = dustC(), hot = en ? col : 0xffb050;
+    F.put({ k: K.glow, life: 0.14, s: k * 0.5, s2: k * 0.85, c: hot, h: 1.6, a: 0.9, add: 1 }, x, y + 0.6 + k * 0.1, z); F.put({ k: K.ring, life: 0.38, s: k * 0.25, s2: k * 1.4, c: en ? col : 0xffd2a0, h: 0.8, a: 0.28, add: 1, fl: 1 }, x, y + 0.1, z); if (en) F.put({ k: K.ring, life: 0.3, s: k * 0.15, s2: k * 0.6, c: col, h: 1.2, a: 0.45, add: 1 }, x, y + 0.9, z);
+    for (let i = 0, m = Math.round((9 + k * 1.1) * q); i < m; i++) { const a = R() * 6.3, v = Math.sqrt(R()) * k * 0.9; F.put({ k: K.smoke, life: 0.42 + R() * 0.42, s: k * 0.17, s2: k * (0.3 + R() * 0.2), c: en ? col : 0xffa83c, c2: en ? 0x1a1024 : 0x7a2208, h: 1.7, a: 1, add: 0.3, dr: 3, rv: (R() - 0.5) * 4, hd: 0.35 }, x + Math.cos(a) * v * 0.2, y + 0.4 + R() * k * 0.15, z + Math.sin(a) * v * 0.2, Math.cos(a) * v * 2.2, 2 + R() * k * 1.5, Math.sin(a) * v * 2.2); }
+    for (let i = 0, m = Math.round((5 + k * 1.3) * q); i < m; i++) { const a = R() * 6.3, v = R() * k * 0.4; F.put({ k: K.smoke, life: 1.8 + R() * 1.8 + k * 0.1, s: k * 0.17, s2: k * (0.42 + R() * 0.26), c: en ? 0x3a3442 : 0x1c1a18, c2: 0x4c4844, a: 0.85, dr: 1.3, rv: (R() - 0.5) * 1.2, fi: 0.12, w: 0.06 + R() * 0.16 }, x + Math.cos(a) * v, y + 0.4 + R() * k * 0.2, z + Math.sin(a) * v, Math.cos(a) * v * 0.9 + 0.5, 1.6 + R() * (1.5 + k * 0.7), Math.sin(a) * v * 0.9); }
+    for (let i = 0, m = Math.round((3 + k * 0.5) * q); i < m; i++) { const a = R() * 6.3; F.put({ k: K.smoke, life: 0.8 + R() * 0.6, s: k * 0.08, s2: k * 0.42, c: D[0], a: 0.55, dr: 2.6, rv: 1, fi: 0.06 }, x, y + 0.2, z, Math.cos(a) * k * 1.7, 0.7, Math.sin(a) * k * 1.7); }
+    if (en) for (let i = 0, m = Math.round((8 + k * 2) * q); i < m; i++) F.put({ k: K.glow, life: 0.5 + R() * 0.6, s: 0.12, s2: 0.02, c: col, h: 1.8, a: 1, add: 1, g: 10, b: 1, hd: 0.4 }, x, y + 0.6, z, (R() - 0.5) * k * 3, 2 + R() * k * 1.2, (R() - 0.5) * k * 3); else spray(x, y + 0.5, z, 0, 0.9, 0, 0xffb050, Math.round((12 + k * 3) * q), 5 + k * 1.9, 0.9, 0.035);
+    clods(x, y + 0.3, z, 0, 1, 0, D[1], Math.round((5 + k * 1.6) * q), 4 + k * 1.1, 0.07); if (r >= 2) F.burn(x, z, r * 0.4, en ? col : 0xff5a1a);
+  };
+  F.trail = (x, y, z, hot) => { F.put({ k: K.smoke, life: hot ? 1.5 : 1.0, s: hot ? 0.2 : 0.16, s2: hot ? 0.85 : 0.5, c: hot ? 0xcfcac0 : 0x7c7a78, a: 0.5, dr: 1, rv: (R() - 0.5) * 2 }, x, y, z, (R() - 0.5) * 0.6, 0.35, (R() - 0.5) * 0.6); if (hot) F.put({ k: K.glow, life: 0.18, s: 0.4, s2: 0.1, c: 0xff8a30, h: 1.4, a: 0.8, add: 1 }, x, y, z); };
+})();
 const PK = {
   bullet:  { spd: 260, g: 9.8, hit: true },
   flame:   { spd: 26,  g: 1.5, hit: true },
@@ -7081,12 +7188,13 @@ const LINEAR = { plasma: 1, mote: 1 };   // plasma flies dead straight
 const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 2;
 const pool = {};
 const sphereG = new THREE.SphereGeometry(1, 8, 6);
+const FX2K = { bullet: 1, plasma: 1, mote: 1, glob: 1, flame: 1 };   // these are drawn by the batch and only need a place to be
 function projMesh(kind, col) {
-  const key = kind + col, arr = pool[key] || (pool[key] = []);
+  const inb = FX2.on && FX2K[kind], key = (inb ? '~' : '') + kind + col, arr = pool[key] || (pool[key] = []);
   let m = arr.pop();
   if (!m) {
-    const bm = new THREE.MeshBasicMaterial({ color: col });
-    if (kind === 'bullet') m = new THREE.Mesh(geo(0.06, 0.06, 2.6), bm);
+    const bm = inb ? null : new THREE.MeshBasicMaterial({ color: col });
+    if (inb) m = new THREE.Object3D(); else if (kind === 'bullet') m = new THREE.Mesh(geo(0.06, 0.06, 2.6), bm);
     else if (kind === 'plasma') {   // a long thin bolt: white-hot line inside a soft coloured streak
       m = new THREE.Group();
       const core = new THREE.Mesh(geo(0.09, 0.09, 2.6), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.add(core);
@@ -7226,11 +7334,11 @@ function updateProjs(dt) {
         const t = L2 > 1e-6 ? clamp(((o.x - ox) * ex + (o.z - oz) * ez) / L2, 0, 1) : 0, dx = o.x - (ox + ex * t), dz = o.z - (oz + ez * t);
         if (dx * dx + dz * dz < o.r * o.r && oy + (p.y - oy) * t < o.h && t < ot && !p.ign.includes(o)) { ot = t; ob = o; }
       }
-      if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
+      if (ob && ot <= bt) { if (ob.wsec && p.side === 'C') hitWall(ob.wsec, p.dmg * (p.splash ? 0 : 0.7)); if (p.splash) detonate(p, ox + ex * ot, oz + ez * ot); else { puff(ox + ex * ot, oz + ez * ot, oy + (p.y - oy) * ot, ob, p); nearMiss(p, ox + ex * ot, oz + ez * ot); } done = true; }
       else if (best) { if (p.splash) detonate(p, ox + ex * bt, oz + ez * bt); else if (best.shE > 0 && !p.burn && ex * Math.sin(best.ang) + ez * Math.cos(best.ang) < -0.25 * Math.sqrt(L2)) { best.shE -= p.dmg; best.shT = 0; best.flash = 0.12; best.fc = [0.3, 0.7, 1]; best.discFx = 0.3; const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt; fpSparks(hx, hy, hz2, 0x8fe4ff, 9); glowAt(false, hx, hy, hz2, 0x6ad8ff, 0.9, 0.14, 0.9); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = 0.18; VW.hitS = 1; VW.hitK = 0; snd('ric', best.x, best.z); } }   // energy shield soaks frontal shots
-      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; if (head && yours) SXW = 'head'; hurt(best, p.dmg * zoneMul(best, best.hitZone, p), p.ox, p.oz, p.from); SXW = ''; if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitH = head ? 1 : 0; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
+      else { const yours = VW.man && p.from && p.from.reg && p.from.reg.cmdr, hadSh = best.sh > 0, was = best.dead; if (FX2.on && !was && p.kind !== 'flame' && !best.reg.cmdr) { const hx = ox + ex * bt, hy = oy + (p.y - oy) * bt, hz2 = oz + ez * bt, hl = Math.hypot(ex, ez) || 1; if (best.def.veh || best.def.struct) FX2.hit(p, hx, hy, hz2, 'metal'); else if (hadSh) FX2.zap(hx, hy, hz2, best.reg.side === 'U' ? 0xffc75a : 0x6ac8ff, yours ? 8 : 3, ex / hl, ez / hl); else if (best.ar > 0) FX2.hit(p, hx, hy, hz2, 'metal'); } if (yours) best.killPush = feelOf(p.from).push * (HEFT[best.def.key] || 0.5); best.hitY = zone ? zone.f : 0.6; best.hitZone = zone ? zone.z : 'body'; best.limbZone = best.hitZone; best.limbSide = zone ? zone.sd : 0; const head = best.hitZone === 'head' && !best.reg.cmdr; if (head && yours) SXW = 'head'; hurt(best, p.dmg * zoneMul(best, best.hitZone, p), p.ox, p.oz, p.from); SXW = ''; if (head && yours && !was) snd('head'); if (yours && !was) { playerHit(best, p, hadSh); if (best.dead) snd('down'); } if (!best.dead) best.killPush = 0; if (p.burn) best.burnT = 3; if (p.from && p.from.reg && p.from.reg.cmdr) { VW.hitT = best.dead ? 0.42 : 0.22; VW.hitH = head ? 1 : 0; VW.hitK = best.dead ? 1 : 0; VW.hitS = best.sh > 0 ? 1 : best.ar > 0 ? 2 : 0; VW.hitD = clamp(p.dmg / 25, 0.3, 1.6); snd(best.dead ? 'hit' : best.sh > 0 ? 'hitsh' : best.ar > 0 ? 'hitar' : best.hp < best.def.hp * 0.35 ? 'hitlow' : 'hit'); if (best.dead && !best.counted) { best.counted = true; const o = VW.kill; VW.kill = { hs: best.hitZone === 'head', n: (best.def.name || 'Enemy').replace(/s$/, ''), t: 2.2, c: o && o.t > 0 ? o.c + 1 : 1 }; } } } done = true; }
     }
-    if (!done && (p.y <= H(p.x, p.z) + 0.25 && p.vy < 0 || MAP.hg && p.y < H(p.x, p.z) - 0.2)) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
+    if (!done && (p.y <= H(p.x, p.z) + 0.25 && p.vy < 0 || MAP.hg && p.y < H(p.x, p.z) - 0.2)) { if (p.splash) detonate(p, p.x, p.z); else { puff(p.x, p.z, undefined, null, p); if (VW.man && p.from && p.from.reg && p.from.reg.cmdr && !FX2.on) fpSparks(p.x, H(p.x, p.z) + 0.2, p.z, 0xffd27a, 5); nearMiss(p, p.x, p.z); } done = true; }
     if (!done && ((p.lim && p.t > p.lim) || p.t > 5 || Math.abs(p.x) > HALF + 40 || Math.abs(p.z) > HALF + 40)) done = true;
     if (done && p.flak) flakPop(p);
     if (done) { releaseMesh(p.mesh); projs.splice(i, 1); continue; }
@@ -7258,11 +7366,13 @@ function detonate(p, x, z) {
 }
 const SPK = {};
 function fpSparks(x, y, z, col, n) {   // a spray of chips and light where your round lands
+  if (FX2.on) { for (let i = 0; i < n; i++) FX2.put({ k: 1, life: 0.2 + Math.random() * 0.25, s: 0.02, c: col, h: 1.7, a: 1, add: 1, g: 14, st: 0.02, b: 1, hd: 0.4 }, x, y, z, (Math.random() - 0.5) * 8, 0.6 + Math.random() * 4.5, (Math.random() - 0.5) * 8); return; }
   if (fxs.length > 150) return; const m = SPK[col] || (SPK[col] = new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   for (let i = 0; i < n; i++) { const o = new THREE.Mesh(boxG, m); o.position.set(x, y, z); o.scale.set(0.05, 0.05, 0.05); battle.add(o); const vx = (Math.random() - 0.5) * 7, vz = (Math.random() - 0.5) * 7; let vy = 1 + Math.random() * 4, last = 0;
     fxs.push({ m: o, t: 0, life: 0.22 + Math.random() * 0.16, r: 0, shared: true, upd: (f, u) => { const d = f.t - last; last = f.t; vy -= 14 * d; f.m.position.x += vx * d; f.m.position.y += vy * d; f.m.position.z += vz * d; f.m.scale.setScalar(0.055 * (1 - u) + 0.008); } }); }
 }
-function puff(x, z) {  // a missed shot hitting the dirt
+function puff(x, z, y, ob, p) {  // a missed shot hitting the dirt, or whatever stood in its way
+  if (FX2.on) { FX2.hit(p || { kind: 'bullet', vx: 0, vz: 0 }, x, y === undefined ? H(x, z) + 0.05 : y, z, ob); return; }
   if (fxs.length > 50) return;
   const m = softPuff(0xc8b48a, 0.7);
   m.position.set(x, 0.3 + H(x, z), z); m.scale.setScalar(0.3); battle.add(m);
@@ -7271,6 +7381,7 @@ function puff(x, z) {  // a missed shot hitting the dirt
 const boxG = new THREE.BoxGeometry(1, 1, 1), ringG = new THREE.RingGeometry(0.82, 1, 28).rotateX(-Math.PI / 2);
 const debrisM = [new THREE.MeshBasicMaterial({ color: 0x3b3226 }), new THREE.MeshBasicMaterial({ color: 0x6b5a3e }), new THREE.MeshBasicMaterial({ color: 0x2a2a2a })];
 function trailPuff(x, y, z, hot) {   // smoke behind a rocket or mortar bomb
+  if (FX2.on) { FX2.trail(x, y, z, hot); return; }
   if (fxs.length > 130) return;
   const m = softPuff(hot ? 0xd8d4cc : 0x8a8a86, 0.55);
   m.position.set(x, y, z); battle.add(m); const sz = hot ? 0.3 : 0.22;
@@ -7280,6 +7391,7 @@ function explode(x, z, r, col) {
   { const c = VW.man ? cmdrSoldier() : null, d = Math.hypot(x - (c ? c.x : cam.x), z - (c ? c.z : cam.z)); jolt(clamp(r / 6, 0, 1) * clamp(1 - d / (c ? 40 : 60), 0, 1)); }
   lamp(x, H(x, z) + 2.5, z, col, clamp(2 + r * 0.8, 3, 8), clamp(r * 7, 14, 60), 0.55);
   snd('boom', x, z, clamp(r / 6, 0.4, 1.4));
+  if (FX2.on) { FX2.boom(x, z, r, col); return; }
   const gy = H(x, z), n = fxs.length, big = r >= 4, kk = clamp(r, 2, 12);
   const fb = (c, y, life, size, add) => {
     const m = softPuff(c, 1, add);
@@ -7316,7 +7428,7 @@ function explode(x, z, r, col) {
   }
 }
 function updateFx(dt) {
-  lampTick(dt); glowTick(dt);
+  lampTick(dt); glowTick(dt); FX2.tick(dt);
   for (let i = fxs.length - 1; i >= 0; i--) {
     const f = fxs[i]; f.t += dt; const u = f.t / f.life;
     if (u >= 1) { battle.remove(f.m); if (!f.shared) f.m.material.dispose(); fxs.splice(i, 1); continue; }
