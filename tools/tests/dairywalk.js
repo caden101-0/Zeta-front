@@ -1,0 +1,13 @@
+// can you reach everything at the Strays' farm, does every button work, and are the other bases untouched: node dairywalk.js
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:600,height:420},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(3000);
+const r=await p.evaluate(async()=>{SY.arrive=()=>{};$('mmenu').style.display='none';camp=campNew();camp.intro=1;camp.t=.5*DAY;camp.st={v:6,i:6,f:{squad:1,dog:1,b_hill:1,b_ride:1,b_farm:1,b_tone:1,b_relay:1,b_tea:1},b:{roark:4,theo:3,doc:3,cas:5,eli:0,sael:0,harrow:0},nm:'Rook',dog:'Radar',logs:[],heard:{},day:0,on:1};worldLand('reach');reachState();reachShow();await new Promise(r=>setTimeout(r,900));const o=[],h0=[hemi.intensity,hemi.color.getHexString()];HOME.enter();R3.on=false;
+const free=(x,z)=>TOWN.free(x,z)&&!HUB.walls.some(w=>x>w[0]&&x<w[1]&&z>w[2]&&z<w[3]);const S=.4,seen=new Set(),K=(i,j)=>i+','+j,Q=[[0,48]];seen.add(K(0,48));while(Q.length){const [i,j]=Q.pop();for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1]]){const k=K(i+a,j+c);if(!seen.has(k)&&free((i+a)*S,(j+c)*S)){seen.add(k);Q.push([i+a,j+c])}}}
+const near=(x,z,r)=>{let m=99;for(const k of seen){const [i,j]=k.split(',');m=Math.min(m,Math.hypot(i*S-x,j*S-z))}return m<r};
+o.push('ground reached '+seen.size);for(const w of STORY.CP.folk)o.push(w.k+' '+near(w.x,w.z,1.6));for(const s of STORY.CP.spots)o.push(s.k+' '+near(s.x,s.z,1.3));o.push('gate '+near(0,27,2),'table '+near(6,-8.4,1.8),'graves '+near(-23.5,18,2),'pelican '+near(21.5,2,6),'truck '+near(-13.5,4.5,4),'ladder '+near(-3.2,-17.8,1.6));
+const at=(x,z)=>{HUB.x=x;HUB.z=z;for(let i=0;i<4;i++)hubTick(1/30);return HUB.near};o.push('cards button '+at(-6.2,-7.6),'gate button '+at(0,27));
+STORY.play('cas_gate');for(let i=0;i<200&&STORY.SC;i++){const s=STORY.SC;for(let j=0;j<3;j++)hubTick(1/30);if(s.ops){s.opT=1;STORY.pick(0)}else{s.n=s.full.length;STORY.tap()}}o.push('scene ends '+!STORY.SC);
+hubUse('gate');o.push('left '+!HUB.on);hubEnter('aszod');R3.on=false;for(let i=0;i<5;i++)hubTick(1/30);o.push('aszod people '+STORY.CP.folk.length+' crowd '+(HUB.crowd||[]).length+' camp '+STORY.CP.x+','+STORY.CP.z,'areas '+RA.length);hubLeave();return o});
+console.log(r.join('\n'));console.log('errs',JSON.stringify(errs.slice(0,4)));await b.close()})();

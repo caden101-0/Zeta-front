@@ -207,3 +207,9 @@ Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves
 - Next: Theo hears Cas on an old tape (the recorder light in `cas_gate`) and brings it to the player; face him, tell the squad, or keep quiet (`cas_known`). Then the breaking point on Freeport, with three endings: a last stand, leaving with his people, or staying.
 - Flags the next part can use: `cas_seen`, `cas_let`, `cas_kept`, `cas_warned`, `cas_told` (you gave him a time or a number), `cas_yes`, `cas_who`, `cas_inside`, `cas_radio`, `cas_near`, `cas_absolved`, `cas_suspect`.
 - Never write him wanting to die or hurting himself. Tests: `castalk.js`, `mindrun.js cas`.
+
+## The Strays' farm (home.js), place only so far
+- `HOME.enter()` opens a walk-around place with the id `home` (town look `home`). **Nothing in the game leads there yet.** The invitation, the way in from the map and the mission briefings come next.
+- `HOME.plan` land, `HOME.build` everything that never changes, `HOME.live` names on hooks and beds, `HOME.seat` where the Strays sit (they come to the fire when somebody has a story to tell), `HOME.tick` warms the light indoors (a roof's shadow also blocks point lights here).
+- game.js skips shops, crowd, stalls and parked cars when `HUB.id === 'home'`; story.js moves the Strays' camp point (`CX, CZ`) there. Their corner at the other bases is unchanged.
+- Tests: `dairy.js` (pictures), `dairywalk.js` (can you reach everything).

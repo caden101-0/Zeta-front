@@ -81,7 +81,7 @@ odell: Really? Right. Good. I'll find you a cup.
 odell: No, that's fair. I'll be by the gate. That's sort of the point of me.` };
   for (const j of TALE.jobs) TALE.talks[j.who] = [[j.ask, 'squad&!j_' + j.id]];
   const go = j => { delete F().job_go; delete F().j_lost; if (HUB.on) hubLeave(); STORY.fight(j.id); };
-  const hl0 = SY.hubLive; SY.hubLive = function (S) { const r = hl0.apply(this, arguments), CP = STORY.CP; if (!CP || camp.planet !== 'reach') return r; for (const j of J.list()) { const [x, z, a] = j.at, w = STORY.actorMake(j.who, x, z, a, {}); w.home = a; S.add(w.m.g); CP.folk.push(w); HUB.walls.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); } return r; };
+  const hl0 = SY.hubLive; SY.hubLive = function (S) { const r = hl0.apply(this, arguments), CP = STORY.CP; if (!CP || camp.planet !== 'reach' || HUB.id === 'home') return r; for (const j of J.list()) { const [x, z, a] = j.at, w = STORY.actorMake(j.who, x, z, a, {}); w.home = a; S.add(w.m.g); CP.folk.push(w); HUB.walls.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); } return r; };
   const u0 = SY.use; SY.use = function (k) { const j = TALE.jobs.find(q => q.who === k); if (!j) return u0.apply(this, arguments); if (STORY.SC) return; F().j_lost = F()['l_' + j.id] || 0; if (!F().j_lost) delete F().j_lost; STORY.play(j.ask, () => { if (F().job_go) setTimeout(() => go(j), 150); }, { mode: 'radio' }); };
   const d0 = SY.done; SY.done = function (s, win) { const r = d0.apply(this, arguments), j = s && J.has(s.sm); if (j && !win && camp.st) F()['l_' + j.id] = 1; return r; };
   const c0 = capture; capture = function () { return J.on() && !adm.on ? 'The relief finds you at first light and carries you in.' : c0.apply(this, arguments); };
