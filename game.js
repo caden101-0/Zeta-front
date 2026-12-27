@@ -733,14 +733,14 @@ function fpInit() {
   const root = new THREE.Group(), rig = new THREE.Group(); S.add(rig); rig.add(cam2, root, fl); Object.assign(FPV, { S, cam: cam2, root, light: fl, rig, sun, hemi });
 }
 // The sky over your head, small and blurred, for the gun to reflect. Turning round slides it along the barrel
-let FPE = null; const FPMAT = {};
+let FPE = null; const FPMAT = {}, SKB = [];   // SKB: surfaces that belong to one soldier or vehicle and need the new sky too when the light changes
 function fpEnv() {
   if (!lookOn() || !THREE.PMREMGenerator || FPE && FPE.bad) return null; const key = (MAP.mood || MAP.theme || 'day') + ':' + Math.round(sun.intensity * 20) + ':' + sun.color.getHex(); if (FPE && FPE.key === key) return FPE.t;
   try {
     const m = MOODS[MAP.mood || MAP.theme] || MOODS.day, S = new THREE.Scene(), G = new THREE.SphereGeometry(8, 28, 20), p = G.attributes.position, C = [], sk = m.sky.map(c => new THREE.Color(c)), gr = hemi.groundColor.clone().lerp(new THREE.Color(0x5a5a58), 0.55).multiplyScalar(0.8), day = clamp(hemi.intensity / (m.hi || 0.6), 0.2, 1), c = new THREE.Color(), st = [0, 0.45, 0.8, 1];
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 8; if (y < -0.02) c.copy(gr).multiplyScalar(day * (0.55 + 0.75 * Math.exp(y * 5))); else { const t = 1 - Math.pow(Math.max(0, y), 0.7); let k = 0; while (k < 2 && t > st[k + 1]) k++; c.copy(sk[k]).lerp(sk[k + 1], clamp((t - st[k]) / (st[k + 1] - st[k]), 0, 1)).multiplyScalar(day * (1.05 + 1.15 * Math.exp(-Math.abs(y - 0.1) * 11))); } C.push(c.r, c.g, c.b); }
     G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); S.add(new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const sm_ = new THREE.MeshBasicMaterial(); sm_.color.copy(sun.color).multiplyScalar(26 * clamp(sun.intensity / 1.5, 0.05, 1.3)); const sd = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), sm_); sd.position.copy(SUNV).normalize().multiplyScalar(6.6); S.add(sd);
-    const PM = new THREE.PMREMGenerator(renderer), rt = PM.fromScene(S, 0.02, 0.1, 30); PM.dispose(); G.dispose(); if (FPE) FPE.rt.dispose(); FPE = { key, rt, t: rt.texture }; for (const k in FPMAT) if (FPMAT[k].isMeshStandardMaterial) { FPMAT[k].envMap = FPE.t; FPMAT[k].needsUpdate = true; } return FPE.t;
+    const PM = new THREE.PMREMGenerator(renderer), rt = PM.fromScene(S, 0.02, 0.1, 30); PM.dispose(); G.dispose(); if (FPE) FPE.rt.dispose(); FPE = { key, rt, t: rt.texture }; for (const k in FPMAT) if (FPMAT[k].isMeshStandardMaterial) { FPMAT[k].envMap = FPE.t; FPMAT[k].needsUpdate = true; } for (const m of SKB) m.envMap = FPE.t; return FPE.t;
   } catch (e) { FPE = { bad: true }; return null; }
 }
 let FPLENS = null;
@@ -1262,7 +1262,7 @@ const DEFS = {
   scorpion: { name: 'Scorpions',tag: 'UNSC', side: 'U', n: 1,  hp: 520, sh: 0,  spd: 3.0, turn: 1.0, acc2: 1.6, settle: 0.9, tspd: 1.1, range: 48, dmg: 122, cd: 4.6,  acc: 0.85, sp: 8,   veh: true, proj: 'shell', splash: 6, spread: 0.025, movePen: 3 },
   grunt:    { name: 'Grunts',   tag: 'COV',  side: 'C', n: 6,  hp: 22, sh: 0,   spd: 3.9, range: 24, dmg: 2.2, cd: 0.38, acc: 0.5, sp: 2.0, scale: 1.0, aim: 0.6, burst: 2, kick: 0.5, mag: 16, reload: 1.4, proj: 'plasma', spread: 0.06, movePen: 1.5, pcol: 0x6dff7a },
   jackal:   { name: 'Jackals',  tag: 'COV',  side: 'C', n: 2,  hp: 26, sh: 0, shield: 70, spd: 4.6, range: 26, dmg: 3, cd: 0.5, acc: 0.8, sp: 2.0, scale: 1.08, aim: 0.5, burst: 1, kick: 0.3, mag: 12, reload: 1.5, proj: 'plasma', spread: 0.03, movePen: 1.3, pcol: 0x7fffd0 },
-  elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 4.9, cd: 0.35, acc: 0.75, sp: 3.0, scale: 1.35, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
+  elite:    { name: 'Elites',   tag: 'COV',  side: 'C', n: 4,  hp: 55, sh: 110, dodge: 1, spd: 4.2, range: 28, dmg: 4.9, cd: 0.35, acc: 0.75, sp: 3.0, scale: 1.35, tall: 1.14, mk: 0.867, aim: 0.45, burst: 2, kick: 0.3, mag: 18, reload: 1.3, proj: 'plasma', spread: 0.028, movePen: 1.2, pcol: 0x7fd0ff, melee: { dmg: 42, cd: 0.8, r: 2.6 }, ab: 'rush', abName: 'Sword Rush', abCd: 16 },
   wraith:   { name: 'Wraiths',  tag: 'COV',  side: 'C', n: 1,  hp: 380, sh: 0,  spd: 2.8, turn: 1.0, acc2: 1.5, settle: 1.2, tspd: 1.0, range: 58, dmg: 109, cd: 5.4,  acc: 0.8,  sp: 9,   veh: true, proj: 'mortar', splash: 6.5, spread: 0.05, movePen: 3 }
 };
 DEFS.brute = { name: 'Brutes', tag: 'COV', side: 'C', n: 3, hp: 115, sh: 0, spd: 3.7, range: 25, dmg: 7, cd: 0.42, acc: 0.6, sp: 3.4, scale: 1.42, aim: 0.4, burst: 3, kick: 0.3, mag: 15, reload: 1.9, proj: 'plasma', spread: 0.036, movePen: 0.7, pcol: 0xff8a30, snd: 'nail', melee: { dmg: 36, cd: 1.15, r: 2.7 }, ab: 'rush', abName: 'Pack Charge', abCd: 22 };
@@ -1282,7 +1282,7 @@ const ISLIFT = k => k === 'falcon' || k === 'petrel', ISHOV = k => k === 'wraith
 DEFS.spartanM = Object.assign({}, DEFS.spartan, { name: 'Spartan Marksman', range: 66, dmg: 22, cd: 1.7, acc: 0.97, aim: 0.8, burst: 0, kick: 0.1, mag: 8, reload: 2.4, spread: 0.004, movePen: 2.5 });   // Spartans: the same armour, trained for other jobs
 DEFS.spartanH = Object.assign({}, DEFS.spartan, { name: 'Spartan Heavy', hp: 110, spd: 4.0, range: 30, dmg: 10, cd: 0.3, mag: 60, reload: 3.0 });
 for (const k in DEFS) { const d = DEFS[k]; d.key = k; d.mLoss = d.veh ? 38 : 130 / d.n;
-  d.hr = d.veh ? (k === 'hog' || k === 'troop' ? 1.8 : k === 'mongoose' ? 1.2 : 2.3) : 0.5 * (d.scale || 1); d.hh = d.veh ? 2.8 : 1.9 * (d.scale || 1); d.aimY = d.veh ? 1.2 : 1.0 * (d.scale || 1); if (d.fly) { d.hr = 2.6; d.hh = 15; d.aimY = 10; } }
+  d.hr = d.veh ? (k === 'hog' || k === 'troop' ? 1.8 : k === 'mongoose' ? 1.2 : 2.3) : 0.5 * (d.scale || 1); d.hh = d.veh ? 2.8 : 1.9 * (d.scale || 1) * (d.tall || 1); d.aimY = d.veh ? 1.2 : 1.0 * (d.scale || 1) * (d.tall || 1); if (d.fly) { d.hr = 2.6; d.hh = 15; d.aimY = 10; } }
 
 // ---------------------------------------------------------------- meshes
 const GC = {}, MC = {};
@@ -1478,38 +1478,49 @@ const JG = new Map(); let jgB = 0;
 function jgTrim(cap) {   // bodies nobody has worn for a while are forgotten, oldest first, so a long session does not fill the iPad's memory. One still in use goes back to the screen card by itself
   if (jgB <= cap) return; for (const [k, g] of JG) { JG.delete(k); jgB -= g.userData.b || 0; if (g.dispose) g.dispose(); const by = typeof UVG !== 'undefined' && UVG.get(g); if (by) for (const q in by) if (by[q] && by[q].dispose) by[q].dispose(); if (jgB <= cap * 0.7) break; }
 }
+// which surface a paint stands for. Builders say so with srf(); anything they leave out is told by its colour
+const srf = (k, ...M) => { for (const m of M) if (m && m.userData && m.userData.srf === undefined) m.userData.srf = k; };
+function srfOf(m, cov) { const S = LOOK.SRF, u = m.userData || {}; if (u.camo) return S.cloth; if (u.srf !== undefined) return u.srf === 'plate' && cov ? S.alloy : S[u.srf]; const c = m.color, hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b); return hi < 0.17 ? S.rubber : hi - lo < 0.09 && hi > 0.4 ? S.metal : cov ? S.alloy : S.plate; }
+const SKM = {}; const skinM = (k, env) => { const id = 'sk' + k + (env ? 'e' : ''); if (env) { if (!FPMAT[id]) { const m = FPMAT[id] = LOOK.skinMat(k); fpEnv(); m.envMap = FPE && FPE.t || null; m.envMapIntensity = 0.5; } return FPMAT[id]; } return SKM[id] || (SKM[id] = LOOK.skinMat(k)); };
 let vcL = null, vcB = null;   // shared vertex-colour materials: plates of any colour can then be one shape
-function joinGeo(list, near, paint) {   // bake a joint's plates into one shape; identical soldiers share it
-  const key = (near ? 'n' : 'f') + list.map(o => { const q = o.userData.lo || o.geometry; return ((o.userData.hi && o.userData.hi.userData.k) || (q.userData && q.userData.k) || q.id) + (paint ? '#' + o.material.color.getHex() + (o.material.userData && o.material.userData.camo ? 'c' + o.material.id : '') : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
+function joinGeo(list, near, paint, sk) {   // sk: how muddy this joint gets, and whether it is Covenant   // bake a joint's plates into one shape; identical soldiers share it
+  const key = (near ? 'n' : 'f') + (sk ? sk.mud + (sk.cov ? 'v' : '') : '') + list.map(o => { const q = o.userData.lo || o.geometry; return ((o.userData.hi && o.userData.hi.userData.k) || (q.userData && q.userData.k) || q.id) + (paint ? '#' + o.material.color.getHex() + (sk ? 's' + srfOf(o.material, sk.cov) : '') + (o.material.userData && o.material.userData.camo ? 'c' + o.material.id : '') : '') + ':' + [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].map(v => +v.toFixed(3)).join(); }).join('|');
   let bg = JG.get(key); if (bg) { JG.delete(key); JG.set(key, bg); return bg; }
-  const P = [], N = [], C = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  const P = [], N = [], C = [], SQ = [], SZ = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const o of list) {
     let q = near && o.userData.hi || o.userData.lo || o.geometry; const w = o.userData.hi ? null : q.parameters;
     if (near && w && w.depth !== undefined && Math.min(w.width, w.height, w.depth) >= 0.04) q = chamfer(w.width, w.height, w.depth);
     const pa = q.attributes.position, na = q.attributes.normal, ix = q.index, n = ix ? ix.count : pa.count; o.updateMatrix(); nm.getNormalMatrix(o.matrix); const cam = paint && o.material.userData && o.material.userData.camo; let cc = null;
+    if (sk) { if (!q.boundingBox) q.computeBoundingBox(); const B = q.boundingBox, h = [(B.max.x - B.min.x) / 2, (B.max.y - B.min.y) / 2, (B.max.z - B.min.z) / 2], m = [(B.max.x + B.min.x) / 2, (B.max.y + B.min.y) / 2, (B.max.z + B.min.z) / 2], z = [o.scale.x, o.scale.y, o.scale.z].map((k, i) => clamp(Math.round(h[i] * Math.abs(k) / 0.0025), 0, 255)), kd = srfOf(o.material, sk.cov), md = Math.round(sk.mud * 127), e = (a, i) => h[i] > 1e-5 ? clamp(Math.round((a - m[i]) / h[i] * 127), -127, 127) : 0; for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i; SQ.push(e(pa.getX(j), 0), e(pa.getY(j), 1), e(pa.getZ(j), 2), md); SZ.push(kd, z[0], z[1], z[2]); } }
     for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i; if (cam && i % 3 === 0) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pa, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrix); x += v.x; y += v.y; z += v.z; } cc = camoAt(o.material, x / 3, y / 3, z / 3); } v.fromBufferAttribute(pa, j).applyMatrix4(o.matrix); P.push(v.x, v.y, v.z); v.fromBufferAttribute(na, j).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); if (paint) { if (cc) C.push(cc[0], cc[1], cc[2]); else C.push(o.material.color.r, o.material.color.g, o.material.color.b); } }
   }
-  bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (paint) bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); if (!P.length && THREE.Sphere) bg.boundingSphere = new THREE.Sphere(); jgB += bg.userData.b = P.length * (paint ? 12 : 8); JG.set(key, bg); return bg;
+  bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (paint) bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); if (sk) { bg.setAttribute('sq', new THREE.BufferAttribute(new Int8Array(SQ), 4, true)); bg.setAttribute('sk', new THREE.BufferAttribute(new Uint8Array(SZ), 4)); } if (!P.length && THREE.Sphere) bg.boundingSphere = new THREE.Sphere(); jgB += bg.userData.b = P.length * (paint ? 12 : 8); JG.set(key, bg); return bg;
 }
 function joinSoldier(s) {
   if (s.joined || !THREE.Matrix3 || !s.g.traverse || !THREE.Float32BufferAttribute) return; s.joined = true;
   const r = s.rig, skip = new Set([s.body, r.muzzle, r.blade, r.hilt, r.shield]), nodes = [];
   const walk = o => { if (o === r.wp && s.wBase) return; if (!o.children || !o.children.length) return; nodes.push(o); for (const c of o.children) walk(c); };
-  walk(s.g);
+  walk(s.g); const tx = !s.veh && lookOn() && r.head, cov = r.sp === 'elite' || r.sp === 'grunt' || r.sp === 'jackal' || r.sp === 'brute';
   for (const nd of nodes) {
-    const by = new Map();
-    for (const o of nd.children) { if (!o.isMesh || o === r.robe || skip.has(o) || !o.visible || (o.children && o.children.length) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes || !o.geometry.attributes.normal) continue; const mt = o.material, paint = !(s.body && mt === s.body.material) && mt.color && !mt.map && !mt.vertexColors && !(mt.emissive && mt.emissive.getHex()), k = !paint ? mt : mt.isMeshBasicMaterial ? 'B' : 'L';
+    const by = new Map(), sk = tx ? { cov, mud: nd === r.lF || nd === r.rF ? 1 : nd === r.lS || nd === r.rS ? 0.7 : nd === r.lT || nd === r.rT ? 0.42 : 0.22 } : null;
+    for (const o of nd.children) { if (!o.isMesh || o === r.robe || skip.has(o) || !o.visible || (o.children && o.children.length) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes || !o.geometry.attributes.normal) continue; const mt = o.material, paint = (tx || !(s.body && mt === s.body.material)) && mt.color && !mt.map && !mt.vertexColors && !(mt.emissive && mt.emissive.getHex()), k = !paint ? mt : mt.isMeshBasicMaterial ? 'B' : 'L';
       let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); }
     for (const [k, L] of by) {
-      if (L.length < 2) continue;
+      if (L.length < 2) { if (k === 'L' && sk) skinOne(L[0], sk); continue; }
       const paint = typeof k === 'string', m = k === 'L' ? vcL || (vcL = new THREE.MeshLambertMaterial({ vertexColors: true })) : k === 'B' ? vcB || (vcB = new THREE.MeshBasicMaterial({ vertexColors: true })) : k;
-      const lo = joinGeo(L, false, paint), hi = joinGeo(L, true, paint), mm = new THREE.Mesh(lo, m); mm.userData.lo = lo; mm.userData.hi = hi; mm.castShadow = L[0].castShadow; mm.receiveShadow = L[0].receiveShadow;
+      const lo = joinGeo(L, false, paint), hi = joinGeo(L, true, paint, k === 'L' ? sk : null), mm = new THREE.Mesh(lo, m); if (k === 'L' && sk) mm.userData.skm = 1; mm.userData.lo = lo; mm.userData.hi = hi; mm.castShadow = L[0].castShadow; mm.receiveShadow = L[0].receiveShadow;
       for (const o of L) nd.remove(o); nd.add(mm);
     }
   }
+  if (tx && s.body && s.body.isMesh && s.body.visible && s.body.material.color && !s.body.material.map) skinOne(s.body, { cov, mud: 0.2 });
+}
+function vehSkin(b, k) {   // a battlefield vehicle: scratched and stained steel, or etched Covenant alloy, that catches the sky. Glass, lamps and stencils are left alone
+  if (!lookOn() || SKBAD || b.rig.head) return; const crew = new Set([b.rig.gunner, b.rig.driver].concat(b.rig.crew || [])), old = b.body && b.body.material, env = FPE && FPE.t || fpEnv();
+  const get = (m, kd) => { const own = m === old && kd === k, id = 'skv' + kd + m.uuid; let n = own ? b.skinM : FPMAT[id]; if (!n) { n = LOOK.skinMat(kd, { color: m.color.getHex(), map: m.map || null, vertexColors: !!m.vertexColors, side: m.side }); n.envMap = env; n.envMapIntensity = 0.5; if (own) { b.skinM = n; SKB.push(n); } else FPMAT[id] = n; } return n; };
+  const walk = (o, kd) => { if (crew.has(o)) kd = 4; if (o.isMesh && o.name !== 'decal' && o.material && !Array.isArray(o.material) && o.material.isMeshLambertMaterial && !o.material.transparent && !(o.material.emissive && o.material.emissive.getHex())) o.material = get(o.material, kd); for (const c of o.children) walk(c, kd); }; walk(b.g, k);
 }
 function joinVeh(b) {   // vehicles: one shape per moving part, edges bevelled
-  if (!b.rig || b.rig.vj) return b; b.rig.vj = true; joinSoldier({ g: b.g, rig: b.rig, body: b.body });
+  if (!b.rig || b.rig.vj) return b; b.rig.vj = true; joinSoldier({ g: b.g, rig: b.rig, body: b.body, veh: 1 });
   if (b.g.traverse) b.g.traverse(o => { if (o.isMesh && o.userData.hi) o.geometry = o.userData.hi; }); if (b.paint) try { paintVeh(b); } catch (e) { } return b;
 }
 // ---- worn paint for our vehicles: the Pelican's panels and scratches, plus mud thrown up from the ground. Glass, rubber and lamps stay clean
@@ -1542,8 +1553,17 @@ function lodCrew(s, near) {   // drivers and gunners drop to their plain cut whe
   if (s.clod === near) return; s.clod = near; const r = s.rig; if (!r.crewM) { r.crewM = []; for (const g of [r.driver, r.gunner].concat(r.crew || [])) if (g && g.traverse) g.traverse(o => { if (o.isMesh && o.userData.hi && o.userData.lo && o.userData.hi !== o.userData.lo) r.crewM.push(o); }); }
   for (const o of r.crewM) o.geometry = near ? o.userData.hi : o.userData.lo;
 }
+function skinOne(o, sk) {   // a piece on its own stays its own piece, since something may move it; it only gets a dressed-up shape for close by
+  if (o.userData.sk1) return; const p = new THREE.Mesh(o.geometry, o.material); p.userData = { hi: o.userData.hi, lo: o.userData.lo }; o.userData.lo = o.userData.lo || o.geometry; o.userData.hi = joinGeo([p], true, true, sk); o.userData.sk1 = o.material;
+}
+let SKBAD = false;   // this screen card would not take the soldiers' surfaces: everyone keeps plain paint
+function skinCheck() { if (SKBAD || !(renderer.info && renderer.info.programs || []).some(p => /skin\d/.test(p.cacheKey) && p.diagnostics && p.diagnostics.runnable === false)) return; for (const r of regs) for (const s of r.soldiers) { if (r.def.veh) s.g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = new THREE.MeshLambertMaterial({ color: o.material.color.getHex(), map: o.material.map, vertexColors: o.material.vertexColors }); }); else if (s.joined) skinUp(s, false); } SKBAD = true; }
+function skinUp(s, near) {   // close up a soldier and his gun wear their real surfaces; far off, plain paint is enough
+  if (!lookOn() || SKBAD) return; const env = !!s.reg; s.g.traverse(o => { if (!o.isMesh) return; if (o.userData.face) o.material = near ? skinM(5, env) : faceMat(); else if (o.userData.skm) o.material = near ? skinM(0, env) : vcL; else if (o.userData.sk1) { if (near) { o.userData.sk1 = o.material.isMeshStandardMaterial ? o.userData.sk1 : o.material; if (o === s.body) { if (!s.bodyN) { s.bodyN = LOOK.skinMat(0); if (env) { skinM(0, true); s.bodyN.envMap = FPE && FPE.t || null; s.bodyN.envMapIntensity = 0.5; SKB.push(s.bodyN); } } o.material = s.bodyN; } else o.material = skinM(0, env); } else o.material = o.userData.sk1; } else if (o.material === paintL && paintL || o.userData.skg) { o.userData.skg = 1; o.material = near ? skinM(1, env) : paintL; } });
+}
 function lodSoldier(s, near) {
   if (s.lod === near || !s.rig || !s.rig.head || !s.g.traverse) return; s.lod = near; joinSoldier(s);
+  skinUp(s, near);
   s.g.traverse(o => { if (o.isMesh && o.userData.hi) { o.geometry = near ? o.userData.hi : o.userData.lo; return; }
     const q = o.isMesh && o.geometry && o.geometry.parameters; if (!q || q.width === undefined && !o.userData.lo || q.width !== undefined && q.depth === undefined) return;
     if (!o.userData.lo) o.userData.lo = o.geometry; const p = o.userData.lo.parameters; if (Math.min(p.width, p.height, p.depth) < 0.04) return;
@@ -1563,9 +1583,10 @@ function trimSoldier(s, near) {   // a man is about twenty pieces. Only the big 
 // ---------------------------------------------------------------- loading: put every soldier together and hand the pictures to the screen card before the battle shows, not on its first frame
 const LODQ = { ms: 0 };
 function warmBattle() {
-  try {
+  try { SKB.length = 0; for (const r of regs) for (const s of r.soldiers) { if (s.bodyN) SKB.push(s.bodyN); else if (r.def.veh && s.body && s.body.material && s.body.material.isMeshStandardMaterial) SKB.push(s.body.material); }
     for (const r of regs) for (const s of r.soldiers) if (s.rig && s.rig.head && !r.def.veh && s.g.traverse) { lodSoldier(s, true); lodSoldier(s, false); }
-    warmScene(renderer, scene, camera);
+    { const r = regs.find(q => q.soldiers[0] && q.soldiers[0].rig && q.soldiers[0].rig.head && !q.def.veh); if (r) lodSoldier(r.soldiers[0], true); }
+    warmScene(renderer, scene, camera); skinCheck();
   } catch (e) { oops(e); }
 }
 function warmScene(R, S, C) {   // compile the shaders and upload every shape now: one small hidden picture with nothing left out
@@ -1634,7 +1655,7 @@ const ELOOKS = {
 function eliteRank() { const r = Math.random(); return r < 0.55 ? 'minor' : r < 0.82 ? 'major' : r < 0.95 ? 'ultra' : 'zealot'; }
 let eliteN = 0;
 function eliteBody(rig, to, hd, L) {   // lean muscle in a ribbed suit under lapped, swept plates. Three cuts of shoulder and chest so a squad is not four copies
-  const lv = L.lv, n = L.v === undefined ? eliteN++ % 3 : L.v, c = rig.c, A = mat(L.armor), B = mat(L.armor2), G = mat(L.trim), SK = mat(0x4a4f66), S2 = mat(0x34384c), UN = mat(0x1d2238), UR = mat(0x2b3252), DK = mat(0x12141c), GL = glow(0x7fd0ff), TO = mat(0xe8e2d0), body = to.children[0];
+  const lv = L.lv, n = L.v === undefined ? eliteN++ % 3 : L.v, c = rig.c, A = mat(L.armor), B = mat(L.armor2), G = mat(L.trim), SK = mat(0x4a4f66), S2 = mat(0x34384c), UN = mat(0x1d2238), UR = mat(0x2b3252), DK = mat(0x12141c), GL = glow(0x7fd0ff), TO = mat(0xe8e2d0), body = to.children[0]; srf('hide', SK, S2); srf('rubber', UN, UR, DK); srf('bone', TO); srf('plate', A, B); srf('metal', G);
   for (const k of ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'lF', 'rF']) for (const o of rig[k].children.slice()) { if (o === body || o === rig.wp) continue; if (o.isMesh) rig[k].remove(o); else if (k === 'lF' || k === 'rF') rig[k].remove(o); }
   const T = suitKit(to), H = suitKit(hd), HP = suitKit(rig.hips);
   // ---- trunk: the coloured breast is the old body, slimmed down to sit under the plates
@@ -1686,7 +1707,9 @@ function eliteBody(rig, to, hd, L) {   // lean muscle in a ribbed suit under lap
   zealotHelm(hd, body.material, B, L);
   hd.scale.setScalar(1.18); rig.wp.scale.setScalar(1.3);
   arcBlade(rig, B);
-  eliteTrim(rig, to, hd, body.material, B, Object.assign({}, L, { lv: L.lv >= 3 ? 3.5 : 0 })); return true;
+  eliteTrim(rig, to, hd, body.material, B, Object.assign({}, L, { lv: L.lv >= 3 ? 3.5 : 0 }));
+  { const kt = c.thigh / 0.52, ks = (c.shin - c.hock) / 0.37; for (const [q, k] of [[rig.lT, kt], [rig.rT, kt], [rig.lS, ks], [rig.rS, ks]]) for (const o of q.children) if (o.isMesh && o.position.y > -0.5) { const y = o.position.y; o.position.y *= k; if (y < -0.05 && Math.abs(o.rotation.x) < 0.5) o.scale.y *= k; } }   // the plates stretch with the longer legs
+  return true;
 }
 function eliteTrim(rig, to, hd, bm, A2, L) {   // the armour each rank adds
   const G = mat(L.trim), add = (g, w, h, d, m, x, y, z, rx, ry, rz) => { const p = part(g, w, h, d, m, x, y, z); p.rotation.set(rx || 0, ry || 0, rz || 0); return p; };
@@ -1860,7 +1883,7 @@ const BUILD = {
     armor: 0xd9741f, armor2: 0xa24f17, under: 0x3f3a44, pants: 0x6d5c4c, boot: 0x3a2a1e, skin: 0x8c7660, glove: 0x6d5c4c,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.1, 0.1, 0.1, glow(0x9dffa8), 0, 0, 0.36); giveGun(rig, 'gpistol', 0.78, [0, -0.11, 0.0], [0, -0.04, 0.18]); },
     extra(rig, to, hd, bm, A2, SK) {
-      const O = mat(0xd9741f), O2 = mat(0xa24f17), HI = mat(0xf29a3c), SKD = mat(0x6a5644), MK = mat(0x3d3f4a), MK2 = mat(0x5a5d6b), EY = mat(0x120c08), G = glow(0x4aff6a), AM = glow(0xffa624), T = mat(0x2f8f9e), T2 = mat(0x53bfca);
+      const O = mat(0xd9741f), O2 = mat(0xa24f17), HI = mat(0xf29a3c), SKD = mat(0x6a5644), MK = mat(0x3d3f4a), MK2 = mat(0x5a5d6b), EY = mat(0x120c08), G = glow(0x4aff6a), AM = glow(0xffa624), T = mat(0x2f8f9e), T2 = mat(0x53bfca); srf('plate', O, O2, HI, T, T2); srf('hide', SKD, mat(0x8c7660), mat(0x6d5c4c)); srf('rubber', mat(0x3f3a44), EY); srf('metal', MK, MK2);
       // head: low wide skull, heavy brow, deep-set eyes, mask with grille and hoses
       ball(hd, 0.17, SK, 0.22, 1.1, 0.92, 1.0, 0, 0.0); ball(hd, 0.12, SK, 0.32, 1.15, 0.7, 1.1, 0, -0.05);
       for (const s of [-1, 1]) { ball(hd, 0.062, SKD, 0.285, 1.35, 0.6, 1, s * 0.085, 0.135); ball(hd, 0.043, EY, 0.235, 1, 1, 0.6, s * 0.082, 0.16); ball(hd, 0.02, AM, 0.232, 1, 1, 0.6, s * 0.08, 0.186); ball(hd, 0.055, SKD, 0.17, 0.8, 1.3, 1, s * 0.155, 0.05); }
@@ -1884,7 +1907,7 @@ const BUILD = {
       }
     } });
   },
-  elite(L = ELOOKS.minor) { return humanoid({ fine: true, hock: 0.3, liftK: 0.9, drop: 0.03, legLen: 1.02, thigh: 0.52, shin: 0.67, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
+  elite(L = ELOOKS.minor) { return humanoid({ fine: true, hock: 0.36, liftK: 0.9, drop: 0.03, legLen: 1.41, thigh: 0.67, shin: 0.87, legW: 0.19, hipW: 0.14, chestW: 0.74, chestD: 0.36, torsoH: 0.74, armW: 0.14, upArm: 0.38, foreArm: 0.36, wide: 0.23, vee: 0.54, oneHand: true, hunch: 0.1, stride: 1.2,
     armor: L.armor, armor2: L.armor2, under: 0x1e2a4a, pants: 0x2a3050, boot: L.armor2, skin: 0x4a4f66, glove: L.armor2,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.12, 0.12, 0.12, glow(0xbfeaff), 0, 0, 0.55); giveGun(rig, 'plasma', 0.72, [0, -0.11, 0.0], [0, -0.08, 0.3]); },
     extra(rig, to, hd, bm, A2, SK) { if (!L.exarch && TROOPOK() && eliteBody(rig, to, hd, L)) return; part(hd, 0.12, 0.14, 0.12, SK, 0, 0.1, 0); part(hd, 0.24, 0.2, 0.36, SK, 0, 0.24, 0.1); zealotHelm(hd, bm, A2, L); for (const sd of [-1, 1]) { const q = grp(to, sd * 0.5, 0.8, 0); dome(q, bm, 0.23, 0.15, 0.23, 0, 0); }
@@ -2330,7 +2353,7 @@ function fineLegs(s, r, c, mf, run, dt, aim) {
 // ---- weight: the body is carried on springs over the legs, so it leans into a start, sinks and settles on a stop, rolls into bends and is knocked about by hits.
 // run/walk: forward lean. acc: how far a start or stop throws it. low/wide: how it plants to shoot. hips/twist: hips and shoulders working against each other. hit: how far a shot knocks it. k, z: spring stiffness and damping
 const FLOW = {
-  elite: { run: 0.42, walk: 0.1, acc: 0.026, low: 0.25, wide: 1, stoop: 0.32, prowl: 1, hips: 0.2, twist: 0.34, bounce: 0.05, bank: 0.026, hit: 1, k: 88, z: 0.44 },
+  elite: { run: 0.42, walk: 0.1, acc: 0.026, low: 0.08, wide: 0.42, stoop: 0.24, prowl: 1, hips: 0.2, twist: 0.34, bounce: 0.05, bank: 0.026, hit: 1, k: 88, z: 0.44 },
   brute: { run: 0.46, walk: 0.16, acc: 0.02, low: 0.15, wide: 1, stoop: 0.22, prowl: 0.7, hips: 0.13, twist: 0.44, bounce: 0.07, bank: 0.017, hit: 0.85, k: 46, z: 0.5, wad: 0.1, foot: 2.1, stag: 1 },       // slow to lean, slow to stop, shoulders rolling like a bear. Hurt him enough and he staggers
   jackal: { run: 0.46, walk: 0.2, acc: 0.036, low: 0.22, wide: 0.45, stoop: 0.32, prowl: 1.3, hips: 0.1, twist: 0.14, bounce: 0.04, bank: 0.05, hit: 1.2, k: 210, z: 0.46, wad: 0, foot: 0.5, peck: 1, still: 1 }   // crouched and quick, the head darting about like a bird's
 };
@@ -3239,7 +3262,7 @@ function suitKit1(G) {
 }
 const mir = (r, f) => { for (const s of [-1, 1]) f(s, s < 0 ? r.lU : r.rU, s < 0 ? r.lL : r.rL, s < 0 ? r.lT : r.rT, s < 0 ? r.lS : r.rS, s < 0 ? r.lF : r.rF); };
 function dropSuit(o) {   // drop trooper: quilted cloth under lapped plates, rebreather mask, harness, landing braces on the shins
-  o = o || {}; const CL = mat(0x3a4148), CL2 = mat(0x2b3036), PL = mat(o.c || 0x6a716c), PL2 = mat(o.c2 || 0x4c5350), ST = mat(0x8a7450), DK = mat(0x15181b), MT = mat(0x8d9498), OR = mat(o.acc || 0xd9722a), LN = glow(o.lens || 0xffb347), RB = mat(0x22262a);
+  o = o || {}; const CL = mat(0x3a4148), CL2 = mat(0x2b3036), PL = mat(o.c || 0x6a716c), PL2 = mat(o.c2 || 0x4c5350), ST = mat(0x8a7450), DK = mat(0x15181b), MT = mat(0x8d9498), OR = mat(o.acc || 0xd9722a), LN = glow(o.lens || 0xffb347), RB = mat(0x22262a); srf('cloth', CL, CL2); srf('plate', PL, PL2, OR); srf('leather', ST); srf('rubber', DK, RB); srf('metal', MT);
   const b = humanoid({ fine: true, legLen: 0.92, thigh: 0.46, shin: 0.46, legW: 0.165, hipW: 0.13, chestW: 0.52, chestD: 0.29, torsoH: 0.6, armW: 0.11, upArm: 0.31, foreArm: 0.29, hunch: 0.05, armor: 0x3a4148, armor2: 0x3a4148, under: 0x22262a, pants: 0x3a4148, boot: 0x1a1d20, skin: 0x22262a, glove: 0x1a1d20,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.96); rig.muzzle.visible = false; giveGun(rig, 'smg', 0.9, null, [0, -0.12, 0.2]); }, extra() {} }), r = b.rig; bareSuit(b, CL, CL2);
   const T = suitKit(r.torso), H = suitKit(r.head), HP = suitKit(r.hips);
@@ -3295,7 +3318,7 @@ function ownBody(b, G, m) {   // the plate that flashes when he is hit gets its 
   for (const o of G.children) if (o.isMesh && o.material === m) { o.material = m.clone ? m.clone() : m; b.body = o; return; }
 }
 function plateSuit(o) {   // the Spartan's suit: smooth shells that slide over each other. o.spec adds the kit for a specialization
-  o = o || {}; const C = mat(o.c || 0x64748a), C2 = mat(o.c2 || 0x39465a), UN = mat(0x1a1d20), UN2 = mat(0x2a2e33), MT = mat(0x878f94), DK = mat(0x121416), AC = mat(o.acc || 0xc07a3a), LN = glow(o.lens || 0xffb868), sp = o.spec || 'all', hv = sp === 'heavy', lg = sp === 'long', ex = sp === 'exp';
+  o = o || {}; const C = mat(o.c || 0x64748a), C2 = mat(o.c2 || 0x39465a), UN = mat(0x1a1d20), UN2 = mat(0x2a2e33), MT = mat(0x878f94), DK = mat(0x121416), AC = mat(o.acc || 0xc07a3a), LN = glow(o.lens || 0xffb868), sr_ = srf('plate', C, C2, AC) || srf('rubber', UN, UN2, DK) || srf('metal', MT), sp = o.spec || 'all', hv = sp === 'heavy', lg = sp === 'long', ex = sp === 'exp';
   const b = humanoid({ fine: true, legLen: 0.97, thigh: 0.49, shin: 0.48, legW: 0.19, hipW: 0.15, chestW: 0.6, chestD: 0.33, torsoH: 0.67, armW: 0.128, upArm: 0.33, foreArm: 0.31, hunch: 0.03, armor: 0x1a1d20, armor2: 0x1a1d20, under: 0x2a2e33, pants: 0x1a1d20, boot: 0x121416, skin: 0x1a1d20, glove: 0x1a1d20,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.12, 0.12, 0.14, glow(0xffe08a), 0, 0.02, 1.05); rig.muzzle.visible = false; giveGun(rig, { exp: 'gl', long: 'dmr', heavy: 'mg' }[sp] || 'ar', 0.95, null, [0, -0.09, 0.22]); }, extra() {} }), r = b.rig; bareSuit(b, UN, UN2);
   const T = suitKit(r.torso), H = suitKit(r.head), HP = suitKit(r.hips);
@@ -4404,7 +4427,7 @@ const SPEEDS = [1, 2, 3, 4];
 let jackN = 0;
 const JLOOK = [{ sk: 0x958f66, ar: 0x55788f, q: 0x9a3a28, q2: 0xe07a34 }, { sk: 0x7f7c68, ar: 0x4c6c88, q: 0x8a2f3c, q2: 0xd8606a }, { sk: 0x9a8458, ar: 0x5d828e, q: 0xa85a22, q2: 0xecb04a }, { sk: 0x727d5e, ar: 0x64748f, q: 0x94402a, q2: 0xd06a30 }];
 function jackalBody(rig, to, hd) {   // bird bones under scaled skin: keel chest, long S of a neck, hooked beak, a crest that stands up when he is angry
-  const V = JLOOK[jackN++ % JLOOK.length], c = rig.c, dk = (h, k) => { const q = new THREE.Color(h); return q.multiplyScalar ? mat(q.multiplyScalar(k).getHex()) : mat(h); }, SK = mat(V.sk), SD = dk(V.sk, 0.72), SL = dk(V.sk, 1.18), AR = mat(V.ar), A2 = dk(V.ar, 0.64), CL = mat(0x3b4148), C2 = mat(0x2c3138), DK = mat(0x1a1d21), LE = mat(0x5f4a32), BK = mat(0xcdb67c), BD = mat(0x8a7648), CW = mat(0x2b241c), EY = glow(0xffd23a), G = glow(0x8fe8ff), BL = mat(0x0d0a07), TE = mat(0xefe7cf), Q = mat(V.q), Q2 = mat(V.q2), body = to.children[0];
+  const V = JLOOK[jackN++ % JLOOK.length], c = rig.c, dk = (h, k) => { const q = new THREE.Color(h); return q.multiplyScalar ? mat(q.multiplyScalar(k).getHex()) : mat(h); }, SK = mat(V.sk), SD = dk(V.sk, 0.72), SL = dk(V.sk, 1.18), AR = mat(V.ar), A2 = dk(V.ar, 0.64), CL = mat(0x3b4148), C2 = mat(0x2c3138), DK = mat(0x1a1d21), LE = mat(0x5f4a32), BK = mat(0xcdb67c), BD = mat(0x8a7648), CW = mat(0x2b241c), EY = glow(0xffd23a), G = glow(0x8fe8ff), BL = mat(0x0d0a07), TE = mat(0xefe7cf), Q = mat(V.q), Q2 = mat(V.q2), body = to.children[0]; srf('hide', SK, SD, SL); srf('plate', AR, A2); srf('cloth', CL, C2); srf('leather', LE); srf('bone', BK, BD, CW, TE); srf('fur', Q, Q2); srf('rubber', DK, BL);
   for (const k of ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'lF', 'rF', 'lH', 'rH']) for (const o of rig[k].children.slice()) { if (o === body || o === rig.wp) continue; if (o.isMesh) rig[k].remove(o); else if (k === 'lF' || k === 'rF') rig[k].remove(o); }
   const T = suitKit(to), H = suitKit(hd), HP = suitKit(rig.hips); body.scale.set(0.6, 0.6, 0.55); body.position.y = 0.32;
   // ---- trunk
@@ -4495,7 +4518,7 @@ function furOn(p, L, rx, rz, y, n, len, w, o) {   // a ring of shaggy tufts hang
   }
 }
 BUILD.brute = o => {
-  const L = o && o.ar ? o : BLOOKS.guard, SKC = L.skin, sh = !!L.shag;
+  const L = o && o.ar ? o : BLOOKS.guard, SKC = L.skin, sh = !!L.shag; srf('hide', mat(L.skin)); srf('fur', mat(L.fur), mat(L.fur2)); srf('plate', mat(L.plate), mat(L.plate2)); srf('cloth', mat(L.cloth)); srf('metal', mat(L.trim));
   const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.215, hipW: 0.17, chestW: 0.82, chestD: 0.46, torsoH: 0.72, armW: 0.17, upArm: 0.4, foreArm: 0.4, wide: 0.2, vee: 0.58, hunch: 0.24,
     armor: SKC, armor2: sh ? L.skin : L.cloth, under: SKC, pants: sh ? L.skin : L.cloth, boot: SKC, skin: SKC, glove: SKC,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.12, 0.12, 0.14, glow(0xffb060), 0, 0, 0.8); giveGun(rig, 'scrapper', 0.8, [0, -0.1, 0.0], [0, -0.1, 0.34]); },
@@ -4588,7 +4611,7 @@ const TKIT = [   // helmet, vest, shoulders, pack, legs
 let TRC = null, troopN = 0;   // who is being built: set for allies, for your own soldier, and for each place in a squad
 function troopSuit(o) {
   o = o || {}; const n = o.n === undefined ? troopN++ : o.n, k = Object.assign({}, TKIT[n % TKIT.length], o.kit), h = gHash('t' + n + (o.role || '')), pn = o.pal || (TRC && TRC.ally ? 'ally' : palHere()), P = Object.assign({}, TPAL[pn], o.col), ck = pn + (o.col ? P.pl + '_' + P.cl : ''), skc = o.skin > 9 ? o.skin : TSKIN[o.skin === undefined ? h % 6 : o.skin];
-  const CL = camoMat('cl' + ck, P.cl, P.ca), PL = mat(P.pl), PL2 = mat(P.pl2), WB = mat(P.wb), WB2 = mat(P.wb2), DK = mat(0x17191b), MT = mat(0x868d90), RB = mat(0x25282a), SK = mat(skc), SK2 = mat(new THREE.Color(skc).multiplyScalar(0.8).getHex()), HR = mat(THAIR[(h >> 3) % 5]), HV = camoMat('hv' + ck, P.pl, [P.pl2, P.pl, P.wb2]);
+  const CL = camoMat('cl' + ck, P.cl, P.ca), PL = mat(P.pl), PL2 = mat(P.pl2), WB = mat(P.wb), WB2 = mat(P.wb2), DK = mat(0x17191b), MT = mat(0x868d90), RB = mat(0x25282a), SK = mat(skc), SK2 = mat(new THREE.Color(skc).multiplyScalar(0.8).getHex()), HR = mat(THAIR[(h >> 3) % 5]), HV = camoMat('hv' + ck, P.pl, [P.pl2, P.pl, P.wb2]); srf('plate', PL, PL2); srf('leather', WB, WB2); srf('rubber', DK, RB); srf('metal', MT); srf('skin', SK, SK2); srf('fur', HR);
   const b = humanoid({ fine: true, legLen: 0.9, thigh: 0.45, shin: 0.45, legW: 0.16, hipW: 0.125, chestW: 0.5, chestD: 0.28, torsoH: 0.58, armW: 0.105, upArm: 0.3, foreArm: 0.28, hunch: 0.05, armor: P.cl, armor2: P.cl, under: P.wb, pants: P.cl, boot: 0x23201c, skin: 0x25231f, glove: 0x25231f,
     weapon(wp, rig) { rig.muzzle = part(wp, 0.1, 0.1, 0.12, glow(0xffe08a), 0, 0.02, 0.96); rig.muzzle.visible = false; giveGun(rig, 'ar', 0.82, null, [0, -0.09, 0.22]); }, extra() {} }), r = b.rig;
   for (const q of ['hips', 'torso', 'head', 'lU', 'rU', 'lL', 'rL', 'lT', 'rT', 'lS', 'rS', 'lF', 'rF']) for (const m of r[q].children.slice()) if (m.isMesh) r[q].remove(m);
@@ -4788,10 +4811,10 @@ function makeReg(key, x, z, dOver, roles) {
   for (let i = 0; i < d.n; i++) {
     TRC = dOver && dOver.cmdr || (dOver && dOver.model) ? { me: trMine() } : { i, r: tr0, ally };
     const sd = roles ? upgraded(DEFS[roles[i]]) : d, b = dOver && dOver.hero && !(dOver.heroes && !dOver.heroes[i]) ? heroBuild(dOver.heroes ? dOver.heroes[i] : dOver.hero) : BUILD[roles ? roles[i] : (dOver && dOver.model) || key]((roles ? roles[i] : key) === 'brute' ? BLOOKS[(dOver && dOver.blook) || (i === 0 ? 'captain' : (i + packN) % 2 ? 'shag' : 'guard')] : look || (dOver && dOver.spec) || undefined);
-    TRC = null; b.g.scale.setScalar(sd.scale || 1);
+    TRC = null; b.g.scale.setScalar((sd.scale || 1) * (sd.mk || 1));   // mk: long legs, smaller build, so he stands about as tall as before
     if (sd.struct) { const kp = new Set([b.body]); if (b.rig) for (const k in b.rig) { if (k === 'ch') continue; const v = b.rig[k]; if (v && v.isObject3D) kp.add(v); else if (Array.isArray(v)) v.forEach(w => w && w.isObject3D && kp.add(w)); } mergeStatic(b.g, kp); }
     battle.add(b.g); shade(b.g, true);
-    if (sd.veh && !sd.struct) joinVeh(b);
+    if (sd.veh && !sd.struct) { joinVeh(b); try { vehSkin(b, (DEFS[roles ? roles[i] : key] || sd).side === 'C' ? 3 : 2); } catch (e) { oops(e); } }
     const s = { shE: sd.shield || 0, shT: 0, reg, def: sd, hp: sd.hp, sh: sd.sh || 0, maxSh: sd.sh || 0, x, z, slotX: x, slotZ: z, cd: rnd() * sd.cd, tgt: null, near: null,
       tT: rnd() * 0.4, dead: false, fall: 0, flash: 0, fc: [1, 1, 1], lastHit: -99, g: b.g, body: b.body, ang: reg.facing, crushed: null, id: i + rnd() * 6, px: x, pz: z, vx: 0, vz: 0, moving: false, slide: (i % 2) ? 1 : -1, stuck: 0, cr: 0, aimT: 0, aimTg: null, bloom: 0, shots: 0, mag: sd.mag || 0, reloadT: 0, rl: 0, flinch: 0, flinchDir: 1, rig: b.rig, ph: rnd() * 6, aim: 0, rec: 0, swing: 0, mz: 0, turErr: 0 };
     if (sd.key === 'brute' && b.rig.look) { const K = b.rig.look; s.ar = s.maxAr = K.ar; s.hp = Math.round(s.hp * K.hp); s.def = Object.assign({}, sd, { hp: s.hp }); }
@@ -4915,7 +4938,7 @@ function mkVariant(role, br, lv) {   // a Marine or Medic with the squad's tree 
     if (br === 'support') { if (lv >= 2) d.sh = 30; if (lv >= 3) d.spd *= 1.1; }
     if (br === 'assault') { if (lv >= 1) Object.assign(d, { range: 15, dmg: 11, cd: 0.8, burst: 1, acc: 0.65, spread: 0.09, mag: 8, reload: 1.6, kick: 0.5 }); if (lv >= 2) d.spd *= 1.2; if (lv >= 3) d.cd *= 0.77; }
   } else { d.heal = DEFS.medic.heal * 0.5 * (br === 'support' && lv >= 3 ? 2 : 1); d.healR = 16; }
-  d.key = key; d.base = role; d.hr = 0.5 * (d.scale || 1); d.hh = 1.9 * (d.scale || 1); d.aimY = 1.0 * (d.scale || 1);
+  d.key = key; d.base = role; d.hr = 0.5 * (d.scale || 1); d.hh = 1.9 * (d.scale || 1) * (d.tall || 1); d.aimY = 1.0 * (d.scale || 1) * (d.tall || 1);
   DEFS[key] = d; BUILD[key] = () => { const b = BUILD[role](); addGear(b, br, lv, role); return b; }; return key;
 }
 function effRoles(q) {   // the soldiers that really deploy: the saved roles plus whatever the tree adds
@@ -6575,7 +6598,7 @@ function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
   if (s.seat && !s.dead) { if (!s.lod && s.rig && s.rig.head) lodSoldier(s, true); seatStep(s, dt); return; }
   if (s.def.veh && s.rig && (s.rig.driver || s.rig.gunner || s.rig.crew)) { const c = VW.man ? cmdrSoldier() : null; lodCrew(s, c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.clod ? 44 : 38) : cam.dist < (s.clod ? 34 : 28)); }
-  if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const nr = s.rig.face ? 17 : 30, near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? nr + 4 : nr) : cam.dist < (s.lod ? 24 : 20); if (s.joined) lodSoldier(s, near); else if (LODQ.ms < 3) { const t0 = performance.now(); lodSoldier(s, near); LODQ.ms += performance.now() - t0; } }
+  if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const nr = (s.rig.face ? 17 : 30) * (PERF.lo ? 0.7 : 1), near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? nr + 4 : nr) : cam.dist < (s.lod ? 24 : 20); if (s.joined) lodSoldier(s, near); else if (LODQ.ms < 3) { const t0 = performance.now(); lodSoldier(s, near); LODQ.ms += performance.now() - t0; } }
   if (s.rig && s.rig.jet && !s.dead) { shrikeStep(s, dt); return; }
   if (s.dead && s.rag) { ragStep(s, dt); return; }
   if (s.dead && s.fall >= 1 && s.air) s.air = null;
@@ -8719,6 +8742,7 @@ function equip(s, k) {   // swap the model in his hands and the numbers behind i
   if (s.wpn) s.wAmmo[s.wpn] = [s.mag, s.reloadT || 0, s.rlDur || 0];
   for (const o of rig.wp.children) if (o !== rig.muzzle) o.visible = false;
   { let m = s.wMod[k]; if (!m) { m = s.wMod[k] = gunTemplate(k, gunCfg(k)); rig.wp.add(m); } m.visible = true; }
+  if (s.lod && s.joined) skinUp(s, true);
   const cf = gunCfg(k), fx = window.LOOT ? LOOT.mix(partFx(cf), k) : partFx(cf); rig.muzzle.position.z = gunFit(k, cf).tip + 0.03; s.wpn = k;
   const d = s.def; Object.assign(d, B);
   if (k !== 'br') { d.dmg = +(B.dmg * w.dmg).toFixed(2); d.range = Math.round(B.range * w.range); d.cd = w.cd; d.burst = w.burst; d.mag = Math.round((modLv('mag') ? Math.ceil(w.mag * 1.5) : w.mag) * (1 + 0.15 * skv('mags'))); d.reload = +(w.reload * B.reload / 1.6).toFixed(2); d.kick = w.kick; d.spread = B.spread * w.spread; if (w.proj) d.proj = w.proj; if (w.splash) d.splash = w.splash; }

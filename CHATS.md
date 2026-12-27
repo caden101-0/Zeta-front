@@ -255,3 +255,10 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Assault rifle, battle rifle, SMG and marksman rifle rebuilt in gunArt: magazines underneath (boxMag), handle() is the charging handle you can work. A gun's stats are not touched here.
 - First person reloads: fpMagRl (magazines) and fpShellRl (shotgun, lever rifle) near fpTick. s.rlE = 1 when the gun ran dry (empty drops, bolt is worked), 0 when topping up. The rocket and grenade launchers and plasma guns keep their older reloads.
 - Look: tools/tests/hands.js out ar@0.24 and guns.js. Film: tools/tests/reload.js ar,shotgun
+
+## Surfaces on soldiers, guns and vehicles
+- `LOOK.skinMat(mode)` in look.js draws them: 0 a soldier's joined plates, 1 a gun in someone's hands, 2 our vehicles, 3 Covenant vehicles, 4 vehicle crew, 5 faces. Kinds of surface are in `LOOK.SRF`.
+- A builder says what a paint is with `srf('cloth', mat(...))` in game.js. Anything unnamed is told by its colour (`srfOf`). `joinGeo` writes the kind, the place on the plate and the mud into each soldier's close-up shape.
+- Only close soldiers wear them (`skinUp`, called from `lodSoldier`). Far off it is plain paint. `skinCheck` puts everyone back in plain paint if the screen card refuses the shader.
+- Look at them with `node skins.js marine,elite OUT` (add a folder and `side` for a side view).
+- The Elite has long legs: `legLen` 1.41, `mk` shrinks the whole build so he is not a giant, `tall` raises where shots can hit him. `scale` still means his size in the rules.

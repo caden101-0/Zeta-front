@@ -55,7 +55,7 @@ let FMAT = null, FSHD = null;
 const faceMat = () => FMAT || (FMAT = new THREE.MeshLambertMaterial({ vertexColors: true, morphTargets: true }));
 function faceMake(rig, f) {   // puts a living head on a body. Returns the parts that move
   const F = Object.assign({}, FDEF, f), hd = rig.head, K = suitKit(hd), SK = mat(F.skin), SK2 = mat(new THREE.Color(F.skin).multiplyScalar(0.84).getHex()), HR = mat(F.hc), Fc = { t: Math.random() * 5, bl: 0, open: 0, smile: 0, frown: 0, lx: 0, ly: 0, eyes: [], lids: [], brows: [] };
-  { const g = faceGeo(F), o = new THREE.Mesh(g, faceMat()); o.userData.hi = g; o.userData.lo = g.userData.lo; o.userData.noc = 1; hd.add(o); Fc.mesh = o; }
+  { const g = faceGeo(F), o = new THREE.Mesh(g, faceMat()); o.userData.hi = g; o.userData.lo = g.userData.lo; o.userData.noc = 1; o.userData.face = 1; hd.add(o); Fc.mesh = o; }
   { const o = new THREE.Mesh(shaped('fshade', () => new THREE.SphereGeometry(0.1, 8, 6)), FSHD || (FSHD = new THREE.MeshBasicMaterial({ vertexColors: true, colorWrite: false, depthWrite: false }))); o.scale.set(0.78, 1.12, 0.9); o.position.set(0, 0.195, -0.006); o.castShadow = true; hd.add(o); }   // a plain ball that throws the head's shadow
   { const n = new THREE.Mesh(shaped('fneck', () => { const g = new THREE.CylinderGeometry(0.057, 0.076, 0.16, 18, 1, true); g.computeVertexNormals(); return g; }), SK2); n.position.set(0, 0.05, -0.012); n.rotation.x = 0.12; n.userData.noc = 1; hd.add(n); }
   for (const s of [-1, 1]) {
