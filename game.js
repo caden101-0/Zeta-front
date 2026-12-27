@@ -1285,6 +1285,7 @@ DEFS.anvil = { name: 'Anvil mortar truck', tag: 'UNSC', side: 'U', n: 1, hp: 230
 DEFS.hail = { name: 'Hailstorm flak truck', tag: 'UNSC', side: 'U', n: 1, hp: 240, sh: 0, spd: 5.2, turn: 1.5, acc2: 2.8, settle: 0.15, tspd: 3.2, range: 66, gr: 32, flak: 3.4, mag: 40, reload: 2.2, dmg: 5.5, cd: 0.13, acc: 0.6, sp: 7, veh: true, proj: 'bullet', pcol: 0xffc060, spread: 0.034, movePen: 1 };
 DEFS.petrel = Object.assign({}, DEFS.falcon, { name: 'Petrel medevac', hp: 230, spd: 8.6, turn: 1.6, dmg: 4.4, range: 34, heal: 5, healR: 13 });
 DEFS.carap = { name: 'Carapace', tag: 'COV', side: 'C', n: 1, hp: 420, sh: 0, spd: 3.7, turn: 1.15, acc2: 2.2, settle: 0.6, tspd: 1.3, range: 42, dmg: 62, cd: 3.3, front: 0.45, acc: 0.8, sp: 9, veh: true, proj: 'shell', pcol: 0x5ae0ff, splash: 3.6, spread: 0.022, movePen: 1.5, snd: 'plasma' };
+for (const k of ['marine', 'rebel', 'odst', 'spartan', 'grunt', 'jackal', 'elite', 'brute']) DEFS[k].range = Math.round(DEFS[k].range * 1.3);   // firefights are fought at a distance
 const ISLIFT = k => k === 'falcon' || k === 'petrel', ISHOV = k => k === 'wraith' || k === 'carap', AAHIT = e => e && e.def && e.def.fly;
 DEFS.spartanM = Object.assign({}, DEFS.spartan, { name: 'Spartan Marksman', range: 66, dmg: 22, cd: 1.7, acc: 0.97, aim: 0.8, burst: 0, kick: 0.1, mag: 8, reload: 2.4, spread: 0.004, movePen: 2.5 });   // Spartans: the same armour, trained for other jobs
 DEFS.spartanH = Object.assign({}, DEFS.spartan, { name: 'Spartan Heavy', hp: 110, spd: 4.0, range: 30, dmg: 10, cd: 0.3, mag: 60, reload: 3.0 });
@@ -3757,7 +3758,7 @@ function fightSpot(q, e, o) {   // where to fight e from. o: want (distance), tu
   if (!list.length || o.open) for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = 10 + (k % 3) * 6; list.push([clamp(cx + Math.sin(a) * r, -HALF + 5, HALF - 5), clamp(cz + Math.cos(a) * r, -HALF + 5, HALF - 5), 0]); }
   const mates = regs.filter(r => r !== q && r.side === q.side && footSquad(r) && Math.hypot(r.x - e.x, r.z - e.z) < 75), brg = (x, z) => Math.atan2(x - e.x, z - e.z);
   for (const p of list) {
-    const de = Math.hypot(p[0] - e.x, p[1] - e.z), dm = Math.hypot(p[0] - q.x, p[1] - q.z); let sc = p[2] - dm * 0.45 - Math.abs(de - o.want) * 0.5; if (de < 11) sc -= 30;
+    const de = Math.hypot(p[0] - e.x, p[1] - e.z), dm = Math.hypot(p[0] - q.x, p[1] - q.z); let sc = p[2] - dm * 0.45 - Math.abs(de - o.want) * 0.5; if (de < 18) sc -= 30;
     sc += clamp(H(p[0], p[1]) - H(e.x, e.z), -3, 5) * (q.key === 'jackal' ? 2 : 0.9);   // the higher ground is worth having
     if (dm > 9 && de > 14) sc -= openRun(q, p, e) * 7;   // and a run across open ground under their guns is not
     if (o.ax !== undefined) sc -= Math.max(0, Math.hypot(p[0] - o.ax, p[1] - o.az) - (o.al || 14)) * 1.2;
@@ -3791,20 +3792,20 @@ function brain(q, foes, side) {   // foes: enemy squads this side knows about, e
   if (e && ed < d.range * 1.3) {
     if (d.melee && e.reg) {   // sword fighters close in when it is right, otherwise they fight like the rest
       const weak = e.reg.alive.length <= e.reg.def.n * 0.5 || e.reg.routing || e.reg.pin;
-      if (q.charge > simT || weak || ed < (q.pack ? 17 : 13) || (q.abCd <= 0 && ed < 32 && rnd() < (q.pack ? 0.3 : 0.12))) { if (!(q.charge > simT)) q.charge = simT + 7; if (!q.order || q.order.type !== 'attack' || q.order.target !== e.reg) q.order = { type: 'attack', target: e.reg }; q.job = null; if (ed < 40 && q.abCd <= 0) useAbility(q, null); return; }
+      if (q.charge > simT || (weak && ed < 20) || ed < (q.pack ? 13 : 9) || (q.abCd <= 0 && ed < 22 && rnd() < (q.pack ? 0.1 : 0.03))) { if (!(q.charge > simT)) q.charge = simT + 7; if (!q.order || q.order.type !== 'attack' || q.order.target !== e.reg) q.order = { type: 'attack', target: e.reg }; q.job = null; if (ed < 40 && q.abCd <= 0) useAbility(q, null); return; }
     }
     if (q.order && q.order.type === 'attack') q.order = null;
     if (J && J.k === 'fight' && !arrived && simT < J.until) return;            // on the way to a chosen place: keep going
     let us = squadPow(q), them = 0; for (const r of mates) if (Math.hypot(r.x - e.x, r.z - e.z) < 50) us += squadPow(r); for (const f of foes) if (Math.hypot(f.x - e.x, f.z - e.z) < 28) them += squadPow(f.reg);
     const odds = us / Math.max(0.5, them), pinned = e.reg.pin || e.reg.supp > 5, cov = q.alive.filter(s => s.cov).length * 2 >= q.alive.length || q.posted, sat = J && J.k === 'fight' ? simT - J.t0 : 99;
-    if (cov && hits && sat < (pinned || odds > 1.5 ? 7 : 13) + (q.id0 = q.id0 || rnd() * 4) && ed > 9) return;   // good spot, shooting: stay on them
-    if (hits && sat < 4) return;
+    if (cov && hits && sat < (pinned || odds > 1.5 ? 7 : 13) + (q.id0 = q.id0 || rnd() * 4) && ed > 17) return;   // good spot, shooting: stay on them
+    if (hits && sat < 4 && ed > 15) return;
     const mover = mates.find(r => r.job && r.job.k === 'fight' && r.order && simT - r.job.t0 < 5 && near(r.x, r.z) < 45);
     if (mover && hits && simT < (q.ovT || (q.ovT = simT + 5))) { q.supT = simT; return; }   // a neighbour is moving: stay put and cover them
     q.ovT = 0;
     let boss = null; if (q.key === 'grunt') { let bd = 55; for (const r of mates) if (LEADK[r.key]) { const k = near(r.x, r.z); if (k < bd) { bd = k; boss = r; } } }   // small ones fight round the big ones
-    const hold = P && away < 24 && P.own === side, bold = q.key === 'elite' && q.alive.every(s => !s.maxSh || s.sh > s.maxSh * 0.7), press = !hold && (pinned || odds > (bold ? 1.1 : q.key === 'grunt' && !boss ? 1.9 : 1.35) || !!(rw && rw.stall && side === 'C')), want = d.range * (press ? 0.45 : odds < 0.7 ? 0.9 : q.key === 'jackal' ? 0.85 : 0.68);
-    const s = fightSpot(q, e, { want: Math.max(14, want), turn: q.dir === 'flank' ? 20 : press ? 14 : 7, ax: hold ? P.x : boss ? boss.x : undefined, az: hold ? P.z : boss ? boss.z : undefined, al: hold ? 15 : 22, R: press ? 36 : 28 });
+    const hold = P && away < 24 && P.own === side, bold = q.key === 'elite' && q.alive.every(s => !s.maxSh || s.sh > s.maxSh * 0.7), press = !hold && (pinned || odds > (bold ? 1.1 : q.key === 'grunt' && !boss ? 1.9 : 1.35) || !!(rw && rw.stall && side === 'C')), want = d.range * (press ? 0.65 : odds < 0.7 ? 0.95 : q.key === 'jackal' ? 0.95 : 0.85);
+    const s = fightSpot(q, e, { want: Math.max(22, want), turn: q.dir === 'flank' ? 20 : press ? 14 : 7, ax: hold ? P.x : boss ? boss.x : undefined, az: hold ? P.z : boss ? boss.z : undefined, al: hold ? 15 : 22, R: press ? 36 : 28 });
     if (s && near(s[0], s[1]) > 4) { if (ed < d.range * 1.1) q.boundT = simT; brainGo(q, s[0], s[1], 'fight', 4 + near(s[0], s[1]) / d.spd * 1.5); }
     else { q.order = null; q.job = { k: 'fight', x: q.x, z: q.z, until: simT + 5, t0: simT }; }
     return;
@@ -6657,7 +6658,7 @@ function updateSoldier(s, dt) {
   if (hb && !d.veh && !d.fly && !reg.struct && !man && !(d.melee && s.swordOn && !s.hbS && !s.lv) && (reg.hbUp || (s.lv && s.hbi) || s.hbS)) { const w = hbRoute(s, tx, tz); if (w) { tx = w[0]; tz = w[1]; } }
   if (reg.brk && !man && !s.lv) { const w = brkSpot(s, reg); if (w) { tx = w[0]; tz = w[1]; stopD = 0.2; } }
   if ((s.rf || reg.rf) && !d.veh && !d.fly) { const w = roofSoldier(s, reg, man, tx, tz); if (w) { tx = w[0]; tz = w[1]; stopD = 0.3; } }
-  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cvp && !s.lv && !s.hbS && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (s.cov || reg.brk || (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4)) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) || (!(s.vtCd > simT) && vaultLine(s.x, s.z, tx, tz)) ? null : navWaypoint(s.x, s.z, reg.rf ? reg.rf.door[0] : s.cov || reg.brk ? tx : reg.x, reg.rf ? reg.rf.door[1] : s.cov || reg.brk ? tz : reg.z, false) || (reg.rf ? reg.rf.door : [reg.x, reg.z]); } if (s.via) { tx = s.via[0]; tz = s.via[1]; } } else if (s.via) s.via = null;
+  if (!s.rf && !d.veh && !d.fly && !reg.struct && !reg.posted && !s.cvp && !s.lv && !s.hbS && !(d.melee && s.swordOn) && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 16 && (s.cov || reg.brk || (reg.x - s.x) ** 2 + (reg.z - s.z) ** 2 > 4)) { if (!navReady) buildNav(); if (!(simT < s.viaT) || (s.via && (s.via[0] - s.x) ** 2 + (s.via[1] - s.z) ** 2 < 0.4)) { s.viaT = simT + 0.9; s.via = lineFree(navI, s.x, s.z, tx, tz) || (!(s.vtCd > simT) && vaultLine(s.x, s.z, tx, tz)) ? null : navWaypoint(s.x, s.z, reg.rf ? reg.rf.door[0] : s.cov || reg.brk || footFree(tx, tz, 0.45) ? tx : reg.x, reg.rf ? reg.rf.door[1] : s.cov || reg.brk || footFree(tx, tz, 0.45) ? tz : reg.z, false) || (reg.rf ? reg.rf.door : [reg.x, reg.z]); } if (s.via) { tx = s.via[0]; tz = s.via[1]; } } else if (s.via) s.via = null;
   if (s.zerk && s.near && !(s.zT > 0) && !s.near.dead && (tx - s.x) ** 2 + (tz - s.z) ** 2 > 25) {   // his own way round walls, straight for whoever he is after
     if (!navReady) buildNav(); if (!(simT < (s.zvT || 0))) { s.zvT = simT + 0.6; s.zv = lineFree(navI, s.x, s.z, tx, tz) ? null : navWaypoint(s.x, s.z, tx, tz); } if (s.zv && (s.zv[0] - s.x) ** 2 + (s.zv[1] - s.z) ** 2 > 0.6) { tx = s.zv[0]; tz = s.zv[1]; stopD = 0.3; } else if (s.zv) s.zvT = 0;
   }
@@ -8128,7 +8129,7 @@ function aiTick(dt) {
       if (dist > 30 && dw > 12 && simT - a.fT < 22) reg.order = { type: 'move', x: wx, z: wz };
       else {   // in range: stand and shoot; only close in with swords when the enemy is hurt, very close, or now and then
         const weak = e.reg && (e.reg.alive.length <= e.reg.def.n * 0.5 || e.reg.routing);
-        if (e.fresh && (reg.charge > simT || weak || dist < 14 || (reg.abCd <= 0 && dist < 32 && rnd() < 0.1))) {
+        if (e.fresh && (reg.charge > simT || (weak && dist < 20) || dist < 10 || (reg.abCd <= 0 && dist < 22 && rnd() < 0.03))) {
           if (!(reg.charge > simT)) reg.charge = simT + 7;
           if (!reg.order || reg.order.type !== 'attack' || reg.order.target.gone || reg.order.target.routing) reg.order = { type: 'attack', target: e.reg };
           if (dist < 40 && reg.abCd <= 0) useAbility(reg, null);

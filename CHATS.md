@@ -268,3 +268,5 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Bullets, plasma, motes, globs and flame have no model of their own any more (`FX2K`). The batch draws them from `projs`. Rockets, shells, mortars and grenades keep their models.
 - If the screen card refuses the shader, `FX2.check` turns it off and the old effects come back.
 - Film it with `node fxfilm.js DIR OUT hour [stills]`.
+
+- Firefights are long range: foot ranges are x1.3 (loop after DEFS.carap), Covenant hold ~0.85 of range and charge only up close. `tools/tests/range.js` measures shooting distance and doubling back.

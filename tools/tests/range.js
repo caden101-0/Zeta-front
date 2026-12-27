@@ -1,0 +1,10 @@
+// how far apart fights happen and how smoothly foot soldiers move: node range.js [MAP seed]
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+const p=await b.newPage({viewport:{width:900,height:600},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+(e.stack||'').split('\n')[1]));
+await p.context().route('**/*three*.js',r=>r.fulfill({path:'/tmp/prev/three.min.js',contentType:'application/javascript'}));await p.goto('file:///tmp/prev/index.html');await p.waitForTimeout(3000);
+for(const seed of [91,7]){const r=await p.evaluate(async seed=>{window.requestAnimationFrame=()=>0;SY.arrive=()=>{};$('mmenu').style.display='none';camp=campNew();camp.intro=1;adm.on=true;adm.god=true;adm.hour=10;adm.map='lay_village_grass_'+seed;layId('village','grass',seed);fleetSkip=true;LO.mission='clash';startMission2();await new Promise(r=>setTimeout(r,800));if(cine)cineEnd();if(deploy)deployEnd();if(intro)introEnd();started=true;paused=false;
+let n=0,dsum=0,close=0,flips=0,stall=0,secs=0;const hist=[0,0,0,0];
+for(let i=0;i<30*150&&!over;i++){step(1/30);if(i%9)continue;for(const g of regs){if(g.gone||g.struct||g.def.veh||g.def.fly||g.side!=='C')continue;for(const s of g.alive){secs+=.3;const sp=Math.hypot(s.vx,s.vz);if(sp>1.2&&s.lv0&&(s.vx*s.lv0[0]+s.vz*s.lv0[1])/(sp*Math.hypot(...s.lv0))<-.3)flips++;s.lv0=sp>1.2?[s.vx,s.vz]:null;if(sp<.3&&Math.hypot(s.slotX-s.x,s.slotZ-s.z)>5&&!s.cov)stall++;
+if(s.tgt&&!s.tgt.dead){const d=Math.hypot(s.tgt.x-s.x,s.tgt.z-s.z);n++;dsum+=d;if(d<10)close++;hist[d<10?0:d<20?1:d<30?2:3]++}}}}
+return {seed:seed,shooting_dist_m:+(dsum/n).toFixed(1),pct_by_dist_u10_u20_u30_over:hist.map(v=>Math.round(100*v/n)),flips_per_min:+(flips/secs*60).toFixed(2),stall_pct:+(100*stall*.3/secs).toFixed(1),sim_s:Math.round(simT),cov_left:army.C.length,unsc_left:army.U.length,over:!!over}},seed);console.log(JSON.stringify(r))}
+console.log('errs',JSON.stringify(errs.slice(0,3)));await b.close()})();
