@@ -11369,8 +11369,9 @@ const SKPOS = {
 const SKRING = ['Marine', 'Sergeant', 'ODST', 'Spartan'], skRingNow = () => [0, 1, 2, 2, 3][stageIx()];
 const SKGUN = { dmr: 'g_dmr', rail: 'g_rail', gl: 'g_gl', rl: 'g_rl' };
 const skSquads = () => {   // Drilled and Armourer go into your own squads as the battle starts
-  const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms') + (window.SPEC && SPEC.has('rally') ? 0.15 : 0); if (h === 1 && m === 1) return;
-  for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && !q.def.veh && q.sqId && !q.skd) { q.skd = 1; q.def = Object.assign({}, q.def, { hp: Math.round(q.def.hp * h), dmg: +(q.def.dmg * m).toFixed(2) }); for (const o of q.soldiers) { o.def = o.def === undefined ? o.def : Object.assign({}, o.def, { hp: Math.round(o.def.hp * h), dmg: +(o.def.dmg * m).toFixed(2) }); o.hp = o.def.hp; } }
+  const h = 1 + 0.08 * skv('drill'), m = 1 + 0.08 * skv('arms') + (window.SPEC && SPEC.has('rally') ? 0.15 : 0);
+  const hs = h + (window.SPEC && SPEC.has('drill') ? 0.15 : 0); if (hs === 1 && m === 1) return;
+  for (const q of regs) if (q.side === 'U' && !q.ally && !q.cmdr && !q.struct && !q.def.veh && q.sqId && !q.skd) { q.skd = 1; q.def = Object.assign({}, q.def, { hp: Math.round(q.def.hp * hs), dmg: +(q.def.dmg * m).toFixed(2) }); for (const o of q.soldiers) { o.def = o.def === undefined ? o.def : Object.assign({}, o.def, { hp: Math.round(o.def.hp * hs), dmg: +(o.def.dmg * m).toFixed(2) }); o.hp = o.def.hp; } }
 };
 const skv = id => (camp.sk && camp.sk[id]) || 0;
 const skSpent = tid => SK.find(t => t.id === tid).sk.reduce((a, s) => a + skv(s.id), 0);
@@ -11406,7 +11407,7 @@ function skDraw() {
   $('skUp').onclick = () => skBuy(skSel);
   $('skReset').onclick = () => { camp.sk = {}; if (!adm.on) campSave(); skDraw(); };
   $('skClose').onclick = sxClose; sxTabs(el);
-  const cd = el.querySelector('[data-cdrop]'); if (cd) cd.onclick = () => { const b = LIFE.open(); if (!b || (started && !over && !document.body.classList.contains('hub'))) return; sxClose(); pmClose(true); STORY.goNow(b); };
+  if (window.LIFE && LIFE.wireDrop) LIFE.wireDrop(el);
 }
 // ---------------------------------------------------------------- what you are good at: six attributes with three skills each. Skills grow by doing, points decide how fast and how far
 const pc1 = v => Math.round(v * 100) + '%';
@@ -11563,7 +11564,7 @@ function skUse(id) {
   if (id === 'frag') {
     const hd = VW.man ? VW.hd : s.ang, fx = Math.sin(hd), fz = Math.cos(hd); let tx = s.x + fx * 20, tz = s.z + fz * 20, bd = 40;
     for (const e of army.C) { if (e.dead) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / d > 0.92) { bd = d; tx = e.x; tz = e.z; } }
-    a.cd = Math.max(5, 25 - 4 * skv('band') - pk('nade') - (window.SPEC && SPEC.has('frag') ? 5 : 0)); for (let k = 0; k < 1 + skv('twin'); k++) launch({ kind: 'grenade', from: s, sx: s.x, sz: s.z, sy: 1.6, tx: tx + k * 2.5, tz: tz + k * 2.5, ty: 0.3, tgt: null, dmg: 42 * (1 + 0.15 * skv('shred') + pk('dE')), splash: 5.5 * (1 + 0.1 * skv('blast') + pk('blast')), side: 'U', wait: k * 0.22 });
+    a.cd = Math.max(5, 25 - 4 * skv('band') - pk('nade') - (window.SPEC && SPEC.has('frag') ? 5 : 0)); for (let k = 0; k < 1 + skv('twin') + (window.SPEC && SPEC.has('pouch') ? 1 : 0); k++) launch({ kind: 'grenade', from: s, sx: s.x, sz: s.z, sy: 1.6, tx: tx + k * 2.5, tz: tz + k * 2.5, ty: 0.3, tgt: null, dmg: 42 * (1 + 0.15 * skv('shred') + pk('dE')), splash: 5.5 * (1 + 0.1 * skv('blast') + pk('blast')), side: 'U', wait: k * 0.22 });
     say('Frag out'); return; }
   if (id === 'rapid') { a.on = 6; a.cd = 40; reg.def.cd = reg.cd0 * 0.5; say('Rapid fire!'); ringFx(s.x, s.z, 4, 0.8, 0xffb347); }
   else if (id === 'rally') { a.cd = 60; for (const r of regs) if (r.side === 'U' && !r.ally && !r.gone && !r.struct && !r.cmdr) { if (!r.routing) r.morale = 100; for (const q of r.alive) { q.hp = Math.min(q.def.hp, q.hp + q.def.hp * 0.15); q.sh = q.maxSh; q.flash = 0.3; q.fc = [0.2, 1, 0.4]; } } say('Rally! Your squads are steady again'); ringFx(s.x, s.z, 14, 1.2, 0x6bff9a); }

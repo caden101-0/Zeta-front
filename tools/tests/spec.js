@@ -16,8 +16,15 @@ await ev(()=>$('skClose').click());
 await ev(()=>{const s=reachState();let n=s.areas.find(a=>rForce(a.id,'C')>=1);if(!n){n=s.areas.find(a=>a.own!=='U');n.g=(n.g||0)+40}s.x=RAB[n.id].x;s.z=RAB[n.id].z;reachBattle(n.id)});await W(6000);
 await ev(()=>{if(cine)cineEnd();if(deploy)deployEnd();if(intro)introEnd()});await W(2500);await shot('fight');console.log('in battle',await ev(()=>JSON.stringify(regs.filter(r=>r.cmdr).map(r=>[r.def.hp,r.def.dmg,r.def.reload]))));
 const x0=await ev(()=>camp.spec.c.tac.xp);await ev(()=>{over=true;campEnd(true)});await W(2000);console.log('class xp from a win',await ev(x=>camp.spec.c.tac.xp-x,x0));await shot('result');
-await ev(()=>{SPEC.earn(99999)});console.log('maxed  ',await me(),'ring',await ev(()=>skRingNow()),'odst',await ev(()=>JSON.stringify([LIFE.req(),!!LIFE.open()])));
-console.log('all six',await ev(()=>{for(const k of ['hands','disc','spot','rally','mags','frag'])camp.spec.c.tac.own[k]=1;const g={recoil:1,mag:40};SPEC.gun(g,'ar');return JSON.stringify(g)}),await me());
+await ev(()=>{SPEC.earn(99999)});console.log('sergeant',await me(),'ring',await ev(()=>skRingNow()),'req',await ev(()=>JSON.stringify([LIFE.req()[0][1],!!LIFE.open()])));
+await ev(()=>{sxTab='class';skShow()});await W(500);await p.click('[data-perk=hollow]');await W(300);await p.click('[data-perk=drill]');await W(300);console.log('locked perk bought?',await ev(()=>!!camp.spec.c.tac.own.hollow),'(level 1, should be false)');
+await ev(()=>{SPEC.earn(3000);skDraw()});await W(400);await p.click('[data-perk=hollow]');await W(300);await p.click('[data-perk=hip]');await W(300);console.log('swap    ',await ev(()=>JSON.stringify(camp.spec.c.tac.pick)));
+await p.click('[data-perk=hands]');await W(300);console.log('back    ',await ev(()=>JSON.stringify([camp.spec.c.tac.pick[0],SPEC.has('hands'),SPEC.has('hollow')])));await shot('serg');
+await ev(()=>{SPEC.earn(99999);skDraw()});await W(500);console.log('layer2  ',await ev(()=>JSON.stringify([SPEC.best(),!!LIFE.open(),document.querySelector('[data-cdrop]').disabled])),await me());await ev(()=>document.querySelector('[data-cdrop]').scrollIntoView());await shot('drop');
+await p.click('[data-cdrop]');await W(7000);console.log('mission ',await ev(()=>camp.site&&camp.site.sm));
+// an older save: a maxed Marine layer with no layer count yet
+console.log('old save',await ev(()=>{camp.spec={cur:'tac',rank:1,c:{tac:{xp:14640,own:{hands:1,disc:1}}}};return JSON.stringify([SPEC.best(),SPEC.at('tac').l,SPEC.has('hands'),camp.spec.c.tac.pick])}));
+await ev(()=>{camp.spec={cur:'tac',rank:1,c:{tac:{xp:0,done:2,own:{hands:1},pick:{0:'hands'}}}};campSave()});
 await p.reload();await W(2500);console.log('saved  ',await ev(()=>{const c=JSON.parse(localStorage.getItem('zeta.career'));return JSON.stringify([c.spec.rank,Object.keys(c.spec.c.tac.own)])}));
 await p.click('[data-game=story]');await W(300);console.log('story  ',await ev(()=>JSON.stringify([rankName(),stg().hp,stg().dmg,SPEC.rank()])));
 console.log('errs',JSON.stringify(errs));await b.close()})();
