@@ -17,4 +17,9 @@ await ev(()=>{if(cine)cineEnd();if(deploy)deployEnd();if(intro)introEnd()});awai
 await ev(()=>{over=true;campEnd(true)});await W(2000);
 await ev(()=>{SPEC.earn(99999);SPEC.earn(99999)});console.log('sni maxed   ',await me(),await ev(()=>JSON.stringify([camp.spec.c.sni.done,SPEC.best(),!!LIFE.open()])));
 console.log('back to tac ',await ev(()=>SPEC.swap('tac')),await me());
+console.log('to heavy    ',await ev(()=>SPEC.swap('hvy')),await me(),await ev(()=>camp.load.h+' rl '+canUse('rl')));
+await ev(()=>{SPEC.earn(99999);for(const k of ['thick','braced','belt','jugger']){camp.spec.c.hvy.own[k]=1}Object.assign(camp.spec.c.hvy.pick,{0:'jugger',1:'braced',2:'belt'});sxTab='class';skShow()});await W(600);await shot('heavy');console.log('heavy sgt   ',await me(),await ev(()=>camp.load.h+' rl '+canUse('rl')));
+await ev(()=>$('skClose').click());await ev(()=>{const s=reachState();let n=s.areas.find(a=>rForce(a.id,'C')>=1);if(!n){n=s.areas.find(a=>a.own!=='U');n.g=(n.g||0)+40}s.x=RAB[n.id].x;s.z=RAB[n.id].z;reachBattle(n.id)});await W(6000);
+await ev(()=>{if(cine)cineEnd();if(deploy)deployEnd();if(intro)introEnd()});await W(3000);await shot('heavyfight');console.log('heavy guns  ',await ev(()=>JSON.stringify([loadPick(),cmdrSoldier().wpn])));await ev(()=>{for(let i=0;i<3&&cmdrSoldier().wpn!=="rl";i++)swapWeapon()});await W(2500);await shot('heavyrocket');console.log('heavy slot  ',await ev(()=>JSON.stringify([cmdrSoldier().wpn,cmdrSoldier().def.mag,cmdrSoldier().mag,document.body.innerText.match(/MACHINE GUN|ROCKET[^\n]*/g)])));await ev(()=>{over=true;campEnd(true)});await W(2000);
+console.log('tac again   ',await ev(()=>SPEC.swap('tac')),await me(),await ev(()=>camp.load.h+' rl '+canUse('rl')));
 console.log('errs',JSON.stringify(errs));await b.close()})();
