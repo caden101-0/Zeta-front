@@ -315,6 +315,7 @@ const TOWN = (() => {
     setMood(M.mood || M.theme || 'day'); applyTime(clockHour()); if (M.tv) { M.tv.G.visible = true; } light(M); return M;
   }
   function light(M) { const h = clockHour(), day = clamp(Math.min(h - 5, 19.5 - h) / 2, 0, 1), edge = clamp(1 - Math.min(Math.abs(h - 6.2), Math.abs(h - 18.3)) / 1.5, 0, 1), n = Math.max(1 - day, edge * 0.55, M.skin === 'ash' ? 0.35 : 0); M.dark = n; if (M.tv) for (const [m, k] of M.tv.sp) { m.opacity = k * n; m.visible = n > 0.03; } renderer.toneMappingExposure = (MOODS[M.mood || M.theme] || MOODS.day).ex * (1 + 0.06 * (1 - day)); }
+  function relight() { const M = MAPS[curMap]; if (!M || !M.tv || !HUB.tw) return; setMood(M.mood || M.theme || 'day'); applyTime(clockHour()); light(M); }   // the clock has jumped while you stand here
   function leave() { face(false); for (const l of LAMPS) l.l.intensity = 0; const M = MAPS[curMap]; if (M && M.tv) M.tv.G.visible = false; }
   function drop(V) { V.G.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); for (const t of V.own) t.dispose(); for (const [m] of V.sp || []) m.dispose(); }   // what only this base used
   function back() { for (const q of hid) q.visible = true; hid.length = 0; }   // the battlefield again
@@ -330,5 +331,5 @@ const TOWN = (() => {
   const clip = (x0, y0, z0, x1, y1, z1) => {   // how far the camera can go from your head before it is inside a wall
     const L = MAP.tbox || []; for (let i = 1; i <= 16; i++) { const u = i / 16, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, z = z0 + (z1 - z0) * u; for (const q of L) if (x > q[0] - 0.35 && x < q[1] + 0.35 && z > q[2] - 0.35 && z < q[3] + 0.35 && y < q[4] + 0.3) return Math.max(0.12, (i - 1.2) / 16); } return 1;
   };
-  return { on, map, plan, build, enter, leave, back, drop, tick, face, light, free, clip, inBase, lookOf, PL };
+  return { relight, on, map, plan, build, enter, leave, back, drop, tick, face, light, free, clip, inBase, lookOf, PL };
 })();

@@ -173,7 +173,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     if (tp) { const x = c.x - CP.x, z = c.z - CP.z; tp.visible = SC && SC.mode === 'hub' || !(c.y > 2.45 && d < 9 && (x > 0.2 && x < 7 || HUB.x - CP.x > 0.4) && Math.abs(z) < 9); } return CP.zm;
   };
   SY.hubOff = () => { if (CP && CP.lab) CP.lab.innerHTML = ''; CP = null; };
-  const talkOf = k => (TALE.talks[k] || []).find(t => !st().heard[t[0]] && (!t[1] || all(t[1])));
+  const talkOf = k => { const L = (TALE.talks[k] || []).filter(t => !st().heard[t[0]] && (!t[1] || all(t[1]))); return L.find(t => t[2]) || L[0]; };   // a third entry: this one comes before anything else he has to say
   const ready = b => b && b.k === 'camp' && (!b.w || b.w === camp.planet) && (!b.need || b.need() === true);
   const fresh = k => { const b = beat(); if (ready(b)) return !b.with || b.with === k ? 2 : 0; return SY.bondFresh && SY.bondFresh(k) || talkOf(k) ? 1 : 0; };
   SY.tick = (dt, c, panel) => {   // every frame on the street. Returns whatever is in reach
@@ -204,7 +204,7 @@ const TALE = { beats: [], scenes: {}, fights: {}, talks: {}, logs: {}, desk: [],
     if (SC) return; const b = beat(), W = TALE.who[k];
     if (k === 'dog') { const d = CP.dog; if (!d) return; d.pet = 2.8; d.say = ['*leans on your leg*', '*tail going*', '*huffs*', '*puts a paw on your boot*'][Math.random() * 4 | 0]; d.sayT = 2.6; const S = st(); if (S.petD !== clockDay()) { S.petD = clockDay(); S.pets = (S.pets || 0) + 1; sxAdd('lead', 12); note(S.pets === 1 ? 'You feel a little better.' : 'Better already.', '#e8d8b8'); campSave(); } snd('step', undefined, undefined, 0.3); return; }
     if (k === 'cards') { cards(); return; } if (k === 'radio') { desk(); return; } if (k === 'board') { board(); return; }
-    if (!W) return; if (ready(b) && (!b.with || b.with === k)) { play(b.scene || b.id, next); return; } if (SY.bondUse && SY.bondUse(k)) return; const t = talkOf(k); if (t) { play(t[0]); return; } if (SY.mindTalk && SY.mindTalk(k)) return; const L = (TALE.idle[k] || []).filter(q => !q[0] || all(q[0])), w = CP.folk.find(q => q.k === k); if (L.length && w) { const q = L[(w.ix = ((w.ix || 0) + 1)) % L.length]; CP.talk = null; CP.say = { w, t: esc(fill(q[1])), d: 1.6 + q[1].length * 0.055 }; }
+    if (!W) return; if (ready(b) && (!b.with || b.with === k)) { play(b.scene || b.id, next); return; } const t = talkOf(k); if (t && t[2]) { play(t[0]); return; } if (SY.bondUse && SY.bondUse(k)) return; if (t) { play(t[0]); return; } if (SY.mindTalk && SY.mindTalk(k)) return; const L = (TALE.idle[k] || []).filter(q => !q[0] || all(q[0])), w = CP.folk.find(q => q.k === k); if (L.length && w) { const q = L[(w.ix = ((w.ix || 0) + 1)) % L.length]; CP.talk = null; CP.say = { w, t: esc(fill(q[1])), d: 1.6 + q[1].length * 0.055 }; }
   };
   const guests = id => { if (CP && CP.gst) { for (const w of CP.gst) { HUB.S.remove(w.m.g); if (SC) delete SC.actors[w.k]; } CP.gst = null; } if (!id || !CP) return; CP.gst = id.split(',').map(q => { const [k, x, z] = q.trim().split(' '), w = actorMake(k, CP.x + +x, CP.z + +z, Math.atan2(-x, -z)); HUB.S.add(w.m.g); SC.actors[k] = w; return w; }); };
   // ---- the radio on Theo's bench: somebody out there reads the war back to you every night

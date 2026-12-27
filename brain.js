@@ -36,7 +36,7 @@ const BRAIN = (() => {
   function facts(k, T) {
     const m = mind(k), L = m.last || {}, h = clockHour(), F = { trust: trust(k), n: m.n, due: m.n > m.seen ? 1 : 0, talks: m.talks, fought: m.last ? 1 : 0, win: L.win || 0, loss: m.last && !L.win ? 1 : 0, lost: L.lost || 0, kills: L.kills || 0, down: L.down || 0, medown: L.medown || 0, place: L.place || '', heavy: L.lost >= 22 ? 1 : 0, light: m.last && L.lost <= 9 ? 1 : 0, run: m.run, kept: L.prom === 1 ? 1 : 0, broke: L.prom === 0 ? 1 : 0, night: h < 5 || h >= 21 ? 1 : 0, dawn: h >= 5 && h < 8 ? 1 : 0, day: clockDay() };
     for (const e of FEEL) F[e] = m.f[e]; for (const e of EYES) F[e] = m.you[e]; for (const a in m.act) F['ago_' + a] = m.n - m.act[a]; for (const q in m.said) F['said_' + q] = m.said[q]; for (const q in m.lv) F['lv_' + q] = m.lv[q];
-    if (T) { F.mv = T.mv; F.act = T.act; F.say = T.say || ''; F.turn = T.turn; F.pushed = T.pushed || 0; } return F;
+    if (T) { F.mv = T.mv; F.act = T.act; F.say = T.say || ''; F.turn = T.turn; F.pushed = T.pushed || 0; } if (P[k].more) P[k].more(F, st().f); return F;
   }
   function one(q, F) {
     if (q[0] === '!') return !one(q.slice(1), F); const m = q.match(/^([\w]+)(>=|<=|>|<|=)([\w-]+)$/);

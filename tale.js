@@ -317,7 +317,11 @@ roark(hard): Not twice. I'm not doing it twice. We stand in that road till the l
 @ auto
 theo: And if Command says go?
 roark: Theo. Your radio's broken.
-theo(smile): It is SO broken, Sarge.` };
+theo(smile): It is SO broken, Sarge.
+cas: Which pier goes first?
+roark: North one. Sunrise. Why?
+cas: I like to know where I'm standing.
+note: He writes it on the inside of his wrist, like he always does. SUNRISE. NORTH PIER.` };
 
 S_.docks_call = { set: 'radio', t: `
 harrow: Saltmarsh, this is Harrow. You have a carrier inbound and no time left. Lift both transports now, please.
@@ -348,6 +352,12 @@ roark: Sixty-two people, {nm}. I'm not worth sixty-two. I'm not worth the two.
 roark: Then you'll carry them. Welcome to it. It doesn't get lighter, you just get a better grip.
 = th
 roark(sad): ...Thank you. There. I'll be sick now, if nobody minds.
+note: Cas is standing at the edge of the light. He hasn't looked at the blanket once.
+roark: Cas. You're in my draught.
+cas: Sorry.
+roark: ...What did you say?
+note: Nobody has ever heard him say it before.
+@ roark
 roark: Here. I've had this three years. I've shown it to a wall. The wall didn't take it well.
 note: A wristwatch, stopped at 4:11. Scratched inside the back is a string of numbers and two letters. A.H.
 roark: 4:11. That's when they pulled us off Corrow. I stole the order number before they wiped the slate. Old habits. Best thing I ever pinched.
@@ -364,6 +374,7 @@ doc(sad): The transport went too. I keep thinking there's a version where I ran 
 theo(sad): I can't, um. I keep leaving him room on the bench.
 cas(sad): He owed me forty credits.
 cas: I was going to let him off.
+note: He says it to the ground. His sleeve is pulled right down over his wrist, and it isn't cold.
 doc: He left something with me before we went out. He said, if it comes to it, give it to {nm}.
 note: A wristwatch, stopped at 4:11. Scratched inside the back is a string of numbers and two letters. A.H.
 = order
@@ -378,6 +389,8 @@ note: The fire pops. Nobody looks at anybody.
 * He knew it was coming. => p
 * Then what hit Corrow? => p
 = p
+theo: That's Corrow, though. It doesn't tell us how the Covenant knew about the PIER.
+note: Cas gets up to see to the fire. It doesn't need seeing to.
 doc: What do we do with that?
 * We ask him. => ask ~ set confront
 * Nothing yet. Let him think we're stupid. => wait ~ set sly, +cas 1
@@ -1330,8 +1343,8 @@ F_.docks = { u: 14, win: 'SALTMARSH DOCKS', fx: 'xp 300, cr 300', msg: 'Go back 
   const gt = SM.spot(16, 0, 1.4), p1 = SM.spot(-62, -24, 7), p2 = SM.spot(-60, 24, 7), S1 = SM.pelican(p1[0], p1[1]), S2 = SM.pelican(p2[0], p2[1]), cl = [p2[0] + 9.5, p2[1]], ro = R.f.ro = SM.hero('s_roark', gt[0] - 1, gt[1], { name: 'Roark', hp: 420 }); SM.foe(5, 60, 18); SM.foe(5, 62, -20); let nx = 0, n = 0, gone = 0; SM.tape('pier', p1[0] + 16, p1[1] + 4); const E = p => explode(p[0], p[1], 9, 0xffa040);
   for (const x of [-3, 0, 3]) SM.prop('crate', gt[0] + 2, gt[1] + x * 1.1, 0.2 * x, { r: 0.6 }); SM.anim((dt, t) => { const s = ro.soldiers[0]; if (s && !s.dead && !R.f.over) { s.hp = Math.max(s.hp, 200); } if (R.f.stop || (nx -= dt) > 0 || R.folk.filter(w => !w.gone).length > 7) return; nx = 2.6; const q = n++ % 2 ? p1 : p2, w = SM.person('civ' + n % 4, -14 - Math.random() * 6, q[1] * 0.4 + Math.random() * 8 - 4, -1.57, {}); w.spd = 3.4 + Math.random(); w.to = [q[0] + 9, q[1] + Math.random() - 0.5]; w.way = [[q[0] + 3.5, q[1]]]; w.end = v => { v.gone = true; gone++; v.m.g.visible = false; }; });
   return [
-    { k: 'hold', o: 'Hold the pier gate while they board', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 55, on: () => SM.pool(24), say: [[1, 'roark', 'Four hundred people behind us. Two boats. Nobody gets down this road. I don\u2019t care if they\u2019ve got a note.'], [12, 'doc', 'They\u2019re moving. Slowly. There\u2019s a woman back there carrying a goose.'], [24, 'cas', 'Do NOT let {nm} near the goose.'], [38, 'theo', 'First transport\u2019s nearly full! Second one\u2019s got room!']] },
-    { k: 'hold', o: 'Hold on. The second one is still loading', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 34, on: () => { SM.pool(18); SM.drop(6); SM.fly(S1); }, say: [[1, 'theo', 'First one\u2019s away! She\u2019s away!'], [10, 'roark', 'That\u2019s one. Same again. Don\u2019t anybody cheer, it\u2019s unlucky.'], [20, 'theo', 'Sarge, Command\u2019s calling. It\u2019s the major.']], off: () => { R.f.stop = 1; SM.ask('docks_call'); } },
+    { k: 'hold', o: 'Hold the pier gate while they board', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 55, on: () => SM.pool(24), say: [[1, 'roark', 'Four hundred people behind us. Two boats. Nobody gets down this road. I don\u2019t care if they\u2019ve got a note.'], [12, 'doc', 'They\u2019re moving. Slowly. There\u2019s a woman back there carrying a goose.'], [24, 'cas', 'Do NOT let {nm} near the goose.'], [31, 'doc', 'They came straight here. They never so much as looked at the other roads. How did they KNOW?'], [38, 'theo', 'First transport\u2019s nearly full! Second one\u2019s got room!']] },
+    { k: 'hold', o: 'Hold on. The second one is still loading', at: () => [gt[0], gt[1]], r: 15, m: 'The gate', s: 34, on: () => { SM.pool(18); SM.drop(6); SM.fly(S1); }, say: [[1, 'theo', 'First one\u2019s away! She\u2019s away!'], [10, 'roark', 'That\u2019s one. Same again. Don\u2019t anybody cheer, it\u2019s unlucky.'], [14, 'cas', 'This isn\u2019t right. This isn\u2019t what... {nm}, this isn\u2019t RIGHT.'], [20, 'theo', 'Sarge, Command\u2019s calling. It\u2019s the major.']], off: () => { R.f.stop = 1; SM.ask('docks_call'); } },
     { k: 'pick', o: 'You will not make it to both', t: 40, s: 2, a: { at: () => { const s = ro.soldiers[0]; return s && !s.dead ? [s.x, s.z] : gt; }, m: 'Roark', l: 'get him out of there', c: 0xe8c26a }, b: { at: () => cl, m: 'The clamps', l: 'pull the clamps', c: 0x7fd8ff }, on: () => SM.pool(16), say: [[1, 'roark', 'Go ON, {nm}! That\u2019s an order. I know I don\u2019t give many. Enjoy it!'], [12, 'doc', 'There are sixty people on that thing!'], [24, 'roark', 'Forty-one. Forty-two. Keep them moving. Forty-three.']] },
     { k: 'wait', o: () => '', s: 9, on: () => { const k = R.f.pick, s = ro.soldiers[0]; R.f.over = 1; if (k === 'a') { T_.fx('set roark_hurt, set boat_lost'); E(p2); timers.push({ t: 0.7, fn: () => E([p2[0] + 4, p2[1] - 3]) }); S2.visible = false; SM.say('roark', 'What are you DOING? Not me, you idiot, the BOAT! The... oh. Oh, no.', 0.5); SM.say('doc', 'I\u2019ve got him. I\u2019ve got him. Don\u2019t look at the leg, Abel. Look at me.', 3); } else { T_.fx('set roark_dead' + (k === 'b' ? '' : ', set boat_lost')); if (k === 'b') SM.fly(S2); else { E(p2); S2.visible = false; } SM.say('roark', k === 'b' ? 'Is she up? ...She\u2019s up. Seventy out of seventy. How about that.' : 'Count off, Strays. Count...', 0.5); timers.push({ t: 4.2, fn: () => { E(gt); if (s && !s.dead) { s.hp = 0; kill(s); } } }); SM.say('theo', 'Sarge? Sarge, come in. Sarge?', 6.5); } } }]; } };
 F_.dig = { win: 'THE RIM IS OURS', fx: 'xp 340, cr 400', msg: 'There are steps cut into the side of the hole. They go down for a long time.', go(SM, R) {

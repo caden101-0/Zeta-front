@@ -10,7 +10,7 @@ BRAIN.you(`
 own loss | That one's on me.
 own | Fair. I had that coming.
 joke | You practise these, don't you? In a mirror.
-joke | Good to see you too, Sergeant.
+joke | Good to see you too.
 push | Is that you being angry, or you being scared? >> say both
 push | Say what you actually mean. >> say mean
 care | When did you last sleep? >> say sleep
@@ -524,6 +524,7 @@ told_doc | He watches me sleep. With a clipboard. I've never been so looked at i
 [t.cas]
 | With my life. Not with my wallet.
 | He's from Freeport. They'd steal the hole out of a bucket. Best shot I ever saw, and he's furious about it.
+roark_hurt | He's taken my watch four nights running. And he said sorry to me. Cas. I had Doc check him for a head wound.
 b_bazaar | You've seen where he's from, now. I'd have come out meaner. He came out with a card trick.
 [t.cas.1]
 | (sad) He was supposed to shoot me. Did he tell you that? Before the war got interesting. I was a job. He'd had me in that scope four days. // I asked him later why he hadn't. He said I'd given my lunch to a goat. // So I'm alive because of a goat. It's a hell of a thing to know about yourself. >> warm+1
