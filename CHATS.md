@@ -218,3 +218,6 @@ Direction from Caden: Cas is torn like Reiner in Attack on Titan. He truly loves
 - Camp scenes play here or at any base, as before. The Strays' corner at the other bases is unchanged.
 - A roof's shadow also blocks point lights here, so `HOME.tick` warms the light indoors.
 - Tests: `homecoming.js [truck|pel]` (the whole way in), `dairy.js` (pictures), `dairywalk.js` (can you reach everything).
+
+## Speed (game.js)
+`trimSoldier` (called by `lodSoldier`): only big parts cast shadows, tiny parts not drawn far off. `warmBattle` / `warmScene`: everything built and uploaded while loading. `LODQ` spreads late arrivals over frames. Frame counter: Controller settings. Measure with `tools/tests/perf.js`.

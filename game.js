@@ -1511,6 +1511,28 @@ function lodSoldier(s, near) {
     o.geometry = near ? chamfer(p.width, p.height, p.depth) : o.userData.lo; });
   if (s.rig.face && s.rig.face.small) for (const q of s.rig.face.small) q.visible = near;   // eyes and brows are for close up
   s.rig.head.scale.setScalar(near ? 1 : 1.22); if (s.rig.wp) s.rig.wp.scale.setScalar(near ? 1 : 1.18);
+  trimSoldier(s, near);
+}
+function trimSoldier(s, near) {   // a man is about twenty pieces. Only the big ones throw a shadow, and far off the tiny ones are not drawn at all
+  let P = s.trim;
+  if (!P) {
+    const r = s.rig, keep = new Set([s.body, r.muzzle, r.blade, r.hilt, r.shield, r.robe]); P = s.trim = [];
+    s.g.traverse(o => { if (!o.isMesh || keep.has(o) || !o.layers || !o.geometry) return; const q = o.userData.lo || o.geometry; if (!q.computeBoundingBox) return; if (!q.boundingBox) q.computeBoundingBox(); const b = q.boundingBox, k = o.scale; P.push({ o, cast: o.castShadow, sz: Math.max((b.max.x - b.min.x) * Math.abs(k.x), (b.max.y - b.min.y) * Math.abs(k.y), (b.max.z - b.min.z) * Math.abs(k.z)) }); });
+  }
+  for (const q of P) { if (!near && q.sz < 0.12) q.o.layers.disable(0); else q.o.layers.enable(0); q.o.castShadow = q.cast && q.sz >= (near ? 0.22 : 0.45); }
+}
+// ---------------------------------------------------------------- loading: put every soldier together and hand the pictures to the screen card before the battle shows, not on its first frame
+const LODQ = { ms: 0 };
+function warmBattle() {
+  try {
+    for (const r of regs) for (const s of r.soldiers) if (s.rig && s.rig.head && !r.def.veh && s.g.traverse) { lodSoldier(s, true); lodSoldier(s, false); }
+    warmScene(renderer, scene, camera);
+  } catch (e) { oops(e); }
+}
+function warmScene(R, S, C) {   // compile the shaders and upload every shape now: one small hidden picture with nothing left out
+  if (!R || !R.compile || !THREE.WebGLRenderTarget) return;
+  const off = []; try { R.compile(S, C); S.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+    const T = new THREE.WebGLRenderTarget(16, 16), old = R.getRenderTarget(); if (R.outputEncoding !== undefined) T.texture.encoding = R.outputEncoding; R.setRenderTarget(T); R.render(S, C); R.setRenderTarget(old); T.dispose(); } catch (e) { } for (const o of off) o.frustumCulled = true;
 }
 // jointed humanoid: hips > torso > head / shoulders > elbows ; hips > thighs > knees
 const BALLS = {}, TUBES = {};
@@ -6456,7 +6478,7 @@ function updateSoldier(s, dt) {
   if (s.reg.aboard) return;
   if (s.seat && !s.dead) { if (!s.lod && s.rig && s.rig.head) lodSoldier(s, true); seatStep(s, dt); return; }
   if (s.def.veh && s.rig && (s.rig.driver || s.rig.gunner || s.rig.crew)) { const c = VW.man ? cmdrSoldier() : null; lodCrew(s, c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.clod ? 44 : 38) : cam.dist < (s.clod ? 34 : 28)); }
-  if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const nr = s.rig.face ? 17 : 30, near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? nr + 4 : nr) : cam.dist < (s.lod ? 24 : 20); lodSoldier(s, near); }
+  if (s.rig && s.rig.head && !s.def.veh) { const c = VW.man ? cmdrSoldier() : null; const nr = s.rig.face ? 17 : 30, near = c ? Math.hypot(s.x - c.x, s.z - c.z) < (s.lod ? nr + 4 : nr) : cam.dist < (s.lod ? 24 : 20); if (s.joined) lodSoldier(s, near); else if (LODQ.ms < 3) { const t0 = performance.now(); lodSoldier(s, near); LODQ.ms += performance.now() - t0; } }
   if (s.rig && s.rig.jet && !s.dead) { shrikeStep(s, dt); return; }
   if (s.dead && s.rag) { ragStep(s, dt); return; }
   if (s.dead && s.fall >= 1 && s.air) s.air = null;
@@ -12870,7 +12892,7 @@ function hubBuild() {
 const hubSun = g => g.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && !o.material.transparent && !o.material.isMeshBasicMaterial) o.castShadow = o.receiveShadow = true; });   // people and stalls throw shadows in the new bases
 function hubDraw(c, dt) {
   if (!HUB.tw) { R3.R.render(HUB.S, c); return; }
-  TOWN.face(true); TOWN.tick(dt, HUB.x, HUB.z, c); if (HUB.id === 'home') HOME.tick(dt); camera.position.copy(c.position); camera.quaternion.copy(c.quaternion); if (Math.abs(camera.fov - c.fov) > 0.01 || camera.near !== c.near || Math.abs(camera.aspect - c.aspect) > 0.001) { camera.fov = c.fov; camera.near = c.near; camera.aspect = c.aspect; camera.updateProjectionMatrix(); }
+  TOWN.face(true); TOWN.tick(dt, HUB.x, HUB.z, c); if (HUB.id === 'home') HOME.tick(dt); if (HUB.warmed !== HUB.tw) { HUB.warmed = HUB.tw; camera.position.copy(c.position); warmScene(renderer, scene, camera); } camera.position.copy(c.position); camera.quaternion.copy(c.quaternion); if (Math.abs(camera.fov - c.fov) > 0.01 || camera.near !== c.near || Math.abs(camera.aspect - c.aspect) > 0.001) { camera.fov = c.fov; camera.near = c.near; camera.aspect = c.aspect; camera.updateProjectionMatrix(); }
   atmoTick(dt); skyWar(dt); grassTick(dt); PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = PERF.f % (PERF.lo ? 3 : 2) === 0; prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true;
 }
 function hubEnter(id) {
@@ -15220,7 +15242,7 @@ function cineStep(rdt) {
 function startMission2() {
   if (SY.stop) SY.stop();
   { const mm = MISSIONS.find(x => x.id === LO.mission); loadMap(adm.on ? adm.map : LO.mission === 'clash' && camp.site ? pickMap(camp.site) : (mm && mm.map) || 'valley'); }
-  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); const flyover = LO.mission === 'clash' && !fleetSkip && !MAP.direct; if (flyover) cineStart('open');
+  applyTime(SY.hour && SY.hour() || clockHour()); initBattle(); fpWarm(); warmBattle(); const flyover = LO.mission === 'clash' && !fleetSkip && !MAP.direct; if (flyover) cineStart('open');
   document.body.classList.remove('hub'); $('ov').style.display = 'none';
   started = true; paused = false; refreshButtons(); if (MAP.direct) { for (const r of regs) if (r.side === 'U') r.order = null; if (cmdrSoldier()) setView('fp'); } else if (!flyover) { if (raid) raidBegin(); else deployBegin(); }
   $('hint').style.opacity = 1; $('hint').textContent = 'Tap regiment > tap ground to move > tap enemy to attack'; if (camp.site && camp.site.sm && !adm.on) $('hint').style.opacity = 0;
@@ -15404,11 +15426,12 @@ function padWheel(gp) {   // true while the wheel is open
   return false;
 }
 // ---------------------------------------------------------------- controller settings and leaning
-const PDEF = { v: 2, lookX: 1, lookY: 1, adsSens: 1, dzL: 0.12, dzR: 0.1, curve: 'standard', boost: 1, assist: 2, sprint: 'click', aimMode: 'hold', fov: 66, bob: 0.4, rumble: 1, invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
+const PDEF = { v: 2, lookX: 1, lookY: 1, adsSens: 1, dzL: 0.12, dzR: 0.1, curve: 'standard', boost: 1, assist: 2, sprint: 'click', aimMode: 'hold', fps: 0, fov: 66, bob: 0.4, rumble: 1, invert: false, swap: false, layout: 'siege', leanMode: 'hold' };
 Object.assign(PCFG, PDEF);
 try { const j = JSON.parse(localStorage.getItem('zeta.pad')) || {}; if (j.v !== 2) { if (j.dzL === 0.18) delete j.dzL; if (j.dzR === 0.18) delete j.dzR; } Object.assign(PCFG, j, { v: 2 }); if (localStorage.getItem('zeta.assist') === '0') PCFG.assist = 0; } catch (e) {}   // the old square dead zones needed 18 percent; round ones do not
 const stepR = (a, b, d) => { const o = []; for (let v = a; v <= b + 1e-9; v += d) o.push(Math.round(v * 100) / 100); return o; };
 const PROWS = [   // key, name, choices, how to show one, group, what it does
+  ['fps', 'Frame counter', [0, 1], v => v ? 'On' : 'Off', 'Screen', 'Shows frames a second at the top of the screen, and the longest wait between two frames in the last second.'],
   ['lookX', 'Look speed, side to side', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%', 'Looking', 'How fast you turn left and right with the stick pushed all the way.'],
   ['lookY', 'Look speed, up and down', stepR(0.4, 2.2, 0.1), v => Math.round(v * 100) + '%', 'Looking', 'How fast you look up and down. Most people keep this lower than side to side.'],
   ['curve', 'Stick response', ['standard', 'dynamic', 'linear', 'fine'], v => ({ standard: 'Standard', dynamic: 'Dynamic', linear: 'Linear', fine: 'Fine' })[v], 'Looking', 'Standard: gentle near the middle, quick at the edge. Dynamic: quick through the middle, slow at both ends. Linear: exactly as far as you push. Fine: very soft middle.'],
@@ -15611,7 +15634,7 @@ function lastTick(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rdt = Math.min(0.05, (now - last) / 1000), real = now - last; last = now; LODQ.ms = 0; fpsTick(real);
   if (typeof FLY !== 'undefined' && FLY.on) { FLY.frame(rdt); return; }   // flying your own ship: flight.js draws everything
   pollPad(rdt); vehInput(paused ? 0 : rdt);
   if (cine) cineStep(rdt);
@@ -15625,12 +15648,19 @@ function frame(now) {
   PERF.f = (PERF.f || 0) + 1; renderer.shadowMap.autoUpdate = !started || !!cine || !!deploy || PERF.f % (PERF.lo ? 3 : 2) === 0;   // shadows are redrawn every second frame (every third when the device is struggling)
   if (SY.pre) SY.pre(); prNow(); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; fpDraw(); perfTick(rdt);
 }
+const FPSM = { t: 0, n: 0, worst: 0 };
+function fpsTick(ms) {   // the counter in the corner (Controller settings): frames a second, and the longest wait in the last second
+  let el = $('fpsBox'); if (!PCFG.fps) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'fpsBox'; el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:9800;pointer-events:none;background:#000a;color:#8f8;font:700 12px monospace;padding:2px 8px;border-radius:6px'; document.body.appendChild(el); }
+  el.style.display = 'block'; FPSM.t += ms; FPSM.n++; FPSM.worst = Math.max(FPSM.worst, ms); if (FPSM.t >= 1000) { el.textContent = Math.round(FPSM.n * 1000 / FPSM.t) + ' fps \u00b7 worst ' + Math.round(FPSM.worst) + ' ms'; FPSM.t = FPSM.n = FPSM.worst = 0; }
+}
 function perfTick(rdt) {   // adaptive resolution: drop render scale if frames run slow, raise it back when there is room
   PERF.acc += rdt; PERF.n++;
   if (PERF.acc >= 1.5) {
     const ms = PERF.acc / PERF.n * 1000; PERF.acc = 0; PERF.n = 0;
     PERF.lo = PERF.pr <= 0.75 ? ms > 22 || (PERF.lo && ms > 18) : false;
-    if (ms > 26 && PERF.pr > 0.75) setPR(PERF.pr - 0.25); else if (ms < 17 && PERF.pr < PERF.max) setPR(PERF.pr + 0.25);
+    PERF.good = ms < 17.5 ? (PERF.good || 0) + 1 : 0; PERF.hold = Math.max(0, (PERF.hold || 0) - 1.5);
+    if (ms > 26 && PERF.pr > 0.75) { PERF.bad = PERF.pr; PERF.hold = 45; PERF.good = 0; setPR(PERF.pr - 0.25); } else if (PERF.good >= 4 && PERF.pr < PERF.max && !(PERF.hold > 0 && PERF.pr + 0.25 >= PERF.bad)) { PERF.good = 0; setPR(PERF.pr + 0.25); }
   }
 }
 function setWorld(h) {   // maps can be different sizes: nav grid, fog-of-war grid and limits follow
