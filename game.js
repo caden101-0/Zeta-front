@@ -4810,6 +4810,31 @@ function issueGuns(reg) {
     if (g === 'repeater') giveGun(s.rig, g, s.def.key === 'elite' ? 0.76 : 0.6); else giveGun(s.rig, g, 0.82, null, g === 'magnum' ? [0.02, -0.11, 0.02] : [0, -0.09, 0.22]);
   }
 }
+// ---- squad colours: cloth that hangs and stirs, a mark for each side, worn at the edge. Tinted by the squad's colour
+let FLG = null; const FLGT = {};
+function flagGeo() {   // one piece of cloth, shared by every banner
+  if (!FLG) { FLG = new THREE.PlaneGeometry(2.5, 1.55, 14, 5); if (!FLG.translate || !FLG.attributes || !FLG.attributes.position || !FLG.attributes.position.array) return FLG; FLG.translate(1.25, 0, 0); FLG.userData = { b: Float32Array.from(FLG.attributes.position.array) }; flagWave(0); } return FLG;
+}
+function flagWave(t) {
+  if (!FLG || !FLG.userData || !FLG.userData.b) return; const p = FLG.attributes.position, b = FLG.userData.b, a = p.array;
+  for (let i = 0; i < a.length; i += 3) { const u = b[i] / 2.5, w = Math.sin(u * 7.5 - t * 4.2 + b[i + 1] * 0.7); a[i] = b[i] * (0.965 - 0.02 * w); a[i + 1] = b[i + 1] - u * u * 0.3 + w * u * 0.07; a[i + 2] = w * u * 0.2 + Math.sin(u * 13 - t * 6.1) * u * 0.05; } p.needsUpdate = true;
+}
+function flagTex(k) {
+  if (FLGT[k] !== undefined) return FLGT[k];
+  return FLGT[k] = canvasTex(256, 160, (g, r) => {
+    g.fillStyle = '#8e8e8e'; g.fillRect(0, 0, 256, 160);
+    for (let x = 0; x < 256; x++) { const v = Math.sin(x * 0.048 + 0.6) * 0.5 + Math.sin(x * 0.019) * 0.5; g.fillStyle = v > 0 ? 'rgba(255,255,255,' + v * 0.2 + ')' : 'rgba(0,0,0,' + -v * 0.34 + ')'; g.fillRect(x, 0, 1, 160); }
+    g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(0, 0, 12, 160); g.fillRect(0, 0, 256, 9); g.fillRect(0, 151, 256, 9); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(12, 13, 232, 3); g.fillRect(12, 144, 232, 3);
+    g.save(); g.translate(118, 80); g.fillStyle = g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.lineJoin = 'miter';
+    if (k === 'U') { for (const y of [-6, 14, 34]) { g.beginPath(); g.moveTo(-40, y + 8); g.lineTo(0, y - 16); g.lineTo(40, y + 8); g.stroke(); } g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 6 : 15; g.lineTo(Math.cos(a) * q, -40 + Math.sin(a) * q); } g.fill(); }
+    else if (k === 'R') { g.lineWidth = 11; g.beginPath(); g.moveTo(-34, -40); g.lineTo(30, 42); g.moveTo(34, -42); g.lineTo(-30, 40); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 49, 0.3, 5.9); g.stroke(); }
+    else { g.lineWidth = 9; g.beginPath(); g.arc(-6, 0, 46, 0.75, 5.5); g.stroke(); g.beginPath(); g.moveTo(-14, 0); g.lineTo(12, -24); g.lineTo(52, 0); g.lineTo(12, 24); g.closePath(); g.fill(); }
+    g.restore();
+    speckle(g, r, 256, 160, 900, 20, 90, 0.13); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; let y = 0;   // the fly end is frayed, with a few holes
+    while (y < 160) { const h = 5 + r() * 15, w = 3 + r() * r() * 34; g.beginPath(); g.moveTo(257, y); g.lineTo(256 - w, y + h / 2); g.lineTo(257, y + h); g.fill(); y += h; }
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(70 + r() * 160, r() < 0.5 ? 24 + r() * 14 : 122 + r() * 14, 2 + r() * 3, 2 + r() * 5, r() * 3, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over';
+  });
+}
 function makeReg(key, x, z, dOver, roles) {
   const d = upgraded(dOver || DEFS[key]);
   const look = key === 'elite' || (roles && roles.includes('elite')) ? ELOOKS[(dOver && dOver.look) || eliteRank()] : undefined;   // a whole squad shares a rank
@@ -4835,9 +4860,10 @@ function makeReg(key, x, z, dOver, roles) {
   for (const s of reg.alive) { s.x = s.slotX; s.z = s.slotZ; s.g.position.set(s.x, H(s.x, s.z) + (s.def.fly ? 9 : 0), s.z); s.g.rotation.y = reg.facing; }
   // banner
   const bn = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 6), mat(0xdddddd)); pole.position.y = 4; bn.add(pole);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), new THREE.MeshBasicMaterial({ color: d.side === 'U' ? 0x35c77a : key === 'rebel' || key === 'rcar' ? 0xff9a3c : 0xb04cff, side: THREE.DoubleSide }));
-  flag.position.set(1.6, 7.1, 0);
+  const fk = d.side === 'U' ? 'U' : key === 'rebel' || key === 'rcar' ? 'R' : 'C', pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 7.6, 8), mat(fk === 'C' ? 0x4a3a66 : 0x5a5046)); pole.position.y = 3.8; bn.add(pole);
+  { const m = mat(fk === 'C' ? 0xc9a0ff : 0xb79a55), k = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, fk === 'C' ? 4 : 8), m); k.position.y = 7.8; bn.add(k); }
+  const flag = new THREE.Mesh(flagGeo(), new THREE.MeshBasicMaterial({ color: fk === 'U' ? 0x35c77a : fk === 'R' ? 0xff9a3c : 0xb04cff, side: THREE.DoubleSide, map: flagTex(fk), alphaTest: 0.5 }));
+  flag.position.set(0.05, 6.55, 0);
   const fg = new THREE.Group(); fg.add(flag); bn.add(fg);
   if ((d.name || '').startsWith('Allied')) { reg.allied = true; flag.material.color.setHex(0x4aa8ff); tintBlue(reg); }
   battle.add(bn); reg.banner = bn; reg.flagG = fg; reg.flag = flag;
@@ -10632,6 +10658,7 @@ function visuals() {
   stickRiders();
   for (const s of army.C) if (!s.off && !s.dead) s.g.visible = !!deploy || (visAt(s.x, s.z) && s.reg.spotU);
   for (const p of projs) if (p.wait <= 0) p.mesh.visible = visAt(p.x, p.z) || visAt(p.ox, p.oz);
+  flagWave(simT + performance.now() * 0.0004);
   for (const r of regs) {
     if (!r.pinM) { r.pinM = new THREE.Mesh(geo(1.3, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xff9a3a })); battle.add(r.pinM); }
     r.pinM.visible = !!(!r.struct && !r.gone && !r.routing && r.pin && VW.vb < 0.5 && (r.side === 'U' || (visAt(r.x, r.z) && r.spotU))); r.pinM.position.set(r.x, H(r.x, r.z) + 11, r.z); r.pinM.rotation.y = simT * 4; r.pinM.rotation.x = 0.6;

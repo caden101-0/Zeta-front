@@ -1,6 +1,19 @@
 # Zeta Front road map
 "go" = build the next step. Order can change any time.
 
+## Now (Dec 27): build out everything we already have
+Caden's direction: no new side ideas for now. Take each thing already in the game, make it look better and go deeper. Story is left alone unless he asks. One step at a time, picture first for big screen changes, "go" for the next one. Survey pictures were taken of every menu, model and battle map; weakest first:
+1. **Levelling back up front.** The 18 skills, 6 attributes and 72 perks still run but sit two taps deep, next to a second talent tree and the specializations. One "Soldier" page, Bannerlord style, reached straight from the Skills tab; more perk steps than 25 and 60; skills matter more; the old Career talent tree folded in with points kept.
+2. **The planet map.** Flat blue cylinders and blocky trees and bases. Real terrain, towns, bases, armies and roads, plus more to do between fights.
+3. **Outpost and base buildings.** 60 to 960 triangles each, vehicles have up to 55,000. Rebuild UNSC and Covenant buildings; make outposts worth holding.
+4. **Menus.** Quests, Cargo, War and Skills are mostly empty space. Quest details and tracking, trading, a war map, people pages.
+5. **Squads.** Soldiers with their own skills, traits, gear and records; better orders.
+6. **Enemies and battles.** Better bodies (not the Grunt), more kinds of enemy leader, more battle events and goals; darker, grimmer light.
+7. **Vehicles.** Shrike, Hailstorm and Anvil detail; vehicle upgrades and damage you can see.
+8. **Guns and gear.** Older reloads (launchers, plasma), more gunsmith parts, armour sets with a purpose.
+9. **Space.** Parked by Caden until he says so.
+- Done: squad banners are real flags with a mark for each side (were flat green boards).
+
 ## Now: battles feel alive
 1. **Living backgrounds.** Frigates and corvettes hanging in orbit, a Covenant cruiser over the horizon, ships trading fire, flybys, dropships, distant tracers and explosions, burning wrecks. More going on around each map.
 2. **Smarter, smoother troops.** Pathfinding update. Troops use what is around them: vault low walls, lean at corners, brace on cover, duck through doors. A proper dive for cover. Better blending between moves.
