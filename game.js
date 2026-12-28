@@ -1980,12 +1980,13 @@ const BUILD = {
     hull(ch, G2, [[0.62, 1.3, 0.72], [1.84, 1.16, 0.6], [1.78, 1.3, 0.52], [0.62, 1.56, 0.7]]);   // hood
     hull(ch, D, [[0.95, 1.46, 0.3], [1.6, 1.28, 0.26], [1.55, 1.36, 0.24], [0.95, 1.54, 0.28]]);   // vent
     hull(ch, G2, [[0.36, 1.28, 0.96], [0.74, 1.3, 0.94], [0.66, 1.56, 0.86], [0.36, 1.5, 0.9]]);   // dash
-    { const w = part(ch, 1.6, 0.56, 0.04, glass, 0, 1.86, 0.5); w.rotation.x = -0.32; for (const sx of [-0.84, 0.84]) part(ch, 0.07, 0.64, 0.08, D, sx, 1.86, 0.5).rotation.x = -0.32; const t = part(ch, 1.75, 0.07, 0.08, D, 0, 2.14, 0.41); t.rotation.x = -0.32; }   // raked windscreen
-    for (const sx of [-0.45, 0.45]) { part(ch, 0.5, 0.16, 0.5, D, sx, 1.2, -0.12); const b = part(ch, 0.5, 0.6, 0.12, D, sx, 1.5, -0.4); b.rotation.x = -0.12; }   // seats
-    { const dr = BUILD.marine(), k = 0.85, dg = dr.rig; dr.g.scale.setScalar(k); dr.g.position.set(-0.45, 1.3 - (dg.baseY || 0.9) * k + 0.08, -0.16); dg.wp.visible = false; ch.add(dr.g); rig.driver = dr.g; rig.dRig = dg; try { driverPose(dg, 0, 1, 0); } catch (e) { } } { const w = rod(ch, D, 0.17, 0.17, 0.04, -0.45, 1.6, 0.26, 'z', 12); w.rotation.x = -0.5; }   // driver and wheel
+    { const w = part(ch, 1.6, 0.44, 0.04, new THREE.MeshLambertMaterial({ color: 0x6fa0bc, transparent: true, opacity: 0.28, depthWrite: false }), 0, 1.78, 0.5); w.rotation.x = -0.32; for (const sx of [-0.84, 0.84]) part(ch, 0.07, 0.52, 0.08, D, sx, 1.78, 0.5).rotation.x = -0.32; const t = part(ch, 1.75, 0.07, 0.08, D, 0, 2.01, 0.43); t.rotation.x = -0.32; }   // raked windscreen
+    for (const sx of [-0.45, 0.45]) { part(ch, 0.5, 0.1, 0.5, D, sx, 1.13, -0.12); const b = part(ch, 0.5, 0.56, 0.12, D, sx, 1.38, -0.42); b.rotation.x = -0.12; }   // seats
+    { const dr = BUILD.marine(), k = 0.85, dg = dr.rig; dr.g.scale.setScalar(k); dr.g.position.set(-0.45, 1.0 - (dg.baseY || 0.9) * k + 0.08, -0.16); dg.wp.visible = false; ch.add(dr.g); rig.driver = dr.g; rig.dRig = dg; try { driverPose(dg, 0, 1, 0); } catch (e) { } } { const w = rod(ch, D, 0.17, 0.17, 0.04, -0.45, 1.43, 0.26, 'z', 12); w.rotation.x = -0.5; }   // driver and wheel
     for (const sx of [-1, 1]) {
       for (const z of [1.2, -1.2]) hull(ch, G2, [[-0.72, -0.12, 0.23], [-0.6, -0.12, 0.23], [-0.42, 0.14, 0.23], [0.42, 0.14, 0.23], [0.6, -0.12, 0.23], [0.72, -0.12, 0.23], [0.48, 0.24, 0.23], [-0.48, 0.24, 0.23]], sx * 1.15, 1.06, z);   // arched fenders
       part(ch, 0.24, 0.1, 1.1, D, sx * 1.02, 0.66, 0);   // step
+      hull(ch, G2, [[-0.52, 1.02, 0.05], [0.42, 1.02, 0.05], [0.42, 1.46, 0.04], [-0.3, 1.38, 0.04]], sx * 1.0, 0, 0); hull(ch, G2, [[-1.92, 1.1, 0.05], [-0.66, 1.1, 0.05], [-0.78, 1.52, 0.04], [-1.86, 1.52, 0.04]], sx * 0.99, 0, 0);   // door and bed walls, so the crew sit inside it
       rod(ch, D, 0.05, 0.05, 1.15, sx * 0.92, 1.72, -0.62, '', 8); { const b = rod(ch, D, 0.05, 0.05, 1.3, sx * 0.92, 1.75, -1.2, '', 8); b.rotation.x = 0.8; }   // roll cage
       const mr = part(ch, 0.1, 0.2, 0.16, D, sx * 1.12, 1.66, 0.62); mr.rotation.y = sx * 0.25;
       rod(ch, glow(0xfff2b0), 0.13, 0.13, 0.06, sx * 0.62, 1.03, 1.98, 'z', 12); rod(ch, D, 0.17, 0.17, 0.08, sx * 0.62, 1.03, 1.95, 'z', 12); part(ch, 0.14, 0.1, 0.05, glow(0xff4030), sx * 0.8, 1.02, -1.98);   // lamps
@@ -1995,8 +1996,8 @@ const BUILD = {
     for (const y of [0.66, 0.9]) rod(ch, D, 0.06, 0.06, 1.5, 0, y, 2.14, 'x', 8); part(ch, 0.7, 0.16, 0.06, D, 0, 1.0, 1.98); rod(ch, M, 0.12, 0.12, 0.4, 0, 0.74, 2.02, 'x', 10);   // brush guard, grille, winch
     part(ch, 1.8, 0.06, 1.2, D, 0, 1.2, -1.3); part(ch, 0.45, 0.28, 0.5, mat(0x3a4a28), 0.6, 1.36, -1.62); part(ch, 0.46, 0.05, 0.52, M, 0.6, 1.42, -1.62);
     { const q = grp(ch, -0.35, 1.1, -2.08); q.rotation.y = Math.PI / 2; wheelKit(q, 1, 0.44, 0.28); } { const an = part(ch, 0.03, 1.5, 0.03, D, 0.92, 1.95, -1.75); an.rotation.x = 0.12; }   // spare wheel, whip aerial
-    const tur = grp(ch, 0, 1.5, -1.1); rig.tur = tur; rod(tur, D, 0.14, 0.09, 0.8, 0, 0.35, 0, '', 10); rod(tur, M, 0.42, 0.42, 0.08, 0, -0.24, 0, '', 16);
-    const brl = grp(tur, 0, 0.8, 0); rig.brl = brl; part(brl, 0.2, 0.22, 0.6, D, 0, 0, 0.2); for (let i = 0; i < 3; i++) { const a = i * 2.094; rod(brl, M, 0.035, 0.035, 1.0, Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0.95, 'z', 6); } for (const z of [0.6, 1.35]) rod(brl, D, 0.12, 0.12, 0.08, 0, 0, z, 'z', 10);
+    const tur = grp(ch, 0, 1.5, -1.1); rig.tur = tur; rod(tur, D, 0.14, 0.09, 1.06, 0, 0.48, 0, '', 10); rod(tur, M, 0.42, 0.42, 0.08, 0, -0.24, 0, '', 16);
+    const brl = grp(tur, 0, 1.06, 0); rig.brl = brl; part(brl, 0.2, 0.22, 0.6, D, 0, 0, 0.2); for (let i = 0; i < 3; i++) { const a = i * 2.094; rod(brl, M, 0.035, 0.035, 1.0, Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0.95, 'z', 6); } for (const z of [0.6, 1.35]) rod(brl, D, 0.12, 0.12, 0.08, 0, 0, z, 'z', 10);
     for (const sx of [-1, 1]) { const p = part(brl, 0.36, 0.56, 0.05, bm, sx * 0.3, 0.02, 0.34); p.rotation.y = sx * 0.3; } part(brl, 0.22, 0.24, 0.36, mat(0x3a4a28), 0.24, -0.08, 0.05);   // split shield, ammo box
     rig.muzzle = part(brl, 0.2, 0.2, 0.2, glow(0xffe08a), 0, 0, 1.55); rig.muzzle.visible = false;
     const gn = BUILD.marine(), gr = gn.rig;   // standing gunner, turns with the turret
@@ -4741,7 +4742,7 @@ const KIT = {
     for (const s of [-1, 1]) { hull(c, O, [[-0.5, 0.62, 0.05], [0.5, 0.62, 0.05], [0.42, 1.16, 0.04], [-0.42, 1.16, 0.04]], s * 1.03, 0, 0); part(c, 0.03, 0.05, 0.22, M, s * 1.09, 1.0, 0.2); for (const z of [-1.55, -1.25]) { part(c, 0.16, 0.42, 0.24, s > 0 ? O : T, s * 1.02, 1.46, z); part(c, 0.05, 0.06, 0.1, D, s * 1.02, 1.7, z); part(c, 0.17, 0.04, 0.25, D, s * 1.02, 1.5, z); } part(c, 0.4, 0.34, 0.04, D, s * 1.15, 0.52, -1.92);
       const f = part(c, 0.44, 0.03, 0.5, M, s * 0.4, 1.38, 1.35); f.rotation.x = 0.12; for (const z of [1.7, 1.05]) part(c, 0.06, 0.05, 0.1, M, s * 0.62, 1.32 + (1.7 - z) * 0.18, z); rod(c, R, 0.05, 0.05, 0.16, s * 0.3, 0.72, 2.2, 'z', 8); for (const y of [0.95, 1.11]) part(c, 0.34, 0.025, 0.025, D, s * 0.62, y, 2.04); }
     for (let i = 0; i < 4; i++) { rod(c, D, 0.09, 0.09, 0.1, -0.54 + i * 0.36, 2.38, -0.56, 'z', 10); rod(c, L, 0.07, 0.07, 0.03, -0.54 + i * 0.36, 2.38, -0.5, 'z', 10); } rod(c, T, 0.14, 0.14, 1.1, 0, 1.36, -1.86, 'x', 10); for (const x of [-0.35, 0.35]) part(c, 0.05, 0.3, 0.3, D, x, 1.36, -1.86); rod(c, mat(0x6b5038), 0.025, 0.025, 1.0, 0.5, 1.42, 1.0, 'z', 6); part(c, 0.16, 0.03, 0.2, M, 0.5, 1.36, 1.55); part(c, 0.5, 0.18, 0.3, O, -0.45, 1.34, 0.42); part(c, 0.2, 0.12, 0.04, glow(0x5fe0c0), 0.4, 1.62, 0.36);
-    rod(t, O, 0.55, 0.55, 0.2, 0, -0.14, 0, '', 18); vehDecal(c, 'A-21', [[1.092, 0.88, -0.14, Math.PI / 2, 0.6, 0.3], [-1.092, 0.88, -0.14, -Math.PI / 2, 0.6, 0.3]]); vehDecal(c, '*', [[0, 1.485, 1.0, 0, 0.62, 0.31, -1.35]]); },
+    rod(t, O, 0.56, 0.56, 0.5, 0, 0.01, 0, '', 18); vehDecal(c, 'A-21', [[1.092, 0.88, -0.14, Math.PI / 2, 0.6, 0.3], [-1.092, 0.88, -0.14, -Math.PI / 2, 0.6, 0.3]]); vehDecal(c, '*', [[0, 1.485, 1.0, 0, 0.62, 0.31, -1.35]]); },
   scorpion(b) { const c = b.rig.ch, t = b.rig.tur, D = mat(0x1e2022), P = mat(0x46562f), P2 = mat(0x38462a), M = mat(0x767c70), T = mat(0x8c7d58), G = mat(0x17333f);
     for (const s of [-1, 1]) {
       for (const [z, d] of [[1.5, 1], [-1.5, -1]]) { for (let i = 0; i < 3; i++) hull(c, i % 2 ? P : P2, [[-0.33, 0.7, 0.035], [0.33, 0.7, 0.035], [0.36, 0.78, 0.04], [0.36, 1.08, 0.035], [-0.36, 1.08, 0.035], [-0.36, 0.78, 0.04]], s * 2.37, 0, z - 0.76 + i * 0.76 + (d > 0 ? 0.1 : -0.1)); for (let i = 0; i < 3; i++) for (const y of [0.78, 0.97]) rod(c, M, 0.028, 0.028, 0.04, s * 2.41, y, z - 0.76 + i * 0.76 + d * 0.1, 'x', 6); part(c, 0.7, 0.05, 0.06, D, s * 1.87, 1.17, z); }
@@ -6023,7 +6024,7 @@ function unloadHog(h, hurtF) {
 }
 // ---- seats: squads ride on the outside of our machines (and theirs), twist round and shoot from there. [side, height of the surface, forward, which way they face, pose]
 const SEATS = {
-  hog: [[0.45, 1.3, -0.16, 0.95, 'sit'], [1.18, 1.32, -1.15, 1.75, 'sit'], [-1.18, 1.32, -1.15, -1.75, 'sit'], [-1.16, 0.72, -0.2, -1.15, 'stand'], [1.16, 0.72, 0.42, 1.0, 'stand']],
+  hog: [[0.45, 1.0, -0.16, 0.95, 'sit'], [1.18, 1.32, -1.15, 1.75, 'sit'], [-1.18, 1.32, -1.15, -1.75, 'sit'], [-1.16, 0.72, -0.2, -1.15, 'stand'], [1.16, 0.72, 0.42, 1.0, 'stand']],
   scorpion: [[1.95, 1.16, 1.15, 1.35, 'sit'], [-1.95, 1.16, 1.15, -1.35, 'sit'], [1.95, 1.16, -1.5, 1.75, 'sit'], [-1.95, 1.16, -1.5, -1.75, 'sit'], [0.55, 1.55, -2.55, 2.8, 'sit'], [-0.55, 1.55, -2.55, -2.8, 'sit']],
   anvil: [[1.42, 1.62, -0.9, 1.5, 'sit'], [-1.42, 1.62, -0.9, -1.5, 'sit'], [1.42, 1.62, -2.5, 1.8, 'sit'], [-1.42, 1.62, -2.5, -1.8, 'sit'], [1.42, 0.8, 1.05, 1.1, 'stand'], [-1.42, 0.8, 1.05, -1.1, 'stand']],
   hail: [[1.0, 1.84, 1.05, 1.2, 'sit'], [-1.0, 1.84, 1.05, -1.2, 'sit'], [0.95, 2.16, -2.2, 1.7, 'sit'], [-0.95, 2.16, -2.2, -1.7, 'sit'], [0, 2.08, -2.8, 3.14, 'sit']],
@@ -6133,7 +6134,7 @@ function driverPose(r, st, dt, bump, bars) {
   if (!r || !r.c || !r.lU) return; const c = r.c; seatLegs(r, 'drive', 1); r.stA = (r.stA || 0) + (clamp(st, -1.1, 1.1) - (r.stA || 0)) * Math.min(1, dt * 8); r.hips.position.y = r.baseY; r.torso.rotation.set(0.06 + bump, -r.stA * 0.12, -r.stA * 0.08); r.head.rotation.set(0.02, r.stA * 0.35, 0);
   const sx = c.chestW / 2 + 0.07, sy = c.torsoH - 0.08, a = r.stA, R = 0.2, cy = c.torsoH * 0.52, cz = 0.52; for (const L of [1, -1]) { const q = (L > 0 ? 0 : Math.PI) + a * 1.5, tx = Math.cos(q) * R, ty = cy + Math.sin(q) * R * 0.85, A = arm2(L > 0 ? r.rU : r.lU, L > 0 ? r.rL : r.lL, L * sx, sy, 0, tx, ty, cz, c.upArm, c.foreArm); (L > 0 ? r.rU : r.lU).rotation.set(A[0], 0, A[1]); (L > 0 ? r.rL : r.lL).rotation.set(A[2], 0, A[3]); } if (r.lU.position) r.lU.position.set(-sx, sy, 0);
 }
-const DSEAT = { hog: [-0.45, 1.3, -0.16], mongoose: [0, 1.04, -0.07] };
+const DSEAT = { hog: [-0.45, 1.0, -0.16], mongoose: [0, 1.04, -0.07] };
 function drivePlayer(s, w, dt) {   // you, in the driver's seat, or standing in the tank's hatch
   const r = s.rig, k = w.def.key; let show = false; if (SQ0 && DSEAT[k]) { const q = DSEAT[k], P = seatAt(s, { v: w, p: [q[0], q[1], q[2], 0, 'sit'] }); s.g.position.copy(P); s.g.quaternion.copy(SQ0); driverPose(r, (w.vY || 0) * 0.55, dt, clamp((w.vP || 0) * -0.01, -0.15, 0.15), w.rig.bars); show = true; if (w.rig.driver) w.rig.driver.visible = false; }
   else if (SQ0 && k === 'scorpion' && w.rig.tur) { w.g.updateMatrixWorld(true); SV0.set(0.42, -0.02, -0.35); w.rig.tur.localToWorld(SV0); w.rig.tur.getWorldQuaternion(SQ0); s.g.position.copy(SV0); s.g.quaternion.copy(SQ0); const vx = s.vx, vz = s.vz; s.vx = s.vz = 0; animHuman(s, dt, false); s.vx = vx; s.vz = vz; if (r.lT) { r.lT.rotation.x = r.rT.rotation.x = 0; r.lS.rotation.x = r.rS.rotation.x = 0; } r.lU.rotation.set(-0.75, 0, -0.5); r.rU.rotation.set(-0.75, 0, 0.5); r.lL.rotation.set(-0.9, 0, 0); r.rL.rotation.set(-0.9, 0, 0); show = true; }
