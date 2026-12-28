@@ -15479,7 +15479,7 @@ function admUI() {
   }
   b.style.display = adm.on ? 'flex' : 'none'; if (!adm.on) $('admMenu').style.display = 'none';
 }
-const slotUsed = c => !!(c && c.roster && (c.began || c.done > 0 || c.xp > 0 || (c.t || 0) > 5 || c.st && c.st.i > 0));
+const slotUsed = c => !!(c && c.roster && (c.began || c.done > 0 || c.xp > 0 || (c.t || 0) > 5 || c.st && (c.st.i > 0 || c.st.f && c.st.f.nu)));
 function slotRead(n) { if (n === SLOT.n) return camp; try { return JSON.parse(localStorage.getItem(SLOT.key(n)) || 'null'); } catch (e) { return null; } }
 function slotUse(n) {   // put this campaign away and open the other. Only ever from the main menu
   if (n === SLOT.n || adm.on || adm.sm) return; campSave(); SLOT.n = n; try { localStorage.setItem(slotName(), String(n)); } catch (e) { } slotOpen();
