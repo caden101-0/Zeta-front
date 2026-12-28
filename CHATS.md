@@ -278,3 +278,4 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - One Soldier page: rank ladder, skills and specializations together. `ATR` skills now have four perk pairs (only append).
 - Career layers per specialization: Marine, Sergeant, ODST, Spartan. ODST layer opens after the drop, Spartan layer after the new trial mission `cspar`. None of the new perks add health or gun damage.
 - New perks use `pk()` bonus keys (see `FX` in life.js). Test: tools/tests/layers.js.
+- The Talent tree tab is gone (Dec 27): talents show under their column on the Soldier page (`TALAT`, `sxTalPane`). camp.sk, points, prerequisites and rank locks unchanged. Test: tools/tests/talents.js.
