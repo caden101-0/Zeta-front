@@ -19,8 +19,8 @@ const x0=await ev(()=>camp.spec.c.tac.xp);await ev(()=>{over=true;campEnd(true)}
 await ev(()=>{SPEC.earn(99999)});console.log('sergeant',await me(),'ring',await ev(()=>skRingNow()),'req',await ev(()=>JSON.stringify([LIFE.req()[0][1],!!LIFE.open()])));
 await ev(()=>{sxTab='class';skShow()});await W(500);await p.click('[data-perk=hollow]');await W(300);await p.click('[data-perk=drill]');await W(300);console.log('locked perk bought?',await ev(()=>!!camp.spec.c.tac.own.hollow),'(level 1, should be false)');
 await ev(()=>{SPEC.earn(3000);skDraw()});await W(400);await p.click('[data-perk=hollow]');await W(300);await p.click('[data-perk=hip]');await W(300);console.log('swap    ',await ev(()=>JSON.stringify(camp.spec.c.tac.pick)));
-await p.click('[data-perk=hands]');await W(300);console.log('back    ',await ev(()=>JSON.stringify([camp.spec.c.tac.pick[0],SPEC.has('hands'),SPEC.has('hollow')])));await shot('serg');
-await ev(()=>{SPEC.earn(99999);skDraw()});await W(500);console.log('layer2  ',await ev(()=>JSON.stringify([SPEC.best(),!!LIFE.open(),document.querySelector('[data-cdrop]').disabled])),await me());await ev(()=>document.querySelector('[data-cdrop]').scrollIntoView());await shot('drop');
+await p.click('[data-rk="0"]');await W(200);await p.click('[data-perk=hands]');await W(300);console.log('back    ',await ev(()=>JSON.stringify([camp.spec.c.tac.pick[0],SPEC.has('hands'),SPEC.has('hollow')])));await shot('serg');
+await ev(()=>{SPEC.earn(99999);sxRkSel=1;skDraw()});await W(500);console.log('layer2  ',await ev(()=>JSON.stringify([SPEC.best(),!!LIFE.open(),document.querySelector('[data-cdrop]').disabled])),await me());await ev(()=>document.querySelector('[data-cdrop]').scrollIntoView());await shot('drop');
 await p.click('[data-cdrop]');await W(7000);console.log('mission ',await ev(()=>camp.site&&camp.site.sm));
 // an older save: a maxed Marine layer with no layer count yet
 console.log('old save',await ev(()=>{camp.spec={cur:'tac',rank:1,c:{tac:{xp:14640,own:{hands:1,disc:1}}}};return JSON.stringify([SPEC.best(),SPEC.at('tac').l,SPEC.has('hands'),camp.spec.c.tac.pick])}));

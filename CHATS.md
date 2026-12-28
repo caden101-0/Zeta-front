@@ -273,3 +273,8 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - Film it with `node fxfilm.js DIR OUT hour [stills]`.
 
 - Firefights are long range: foot ranges are x1.3 (loop after DEFS.carap), Covenant hold ~0.85 of range and charge only up close. `tools/tests/range.js` measures shooting distance and doubling back.
+
+## Soldier page and the ODST and Spartan layers (Dec 27)
+- One Soldier page: rank ladder, skills and specializations together. `ATR` skills now have four perk pairs (only append).
+- Career layers per specialization: Marine, Sergeant, ODST, Spartan. ODST layer opens after the drop, Spartan layer after the new trial mission `cspar`. None of the new perks add health or gun damage.
+- New perks use `pk()` bonus keys (see `FX` in life.js). Test: tools/tests/layers.js.
