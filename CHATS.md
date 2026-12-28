@@ -236,6 +236,9 @@ Slot 2 now has its own old `save` store (`saveKey`). Menu > Back up / restore gi
 - ODST is the final upgrade on the talent tree (LIFE.card): level 20, 10 points spent, 8 battles won, then the drop mission 'cdrop'.
 - Not built yet: ODST Specialist and the Spartan upgrade at 30. Test: tools/tests/odst.js
 
+## Ranks and skills work together (Dec 27)
+- Caden wants both: the 25-level specialization layers move you up in rank, and your rank sets how high the 18 skills can go. RKL in game.js: Marine 30, Sergeant 50, ODST 75, ODST Specialist 90 (Story only), Spartan 100. Attributes and focus decide how close to that you get. A level already earned is never taken away. Test: tools/tests/skillcap.js
+
 ## Career specializations (replaces "Career ranks and ODST" for promotions)
 - SPEC in life.js: class XP from battles for the specialization being played, 25 levels per rank layer. Max a layer at your rank to move up (Marine > Sergeant > ODST > Spartan). A new specialization starts at its Marine layer.
 - Stat boosts stay on the player in every specialization and never pass Spartan. Skills stay with their specialization. No ODST Specialist in Career.
